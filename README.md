@@ -24,7 +24,7 @@ node charlottesville/walk/bundle.mjs
 python3 -m http.server --directory dist 8000
 ```
 
-Then open http://localhost:8000. `dist/` is a static site that any web server can host.
+Then open http://localhost:8000 for the landing page, or http://localhost:8000/walk/ for the walk. `dist/` is a static site that any web server can host.
 
 ## Test it
 
@@ -33,7 +33,7 @@ npm ci --prefix tools
 node tools/check.mjs downtown-mall the-lawn
 ```
 
-This opens the built site in Google Chrome, checks for errors and saves pictures in `shots/`.
+This opens the built site in Google Chrome, checks the landing page and the places you name, and saves pictures in `shots/`. After a change to how the walk looks, `node tools/pictures.mjs` retakes the landing page's pictures.
 
 ## Deploy
 
@@ -54,7 +54,8 @@ Known gaps in this first version:
 
 | Folder | Holds |
 |---|---|
-| `charlottesville/walk/` | The Charlottesville viewer and its build script |
+| `charlottesville/landing/` | The landing page, its pictures and the script that fills in its counts and places |
+| `charlottesville/walk/` | The Charlottesville viewer and the build script for the whole site |
 | `viewer/`, `walk/`, `tour/`, `trees/`, `journey/`, `audio/` | Modules and assets from Open Cambridge and OpenMedford |
 | `data/` | Converted Charlottesville data |
 | `build/` | Python scripts that convert the raw downloads into `data/` |

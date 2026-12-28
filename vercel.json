@@ -4,6 +4,7 @@
   "installCommand": "npm ci --prefix viewer",
   "buildCommand": "node charlottesville/walk/bundle.mjs",
   "outputDirectory": "dist",
+  "trailingSlash": true,
   "headers": [
     {
       "source": "/(.*)",

@@ -1,43 +1,67 @@
 // Browser check: node tools/check.mjs [place ...] [--size 390x844] [--mode geometry] [--out shots]
-// Serves dist/, opens each place, waits for the scene to settle, taps a building, saves a screenshot and
+// Checks the landing page: it must not load the walk's code or data, scroll sideways or break old walk links.
+// Then opens each place in the walk, waits for the scene to settle, taps a building, saves a screenshot and
 // fails on a page error, a missing file, a request to another site, or a card without its City facts.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker.
-import {createServer} from "node:http";
-import {mkdir, readFile} from "node:fs/promises";
-import {extname, join, normalize} from "node:path";
-import {fileURLToPath} from "node:url";
+import {mkdir} from "node:fs/promises";
+import {join} from "node:path";
 import {chromium} from "playwright-core";
+import {serve} from "./serve.mjs";
 
-const root = fileURLToPath(new URL("../dist/", import.meta.url));
-const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".glb": "model/gltf-binary", ".mp3": "audio/mpeg"};
 const args = process.argv.slice(2), options = {size: "1280x720", mode: "illustrated", out: "shots"}, places = [];
 for (let i = 0; i < args.length; i++) args[i].startsWith("--") ? (options[args[i].slice(2)] = args[++i]) : places.push(args[i]);
 if (!places.length) places.push("downtown-mall", "the-lawn");
 const [width, height] = options.size.split("x").map(Number);
 
-const server = createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/\/$/, "/index.html");
-  try {
-    const body = await readFile(join(root, path));
-    res.writeHead(200, {"content-type": TYPES[extname(path)] || "text/plain"}).end(body);
-  } catch {
-    res.writeHead(404).end();
-  }
-}).listen(0, "127.0.0.1");
-await new Promise(r => server.once("listening", r));
-const origin = `http://127.0.0.1:${server.address().port}`;
+const {server, origin} = await serve();
 const browser = await chromium.launch({...(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: "chrome"}),
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]});
 await mkdir(options.out, {recursive: true});
 let failed = 0;
-for (const place of places) {
+async function open() {
   const page = await browser.newPage({viewport: {width, height}, hasTouch: width < 600}), problems = [];
   page.on("pageerror", e => problems.push("page error: " + e.message));
   page.on("response", r => r.status() > 399 && problems.push(r.status() + " " + r.url()));
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
+  return {page, problems};
+}
+async function report(name, page, problems) {
+  failed += problems.length;
+  console.log(problems.length ? "FAIL" : "ok  ", name, [...new Set(problems)].join("; "));
+  await page.close();
+}
+
+{
+  const {page, problems} = await open(), asked = [];
+  page.on("request", r => asked.push(new URL(r.url()).pathname));
+  await page.goto(origin + "/");
+  for (const img of await page.locator("img").all()) await img.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => [...document.images].every(i => i.complete && i.naturalWidth), null, {timeout: 10000}).catch(() => problems.push("a picture did not load"));
+  if (asked.some(p => p.startsWith("/walk/"))) problems.push("the landing page loaded part of the walk");
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push("the landing page scrolls sideways");
+  await page.evaluate(() => scrollTo({top: 0, behavior: "instant"}));
+  await page.screenshot({path: join(options.out, `landing-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
+  // The walk is not needed to check where a link goes, so it is not loaded.
+  await page.route(/\/walk\/app\.js/, r => r.fulfill({contentType: "text/javascript", body: ""}));
+  const keys = await page.evaluate(() => [...document.querySelectorAll(".places a")].map(a => a.hash));
+  for (const old of ["#2618.0,-2260.0,297", "#to=2618,-2260", "?mode=geometry#rotunda", "?view=roof#-3955.0,-70.0,201", ...keys]) {
+    await page.goto("about:blank");
+    await page.goto(origin + "/" + old);
+    await page.waitForURL(origin + "/walk/" + old, {timeout: 5000}).catch(() => problems.push("old link not sent on: " + old));
+  }
+  for (const own of ["#places", "#records"]) {
+    await page.goto("about:blank");
+    await page.goto(origin + "/" + own);
+    if (page.url() !== origin + "/" + own || !(await page.locator(own).count())) problems.push("section link broken: " + own);
+  }
+  await report("landing page", page, problems);
+}
+
+for (const place of places) {
+  const {page, problems} = await open();
   try {
-    await page.goto(`${origin}/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
+    await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
     await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
@@ -55,9 +79,7 @@ for (const place of places) {
   } catch (e) {
     problems.push(e.message.split("\n")[0]);
   }
-  failed += problems.length;
-  console.log(problems.length ? "FAIL" : "ok  ", place, [...new Set(problems)].join("; "));
-  await page.close();
+  await report(place, page, problems);
 }
 await browser.close();
 server.close();

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+// The walk used to live at this address. Send its old links on, with their place, position and settings.
+(function () {
+  var places = {{PLACE_KEYS}};
+  function forward() {
+    var hash = location.hash;
+    if (/^#(to=)?-?[\d.]+,-?[\d.]+/.test(hash) || places.indexOf(hash.slice(1)) >= 0 || /[?&](mode|city|light|pace|view)=/.test(location.search))
+      location.replace("walk/" + location.search + hash);
+  }
+  addEventListener("hashchange", forward);
+  forward();
+})();
+</script>
+<title>Open Charlottesville: walk any street in 3D</title>
+<meta name="description" content="Walk or bike any street in Charlottesville, Virginia, in 3D. Tap a building to read its City record. Free, and drawn from public data.">
+<link rel="canonical" href="{{SITE}}/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Walk any street in Charlottesville">
+<meta property="og:description" content="A 3D Charlottesville drawn from public records. Tap a building to read its City record.">
+<meta property="og:url" content="{{SITE}}/">
+<meta property="og:image" content="{{SITE}}/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Illustrated 3D view along the brick Downtown Mall in Charlottesville">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23176d78'/%3E%3Cpath d='M5 26V15h22v11zM9 14a7 7 0 0 1 14 0z' fill='%23fdf3df'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="landing.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the main content</a>
+<header class="top">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#176d78"/><path d="M5 26V15h22v11zM9 14a7 7 0 0 1 14 0z" fill="#fdf3df"/></svg>Open Charlottesville</a>
+  <nav aria-label="Main">
+    <a href="walk/">Walk</a>
+    <a href="#places">Places</a>
+    <a href="#records">Sources</a>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="hero">
+    <figure>
+      <img src="img/hero.jpg" alt="The brick Downtown Mall between shopfronts and tall brick buildings, drawn in 3D" width="1600" height="1000" fetchpriority="high">
+      <figcaption>The walk on the Downtown Mall. Facades, windows, people and tree shapes are illustration.</figcaption>
+    </figure>
+    <div class="pitch">
+      <h1>Walk any street in Charlottesville.</h1>
+      <p>Stroll or bike a 3D city drawn from public records. Tap a building to see what the City has on file for it.</p>
+      <a class="go" href="walk/#downtown-mall">Start on the Downtown Mall</a>
+      <p class="hint">Free, in your browser, on a phone or a computer. No account.</p>
+    </div>
+  </section>
+
+  <section id="places" class="wrap">
+    <h2>Pick a place to start</h2>
+    <p class="lead">Each one puts you on the street there. From then on you can go anywhere in the city.</p>
+    <ul class="places">
+      {{PLACES}}
+    </ul>
+    <p class="hint">Pictures are from the walk. Facades, tree shapes, cars and people are illustration.</p>
+  </section>
+
+  <section class="wrap" aria-labelledby="do">
+    <h2 id="do">What you can do</h2>
+    <div class="features">
+      <article class="wide">
+        <img src="img/card.jpg" alt="A building on the Downtown Mall with its record card open beside it" width="960" height="600" loading="lazy">
+        <div>
+          <h3>Read a building</h3>
+          <p>Tap one to see its address, year built, zoning, historic district and latest building permits, where the City has them. Owner names are left out.</p>
+          <a href="walk/#court-square">Try it at Court Square</a>
+        </div>
+      </article>
+      <article>
+        <img src="img/above.jpg" alt="Downtown Charlottesville seen from above the rooftops" width="960" height="600" loading="lazy">
+        <h3>Rise above the rooftops</h3>
+        <p>Switch to Rooftops to see how the blocks fit together. You can keep walking from up there.</p>
+        <a href="walk/?view=roof#downtown-mall">See downtown from above</a>
+      </article>
+      <article>
+        <img src="img/geometry.jpg" alt="The same Downtown Mall view as plain shapes, with no windows, people or street details" width="960" height="600" loading="lazy">
+        <h3>Take the drawing away</h3>
+        <p>Geometry mode removes everything invented and leaves the shapes the data gives.</p>
+        <a href="walk/?mode=geometry#downtown-mall">See the records alone</a>
+      </article>
+    </div>
+    <p class="also">You can also search for an address, ride a bike, or change the light.</p>
+    <p class="hint">The first two pictures include illustrated facades, trees and people.</p>
+  </section>
+
+  <section id="records" class="wrap">
+    <h2>Where it comes from</h2>
+    <p class="lead">This copy of the data was put together on {{SNAPSHOT}}. The city keeps changing, so newer buildings may be missing.</p>
+    <div class="scroll" role="region" aria-label="Data sources" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">What</th><th scope="col">How many</th><th scope="col">Source</th><th scope="col">Licence</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Buildings</th><td>{{BUILDINGS}}</td><td>City of Charlottesville Open Data. Those outside the city line are from OpenStreetMap.</td><td>CC BY 4.0, ODbL</td></tr>
+          <tr><th scope="row">Building heights</th><td>Most buildings</td><td>City of Charlottesville, then 2024 USGS lidar and Overture Maps where the City has none</td><td>CC BY 4.0, public domain, ODbL</td></tr>
+          <tr><th scope="row">Parcels</th><td>{{PARCELS}}</td><td>City of Charlottesville Open Data, with assessor, planning and permit facts</td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Addresses</th><td>{{ADDRESSES}}</td><td>City of Charlottesville Open Data</td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Sidewalk outlines</th><td>{{SIDEWALKS}}</td><td>City of Charlottesville Open Data</td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Street segments</th><td>{{STREETS}}</td><td>OpenStreetMap, copied {{OSM_DATE}}</td><td>ODbL</td></tr>
+          <tr><th scope="row">Tree crowns</th><td>{{CROWNS}}</td><td>Estimated from satellite images: Meta and World Resources Institute, Canopy Height Maps v2, 2026, imagery © 2016 Vantor. Checked against the City’s 2025 land cover.</td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Trees mapped one by one</th><td>{{OSM_TREES}}</td><td>OpenStreetMap</td><td>ODbL</td></tr>
+          <tr><th scope="row">Bus routes and stops</th><td>{{ROUTES}} routes, {{STOPS}} stops</td><td>City of Charlottesville Open Data. A map, not live positions.</td><td>Stops CC BY 4.0. None stated for routes.</td></tr>
+          <tr><th scope="row">Shape of the ground</th><td>Whole city</td><td>USGS 3D Elevation Program</td><td>Public domain</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">City data was converted, simplified and clipped for the walk. Parcel lines are not for legal or survey use.</p>
+  </section>
+
+  <section class="wrap" aria-labelledby="real">
+    <h2 id="real">What is real and what is drawn</h2>
+    <div class="split">
+      <div>
+        <h3>From records</h3>
+        <p>Where buildings stand and how tall most of them are. Parcels, streets, sidewalks, parks, water and the lie of the land. Everything on a building’s card.</p>
+      </div>
+      <div>
+        <h3>Illustration</h3>
+        <p>Facades, windows, doors, wall colours, tree shapes, cars, people and sounds. They make it feel like a street. They are not evidence of anything.</p>
+      </div>
+      <div>
+        <h3>Known gaps</h3>
+        <ul>
+          <li>About 500 buildings, many around the University, have no recorded height.</li>
+          <li>Scott Stadium is missing from the source data.</li>
+          <li>The Rotunda’s dome and porticoes are drawn to its published height, not surveyed.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><strong>An independent project.</strong> This is not a City of Charlottesville or University of Virginia site, and neither endorses it.</p>
+    <p>Built on <a href="https://github.com/burhanazeem/open-cambridge">Open Cambridge</a> by burhanazeem and <a href="https://openmedford.org/medford/">Open Medford</a> by natea, both open source (<a href="walk/LICENSE.txt">MIT licence</a>). Car models by Mike C. Fletcher (CC0). Sound clips are AI-generated.</p>
+    <p>Map data <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>. City data: <a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
