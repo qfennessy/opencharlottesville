@@ -1,6 +1,6 @@
 # Open Charlottesville
 
-A walkable 3D Charlottesville, Virginia, from open data. The goal is maximal coverage of the City's open data inside the walk. Live at https://opencharlottesville.vercel.app, open to anyone.
+A walkable 3D Charlottesville, Virginia, from open data. The goal is maximal coverage of the City's open data inside the walk. Live at https://opencharlottesville.org, open to anyone.
 
 ## Commands
 
@@ -19,7 +19,7 @@ Rebuilding `data/` is in the README. `build_data.py` takes about 75 seconds, and
 
 ## Deploy
 
-Vercel builds from `vercel.json`. **Merging to `main` updates the public site.** A pull request gets a preview that needs a Vercel login. Project `opencharlottesville`, team `sag-hes`.
+Vercel builds from `vercel.json`. **Merging to `main` updates the public site.** A pull request gets a preview that needs a Vercel login. Project `opencharlottesville`, team `sag-hes`. The domain is registered at Cloudflare, and its records must stay **DNS only** (grey cloud): with the proxy on, the site failed with error 525.
 
 ## Where things are
 
