@@ -76,6 +76,14 @@ for (const place of places) {
       if (!found) problems.push("no building card showed its City facts");
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
     }
+    if (place === "rotunda") {
+      // The measured Rotunda stands on its terraces in both modes, and its record says so.
+      const top = await page.evaluate(() => {
+        const {ctx, modules} = cvilleWalk, record = modules.buildings.near(-4061, -347, 80).find(r => r.measured), drawn = ctx.world.getObjectByName("The Rotunda");
+        return record && drawn && new ctx.THREE.Box3().setFromObject(drawn).max.y - record.top;
+      });
+      if (!(top > 70 && top < 73)) problems.push("the Rotunda's skylight is " + top + " ft above its terraces, not 71");
+    }
     if (place === "court-square") {
       // The sidewalk survey: turn it on, then tap the nearest curb ramp in view and read its card.
       await page.evaluate(() => document.querySelector("#surveySwitch").click());
