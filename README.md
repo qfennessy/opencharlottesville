@@ -37,7 +37,7 @@ This opens the built site in Google Chrome, checks the landing page and the plac
 
 ## Deploy
 
-`vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments. The settings ask search engines not to list the site. Remove the `X-Robots-Tag` header when you want the site to be found.
+`vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments.
 
 ## What is real and what is drawn
 
