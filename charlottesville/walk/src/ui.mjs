@@ -677,7 +677,7 @@ export function createUI(ctx) {
   function factsHTML(d, p) {
     if (!p) return "";
     const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
-    const list = a => `<ul>${a.map(s => `<li>${s}</li>`).join("")}</ul>`;
+    const list = a => a.length === 1 ? a[0] : `<ul>${a.map(s => `<li>${s}</li>`).join("")}</ul>`;
     const historic = [p.protected && "Individually protected property", p.adc && `${esc(p.adc)} architectural design control district`,
       p.conservation && `${esc(p.conservation)} historic conservation district`].filter(Boolean);
     const flood = p.flood100 ? `${p.flood100}% of the parcel is in the 1% annual chance flood area` :
