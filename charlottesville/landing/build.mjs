@@ -4,7 +4,7 @@ import {cpSync, readFileSync, writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 
 // The public address, for sharing tags. They need a full address.
-const SITE = "https://opencharlottesville.vercel.app";
+const SITE = "https://opencharlottesville.org";
 
 export function buildLanding(root, dist) {
   const here = resolve(root, "charlottesville/landing");
