@@ -26,6 +26,10 @@ python3 -m http.server --directory dist 8000
 
 Then open http://localhost:8000. `dist/` is a static site that any web server can host.
 
+## Deploy
+
+`vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments. The settings ask search engines not to list the site. Remove the `X-Robots-Tag` header once the licence questions below are settled.
+
 ## What is real and what is drawn
 
 Records and illustration stay apart. **Geometry** mode draws records only. In **Illustrated** mode, facades, windows, doors, tree shapes, cars and people are drawn in, and the legend says so.
