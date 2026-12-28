@@ -17,4 +17,4 @@
 
 The Rotunda's dome, drum and porticoes are an illustration at the published 77 ft height, not surveyed geometry.
 
-The City licences were checked on 2026-12-28 against the City's [catalogue](https://opendata.charlottesville.org/api/feed/dcat-us/1.1.json), by matching the map service layer numbers this project downloaded. Commercial assessor details came from table 19, where the catalogue lists table 34. Both have the same title, fields and row count.
+The City licences were checked on 2026-12-28 against the City's [catalogue](https://opendata.charlottesville.org/api/feed/dcat-us/1.1.json), by matching the map service layer numbers this project downloaded.

@@ -20,7 +20,7 @@ LAYERS = {
     "swbridges": (ONE + "52", "OBJECTID", True), "bridges": (ONE + "53", "OBJECTID", True), "rail": (ONE + "56", "OBJECTID,NAME", True),
     "stops": (ONE + "115", "*", True), "catroutes": (ONE + "114", "*", True),
     "res": (TWO + "17", "RecordID_Int,ParcelNumber,UseCode,Style,Roof,YearBuilt,ExternalWalls,NumberOfStories,BasementGarage", False),
-    "com": (TWO + "19", "RecordID_Int,ParcelNumber,UseCode,YearBuilt,GrossArea,StoryHeight,NumberOfStories", False),
+    "com": (TWO + "34", "RecordID_Int,ParcelNumber,UseCode,YearBuilt,GrossArea,StoryHeight,NumberOfStories", False),
     "base": (TWO + "8", "RecordID_Int,GPIN,ParcelNumber,StreetNumber,StreetName,StateCode,Zone", False),
     # Facts for the building cards (build/parcel_facts.py)
     "adc": (ONE + "45", "OBJECTID,NAME", True), "conservation": (ONE + "46", "OBJECTID,NAME", True),
