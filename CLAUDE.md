@@ -1,0 +1,64 @@
+# Open Charlottesville
+
+A walkable 3D Charlottesville, Virginia, from open data. The goal is maximal coverage of the City's open data inside the walk. Live at https://opencharlottesville.vercel.app, open to anyone.
+
+## Commands
+
+```sh
+npm ci --prefix viewer                        # once
+node charlottesville/walk/bundle.mjs          # build dist/ (about 1 second)
+python3 -m http.server --directory dist 8000  # run it at http://localhost:8000
+npm ci --prefix tools                         # once, for the check
+node tools/check.mjs downtown-mall the-lawn   # browser check; --size 390x844 for a phone, --mode geometry for records only
+```
+
+Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. There are no unit tests for the Charlottesville code.
+
+Rebuilding `data/` is in the README. `build_data.py` takes about 75 seconds, and `parcel_facts.py` about 10.
+
+## Deploy
+
+Vercel builds from `vercel.json`. **Merging to `main` updates the public site.** A pull request gets a preview that needs a Vercel login. Project `opencharlottesville`, team `sag-hes`.
+
+## Where things are
+
+- `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda.
+- `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: modules copied from Open Cambridge and OpenMedford (MIT). Change them only when the Charlottesville code can't do it.
+- `build/build_data.py`: raw downloads to `data/`. `build/parcel_facts.py`: the planning, environment and permit facts on building cards. `build/views.py`: opening views.
+- Some internal names come from Boston. `mbta:*` layers are CAT buses and the City's rail lines, the `MassGIS` source key is City structures, and `city:trees` holds OpenStreetMap trees.
+
+## Rules
+
+- Keep records and illustration apart. Geometry mode draws records only, and anything invented carries an `illustration` label in `style.mjs`. Never invent a height or a fact.
+- Every new source goes in `SOURCES.md` and in the credits (`ui.mjs`, `index.html`) with its licence.
+- The site is public. Don't add a layer without a stated licence until the owner decides.
+- Don't publish arrests, crime, owner names, contact details, permit descriptions or staff names, such as `Creator` and `Editor`. `fetch_city.py` never requests owner fields, so keep it that way.
+- Don't copy code from The Grounds (AGPL-3.0).
+- The page loads nothing from other sites. Keep it that way.
+- Coordinates are EPSG:2284 US survey feet minus (11486000, 3901000), stored as integers in tenths of a foot.
+
+## Done
+
+- City structures, parcels, addresses, assessor facts, roads, sidewalks, walkways, driveways, parking, parks, water, cemeteries, bridges, rail, and CAT routes and stops.
+- Building cards: historic and design districts, protected properties, neighborhood, zoning, entrance corridor, school zone, precinct, 2021 flood areas, 2025 tree cover, rooftop solar, LEED and Energy Star, latest building permits.
+- 2,260 trees mapped in OpenStreetMap, and satellite tree crowns checked against the City's 2025 land cover.
+
+## Known gaps
+
+- The City's Tree Inventory Point layer is in its catalogue, but its service answers "Layer not found" (checked 2026-12-28). Ask the City's GIS staff. The viewer already draws species and trunk size from `data/city/trees.json`.
+- 500 buildings have no height. Two lidar tiles are used. `python3 build/fetch_other.py raw lidar` gets the next two: UVA south (718, 4212), then downtown east (721, 4212).
+- The City's heights read about 8 ft below the lidar roof, so lidar only fills gaps. A few City heights look far too low, such as the Graduate hotel (48 ft against about 96 ft in lidar).
+- Scott Stadium is missing. John Paul Jones Arena may lack a height.
+- The query in `fetch_other.py osm` has not been run successfully: the public servers refused the build machine. The saved extract works.
+- CAT Routes has a blank licence in the City's catalogue and is already on the site.
+
+## Next, in order
+
+1. City accessibility survey: curb ramps (161), sidewalk condition (164), obstructions (162), crosswalk slope (160), from https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer. All surveyed in 2023, so say so and never promise that a route is accessible. **No licence is stated for any of them: the owner decides first.** The condition values Small, Medium, Large and Replace are undefined, so ask the City.
+2. Bike racks (171), bike lanes (173) and City trails (177) from the same service. Check the licence first.
+3. Map overlays from CC BY 4.0 layers: flood areas, tree cover, historic districts, urban heat (OpenData_1 layers 88 to 90).
+4. More of the CC BY 4.0 catalogue: https://opendata.charlottesville.org/api/feed/dcat-us/1.1.json. Current Zoning, City Owned Property and the 2021 floodway have blank licences.
+5. Real Rotunda geometry from UVA Library's CC0 laser scan: https://dataverse.lib.virginia.edu/dataset.xhtml?persistentId=doi:10.18130/V3/C1HNCH (the smallest package is 12.6 GB). The Memorial to Enslaved Laborers scan is All Rights Reserved, so don't use it.
+6. CAT timetables: https://apps.charlottesville.gov/publicfiles/GTFS.zip. No licence stated.
+
+Before any commercial use, read `audio/sfx/SOURCES.md`: the sound clips have a non-commercial condition.

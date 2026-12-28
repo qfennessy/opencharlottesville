@@ -26,9 +26,18 @@ python3 -m http.server --directory dist 8000
 
 Then open http://localhost:8000. `dist/` is a static site that any web server can host.
 
+## Test it
+
+```sh
+npm ci --prefix tools
+node tools/check.mjs downtown-mall the-lawn
+```
+
+This opens the built site in Google Chrome, checks for errors and saves pictures in `shots/`.
+
 ## Deploy
 
-`vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments. The settings ask search engines not to list the site. Remove the `X-Robots-Tag` header once the licence questions below are settled.
+`vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments. The settings ask search engines not to list the site. Remove the `X-Robots-Tag` header when you want the site to be found.
 
 ## What is real and what is drawn
 
@@ -36,7 +45,7 @@ Records and illustration stay apart. **Geometry** mode draws records only. In **
 
 Known gaps in this first version:
 
-- 579 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
+- 500 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
 - Scott Stadium is missing from the source data.
 - Tree crowns are estimated from satellite images.
 - The Rotunda's dome, drum and porticoes are an illustration at the published 77 ft height, not surveyed geometry.
@@ -54,16 +63,20 @@ Known gaps in this first version:
 
 `data/` is already converted, so you need this only to refresh the sources.
 
-1. Download the sources in [SOURCES.md](SOURCES.md) into a folder. The file names it needs are in `build/build_data.py`.
-2. `pip install numpy scipy shapely pyproj rasterio pyarrow`
-3. `python3 build/build_data.py <folder> data`
-4. `python3 build/views.py`
+1. `pip install -r build/requirements.txt` (Python 3.11 or newer)
+2. `python3 build/fetch_city.py raw` downloads the City layers.
+3. `python3 build/fetch_other.py raw` unpacks the saved OpenStreetMap extract and lidar, and downloads terrain, tree canopy, land cover and Overture heights.
+4. `python3 build/build_data.py raw data`
+5. `python3 build/parcel_facts.py raw data`
+6. `python3 build/views.py`
+
+`raw/` takes about 500 MB and is not committed. Sources and terms are in [SOURCES.md](SOURCES.md).
 
 The grid is EPSG:2284 (US survey feet) minus (11486000, 3901000), stored as integers in tenths of a foot.
 
 ## Licences
 
-The code keeps the [MIT licence](LICENSE) of Open Cambridge. Data and assets keep their own terms, listed in [SOURCES.md](SOURCES.md). Two matter before any public launch:
+The code keeps the [MIT licence](LICENSE) of Open Cambridge. Data and assets keep their own terms, listed in [SOURCES.md](SOURCES.md). Two to know about:
 
-- The City of Charlottesville's GIS service states no reuse licence.
+- City of Charlottesville open data is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit. The one exception is the bus routes, whose licence the City's catalogue leaves blank.
 - The AI-generated [sound clips](audio/sfx/SOURCES.md) come with a non-commercial condition.

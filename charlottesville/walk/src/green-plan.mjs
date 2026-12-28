@@ -334,7 +334,7 @@ export function treeCard(t) {
   if (!t) return null;
   const sized = t.lidar != null ? {height: Math.round(t.h), crown: Math.round(t.w)} : {};
   if (t.lidarOnly) return {lidar: true, name: "Tree crown (species not recorded)", x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
-  return {lidar: false, id: t.id, name: t.name || "Species not recorded", dbh: t.dbh, x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
+  return {lidar: false, id: t.id, name: t.name || "Tree (species not recorded)", dbh: t.dbh, x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
 }
 
 /** The direction [ux, uy] of the street segment nearest (x, y) within r feet, or null. */

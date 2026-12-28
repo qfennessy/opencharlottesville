@@ -531,7 +531,7 @@ export function createUI(ctx) {
     // credit is listed in Display, under the legend, which the Sources link opens.
     const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses and assessor facts: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Terrain: USGS 3DEP",
       // --- green.mjs (trees): the detected tree crowns' source ---
-      "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor",
+      "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
       "Bus routes and stops, rail lines: City of Charlottesville",
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `City of Charlottesville layers ${m.city ? "off" : "not in this build"}`];
@@ -668,6 +668,32 @@ export function createUI(ctx) {
       });
     return a;
   }
+  // The City's planning, environment and permit records for a parcel, read when the first card opens.
+  let factsDoc = null;
+  function parcelFacts() {
+    return factsDoc ||= fetch("data/walk/parcel-facts.json").then(r => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+      .catch(err => (console.warn("The parcel facts could not load: " + err.message), factsDoc = null));
+  }
+  function factsHTML(d, p) {
+    if (!p) return "";
+    const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
+    const list = a => a.length === 1 ? a[0] : `<ul>${a.map(s => `<li>${s}</li>`).join("")}</ul>`;
+    const historic = [p.protected && "Individually protected property", p.adc && `${esc(p.adc)} architectural design control district`,
+      p.conservation && `${esc(p.conservation)} historic conservation district`].filter(Boolean);
+    const flood = p.flood100 ? `${p.flood100}% of the parcel is in the 1% annual chance flood area` :
+      p.flood500 ? `${p.flood500}% of the parcel is in the 0.2% annual chance flood area` : "";
+    const [n, latest] = p.permits || [0, []];
+    return (historic.length ? `<dl class="facts">${row("Historic", list(historic))}</dl>` : "") +
+      `<details class="fold"><summary>Planning and environment</summary><dl>` +
+      row("Neighborhood", esc(p.hood || "")) + row("Zoning", esc(p.zone || "")) +
+      row("Entrance corridor", esc(p.corridor || "")) + row("Elementary zone", esc(p.school || "")) + row("Voting precinct", esc(p.precinct || "")) +
+      row("Tree cover, 2025", p.canopy === undefined ? "" : p.canopy + "% of the parcel") + row("Flood map", flood) +
+      row("Rooftop solar", p.solar ? `About ${p.solar.toLocaleString("en-US")} kWh a year, the City's estimate for all roofs on the parcel` : "") +
+      row("Green building", p.green ? list(p.green.map(g => `${esc(g[0])}: ${esc(g[1])}`)) : "") +
+      `</dl><p class="small">City of Charlottesville records for the parcel, not only this building. Not an official zoning or flood determination.</p></details>` +
+      (n ? `<details class="fold"><summary>Building permits (${n})</summary>${list(latest.map(x => `${esc(x[2])}: ${esc(x[0])}, ${esc(x[1].toLowerCase())}, ${esc(x[3])}`))}` +
+        `<p class="small">${n > latest.length ? "The latest " + latest.length + " by application date. " : ""}City records to ${esc(d.permits_to)}. Cancelled permits are left out.</p></details>` : "");
+  }
   function showBuilding(rec) {
     const m = data.manifest;
     // Recorded height, or (Illustrated, buildings piece) the assessor storeys it is drawn from as illustration.
@@ -709,7 +735,7 @@ export function createUI(ctx) {
       row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
       row("Built", f && f.year ? esc(String(f.year)) : "") +
       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
-      `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl>
+      `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl><div id="parcelFacts"></div>
       <details class="fold"><summary>Record details</summary><dl>
       ${rec.address ? `<dt>Site address (as recorded)</dt><dd>${esc(rec.address)}</dd>` : ""}
       <dt>Structure</dt><dd>${esc(rec.struct)}</dd>
@@ -719,6 +745,10 @@ export function createUI(ctx) {
       ${assessor}${illustrated}</dl>
       <p class="small">Use, style, walls, roof, storeys and year come from the City assessor record of the parcel the building stands on;
       the footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
+    if (loc) parcelFacts().then(d => {
+      const box = $("#parcelFacts");
+      if (d && box && ctx.W.selected === rec) box.innerHTML = factsHTML(d, d.parcels[loc]);
+    });
     // The heading becomes the parcel's site address once the address list is in (it loads on first use).
     if (!rec.address && loc && search) search.addressOf(loc).then(name => {
       const t = $("#infoTitle");

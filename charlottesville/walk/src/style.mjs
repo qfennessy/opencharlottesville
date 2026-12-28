@@ -4,7 +4,7 @@
 
 export const SOURCES = {
   MassGIS: "City of Charlottesville structures and parcels, with OpenStreetMap buildings outside the city",
-  City: "City of Charlottesville GIS (reuse terms not stated)",
+  City: "City of Charlottesville Open Data (CC BY 4.0; bus routes: no licence listed)",
   OSM: "(c) OpenStreetMap contributors",
   MBTA: "City of Charlottesville GIS: CAT routes, stops and rail lines",
   USGS: "USGS 3DEP terrain",
@@ -61,8 +61,8 @@ const GEOMETRY = {
     {layer: "mbta:stops", kind: "dot", color: "#6d2f94", radius: 2.5, source: "MBTA"},
     {layer: "osm:crossings", kind: "dot", color: "#a83c0c", radius: 2, source: "OSM"},
     {layer: "osm:signals", kind: "dot", color: "#6e1f00", radius: 3, source: "OSM"},
-    {layer: "city:trees", kind: "dot", color: "#0b4a47", radius: 1.6, filter: tree, source: "City"},
-    {layer: "city:trees", kind: "ring", color: "#0b4a47", radius: 1.6, width: 0.5, filter: notTree, source: "City"},
+    {layer: "city:trees", kind: "dot", color: "#0b4a47", radius: 1.6, filter: tree, source: "OSM"},
+    {layer: "city:trees", kind: "ring", color: "#0b4a47", radius: 1.6, width: 0.5, filter: notTree, source: "OSM"},
   ],
   building: {wall: "#c5cad4", roof: "#a3abba", slab: "#efebe0", slabRoof: "#f4f1e8", slabEdge: "#4b4336"},
   fog: [900, 2100],
