@@ -34,8 +34,10 @@ export function boxOf(b, heights, ground) {
   }
   const h = heights ? heights.get(b[0]) : undefined;
   const base = lo - 0.3;
+  const middle = ground(sx / n / 10, sy / n / 10);
+  if (b.top) return {base, top: b.top, height: b.top - middle}; // a measured level (landmarks.mjs)
   if (!h) return {base, top: hi + SLAB_FT, height: null};
-  const top = Math.max(ground(sx / n / 10, sy / n / 10) + h.ft, base + 2);
+  const top = Math.max(middle + h.ft, base + 2);
   return {base, top, height: h.ft};
 }
 

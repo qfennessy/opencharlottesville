@@ -7,6 +7,8 @@
 | Which tree crowns still stood in 2025 | City of Charlottesville, Land Cover Classification 2025 GeoTIFF | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Trees mapped one by one | OpenStreetMap | ODbL. The City's Tree Inventory Point layer is in its catalogue, but its service answered "Layer not found" on 2026-12-28. |
 | Sidewalk survey: curb ramps, and sidewalk points marked Small, Medium, Large or Replace, June to August 2023 | City of Charlottesville, [ADA Curb Ramps](https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161) and [ADA Sidewalk Conditions](https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/164) | No licence stated. The owner chose to use it on 2026-12-28. Surveyor names were not downloaded. |
+| Shape of the Rotunda | University of Virginia Library, [The University of Virginia Rotunda 3D Data](https://doi.org/10.18130/V3/C1HNCH), scanned 2019 to 2021 | CC0 1.0 |
+| Rotunda dome, porch roofs and position | USGS 3DEP, 2015 lidar | Public domain |
 | Bus routes | City of Charlottesville Open Data, CAT Routes | Licence field is empty in the City's catalogue. Confirm with the City. |
 | Streets, paths, signs, buildings outside the city line | OpenStreetMap, extract 2026-12-28 | ODbL, credit required |
 | Extra building heights | Overture Maps | ODbL for OpenStreetMap-derived rows |
@@ -16,6 +18,6 @@
 | Car models | Mike C. Fletcher, [blender-vehicles](https://github.com/mcfletch/blender-vehicles) | CC0 |
 | Sound clips | AI-generated, Stable Audio 3 Small SFX | Non-commercial condition, see the clip notes |
 
-The Rotunda's dome, drum and porticoes are an illustration at the published 77 ft height, not surveyed geometry.
+The Rotunda's drum, dome, porches, columns and outside steps are drawn from the scan and lidar measurements that `build/rotunda_scan.py` reads. Its windows and doors were read from pictures of the scan. Colours, glass, column capitals, the number of steps and the middle of each side of the drum are illustration. The scan itself is not in this repository.
 
 The City licences were checked on 2026-12-28 against the City's [catalogue](https://opendata.charlottesville.org/api/feed/dcat-us/1.1.json), by matching the map service layer numbers this project downloaded.

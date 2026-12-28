@@ -529,7 +529,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses and assessor facts: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Terrain: USGS 3DEP",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses and assessor facts: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Terrain: USGS 3DEP", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
@@ -699,7 +699,9 @@ export function createUI(ctx) {
     // Recorded height, or (Illustrated, buildings piece) the assessor storeys it is drawn from as illustration.
     const storeys = rec.drawnFrom || rec.storeys;
     let h;
-    if (rec.height !== null && rec.height !== undefined)
+    if (rec.measured)
+      h = `${rec.measured.height} ft<small>From the Lawn to the tip of the skylight, measured. The terraces beside it are about ${Math.round(rec.height)} ft. Source: 2015 USGS lidar.</small>`;
+    else if (rec.height !== null && rec.height !== undefined)
       h = `${rec.height.toFixed(1)} ft<small>Source: ${esc(rec.heightSource)}.</small>`;
     else if (storeys && ctx.style().name === "illustrated")
       h = `<span class="illus">Height not recorded; drawn from ${storeys} storeys as illustration.</span>` +
@@ -742,7 +744,7 @@ export function createUI(ctx) {
       <dt>Snapshot and row</dt><dd>${esc(m.snapshot)}, row ${rec.row}</dd>
       ${loc ? `<dt>Parcel GPIN</dt><dd>${esc(loc)}</dd>` : ""}
       <dt>Outline</dt><dd>${esc(rec.type)}</dd>
-      ${assessor}${illustrated}</dl>
+      ${rec.measured ? `<dt>Measured shape</dt><dd>${esc(rec.measured.text)}</dd>` : ""}${assessor}${illustrated}</dl>
       <p class="small">Use, style, walls, roof, storeys and year come from the City assessor record of the parcel the building stands on;
       the footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
     if (loc) parcelFacts().then(d => {

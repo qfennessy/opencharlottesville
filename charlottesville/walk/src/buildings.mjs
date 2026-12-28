@@ -24,7 +24,7 @@ import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls,
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
-import {ROTUNDA, rotunda} from "./landmarks.mjs";
+import {ROTUNDA, notched, rotunda} from "./landmarks.mjs";
 import {art} from "../../../viewer/architecture.js";
 
 const FRONTS = "data/walk/fronts.json";
@@ -188,16 +188,17 @@ export function createBuildings(ctx) {
   // ---------- tiles ----------
   function tile(t) {
     if (!t.data.b.length) return null;
+    const rows = t.data.b.map(b => b[1] === ROTUNDA ? notched(b) : b);
     const style = ctx.style();
     const ground = data.terrain.surface;
     const group = new THREE.Group();
     let planned = [];
-    let rest = t.data.b;
+    let rest = rows;
     if (style.name === "illustrated" && fronts) {
       walls ??= createWallMaterials(THREE, ctx.renderer);
       index ??= data.streets ? streetIndex(data.streets.paths) : null;
       rest = [];
-      for (const b of t.data.b) {
+      for (const b of rows) {
         const box = boxOf(b, data.heights, ground);
         const p = plan(b, box, fronts.get(b[0]), ground, index);
         if (!p) {
@@ -246,7 +247,7 @@ export function createBuildings(ctx) {
       }
       if (planned.length) {
         const round = planned.find(p => p.record.struct === ROTUNDA);
-        if (round) group.add(rotunda(THREE, round.record, ground));
+        if (round) group.add(rotunda(THREE, round.record, ground, true));
         const shell = shellMeshes(THREE, planned, walls, t.key);
         group.add(shell);
       }
@@ -260,6 +261,8 @@ export function createBuildings(ctx) {
       group.add(...[b.mesh, b.windows, b.outlines].filter(Boolean));
       // The assessor site address of a structure's rank 1 parcel titles its card (a record, both modes).
       if (fronts) for (const r of b.records) Object.assign(r, {address: fronts.get(r.row)?.address || "", name: fronts.get(r.row)?.name || "", heightSource: data.heights?.get(r.row)?.source || ""});
+      const round = b.records.find(r => r.struct === ROTUNDA);
+      if (round) group.add(rotunda(THREE, round, ground, style.name === "illustrated"));
       recs = recs.concat(b.records);
     }
     group.userData.records = recs;

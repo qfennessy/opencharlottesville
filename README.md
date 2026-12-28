@@ -48,7 +48,7 @@ Known gaps in this first version:
 - 500 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
 - Scott Stadium is missing from the source data.
 - Tree crowns are estimated from satellite images.
-- The Rotunda's dome, drum and porticoes are an illustration at the published 77 ft height, not surveyed geometry.
+- The Rotunda is drawn from measurements: the University of Virginia Library's laser scan and USGS lidar. Its colours, glass and column capitals are illustration.
 
 ## Layout
 
@@ -72,6 +72,8 @@ Known gaps in this first version:
 6. `python3 build/sidewalk_survey.py raw data`
 7. `python3 build/views.py`
 
+`python3 build/rotunda_scan.py raw` is separate. It prints the Rotunda sizes held in `charlottesville/walk/src/landmarks.mjs`, and downloads about 750 MB the first time.
+
 `raw/` takes about 500 MB and is not committed. Sources and terms are in [SOURCES.md](SOURCES.md).
 
 The grid is EPSG:2284 (US survey feet) minus (11486000, 3901000), stored as integers in tenths of a foot.
@@ -80,5 +82,5 @@ The grid is EPSG:2284 (US survey feet) minus (11486000, 3901000), stored as inte
 
 The code keeps the [MIT licence](LICENSE) of Open Cambridge. Data and assets keep their own terms, listed in [SOURCES.md](SOURCES.md). Two to know about:
 
-- City of Charlottesville open data is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit. The one exception is the bus routes, whose licence the City's catalogue leaves blank.
+- City of Charlottesville open data is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit. The exceptions are the bus routes and the 2023 sidewalk survey, for which the City states no licence.
 - The AI-generated [sound clips](audio/sfx/SOURCES.md) come with a non-commercial condition.
