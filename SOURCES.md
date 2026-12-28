@@ -6,6 +6,7 @@
 | Historic and design districts, protected properties, entrance corridors, neighborhoods, school zones, precincts, zoning, 2021 flood areas, 2025 tree cover by parcel, rooftop solar, LEED and Energy Star buildings, building permits | City of Charlottesville Open Data | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Permit descriptions, contacts and owners were not downloaded. |
 | Which tree crowns still stood in 2025 | City of Charlottesville, Land Cover Classification 2025 GeoTIFF | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Trees mapped one by one | OpenStreetMap | ODbL. The City's Tree Inventory Point layer is in its catalogue, but its service answered "Layer not found" on 2026-12-28. |
+| Sidewalk survey: curb ramps, and sidewalk points marked Small, Medium, Large or Replace, June to August 2023 | City of Charlottesville, [ADA Curb Ramps](https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161) and [ADA Sidewalk Conditions](https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/164) | No licence stated. The owner chose to use it on 2026-12-28. Surveyor names were not downloaded. |
 | Bus routes | City of Charlottesville Open Data, CAT Routes | Licence field is empty in the City's catalogue. Confirm with the City. |
 | Streets, paths, signs, buildings outside the city line | OpenStreetMap, extract 2026-12-28 | ODbL, credit required |
 | Extra building heights | Overture Maps | ODbL for OpenStreetMap-derived rows |

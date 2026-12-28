@@ -1,6 +1,6 @@
 // Browser check: node tools/check.mjs [place ...] [--size 390x844] [--mode geometry] [--out shots]
 // Checks the landing page: it must not load the walk's code or data, scroll sideways or break old walk links.
-// Then opens each place in the walk, waits for the scene to settle, taps a building, saves a screenshot and
+// Then opens each place in the walk, waits for the scene to settle, taps a building or a surveyed curb ramp, saves a screenshot and
 // fails on a page error, a missing file, a request to another site, or a card without its City facts.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker.
@@ -75,6 +75,24 @@ for (const place of places) {
       }
       if (!found) problems.push("no building card showed its City facts");
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
+    }
+    if (place === "court-square") {
+      // The sidewalk survey: turn it on, then tap the nearest curb ramp in view and read its card.
+      await page.evaluate(() => document.querySelector("#surveySwitch").click());
+      await page.waitForFunction(() => cvilleWalk.modules.survey.dots().length && document.querySelector("#surveyNear li"), null, {timeout: 15000});
+      await page.waitForTimeout(1500);
+      await page.screenshot({path: join(options.out, `survey-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+      const ramp = await page.evaluate(() => {
+        const {camera, modules, ctx} = cvilleWalk;
+        for (const [x, y] of modules.survey.dots().sort((a, b) => Math.hypot(a[0] - camera.position.x, a[1] + camera.position.z) - Math.hypot(b[0] - camera.position.x, b[1] + camera.position.z))) {
+          const v = new ctx.THREE.Vector3(x, ctx.data.terrain.surface(x, y) + 7.5, -y).project(camera);
+          if (v.z > 1 || Math.abs(v.x) > 0.9 || Math.abs(v.y) > 0.9) continue;
+          cvilleWalk.pick((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
+          return document.querySelector("#info").innerText;
+        }
+      });
+      if (!/^\W*Curb ramp[^]*Slope along the ramp/.test(ramp || "")) problems.push("no curb ramp card: " + (ramp || "none in view").slice(0, 60));
+      await page.screenshot({path: join(options.out, `ramp-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     }
   } catch (e) {
     problems.push(e.message.split("\n")[0]);

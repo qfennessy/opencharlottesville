@@ -533,7 +533,7 @@ export function createUI(ctx) {
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
-      "Bus routes and stops, rail lines: City of Charlottesville",
+      "Bus routes and stops, rail lines: City of Charlottesville", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `City of Charlottesville layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
       (city ? `<span class="notice">${m.city.notice}</span>` : `<span>City of Charlottesville layers ${m.city ? "off" : "not in this build"}</span>`) +
@@ -836,6 +836,12 @@ export function createUI(ctx) {
 
   function pick(cx, cy) {
     const el = ctx.renderer.domElement, r = el.getBoundingClientRect();
+    const surveyed = ctx.get("survey").pick(cx, cy);
+    if (surveyed) {
+      closeMenus();
+      ctx.W.selected = surveyed.selected;
+      return showInfo(surveyed.html);
+    }
     // Moving vehicles are posed every frame; bring their matrices up to date before the ray is cast.
     ctx.world.updateMatrixWorld();
     const hits = castAt(cx, cy, r, ctx.world.children), hit = hits[0];

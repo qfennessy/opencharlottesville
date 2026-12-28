@@ -13,6 +13,7 @@ export function buildLanding(root, dist) {
   const n = v => v.toLocaleString("en-US");
   const day = s => new Date(s).toLocaleDateString("en-US", {year: "numeric", month: "long", day: "numeric", timeZone: "UTC"});
   const m = json("walk/manifest.json"), routes = json("layers/bus-routes.json");
+  const survey = json("walk/sidewalk-survey.json");
   const layer = (set, key) => m[set].layers.find(l => l.key === key).count;
   const values = {
     SITE,
@@ -22,6 +23,7 @@ export function buildLanding(root, dist) {
     BUILDINGS: n(m.counts.buildings), PARCELS: n(m.counts.parcels), CROWNS: n(m.counts.trees),
     ADDRESSES: n(json("walk/addresses.json").addresses.length), OSM_TREES: n(json("city/trees.json").trees.length),
     SIDEWALKS: n(layer("city", "sidewalks")), STREETS: n(layer("osm", "streets")),
+    RAMPS: n(survey.ramps.length), SIDEWALK_POINTS: n(survey.points.length),
     ROUTES: n(routes.routes.length), STOPS: n(routes.stops.length),
   };
   const page = readFileSync(resolve(here, "index.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, key) => {

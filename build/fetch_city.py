@@ -1,4 +1,4 @@
-"""Download City of Charlottesville open data layers: python3 build/fetch_city.py <raw>
+"""Download City of Charlottesville open data layers: python3 build/fetch_city.py <raw> [name ...]
 
 Writes <raw>/city/<name>.json, one list of Esri features each, in EPSG:2284. A file that is already there is
 kept, so delete it to refresh it. Owner names, contact details and permit descriptions are never requested.
@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 BASE = "https://gisweb.charlottesville.org/arcgis/rest/services/"
 OUT = os.path.join(sys.argv[1], "city")
-ONE, TWO, ALL = "OpenData_1/MapServer/", "OpenData_2/MapServer/", "OpenData/OpenDataLayers/MapServer/"
+ONE, TWO, ALL, NEW = "OpenData_1/MapServer/", "OpenData_2/MapServer/", "OpenData/OpenDataLayers/MapServer/", "Public/OpenData_1_UpdateAll/MapServer/"
 # name: (layer, fields, has geometry)
 LAYERS = {
     "structures": (ONE + "59", "OBJECTID,ADDRESS,TYPE,NAME,HeightFt,BIN,YearBuiltStructure,last_edited_date", True),
@@ -32,6 +32,9 @@ LAYERS = {
     "energystar": (ONE + "61", "OBJECTID,Entry,Certification", True), "leed": (ONE + "62", "OBJECTID,Entry,Certification", True),
     "canopy": (ALL + "208", "OBJECTID,ParcelNumb,CanopyPct", True),
     "permits": (TWO + "33", "OBJECTID,ParcelNo,PropertyAddress,PermitNumber,PermitType,PermitSubType,Status,AppliedDate,IssuedDate", True),
+    # The 2023 sidewalk survey (build/sidewalk_survey.py). Creator and Editor hold staff names: never request them.
+    "ramps": (NEW + "161", "OBJECTID,CreationDate,Replace,Inaccessible,DetWarn,FlushTransition,RunningSlope,CrossSlope,Landing4x4,CounterSlope,Ponding,TripHazardsPresent", True),
+    "sidewalkpoints": (NEW + "164", "OBJECTID,CreationDate,Condition,Width,Length,TreesAffectingSidewalk", True),
 }
 
 
@@ -77,7 +80,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     failed = 0
     with ThreadPoolExecutor(4) as pool:
-        for name, job in [(n, pool.submit(fetch, n)) for n in LAYERS]:
+        for name, job in [(n, pool.submit(fetch, n)) for n in sys.argv[2:] or LAYERS]:
             try:
                 print(job.result(), flush=True)
             except Exception as e:

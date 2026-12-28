@@ -95,7 +95,7 @@ export function createMinimap(ctx, canvas) {
   function draw(force) {
     if (!canvas.offsetWidth) return;
     const s = ctx.get("movement").position();
-    const key = Math.round(s.x * 2) + "," + Math.round(s.y * 2) + "," + Math.round(s.yaw * 100) + "," + ctx.W.tiles.size;
+    const key = Math.round(s.x * 2) + "," + Math.round(s.y * 2) + "," + Math.round(s.yaw * 100) + "," + ctx.W.tiles.size + "," + ctx.get("survey").version();
     if (!force && key === shown) return;
     shown = key;
     if (!anchor || Math.hypot(s.x - anchor[0], s.y - anchor[1]) > 150 || ctx.W.tiles.size !== tilesSeen ||
@@ -107,6 +107,14 @@ export function createMinimap(ctx, canvas) {
     g.fillStyle = "#f9f7ee";
     g.fillRect(0, 0, SIZE, SIZE);
     g.drawImage(off, C - OFF / 2 - K * (s.x - anchor[0]), C - OFF / 2 + K * (s.y - anchor[1]));
+    for (const [px, py, colour] of ctx.get("survey").dots()) {
+      const x = C + K * (px - s.x), y = C - K * (py - s.y);
+      if (Math.hypot(x - C, y - C) > 165) continue;
+      g.fillStyle = colour;
+      g.beginPath();
+      g.arc(x, y, 6, 0, 2 * Math.PI);
+      g.fill();
+    }
     for (const p of ctx.data.manifest.places) {
       const x = C + K * (p.point[0] / 10 - s.x), y = C - K * (p.point[1] / 10 - s.y);
       const d = Math.hypot(x - C, y - C);
