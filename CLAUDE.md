@@ -9,7 +9,8 @@ npm ci --prefix viewer                        # once
 node charlottesville/walk/bundle.mjs          # build dist/ (about 1 second)
 python3 -m http.server --directory dist 8000  # run it at http://localhost:8000
 npm ci --prefix tools                         # once, for the check
-node tools/check.mjs downtown-mall the-lawn   # browser check; --size 390x844 for a phone, --mode geometry for records only
+node tools/pictures.mjs                       # retake the landing page's pictures; add names to retake only some
+node tools/check.mjs downtown-mall the-lawn   # browser check of the landing page and these places; --size 390x844 for a phone, --mode geometry for records only
 ```
 
 Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. There are no unit tests for the Charlottesville code.
@@ -22,6 +23,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 ## Where things are
 
+- `charlottesville/landing/`: the landing page at `/`. `build.mjs` fills its counts and places from `data/`, and holds the site address for sharing tags. The walk is at `/walk/`. Old walk links to `/` are sent on by the script at the top of `index.html`, so don't give a landing section the same id as a place key.
 - `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda.
 - `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: modules copied from Open Cambridge and OpenMedford (MIT). Change them only when the Charlottesville code can't do it.
 - `build/build_data.py`: raw downloads to `data/`. `build/parcel_facts.py`: the planning, environment and permit facts on building cards. `build/views.py`: opening views.
@@ -30,7 +32,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 ## Rules
 
 - Keep records and illustration apart. Geometry mode draws records only, and anything invented carries an `illustration` label in `style.mjs`. Never invent a height or a fact.
-- Every new source goes in `SOURCES.md` and in the credits (`ui.mjs`, `index.html`) with its licence.
+- Every new source goes in `SOURCES.md` and in the credits (`ui.mjs`, `charlottesville/walk/index.html`, and the table in `charlottesville/landing/index.html`) with its licence.
 - The site is public. Don't add a layer without a stated licence until the owner decides.
 - Don't publish arrests, crime, owner names, contact details, permit descriptions or staff names, such as `Creator` and `Editor`. `fetch_city.py` never requests owner fields, so keep it that way.
 - Don't copy code from The Grounds (AGPL-3.0).
