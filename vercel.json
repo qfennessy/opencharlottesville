@@ -4,11 +4,5 @@
   "installCommand": "npm ci --prefix viewer",
   "buildCommand": "node charlottesville/walk/bundle.mjs",
   "outputDirectory": "dist",
-  "trailingSlash": true,
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]
-    }
-  ]
+  "trailingSlash": true
 }
