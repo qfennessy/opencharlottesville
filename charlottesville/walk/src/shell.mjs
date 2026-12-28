@@ -1,0 +1,385 @@
+// The Illustrated shell of a tile's structures: walls with their finish and painted windows, the
+// foundation course, gables, pitched, hipped and flat roofs with eaves, and cornices. One mesh per
+// material; each mesh carries kind "structures" with starts and records, so the inspector picks a
+// structure from any of them. THREE is passed in, so Node tests can build it without a browser.
+import {bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
+
+const OVERHANG = 0.9;
+
+function bucket() {
+  return {pos: [], uv: [], col: [], wb: [], wi: [], fp: [], site: [], starts: [], tris: 0};
+}
+
+/**
+ * plans: from fronts.plan (with .record and .front set); mats: walls.mjs materials.
+ * Returns a Group of meshes, each userData {kind: "structures", starts, records, illustration}.
+ */
+export function shellMeshes(THREE, plans, mats, name = "") {
+  const buckets = new Map();
+  const c = new THREE.Color(), t = new THREE.Color(), q = new THREE.Color();
+  const records = plans.map(p => p.record);
+  let k = -1;
+  const get = key => {
+    if (!buckets.has(key)) buckets.set(key, bucket());
+    const b = buckets.get(key);
+    while (b.starts.length <= k) b.starts.push(b.tris);
+    return b;
+  };
+  let cur = null; // per plan: paint, frame, site, base, info
+  function tri(b, pts, uvs) {
+    for (let i = 0; i < 3; i++) {
+      const [x, y, z] = pts[i];
+      b.pos.push(x, z, -y);
+      b.uv.push(uvs[i][0], uvs[i][1]);
+      b.col.push(cur.col.r, cur.col.g, cur.col.b);
+      b.wb.push(cur.base);
+      b.wi.push(cur.eaveRel, cur.interior);
+      b.fp.push(cur.frame.r, cur.frame.g, cur.frame.b);
+      b.site.push(cur.cx, cur.cy);
+    }
+    b.tris++;
+  }
+  // A vertical quad on a wall: along a from u0 to u1 (feet from the wall start), z from za to zb at each end.
+  function wallQuad(b, w, u0, u1, za0, za1, zb0, zb1, uv) {
+    const ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
+    const P = (u, z) => [w.x0 + ex * u, w.y0 + ey * u, z];
+    const a = P(u0, za0), bq = P(u1, za1), cq = P(u1, zb1), d = P(u0, zb0);
+    const A = uv(u0, za0), B = uv(u1, za1), C = uv(u1, zb1), D = uv(u0, zb0);
+    tri(b, [a, bq, cq], [A, B, C]);
+    tri(b, [a, cq, d], [A, C, D]);
+  }
+  // A board standing out of a wall: from u0 to u1 along it, z0 to z1, d out from the face.
+  // faces: f front, t top, b bottom, s start end, e far end (each two triangles; leave out the hidden ones).
+  function prism(b, w, u0, u1, z0, z1, d, faces = "ftbse") {
+    const ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
+    const P = (u, o, z) => [w.x0 + ex * u + w.nx * o, w.y0 + ey * u + w.ny * o, z];
+    const quads = {
+      f: [P(u0, d, z0), P(u1, d, z0), P(u1, d, z1), P(u0, d, z1)],
+      t: [P(u0, d, z1), P(u1, d, z1), P(u1, 0, z1), P(u0, 0, z1)],
+      b: [P(u0, 0, z0), P(u1, 0, z0), P(u1, d, z0), P(u0, d, z0)],
+      s: [P(u0, 0, z0), P(u0, d, z0), P(u0, d, z1), P(u0, 0, z1)],
+      e: [P(u1, d, z0), P(u1, 0, z0), P(u1, 0, z1), P(u1, d, z1)],
+    };
+    for (const f of faces) {
+      const Q = quads[f];
+      tri(b, [Q[0], Q[1], Q[2]], [[0, 0], [1, 0], [1, 1]]);
+      tri(b, [Q[0], Q[2], Q[3]], [[0, 0], [1, 1], [0, 1]]);
+    }
+  }
+  function poly2(b, pts2, z, uv) {
+    const v = pts2.map(([x, y]) => new THREE.Vector2(x, y));
+    for (const f of THREE.ShapeUtils.triangulateShape(v, [])) {
+      const P = f.map(i => [pts2[i][0], pts2[i][1], z(pts2[i])]);
+      tri(b, P, P.map(uv));
+    }
+  }
+
+  // A shop or office street wall as a row of storefront buildings (fronts.mjs frontSegments): each
+  // with its own finish and tone, shop colour, upper windows, cornice profile and parapet step, a
+  // storefront cornice over the shops and a pier between buildings.
+  function shopRow(p, w, wi, zG, zBody) {
+    const segs = frontSegments(p, w, wi);
+    const paint = cur.col, frame = cur.frame;
+    const tb = get("trim");
+    const tops = segs.map(sg => p.top + sg.parapet);
+    segs.forEach((sg, i) => {
+      const len = sg.u1 - sg.u0, masonry = sg.finish === "brick" || sg.finish === "tan";
+      const wallCol = new THREE.Color(sg.wall), stone = new THREE.Color(masonry ? "#d8cfbf" : sg.trim);
+      cur.col = wallCol;
+      // Shopfronts seen from afar, in this building's shop colour.
+      const m = Math.max(1, Math.round(len / 13)), s13 = len / m;
+      cur.frame = new THREE.Color(sg.accent);
+      wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, p.floor, p.floor, zG, zG, (u, z) => [(u - sg.u0) / s13, (z - p.floor) / p.ground]);
+      cur.frame = new THREE.Color(sg.trim);
+      const shape = sg.shape;
+      const {n, slot} = segBays(sg);
+      if (p.levels > 1)
+        wallQuad(get("mask:" + sg.finish + ":" + shape), w, sg.u0, sg.u1, zG, zG, zBody, zBody, (u, z) => [(u - sg.u0 - SEG_INSET) / slot, (z - zG) / p.storey]);
+      const top = tops[i];
+      if (top > zBody + 0.02)
+        wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, zBody, zBody, top, top, (u, z) => [u / 8.1, (z - zG) / p.storey]);
+      // Storefront cornice between the shops and the storeys over them.
+      cur.col = stone;
+      if (p.levels > 1) prism(tb, w, sg.u0, sg.u1, zG - 0.55, zG + 0.2, 0.85, "ftb");
+      // The top: a heavy cornice with a frieze, a plain coping, or corbelled brick courses.
+      if (sg.cornice === 0) {
+        prism(tb, w, sg.u0, sg.u1, top - 1.0, top + 0.35, 1.5, "ftb");
+        prism(tb, w, sg.u0, sg.u1, top - 1.35, top - 1.0, 0.8, "fb");
+        cur.col = q.copy(wallCol).multiplyScalar(masonry ? 0.8 : 0.9);
+        prism(tb, w, sg.u0, sg.u1, top - 2.3, top - 1.35, 0.15, "fb");
+      } else if (sg.cornice === 1) {
+        prism(tb, w, sg.u0, sg.u1, top - 0.3, top + 0.25, 0.5, "ftb");
+      } else {
+        cur.col = q.copy(wallCol).multiplyScalar(0.88);
+        prism(tb, w, sg.u0, sg.u1, top - 1.7, top - 1.25, 0.22, "fb");
+        prism(tb, w, sg.u0, sg.u1, top - 1.25, top - 0.7, 0.45, "fb");
+        cur.col = stone;
+        prism(tb, w, sg.u0, sg.u1, top - 0.7, top + 0.2, 0.7, "ftb");
+      }
+      // A crown over the cornice: a raised centre panel in the wall finish with its own cap, or a block
+      // at each end.
+      const ctop = top + (sg.cornice === 0 ? 0.35 : sg.cornice === 1 ? 0.25 : 0.2);
+      if (sg.crown === 1) {
+        const c0 = sg.u0 + len * 0.3, c1 = sg.u1 - len * 0.3, ch = 1.6 + (sg.seed % 3) * 0.5;
+        cur.col = wallCol;
+        prism(tb, w, c0, c1, ctop - 0.05, ctop + ch, 0.6, "ftse");
+        cur.col = stone;
+        prism(tb, w, c0 - 0.3, c1 + 0.3, ctop + ch, ctop + ch + 0.35, 0.9, "ftbse");
+      } else if (sg.crown === 2) {
+        cur.col = stone;
+        for (const [a, b] of [[sg.u0 + 0.2, sg.u0 + 1.8], [sg.u1 - 1.8, sg.u1 - 0.2]])
+          prism(tb, w, a, b, ctop - 0.05, ctop + 1.3, 0.8, "ftse");
+      }
+      // A pier between this building and the next, up past the higher of their tops.
+      if (i > 0) {
+        cur.col = masonry ? q.set("#cbbfae") : q.copy(wallCol).multiplyScalar(0.85);
+        prism(tb, w, sg.u0 - 0.7, sg.u0 + 0.7, p.floor - 0.2, Math.max(top, tops[i - 1]) + 0.45, 0.45, "ftse");
+      }
+    });
+    cur.col = paint;
+    cur.frame = frame;
+  }
+
+  for (const p of plans) {
+    k++;
+    const L = p.look;
+    const masonry = L.finish === "brick" || L.finish === "tan";
+    c.set(L.wall);
+    t.set(L.trim);
+    cur = {col: c.clone(), frame: t.clone(), base: p.base, eaveRel: p.eave - p.base,
+      interior: (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ? 0 : 2) + ((p.row * 0.618) % 1) * 0.4,
+      cx: p.roof.box.cx, cy: p.roof.box.cy};
+    const paint = cur.col, trimCol = cur.frame;
+    const footing = new THREE.Color(masonry ? "#b9a99a" : L.finish === "block" ? "#a8a39a" : "#9d978d");
+    const zG = p.floor + p.ground, zBody = zG + (p.levels - 1) * p.storey;
+    const shopWalls = new Set(p.shopWalls || []);
+    // A tall block: a lighter stone base storey, a belt over it and piers (its shop street walls are
+    // drawn as a shop row instead).
+    const big = (p.cls === "apartment" || p.cls === "office" || p.cls === "civic" || p.cls === "shop") && p.levels >= 4;
+    const wood = L.kind === "wood";
+    const accent = new THREE.Color(L.accent);
+    const site = [cur.cx, cur.cy];
+    p.walls.forEach((w, wi) => {
+      const feet = (u, z) => [u / 8, (z - p.base) / 8];
+      // A wall standing well above its own ground (a slope) gets lower storeys of windows down to it.
+      let foot = p.floor;
+      if (w.body && p.floor - w.g > 6.5) {
+        const nb = Math.floor((p.floor - w.g - 1.2) / p.storey);
+        if (nb >= 1) foot = p.floor - nb * p.storey;
+      }
+      // Foundation: below the lowest storey, rough and darker.
+      cur.col = footing;
+      wallQuad(get("plain:stucco"), w, 0, w.len, p.base, p.base, foot, foot, feet);
+      cur.col = paint;
+      const top0 = w.z0, top1 = w.z1;
+      const shop = shopWalls.has(wi);
+      const B = w.body ? bays(w) : null;
+      if (w.body && (B.n > 0 || shop)) {
+        const {slot, inset} = B;
+        const off = w.run ? w.run[0] : 0;
+        const bu = u => (u - inset + off) / slot;
+        // A facet of a curved run keeps its painted windows close up too: the relief draws no bays there.
+        if (w.facet) [cur.cx, cur.cy] = [1e7, 1e7];
+        const mask = "mask:" + L.finish + ":" + L.shape;
+        if (foot < p.floor)
+          wallQuad(get(mask), w, 0, w.len, foot, foot, p.floor, p.floor, (u, z) => [bu(u), (z - p.floor) / p.storey]);
+        if (shop) shopRow(p, w, wi, zG, zBody);
+        else {
+          if (big) {
+            // A base storey in a lighter stone under a tall block.
+            cur.col = q.set("#d6cdbd");
+            wallQuad(get("mask:stucco:" + L.shape), w, 0, w.len, p.floor, p.floor, zG, zG, (u, z) => [bu(u), (z - p.floor) / p.ground]);
+            cur.col = paint;
+          } else if (Math.abs(p.ground - p.storey) < 1e-6) {
+            // Even storeys: one quad for the whole body.
+            wallQuad(get(mask), w, 0, w.len, p.floor, p.floor, zBody, zBody, (u, z) => [bu(u), (z - p.floor) / p.storey]);
+          } else wallQuad(get(mask), w, 0, w.len, p.floor, p.floor, zG, zG, (u, z) => [bu(u), (z - p.floor) / p.ground]);
+          if (p.levels > 1 && (big || Math.abs(p.ground - p.storey) >= 1e-6))
+            wallQuad(get(mask), w, 0, w.len, zG, zG, zBody, zBody, (u, z) => [bu(u), (z - zG) / p.storey]);
+          // Above the window storeys: the parapet strip of a flat roof or the gable of a pitched one.
+          if (top0 > zBody + 0.02 || top1 > zBody + 0.02)
+            wallQuad(get("plain:" + L.finish), w, 0, w.len, zBody, zBody, top0, top1, (u, z) => [u / 8.1, (z - zG) / p.storey]);
+        }
+        [cur.cx, cur.cy] = site;
+        // Trim that reads from down the street: corner boards on wood, a stone belt over a tall block's
+        // base and piers up its face.
+        const tb = get("trim");
+        if (wood && !w.facet && w.len >= 6) {
+          // One board at the start of each wall; its end face shows on the wall before it.
+          cur.col = trimCol;
+          prism(tb, w, 0, 0.5, p.floor - 0.2, zBody, 0.12, "fs");
+        }
+        if (big && !shop && !w.facet) {
+          cur.col = q.set("#d6cdbd");
+          prism(tb, w, -0.2, w.len + 0.2, zG - 0.5, zG + 0.15, 0.6, "ftb");
+          if (w.len >= 20) {
+            cur.col = q.copy(paint).multiplyScalar(0.86);
+            const step = 2 * slot;
+            for (let u = inset + step; u < w.len - slot * 0.9; u += step) prism(tb, w, u - 0.6, u + 0.6, zG + 0.15, zBody, 0.3, "fse");
+          }
+        }
+        cur.col = paint;
+      } else {
+        wallQuad(get("plain:" + L.finish), w, 0, w.len, p.floor, p.floor, top0, top1, (u, z) => [u / 8.1, (z - p.floor) / 10.5]);
+        if (wood && w.len >= 6) {
+          cur.col = trimCol;
+          prism(get("trim"), w, 0, 0.5, p.floor - 0.2, Math.min(top0, top1, zBody), 0.12, "fs");
+          cur.col = paint;
+        }
+      }
+    });
+    // ---- roofs ----
+    const R = p.roof, box = R.box;
+    const {ax, ay, cx, cy, L: hl, W: hw} = box;
+    const toWorld = (a, s) => [cx + ax * a - ay * s, cy + ay * a + ax * s];
+    cur.col = q.setRGB(...L.roofTint);
+    if (R.form === "gable" || R.form === "hip") {
+      const rect = box.fill > 0.86;
+      const rb = get("roof");
+      if (rect || R.form === "hip") {
+        // A rectangle with eaves: the roof planes run past the walls and drop below the eave line.
+        const o = OVERHANG, ea = R.form === "hip" ? o : 0.8;
+        const zAt = s => p.eave + R.rise * (1 - Math.abs(s) / hw);
+        const ridge = R.form === "hip" ? Math.max(0, hl - hw) : hl + ea;
+        const slopeLen = Math.hypot(hw, R.rise);
+        const uvp = (a, s) => [a / 10, ((hw - Math.abs(s)) / hw) * slopeLen / 8];
+        for (const side of [1, -1]) {
+          const s0 = side * (hw + o), z0 = zAt(hw + o);
+          const quad = [[-(hl + ea), s0], [hl + ea, s0], [ridge, 0], [-ridge, 0]];
+          const P = quad.map(([a, s]) => [...toWorld(a, s), s === 0 ? p.eave + R.rise : z0]);
+          const U = quad.map(([a, s]) => uvp(a, s));
+          tri(rb, [P[0], P[1], P[2]], [U[0], U[1], U[2]]);
+          tri(rb, [P[0], P[2], P[3]], [U[0], U[2], U[3]]);
+          if (R.form === "hip") {
+            // Hip ends: a triangle from the two eave corners to the ridge end.
+            const e = side * (hl + o);
+            const zE = p.eave - R.rise * o / hw;
+            const H = [[e, -(hw + o)], [e, hw + o], [side * ridge, 0]];
+            const PH = H.map(([a, s], i) => [...toWorld(a, s), i === 2 ? p.eave + R.rise : zE]);
+            const UH = H.map(([a, s]) => [s / 10, ((hl + o - Math.abs(a)) / hw) * slopeLen / 8]);
+            tri(rb, PH, UH);
+          }
+        }
+        // Fascia and rake boards in the trim colour.
+        cur.col = trimCol;
+        const fb = get("trim");
+        const zE = zAt(hw + o);
+        for (const side of [1, -1]) {
+          const s0 = side * (hw + o);
+          const A = [...toWorld(-(hl + ea), s0), zE], B = [...toWorld(hl + ea, s0), zE];
+          const A2 = [A[0], A[1], zE - 0.55], B2 = [B[0], B[1], zE - 0.55];
+          tri(fb, [A2, B2, B], [[0, 0], [1, 0], [1, 1]]);
+          tri(fb, [A2, B, A], [[0, 0], [1, 1], [0, 1]]);
+          if (R.form === "gable")
+            for (const end of [1, -1]) {
+              const a = end * (hl + ea);
+              const E = [...toWorld(a, s0), zE], F = [...toWorld(a, 0), p.eave + R.rise];
+              tri(fb, [[E[0], E[1], E[2] - 0.5], [F[0], F[1], F[2] - 0.5], F], [[0, 0], [1, 0], [1, 1]]);
+              tri(fb, [[E[0], E[1], E[2] - 0.5], F, E], [[0, 0], [1, 1], [0, 1]]);
+            }
+        }
+        cur.col = paint;
+      } else {
+        // An irregular outline: two planes over the outline pushed out by the eave overhang (each point
+        // where the outline crosses the ridge slides along the ridge), with a fascia or rake board on
+        // every roof edge.
+        const ring = p.rings.find(r => r.main);
+        const side = ([x, y]) => -(x - cx) * ay + (y - cy) * ax;
+        const zOf = pt => p.eave + R.rise * (1 - Math.abs(side(pt)) / hw);
+        const pts = ring.pts, n = pts.length, o = OVERHANG;
+        const out = pts.map((P, i) => {
+          const A = pts[(i + n - 1) % n], B = pts[(i + 1) % n];
+          const l1 = Math.hypot(P[0] - A[0], P[1] - A[1]) || 1, l2 = Math.hypot(B[0] - P[0], B[1] - P[1]) || 1;
+          const n1 = [(P[1] - A[1]) / l1, -(P[0] - A[0]) / l1], n2 = [(B[1] - P[1]) / l2, -(B[0] - P[0]) / l2];
+          const k = o / Math.max(0.35, 1 + n1[0] * n2[0] + n1[1] * n2[1]);
+          let Q = [P[0] + (n1[0] + n2[0]) * k, P[1] + (n1[1] + n2[1]) * k];
+          if (Math.abs(side(P)) < 0.06) {
+            // Back onto the ridge line, along the ridge.
+            const d = side(Q);
+            Q = [Q[0] + ay * d, Q[1] - ax * d];
+          }
+          return Q;
+        });
+        for (const sgn of [1, -1]) {
+          const half = out.filter((Q, i) => sgn * side(pts[i]) >= -0.06);
+          if (half.length < 3) continue;
+          poly2(rb, half, pt => zOf(pt), P => [(P[0] - cx) * ax / 10 + (P[1] - cy) * ay / 10, side(P) / 8]);
+        }
+        cur.col = trimCol;
+        const fb = get("trim");
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          if (Math.abs(side(pts[i])) < 0.06 && Math.abs(side(pts[j])) < 0.06) continue;
+          if (side(pts[i]) * side(pts[j]) < -0.01) continue;
+          const A = [...out[i], zOf(out[i])], B = [...out[j], zOf(out[j])];
+          const A2 = [A[0], A[1], A[2] - 0.55], B2 = [B[0], B[1], B[2] - 0.55];
+          tri(fb, [A2, B2, B], [[0, 0], [1, 0], [1, 1]]);
+          tri(fb, [A2, B, A], [[0, 0], [1, 1], [0, 1]]);
+        }
+        cur.col = paint;
+      }
+    } else {
+      // Flat roof: a membrane on every outline at the top of the walls.
+      const fb = get("flat");
+      cur.col = q.setScalar(L.flatTint);
+      for (const r of p.rings) poly2(fb, r.pts, () => p.top - 0.05, P => [P[0] / 12, P[1] / 12]);
+      cur.col = paint;
+      // Cornice: a projecting band around the main outline for flat-roofed blocks and three-deckers; a
+      // deeper one with a frieze under it on shops, offices and tall blocks.
+      if (p.cls !== "outbuilding" && p.cls !== "industrial" && p.top - p.floor > 12) {
+        const cb = get("trim");
+        const ring = p.rings.find(r => r.main);
+        const heavy = COMMERCIAL.has(p.cls) || p.cls === "apartment" || p.cls === "civic" || big;
+        const deep = heavy ? 1.5 : p.cls === "threedecker" ? 1.3 : 0.85;
+        const z0 = p.top - (heavy ? 1.0 : p.cls === "threedecker" ? 1.5 : 1.1), z1 = p.top + 0.35;
+        const capCol = masonry ? new THREE.Color("#d8cfbf") : trimCol.clone();
+        for (const [wi, w] of p.walls.entries()) {
+          if (!w.body && w.len < 2) continue;
+          if (w.ring !== p.rings.indexOf(ring) || shopWalls.has(wi)) continue;
+          const ext = w.facet ? 0.05 : deep;
+          cur.col = capCol;
+          prism(cb, w, -ext, w.len + ext, z0, z1, deep, w.facet || !heavy ? "ftb" : "ftbse");
+          if (heavy) {
+            // Frieze and a moulding under the cap.
+            prism(cb, w, -0.3, w.len + 0.3, z0 - 0.35, z0, deep * 0.55, "fb");
+            cur.col = q.copy(paint).multiplyScalar(masonry ? 0.8 : 0.92);
+            prism(cb, w, 0, w.len, z0 - 1.15, z0 - 0.35, 0.18, "fb");
+          }
+        }
+        cur.col = paint;
+      }
+    }
+  }
+  k = plans.length;
+  const group = new THREE.Group();
+  group.name = "fronts " + name;
+  for (const [key, b] of buckets) {
+    if (!b.tris) continue;
+    while (b.starts.length < plans.length) b.starts.push(b.tris);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3));
+    g.setAttribute("wallBase", new THREE.Float32BufferAttribute(b.wb, 1));
+    g.setAttribute("wallInfo", new THREE.Float32BufferAttribute(b.wi, 2));
+    if (key.startsWith("mask:")) {
+      g.setAttribute("framePaint", new THREE.Float32BufferAttribute(b.fp, 3));
+      g.setAttribute("site", new THREE.Float32BufferAttribute(b.site, 2));
+    }
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const [kind, finish, shape] = key.split(":");
+    const material = kind === "mask" ? mats.masked(finish, shape) : kind === "plain" ? mats.plain(finish) :
+      kind === "roof" ? mats.roof : kind === "flat" ? mats.flat : mats.trim;
+    const mesh = new THREE.Mesh(g, material);
+    mesh.name = "fronts " + key + " " + name;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData = {kind: "structures", source: "MassGIS", starts: b.starts, records,
+      illustration: kind === "roof" || kind === "flat" ? "roof form and cover" :
+        kind === "trim" ? "eaves, rakes and cornices" : "wall finish, paint and painted windows"};
+    group.add(mesh);
+  }
+  return group;
+}
+
+export {doorBay};

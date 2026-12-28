@@ -1,0 +1,166 @@
+// The distance: what lies beyond the walk's loading range, so a street ends in a roofline and hills
+// rather than a white band. Illustrated mode only; Geometry mode hides it, since it is simplified.
+//
+// - Distant ground: the USGS terrain grid (data.terrain) as one mesh at its full 125 ft spacing, the
+//   same triangles the ground tiles use, drawn only beyond the loaded range (a shader discard inside
+//   it), so it never fights the near ground. Its colour is illustration.
+// - Distant skyline: MassGIS outlines simplified to turned boxes (data/medford/walk/skyline/boxes.gz,
+//   built by medford_walk/skyline.py), raised to the City's recorded height (data.heights, so the City
+//   switch removes them) and drawn as one instanced mesh for every structure whose tile is not built.
+//   A structure with no recorded height is left out. Wall tones are illustration.
+// Both take the scene fog, so they fade into the same haze as the sky's horizon (light.mjs).
+//
+// Interface: createDistance(ctx) -> {mode(), frame(), streets(), stats()}
+const SKYLINE = "data/walk/skyline.json";
+const FAR = 12000, FAR_PHONE = 7000; // ft: farther structures are lost in the haze
+
+async function getBoxes() {
+  const res = await fetch(SKYLINE);
+  if (!res.ok) throw new Error(SKYLINE + " " + res.status);
+  return res.json();
+}
+
+// Hide the near field: the loaded tiles draw it. Horizontal distance from the camera, per fragment.
+function beyond(material, near) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.farFrom = near;
+    shader.vertexShader = "varying vec2 vFarAt;\n" + shader.vertexShader.replace("#include <project_vertex>",
+      "#include <project_vertex>\nvFarAt = (modelMatrix * vec4(transformed, 1.)).xz - cameraPosition.xz;");
+    shader.fragmentShader = "uniform float farFrom;\nvarying vec2 vFarAt;\n" + shader.fragmentShader.replace("void main() {",
+      "void main() {\n  if (dot(vFarAt, vFarAt) < farFrom * farFrom) discard;");
+  };
+  material.customProgramCacheKey = () => "medford-distance";
+  return material;
+}
+
+export function createDistance(ctx) {
+  const {THREE, scene, camera, data} = ctx;
+  const group = new THREE.Group();
+  group.name = "distance";
+  group.visible = false;
+  scene.add(group);
+  const near = {value: 1e9};
+  let land = null, skyline = null, boxes = null, loading = null, dirty = true, shown = 0;
+
+  function buildLand() {
+    // Phones take every other post. Inside the walk range the mesh is discarded, so the coarser
+    // triangles only ever show past the ground tiles.
+    const t = data.terrain, step = t.step * (ctx.phone() ? 4 : 2);
+    const cols = Math.floor((t.bounds.east - t.west) / step) + 1, rows = Math.floor((t.north - t.bounds.south) / step) + 1;
+    const pos = new Float32Array(cols * rows * 3), col = new Float32Array(cols * rows * 3);
+    const low = new THREE.Color(0x8c9278), high = new THREE.Color(0x6f805c), c = new THREE.Color();
+    for (let r = 0; r < rows; r++)
+      for (let k = 0; k < cols; k++) {
+        const x = t.west + k * step, y = t.north - r * step, z = t.surface(x, y) - 1.5, i = r * cols + k;
+        pos.set([x, z, -y], 3 * i);
+        // Higher ground in Medford is mostly the wooded Fells: a little greener with height. Illustration.
+        c.copy(low).lerp(high, Math.min(1, Math.max(0, (z - 380) / 250)));
+        col.set([c.r, c.g, c.b], 3 * i);
+      }
+    const index = [];
+    // Each cell is split from its south-west to its north-east post, as the ground tiles are.
+    for (let r = 0; r < rows - 1; r++)
+      for (let k = 0; k < cols - 1; k++) {
+        const nw = r * cols + k, ne = nw + 1, sw = nw + cols, se = sw + 1;
+        index.push(sw, se, ne, sw, ne, nw);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, beyond(new THREE.MeshLambertMaterial({vertexColors: true}), near));
+    m.name = "Distant ground";
+    m.userData = {illustration: "distant ground: USGS terrain beyond the walk range, in an illustrated colour", kind: "distance"};
+    m.frustumCulled = false;
+    m.raycast = () => {};
+    return m;
+  }
+
+  function buildSkyline(count) {
+    // A unit box standing on its base, without the base: four walls and a roof, ten triangles.
+    const g = new THREE.BoxGeometry(1, 1, 1);
+    g.translate(0, 0.5, 0);
+    g.clearGroups();
+    g.setIndex(Array.from(g.index.array).filter((_, k) => Math.floor(k / 6) !== 3)); // face 3 is -y
+    const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial(), count);
+    m.name = "Distant skyline";
+    m.userData = {illustration: "distant skyline: building outlines simplified to boxes at their recorded heights; tones are illustration", kind: "distance"};
+    m.frustumCulled = false;
+    m.raycast = () => {};
+    m.count = 0;
+    return m;
+  }
+
+  const c2 = new THREE.Color();
+  const tones = [0xc9bca8, 0xb7a58f, 0xa88c78, 0xd2ccbf, 0xbab4a8, 0x9e8a7c].map(h => new THREE.Color(h));
+  const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
+
+  function fill() {
+    dirty = false;
+    if (!boxes || !skyline) return;
+    const heights = data.heights, built = ctx.W.tiles, cx = camera.position.x, cy = -camera.position.z;
+    const far = ctx.phone() ? FAR_PHONE : FAR;
+    let n = 0;
+    const b2 = ctx.get("buildings");
+    if (heights) {
+      for (const b of boxes.rows) {
+        const [row, i, j, x, y, hl, hw, turn] = b;
+        if (built.has(i + "_" + j)) continue;
+        const h = heights.get(row);
+        if (!h) continue;
+        if ((x - cx) ** 2 + (y - cy) ** 2 > far * far) continue;
+        const z = data.terrain.surface(x, y) - 1;
+        q.setFromAxisAngle(up, (turn * Math.PI) / 180);
+        mat.compose(p.set(x, z, -y), q, s.set(2 * hl, h.ft + 1, 2 * hw));
+        skyline.setMatrixAt(n, mat);
+        // [integration r2] the buildings piece's own wall tone for the structure when it has one
+        const tone = b2 && b2.wallTone ? b2.wallTone(row, 4 * hl * hw) : null;
+        skyline.setColorAt(n, tone ? c2.set(tone) : tones[row % tones.length]);
+        n++;
+      }
+    }
+    skyline.count = shown = n;
+    skyline.instanceMatrix.needsUpdate = true;
+    if (skyline.instanceColor) skyline.instanceColor.needsUpdate = true;
+  }
+
+  function load() {
+    if (loading) return loading;
+    loading = getBoxes().then(d => {
+      boxes = d;
+      skyline = buildSkyline(d.rows.length);
+      skyline.setColorAt(0, tones[0]);
+      group.add(skyline);
+      dirty = true;
+    }).catch(err => console.warn("The distant skyline could not load: " + err.message));
+    return loading;
+  }
+
+  function mode() {
+    const on = ctx.style().name === "illustrated";
+    group.visible = on;
+    if (!on) return;
+    if (!land) group.add((land = buildLand()));
+    load();
+    dirty = true;
+  }
+
+  // The tiles in range change as the walker moves; refill on the next frame after any change.
+  ctx.on("tile", () => (dirty = true));
+  ctx.on("untile", () => (dirty = true));
+
+  function frame() {
+    if (!group.visible) return;
+    // The loaded range, less a margin for the tile squares and the fog's own fade.
+    near.value = Math.max(300, data.radius(ctx.state.mode) - 150);
+    if (dirty && ctx.ready()) fill();
+  }
+
+  return {
+    mode,
+    frame,
+    streets: () => (dirty = true),
+    stats: () => ({skyline: shown, ground: !!land}),
+  };
+}

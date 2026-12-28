@@ -1,0 +1,65 @@
+# Open Charlottesville
+
+A walkable 3D Charlottesville, Virginia, built from open data. Walk or bike from the Downtown Mall to the Rotunda, search for an address, and tap a building to see its City record.
+
+This is an independent project. It is not a City of Charlottesville or University of Virginia site, and neither endorses it.
+
+## Built on
+
+| Project | What came from it |
+|---|---|
+| [Open Cambridge](https://github.com/burhanazeem/open-cambridge) by [burhanazeem](https://github.com/burhanazeem) | The original walkable city, and most of the drawing modules in `viewer/` |
+| [OpenMedford](https://github.com/natea/OpenMedford) by [natea](https://github.com/natea) | A fork of Open Cambridge for Medford, MA. The walk viewer and the method here are adapted from it, starting at commit [`ea11a70`](https://github.com/natea/OpenMedford/commit/ea11a70fa5941bbb8d761645ad777114b2d0620e). See [how it was made](https://openmedford.org/medford/how-it-was-made/). |
+| [Boston-Drive](https://github.com/acoh64/Boston-Drive) | Code reused through Open Cambridge, with its [licence](viewer/BOSTON-DRIVE-LICENSE) |
+| [blender-vehicles](https://github.com/mcfletch/blender-vehicles) | Car models (CC0) |
+| [three.js](https://github.com/mrdoob/three.js), [Earcut](https://github.com/mapbox/earcut), [MiniSearch](https://github.com/lucaong/minisearch) | 3D drawing, polygon triangulation and search |
+
+## Run it
+
+You need Node.js.
+
+```sh
+npm ci --prefix viewer
+node charlottesville/walk/bundle.mjs
+python3 -m http.server --directory dist 8000
+```
+
+Then open http://localhost:8000. `dist/` is a static site that any web server can host.
+
+## What is real and what is drawn
+
+Records and illustration stay apart. **Geometry** mode draws records only. In **Illustrated** mode, facades, windows, doors, tree shapes, cars and people are drawn in, and the legend says so.
+
+Known gaps in this first version:
+
+- 579 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
+- Scott Stadium is missing from the source data.
+- Tree crowns are estimated from satellite images.
+- The Rotunda's dome, drum and porticoes are an illustration at the published 77 ft height, not surveyed geometry.
+
+## Layout
+
+| Folder | Holds |
+|---|---|
+| `charlottesville/walk/` | The Charlottesville viewer and its build script |
+| `viewer/`, `walk/`, `tour/`, `trees/`, `journey/`, `audio/` | Modules and assets from Open Cambridge and OpenMedford |
+| `data/` | Converted Charlottesville data |
+| `build/` | Python scripts that convert the raw downloads into `data/` |
+
+## Rebuild the data
+
+`data/` is already converted, so you need this only to refresh the sources.
+
+1. Download the sources in [SOURCES.md](SOURCES.md) into a folder. The file names it needs are in `build/build_data.py`.
+2. `pip install numpy scipy shapely pyproj rasterio pyarrow`
+3. `python3 build/build_data.py <folder> data`
+4. `python3 build/views.py`
+
+The grid is EPSG:2284 (US survey feet) minus (11486000, 3901000), stored as integers in tenths of a foot.
+
+## Licences
+
+The code keeps the [MIT licence](LICENSE) of Open Cambridge. Data and assets keep their own terms, listed in [SOURCES.md](SOURCES.md). Two matter before any public launch:
+
+- The City of Charlottesville's GIS service states no reuse licence.
+- The AI-generated [sound clips](audio/sfx/SOURCES.md) come with a non-commercial condition.

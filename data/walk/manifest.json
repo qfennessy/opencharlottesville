@@ -1,0 +1,3049 @@
+{
+ "schema": 1,
+ "title": "Charlottesville Walk",
+ "snapshot": "2026-12-28",
+ "crs": "EPSG:2284",
+ "origin": [
+  11486000,
+  3901000
+ ],
+ "unit": "0.1 US survey foot",
+ "tile_ft": 1000,
+ "counts": {
+  "buildings": 13681,
+  "parcels": 14003,
+  "tiles": 387,
+  "trees": 50682
+ },
+ "start": {
+  "place": "downtown-mall",
+  "heading_deg": 290,
+  "eye_ft": 5.5
+ },
+ "places": [
+  {
+   "key": "downtown-mall",
+   "name": "Downtown Mall",
+   "point": [
+    25912,
+    -22181
+   ]
+  },
+  {
+   "key": "rotunda",
+   "name": "The Rotunda",
+   "point": [
+    -40597,
+    -2522
+   ]
+  },
+  {
+   "key": "the-lawn",
+   "name": "The Lawn, UVA",
+   "point": [
+    -42758,
+    -8530
+   ]
+  },
+  {
+   "key": "the-corner",
+   "name": "The Corner",
+   "point": [
+    -31697,
+    -5799
+   ]
+  },
+  {
+   "key": "west-main",
+   "name": "West Main Street",
+   "point": [
+    -7214,
+    -17452
+   ]
+  },
+  {
+   "key": "ting-pavilion",
+   "name": "Ting Pavilion",
+   "point": [
+    36571,
+    -26913
+   ]
+  },
+  {
+   "key": "court-square",
+   "name": "Court Square",
+   "point": [
+    33689,
+    -18537
+   ]
+  },
+  {
+   "key": "belmont",
+   "name": "Downtown Belmont",
+   "point": [
+    40609,
+    -46577
+   ]
+  },
+  {
+   "key": "ix-art-park",
+   "name": "IX Art Park",
+   "point": [
+    19060,
+    -40682
+   ]
+  },
+  {
+   "key": "dairy-market",
+   "name": "Dairy Market",
+   "point": [
+    -5574,
+    4763
+   ]
+  },
+  {
+   "key": "mcintire-park",
+   "name": "McIntire Park",
+   "point": [
+    30795,
+    39001
+   ]
+  },
+  {
+   "key": "riverview-park",
+   "name": "Riverview Park",
+   "point": [
+    92459,
+    -40367
+   ]
+  }
+ ],
+ "osm": {
+  "attribution": "© OpenStreetMap contributors",
+  "license": "ODbL 1.0",
+  "extract_timestamp": "2026-12-28T20:12:50Z",
+  "copyright_url": "https://www.openstreetmap.org/copyright",
+  "layers": [
+   {
+    "path": "data/osm/streets.json",
+    "bytes": 1177720,
+    "key": "streets",
+    "count": 5871,
+    "label": "Streets"
+   },
+   {
+    "path": "data/osm/sidewalks.json",
+    "bytes": 743782,
+    "key": "sidewalks",
+    "count": 3956,
+    "label": "Mapped sidewalks"
+   },
+   {
+    "path": "data/osm/paths.json",
+    "bytes": 430288,
+    "key": "paths",
+    "count": 2663,
+    "label": "Paths"
+   },
+   {
+    "path": "data/osm/crossings.json",
+    "bytes": 717406,
+    "key": "crossings",
+    "count": 4692,
+    "label": "Crossings"
+   },
+   {
+    "path": "data/osm/signals.json",
+    "bytes": 14580,
+    "key": "signals",
+    "count": 153,
+    "label": "Traffic signals"
+   },
+   {
+    "path": "data/osm/parks.json",
+    "bytes": 120961,
+    "key": "parks",
+    "count": 485,
+    "label": "Parks and plazas"
+   },
+   {
+    "path": "data/osm/water.json",
+    "bytes": 110708,
+    "key": "water",
+    "count": 257,
+    "label": "Water"
+   },
+   {
+    "path": "data/osm/pools.json",
+    "bytes": 6248,
+    "key": "pools",
+    "count": 28,
+    "label": "Pools"
+   },
+   {
+    "path": "data/osm/sand.json",
+    "bytes": 13066,
+    "key": "sand",
+    "count": 53,
+    "label": "Sand"
+   },
+   {
+    "path": "data/osm/boundary.json",
+    "bytes": 5488,
+    "key": "boundary",
+    "count": 1,
+    "label": "City boundary"
+   }
+  ]
+ },
+ "city": {
+  "notice": "City of Charlottesville GIS open data",
+  "credit": "City of Charlottesville, Virginia, Open Data (gisweb.charlottesville.org)",
+  "heights": {
+   "path": "data/walk/heights.json",
+   "basis": "2024 USGS lidar where read, else the City's HeightFt"
+  },
+  "trees": {
+   "path": "data/city/trees.json"
+  },
+  "layers": [
+   {
+    "path": "data/city/sidewalks.json",
+    "bytes": 1651846,
+    "key": "sidewalks",
+    "count": 7209,
+    "label": "Sidewalk outlines",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/walkways.json",
+    "bytes": 2787065,
+    "key": "walkways",
+    "count": 12504,
+    "label": "Paved walkways",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/driveways.json",
+    "bytes": 2167343,
+    "key": "driveways",
+    "count": 9752,
+    "label": "Driveways and alleys",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/parking.json",
+    "bytes": 1139622,
+    "key": "parking",
+    "count": 1516,
+    "label": "Parking lots",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/parks-rec.json",
+    "bytes": 21321,
+    "key": "parks-rec",
+    "count": 62,
+    "label": "City parks",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/cemeteries.json",
+    "bytes": 617,
+    "key": "cemeteries",
+    "count": 3,
+    "label": "Cemeteries",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/ponds.json",
+    "bytes": 160529,
+    "key": "ponds",
+    "count": 50,
+    "label": "Rivers and ponds",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/bridges.json",
+    "bytes": 8474,
+    "key": "bridges",
+    "count": 57,
+    "label": "Bridges",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/asphalt-paint.json",
+    "bytes": 80,
+    "key": "asphalt-paint",
+    "count": 0,
+    "label": "asphalt-paint",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/open-space.json",
+    "bytes": 74,
+    "key": "open-space",
+    "count": 0,
+    "label": "open-space",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/recreation.json",
+    "bytes": 74,
+    "key": "recreation",
+    "count": 0,
+    "label": "recreation",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/mystic-river.json",
+    "bytes": 78,
+    "key": "mystic-river",
+    "count": 0,
+    "label": "mystic-river",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/streams.json",
+    "bytes": 68,
+    "key": "streams",
+    "count": 0,
+    "label": "streams",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/trails.json",
+    "bytes": 66,
+    "key": "trails",
+    "count": 0,
+    "label": "trails",
+    "kind": "polygon"
+   }
+  ]
+ },
+ "layers": [
+  {
+   "key": "terrain",
+   "path": "data/layers/terrain.json"
+  },
+  {
+   "key": "service-shapes",
+   "path": "data/layers/service-shapes.json"
+  },
+  {
+   "key": "bus-routes",
+   "path": "data/layers/bus-routes.json"
+  }
+ ],
+ "tiles": [
+  {
+   "tile": [
+    -10,
+    -7
+   ],
+   "file": "tiles/-3_-2.json"
+  },
+  {
+   "tile": [
+    -10,
+    -6
+   ],
+   "file": "tiles/-3_-2.json"
+  },
+  {
+   "tile": [
+    -10,
+    -5
+   ],
+   "file": "tiles/-3_-2.json"
+  },
+  {
+   "tile": [
+    -10,
+    -4
+   ],
+   "file": "tiles/-3_-1.json"
+  },
+  {
+   "tile": [
+    -10,
+    -3
+   ],
+   "file": "tiles/-3_-1.json"
+  },
+  {
+   "tile": [
+    -10,
+    -2
+   ],
+   "file": "tiles/-3_-1.json"
+  },
+  {
+   "tile": [
+    -10,
+    -1
+   ],
+   "file": "tiles/-3_-1.json"
+  },
+  {
+   "tile": [
+    -10,
+    0
+   ],
+   "file": "tiles/-3_0.json"
+  },
+  {
+   "tile": [
+    -10,
+    1
+   ],
+   "file": "tiles/-3_0.json"
+  },
+  {
+   "tile": [
+    -10,
+    2
+   ],
+   "file": "tiles/-3_0.json"
+  },
+  {
+   "tile": [
+    -10,
+    3
+   ],
+   "file": "tiles/-3_0.json"
+  },
+  {
+   "tile": [
+    -10,
+    4
+   ],
+   "file": "tiles/-3_1.json"
+  },
+  {
+   "tile": [
+    -10,
+    5
+   ],
+   "file": "tiles/-3_1.json"
+  },
+  {
+   "tile": [
+    -9,
+    -10
+   ],
+   "file": "tiles/-3_-3.json"
+  },
+  {
+   "tile": [
+    -9,
+    -9
+   ],
+   "file": "tiles/-3_-3.json"
+  },
+  {
+   "tile": [
+    -9,
+    -8
+   ],
+   "file": "tiles/-3_-2.json"
+  },
+  {
+   "tile": [
+    -9,
+    -7
+   ],
+   "file": "tiles/-3_-2.json"
+  },
+  {
+   "tile": [
+    -9,
+    -6
+   ],
+   "file": "tiles/-3_-2.json"
+  },
+  {
+   "tile": [
+    -9,
+    -5
+   ],
+   "file": "tiles/-3_-2.json"
+  },
+  {
+   "tile": [
+    -9,
+    -4
+   ],
+   "file": "tiles/-3_-1.json"
+  },
+  {
+   "tile": [
+    -9,
+    -3
+   ],
+   "file": "tiles/-3_-1.json"
+  },
+  {
+   "tile": [
+    -9,
+    -2
+   ],
+   "file": "tiles/-3_-1.json"
+  },
+  {
+   "tile": [
+    -9,
+    -1
+   ],
+   "file": "tiles/-3_-1.json"
+  },
+  {
+   "tile": [
+    -9,
+    0
+   ],
+   "file": "tiles/-3_0.json"
+  },
+  {
+   "tile": [
+    -9,
+    1
+   ],
+   "file": "tiles/-3_0.json"
+  },
+  {
+   "tile": [
+    -9,
+    2
+   ],
+   "file": "tiles/-3_0.json"
+  },
+  {
+   "tile": [
+    -9,
+    3
+   ],
+   "file": "tiles/-3_0.json"
+  },
+  {
+   "tile": [
+    -9,
+    4
+   ],
+   "file": "tiles/-3_1.json"
+  },
+  {
+   "tile": [
+    -9,
+    5
+   ],
+   "file": "tiles/-3_1.json"
+  },
+  {
+   "tile": [
+    -8,
+    -10
+   ],
+   "file": "tiles/-2_-3.json"
+  },
+  {
+   "tile": [
+    -8,
+    -9
+   ],
+   "file": "tiles/-2_-3.json"
+  },
+  {
+   "tile": [
+    -8,
+    -8
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -8,
+    -7
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -8,
+    -6
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -8,
+    -5
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -8,
+    -4
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -8,
+    -3
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -8,
+    -2
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -8,
+    -1
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -8,
+    0
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -8,
+    1
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -8,
+    2
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -8,
+    3
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -8,
+    4
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -8,
+    5
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -7,
+    -10
+   ],
+   "file": "tiles/-2_-3.json"
+  },
+  {
+   "tile": [
+    -7,
+    -9
+   ],
+   "file": "tiles/-2_-3.json"
+  },
+  {
+   "tile": [
+    -7,
+    -8
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -7,
+    -7
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -7,
+    -6
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -7,
+    -5
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -7,
+    -4
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -7,
+    -3
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -7,
+    -2
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -7,
+    -1
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -7,
+    0
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -7,
+    1
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -7,
+    2
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -7,
+    3
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -7,
+    4
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -7,
+    5
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -6,
+    -10
+   ],
+   "file": "tiles/-2_-3.json"
+  },
+  {
+   "tile": [
+    -6,
+    -9
+   ],
+   "file": "tiles/-2_-3.json"
+  },
+  {
+   "tile": [
+    -6,
+    -8
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -6,
+    -7
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -6,
+    -6
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -6,
+    -5
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -6,
+    -4
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -6,
+    -3
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -6,
+    -2
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -6,
+    -1
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -6,
+    0
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -6,
+    1
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -6,
+    2
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -6,
+    3
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -6,
+    4
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -6,
+    5
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -6,
+    6
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -6,
+    7
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -5,
+    -10
+   ],
+   "file": "tiles/-2_-3.json"
+  },
+  {
+   "tile": [
+    -5,
+    -9
+   ],
+   "file": "tiles/-2_-3.json"
+  },
+  {
+   "tile": [
+    -5,
+    -8
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -5,
+    -7
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -5,
+    -6
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -5,
+    -5
+   ],
+   "file": "tiles/-2_-2.json"
+  },
+  {
+   "tile": [
+    -5,
+    -4
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -5,
+    -3
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -5,
+    -2
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -5,
+    -1
+   ],
+   "file": "tiles/-2_-1.json"
+  },
+  {
+   "tile": [
+    -5,
+    0
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -5,
+    1
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -5,
+    2
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -5,
+    3
+   ],
+   "file": "tiles/-2_0.json"
+  },
+  {
+   "tile": [
+    -5,
+    4
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -5,
+    5
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -5,
+    6
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -5,
+    7
+   ],
+   "file": "tiles/-2_1.json"
+  },
+  {
+   "tile": [
+    -4,
+    -10
+   ],
+   "file": "tiles/-1_-3.json"
+  },
+  {
+   "tile": [
+    -4,
+    -9
+   ],
+   "file": "tiles/-1_-3.json"
+  },
+  {
+   "tile": [
+    -4,
+    -8
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -4,
+    -7
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -4,
+    -6
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -4,
+    -5
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -4,
+    -4
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -4,
+    -3
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -4,
+    -2
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -4,
+    -1
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -4,
+    0
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -4,
+    1
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -4,
+    2
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -4,
+    3
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -4,
+    4
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -4,
+    5
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -4,
+    6
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -4,
+    7
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -4,
+    8
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    -4,
+    9
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    -3,
+    -9
+   ],
+   "file": "tiles/-1_-3.json"
+  },
+  {
+   "tile": [
+    -3,
+    -8
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -3,
+    -7
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -3,
+    -6
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -3,
+    -5
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -3,
+    -4
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -3,
+    -3
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -3,
+    -2
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -3,
+    -1
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -3,
+    0
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -3,
+    1
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -3,
+    2
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -3,
+    3
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -3,
+    4
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -3,
+    5
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -3,
+    6
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -3,
+    7
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -3,
+    8
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    -3,
+    9
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    -3,
+    10
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    -2,
+    -9
+   ],
+   "file": "tiles/-1_-3.json"
+  },
+  {
+   "tile": [
+    -2,
+    -8
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -2,
+    -7
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -2,
+    -6
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -2,
+    -5
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -2,
+    -4
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -2,
+    -3
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -2,
+    -2
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -2,
+    -1
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -2,
+    0
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -2,
+    1
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -2,
+    2
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -2,
+    3
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -2,
+    4
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -2,
+    5
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -2,
+    6
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -2,
+    7
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -2,
+    8
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    -2,
+    9
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    -2,
+    10
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    -1,
+    -8
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -1,
+    -7
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -1,
+    -6
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -1,
+    -5
+   ],
+   "file": "tiles/-1_-2.json"
+  },
+  {
+   "tile": [
+    -1,
+    -4
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -1,
+    -3
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -1,
+    -2
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -1,
+    -1
+   ],
+   "file": "tiles/-1_-1.json"
+  },
+  {
+   "tile": [
+    -1,
+    0
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -1,
+    1
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -1,
+    2
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -1,
+    3
+   ],
+   "file": "tiles/-1_0.json"
+  },
+  {
+   "tile": [
+    -1,
+    4
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -1,
+    5
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -1,
+    6
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -1,
+    7
+   ],
+   "file": "tiles/-1_1.json"
+  },
+  {
+   "tile": [
+    -1,
+    8
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    -1,
+    9
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    -1,
+    10
+   ],
+   "file": "tiles/-1_2.json"
+  },
+  {
+   "tile": [
+    0,
+    -8
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    0,
+    -7
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    0,
+    -6
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    0,
+    -5
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    0,
+    -4
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    0,
+    -3
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    0,
+    -2
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    0,
+    -1
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    0,
+    0
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    0,
+    1
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    0,
+    2
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    0,
+    3
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    0,
+    4
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    0,
+    5
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    0,
+    6
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    0,
+    7
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    0,
+    8
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    0,
+    9
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    0,
+    10
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    0,
+    11
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    1,
+    -10
+   ],
+   "file": "tiles/0_-3.json"
+  },
+  {
+   "tile": [
+    1,
+    -9
+   ],
+   "file": "tiles/0_-3.json"
+  },
+  {
+   "tile": [
+    1,
+    -8
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    1,
+    -7
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    1,
+    -6
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    1,
+    -5
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    1,
+    -4
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    1,
+    -3
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    1,
+    -2
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    1,
+    -1
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    1,
+    0
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    1,
+    1
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    1,
+    2
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    1,
+    3
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    1,
+    4
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    1,
+    5
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    1,
+    6
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    1,
+    7
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    1,
+    8
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    1,
+    9
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    1,
+    10
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    1,
+    11
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    2,
+    -10
+   ],
+   "file": "tiles/0_-3.json"
+  },
+  {
+   "tile": [
+    2,
+    -9
+   ],
+   "file": "tiles/0_-3.json"
+  },
+  {
+   "tile": [
+    2,
+    -8
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    2,
+    -7
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    2,
+    -6
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    2,
+    -5
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    2,
+    -4
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    2,
+    -3
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    2,
+    -2
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    2,
+    -1
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    2,
+    0
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    2,
+    1
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    2,
+    2
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    2,
+    3
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    2,
+    4
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    2,
+    5
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    2,
+    6
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    2,
+    7
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    2,
+    8
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    2,
+    9
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    2,
+    10
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    2,
+    11
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    3,
+    -9
+   ],
+   "file": "tiles/0_-3.json"
+  },
+  {
+   "tile": [
+    3,
+    -8
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    3,
+    -7
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    3,
+    -6
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    3,
+    -5
+   ],
+   "file": "tiles/0_-2.json"
+  },
+  {
+   "tile": [
+    3,
+    -4
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    3,
+    -3
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    3,
+    -2
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    3,
+    -1
+   ],
+   "file": "tiles/0_-1.json"
+  },
+  {
+   "tile": [
+    3,
+    0
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    3,
+    1
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    3,
+    2
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    3,
+    3
+   ],
+   "file": "tiles/0_0.json"
+  },
+  {
+   "tile": [
+    3,
+    4
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    3,
+    5
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    3,
+    6
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    3,
+    7
+   ],
+   "file": "tiles/0_1.json"
+  },
+  {
+   "tile": [
+    3,
+    8
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    3,
+    9
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    3,
+    10
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    3,
+    11
+   ],
+   "file": "tiles/0_2.json"
+  },
+  {
+   "tile": [
+    4,
+    -9
+   ],
+   "file": "tiles/1_-3.json"
+  },
+  {
+   "tile": [
+    4,
+    -8
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    4,
+    -7
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    4,
+    -6
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    4,
+    -5
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    4,
+    -4
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    4,
+    -3
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    4,
+    -2
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    4,
+    -1
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    4,
+    0
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    4,
+    1
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    4,
+    2
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    4,
+    3
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    4,
+    4
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    4,
+    5
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    4,
+    6
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    4,
+    7
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    4,
+    8
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    4,
+    9
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    4,
+    10
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    4,
+    11
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    4,
+    12
+   ],
+   "file": "tiles/1_3.json"
+  },
+  {
+   "tile": [
+    5,
+    -10
+   ],
+   "file": "tiles/1_-3.json"
+  },
+  {
+   "tile": [
+    5,
+    -9
+   ],
+   "file": "tiles/1_-3.json"
+  },
+  {
+   "tile": [
+    5,
+    -8
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    5,
+    -7
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    5,
+    -6
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    5,
+    -5
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    5,
+    -4
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    5,
+    -3
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    5,
+    -2
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    5,
+    -1
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    5,
+    0
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    5,
+    1
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    5,
+    2
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    5,
+    3
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    5,
+    4
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    5,
+    5
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    5,
+    6
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    5,
+    7
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    5,
+    8
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    5,
+    9
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    5,
+    10
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    5,
+    11
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    5,
+    12
+   ],
+   "file": "tiles/1_3.json"
+  },
+  {
+   "tile": [
+    6,
+    -9
+   ],
+   "file": "tiles/1_-3.json"
+  },
+  {
+   "tile": [
+    6,
+    -8
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    6,
+    -7
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    6,
+    -6
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    6,
+    -5
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    6,
+    -4
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    6,
+    -3
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    6,
+    -2
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    6,
+    -1
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    6,
+    0
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    6,
+    1
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    6,
+    2
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    6,
+    3
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    6,
+    4
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    6,
+    7
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    6,
+    8
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    6,
+    9
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    6,
+    10
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    6,
+    11
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    7,
+    -7
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    7,
+    -6
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    7,
+    -5
+   ],
+   "file": "tiles/1_-2.json"
+  },
+  {
+   "tile": [
+    7,
+    -4
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    7,
+    -3
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    7,
+    -2
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    7,
+    -1
+   ],
+   "file": "tiles/1_-1.json"
+  },
+  {
+   "tile": [
+    7,
+    0
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    7,
+    1
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    7,
+    2
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    7,
+    3
+   ],
+   "file": "tiles/1_0.json"
+  },
+  {
+   "tile": [
+    7,
+    4
+   ],
+   "file": "tiles/1_1.json"
+  },
+  {
+   "tile": [
+    7,
+    9
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    7,
+    10
+   ],
+   "file": "tiles/1_2.json"
+  },
+  {
+   "tile": [
+    8,
+    -6
+   ],
+   "file": "tiles/2_-2.json"
+  },
+  {
+   "tile": [
+    8,
+    -5
+   ],
+   "file": "tiles/2_-2.json"
+  },
+  {
+   "tile": [
+    8,
+    -4
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    8,
+    -3
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    8,
+    -2
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    8,
+    -1
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    8,
+    0
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    8,
+    1
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    8,
+    2
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    8,
+    3
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    8,
+    4
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    8,
+    5
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    8,
+    6
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    9,
+    -6
+   ],
+   "file": "tiles/2_-2.json"
+  },
+  {
+   "tile": [
+    9,
+    -5
+   ],
+   "file": "tiles/2_-2.json"
+  },
+  {
+   "tile": [
+    9,
+    -4
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    9,
+    -3
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    9,
+    -1
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    9,
+    0
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    9,
+    1
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    9,
+    2
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    9,
+    3
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    9,
+    4
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    9,
+    5
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    9,
+    6
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    10,
+    -6
+   ],
+   "file": "tiles/2_-2.json"
+  },
+  {
+   "tile": [
+    10,
+    -5
+   ],
+   "file": "tiles/2_-2.json"
+  },
+  {
+   "tile": [
+    10,
+    -4
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    10,
+    -3
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    10,
+    0
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    10,
+    1
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    10,
+    2
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    10,
+    3
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    10,
+    4
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    10,
+    5
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    10,
+    6
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    10,
+    7
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    11,
+    3
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    11,
+    4
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    11,
+    5
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    11,
+    6
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    11,
+    7
+   ],
+   "file": "tiles/2_1.json"
+  },
+  {
+   "tile": [
+    11,
+    8
+   ],
+   "file": "tiles/2_2.json"
+  },
+  {
+   "tile": [
+    12,
+    3
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    12,
+    4
+   ],
+   "file": "tiles/3_1.json"
+  },
+  {
+   "tile": [
+    12,
+    5
+   ],
+   "file": "tiles/3_1.json"
+  },
+  {
+   "tile": [
+    12,
+    6
+   ],
+   "file": "tiles/3_1.json"
+  },
+  {
+   "tile": [
+    12,
+    7
+   ],
+   "file": "tiles/3_1.json"
+  }
+ ]
+}

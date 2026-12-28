@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Charlottesville Walk</title>
+<meta name="claude:search" content="A walkable 3D view of Charlottesville, Virginia, at street level: the Downtown Mall, the University of Virginia, Belmont, West Main and every other street. Walk, bike, search an address or jump to a place, and tap a building to read its public record. Drawn from City GIS, OpenStreetMap and USGS terrain, with an illustrated mode and a records-only Geometry mode. Also: city walk, digital twin, 3D map, street view.">
+<meta name="description" content="Walk any street in Charlottesville, Virginia in 3D, drawn from dated public records.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23176d78'/%3E%3Cpath d='M5 26V15h22v11zM9 14a7 7 0 0 1 14 0z' fill='%23fdf3df'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="walk.css">
+<script defer src="app.js"></script>
+</head>
+<body data-mode="illustrated">
+<canvas id="scene" tabindex="0" aria-label="Street-level 3D view of Charlottesville. Drag to look. W A S D or the up and down arrows walk, the left and right arrows turn, Space starts and pauses Walk. Click a structure or the ground to read its record."></canvas>
+<div id="backdrop" aria-hidden="true"></div>
+<header class="bar">
+  <div class="card" id="searchbox">
+    <input id="search" type="search" placeholder="Search a street, place or address" aria-label="Search a street, place or address" autocomplete="off" spellcheck="false">
+    <div id="results" role="listbox" aria-label="Search results"></div>
+  </div>
+  <details id="views">
+    <summary><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>Places</summary>
+    <nav class="card" id="destinations" aria-label="Charlottesville places">
+      <div id="placeList"></div>
+    </nav>
+  </details>
+  <div id="toolbar">
+    <div class="card" id="camView" role="group" aria-label="View">
+      <button id="street" type="button" class="on" aria-pressed="true" title="Street: at eye height on the street">Street</button><button id="roof" type="button" aria-pressed="false" title="Rooftops: an oblique view from above. Walk, Bike, turns and the keys still work. Drag to turn and tilt, scroll or pinch to come nearer.">Rooftops</button>
+    </div>
+    <div class="card" id="lightBar" title="Illustrated light only. Shadows are approximate."></div>
+    <div class="card" id="style" role="group" aria-label="Drawing">
+      <button id="art" type="button" class="on" aria-pressed="true" title="Illustrated: sky, light, surfaces, kerbs, walls, windows and trees drawn as illustration around the records">Illustrated</button><button id="mode" type="button" aria-pressed="false" title="Geometry: only what the records give, in neutral source colours">Geometry</button>
+    </div>
+    <button id="sfx" type="button" class="card" aria-pressed="true" aria-label="Sound effects" title="Sound effects on: illustrated street sounds, not recordings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.2h4.2L12.5 5v14l-5.3-4.2H3Z" fill="currentColor"/><path class="waves" d="M15.6 8.6a4.6 4.6 0 0 1 0 6.8M18.3 6a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M15.5 9l6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+    <details id="display">
+      <summary>Display</summary>
+      <div id="displayPanel" class="card">
+        <p id="illustration">Illustrated: the sky, light, surfaces, street widths, kerbs, wall colours, windows, posts and trees are illustration, not records. Choose Geometry to see the records alone.</p>
+        <h3>Show</h3>
+        <label id="city-label"><input id="city" type="checkbox" checked> City of Charlottesville layers</label>
+        <div id="displaySwitches"></div>
+        <label id="cars-label" title="Detailed cars are about a hundred times the drawing work of simple ones. Auto starts detailed and switches to simple if frames run slow.">Cars
+          <select id="carDetail">
+            <option value="auto">Auto</option>
+            <option value="detailed">Detailed</option>
+            <option value="simple">Simple</option>
+          </select></label>
+        <p id="cars-note" class="small" role="status" hidden></p>
+        <h3>Walking</h3>
+        <label><input id="stroll" type="checkbox"> Stroll at walking pace</label>
+        <label><input id="capture" type="checkbox"> Capture mouse on click (Esc to exit)</label>
+        <details id="legend" class="legend">
+          <summary>Legend and sources</summary>
+          <ul id="legend-list"></ul>
+          <p class="small">Buildings are drawn from City of Charlottesville outlines and raised to the City's recorded height, or to the Overture Maps height where the City has none. University buildings outside the city line come from OpenStreetMap. A street or path that is not drawn is not mapped, which says nothing about the ground. Tree crowns are read from a satellite canopy height map, so each is approximate, and no species is recorded. Bus stops and routes are the City's own map, not live positions.</p>
+          <p class="small">An independent project made with the open-source method of <a href="https://openmedford.org/medford/how-it-was-made/" target="_blank" rel="noopener">Open Medford</a> and Open Cambridge (MIT licence). Not a City of Charlottesville or University of Virginia site, and not endorsed by either. The City's data services state no reuse licence.</p>
+          <p id="sources" class="small"></p>
+        </details>
+        <p id="status" class="small"></p>
+      </div>
+    </details>
+  </div>
+</header>
+<div id="placeBar" class="card" hidden><span id="vicinity"></span><button id="nextPlace" type="button"></button></div>
+<div id="notice" role="status" hidden></div>
+<section id="info" class="card" hidden aria-live="polite"></section>
+<div id="map" class="card" title="Tap the map to go to the nearest street there">
+  <canvas id="overview" role="img" aria-label="Map of the streets around you, north up, with your heading"></canvas>
+</div>
+<div id="nav">
+  <div class="card">
+    <button id="reverse" type="button" title="Turn round" aria-label="Turn round">↶</button><button id="prev" type="button" title="Step back" aria-label="Step back">−</button>
+    <button id="walk" type="button" aria-pressed="false" title="Follow the street (Space)">▶&nbsp; Walk</button><button id="bike" type="button" aria-pressed="false" title="Ride the street by bike at 12 mph (Faster rides faster)"><svg aria-hidden="true" width="19" height="15" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="4.2"/><circle cx="19" cy="12" r="4.2"/><path d="M5 12l4-7h7l3 7M9 5l3.5 7H5m10.5-10H13"/></svg>Bike</button><button id="next" type="button" title="Step ahead" aria-label="Step ahead">+</button><button id="center" type="button" title="Look along the street" aria-label="Look along the street">◎</button>
+    <button id="faster" type="button" title="Walk faster · 2×">Faster · 1×</button>
+  </div>
+</div>
+<div id="junction">
+  <div id="turns" class="card" role="group" aria-label="Choose a street" hidden></div>
+  <div id="turnPlan" class="card" hidden>
+    <span id="direction"></span>
+    <button id="goNow" type="button" class="pine" title="Skip ahead to this junction">Go now</button><button id="cancelTurn" type="button">Cancel</button>
+  </div>
+  <div class="card"><button id="nextTurn" type="button" aria-expanded="false" aria-controls="turns"><span aria-hidden="true">↱</span> Turn</button></div>
+</div>
+<div id="geoKey" class="card" hidden aria-label="Geometry key"></div>
+<footer class="foot">
+  <p id="credits"></p>
+</footer>
+<div id="cover">
+  <section>
+    <strong>Charlottesville Walk</strong>
+    <p id="loading">Loading Charlottesville…</p>
+    <p id="coverPlace"></p>
+  </section>
+</div>
+</body>
+</html>

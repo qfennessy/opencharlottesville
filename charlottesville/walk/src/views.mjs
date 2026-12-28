@@ -1,0 +1,23 @@
+// Opening views for the named places, written by build/views.py: a point on a mapped street and a heading.
+// These are camera choices, not records.
+//
+// Interface: viewFor(key) -> {x, y, heading, street} in local feet, headings clockwise from north, or null.
+
+export const VIEWS = {
+  "downtown-mall": {x: 2618, y: -2260, heading: 297, street: "East Main Street"},
+  "rotunda": {x: -3955, y: -70, heading: 201, street: "University Avenue"},
+  "the-lawn": {x: -4205, y: -700, heading: 22, street: "the Lawn"},
+  "the-corner": {x: -3339, y: -487, heading: 106, street: "University Avenue"},
+  "west-main": {x: -1209, y: -1557, heading: 101, street: "West Main Street"},
+  "ting-pavilion": {x: 3233, y: -2506, heading: 114, street: "East Main Street"},
+  "court-square": {x: 3527, y: -1752, heading: 206, street: "Park Street"},
+  "belmont": {x: 3940, y: -4224, heading: 159, street: "Monticello Road"},
+  "ix-art-park": {x: 2121, y: -3911, heading: 318, street: "IX Art Park"},
+  "dairy-market": {x: -289, y: 539, heading: 265, street: "Grady Avenue"},
+  "mcintire-park": {x: 3050, y: 3847, heading: 50, street: "McIntire Park Drive"},
+  "riverview-park": {x: 9220, y: -4085, heading: 94, street: "service"},
+};
+
+export function viewFor(key) {
+  return (key && VIEWS[key]) || null;
+}

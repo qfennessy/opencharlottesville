@@ -1,0 +1,139 @@
+// Data loading and block streaming. Reads the walk manifest, the terrain, every OpenStreetMap, City
+// and MBTA layer the manifest names, and the walk tiles; decides which 1,000 ft tiles to draw and at
+// what detail. Owns no three.js object.
+//
+// Interface (see README.md, "Modules"):
+//   createData(ctx) -> data
+//   data.load()                   manifest and terrain; sets data.manifest, data.terrain, data.viewerTerrain
+//   data.loadLayers(city)         every layer; sets data.layers, data.items, data.heights, data.trees,
+//                                 data.stations, data.boundary, data.streets and data.nav
+//   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts}
+//   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
+//   data.radius(mode)             loading radius in feet
+import {createNavigator} from "../../../viewer/navigation.mjs";
+import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
+import {streetSection} from "./streets.mjs";
+
+const ROOT = "";
+
+async function getJSON(path) {
+  const res = await fetch(ROOT + path);
+  if (!res.ok) throw new Error(path + " " + res.status);
+  return res.json();
+}
+
+/**
+ * The terrain in the shape viewer/terrain.js drapes against: {enabled, data.grid.west/north,
+ * elevationAt, slopeAt, normalAt}. Heights are the Medford drawn surface, so draped street pieces,
+ * structures and the walker all stand on the same ground.
+ */
+export function viewerTerrain(t, normal) {
+  const e = 2;
+  const slopeAt = (x, y, out = [0, 0]) => {
+    out[0] = (t.surface(x + e, y) - t.surface(x - e, y)) / (2 * e);
+    out[1] = (t.surface(x, y + e) - t.surface(x, y - e)) / (2 * e);
+    return out;
+  };
+  return {
+    enabled: true,
+    data: {grid: {west: t.west, north: t.north}},
+    elevationAt: (x, y) => t.surface(x, y),
+    slopeAt,
+    normalAt(x, y, target) {
+      const [a, b] = slopeAt(x, y);
+      return (target || normal()).set(-a, 1, b).normalize();
+    },
+  };
+}
+
+export function createData(ctx) {
+  const packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
+  const data = {
+    manifest: null, terrain: null, viewerTerrain: null,
+    layers: {}, items: new Map(), heights: null, trees: [], stations: [], transit: {}, boundary: null,
+    streets: null, nav: null, tiles: new Map(),
+  };
+
+  data.load = async () => {
+    data.manifest = await getJSON("data/walk/manifest.json");
+    const layers = Object.fromEntries(data.manifest.layers.map(r => [r.key, r]));
+    data.terrain = terrain(await getJSON(layers.terrain.path));
+    data.viewerTerrain = viewerTerrain(data.terrain, () => new ctx.THREE.Vector3());
+    return data;
+  };
+
+  data.loadLayers = async city => {
+    const m = data.manifest;
+    const items = new Map(), raw = {};
+    let boundary = null, stations = [], heights = null, trees = [];
+    const tasks = m.osm.layers.map(async ref => {
+      const d = await getJSON(ref.path);
+      if (ref.key === "boundary") return void (boundary = d.features.flatMap(f => f.g));
+      raw["osm:" + ref.key] = d.features;
+      const lines = d.features.filter(f => f.kind === "line" && (ref.key === "water" || ref.key === "crossings"));
+      const rest = d.features.filter(f => !lines.includes(f));
+      bucket(rest, items, "osm:" + ref.key);
+      bucket(lines, items, "osm:" + ref.key + "-line");
+    });
+    const layers = Object.fromEntries(m.layers.map(r => [r.key, r]));
+    tasks.push(getJSON(layers["service-shapes"].path).then(d => {
+      const names = new Map(d.routes.map(r => [r.id, r.name]));
+      bucket(d.shapes.map(s => ({g: s.line.flat().map(v => Math.round(v * 10)), route: s.route, name: names.get(s.route)})), items, "mbta:rail");
+      stations = d.stations;
+      data.transit.rail = d;
+    }));
+    tasks.push(getJSON(layers["bus-routes"].path).then(d => {
+      const lines = [];
+      for (const r of d.routes) for (const p of r.patterns) if (p.typicality === "typical") lines.push({g: p.line.flat().map(v => Math.round(v * 10)), route: r.name, toward: p.toward});
+      data.transit.bus = d;
+      bucket(lines, items, "mbta:bus");
+      bucket(d.stops.map(s => ({g: s.point.map(v => Math.round(v * 10)), stop: s})), items, "mbta:stops");
+    }));
+    if (city && m.city) {
+      tasks.push(...m.city.layers.map(async ref => {
+        const features = (await getJSON(ref.path)).features;
+        raw["city:" + ref.key] = features;
+        bucket(features, items, "city:" + ref.key);
+      }));
+      tasks.push(getJSON(m.city.heights.path).then(d => (heights = new Map(d.rows.map(([row, ft, src]) => [row, {ft, source: d.sources[src]}])))));
+      tasks.push(getJSON(m.city.trees.path).then(d => {
+        trees = treeRecords(d);
+        bucket(trees.map(t => ({g: [t.x * 10, t.y * 10], kind: t.kind, tree: t})), items, "city:trees");
+      }));
+    }
+    await Promise.all(tasks);
+    Object.assign(data, {layers: raw, items, boundary, stations, heights, trees});
+    data.streets = streetSection(raw, trees);
+    data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
+    return data;
+  };
+
+  data.walkTile = key => {
+    if (data.tiles.has(key)) return data.tiles.get(key);
+    const entry = data.manifest.tiles.find(t => tileKey(...t.tile) === key);
+    const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, getJSON("data/walk/" + entry.file))).get(entry.file).then(pack => pack[key]) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
+    data.tiles.set(key, p);
+    return p;
+  };
+
+  data.radius = mode => (ctx.phone() ? 1400 : 2000) * (mode === "illustrated" ? 0.75 : 1);
+
+  // Detail of a tile by its distance: 3 is vector ground (geometry mode only; illustrated mode draws a
+  // street section block near the camera instead), 2 a fine raster, 1 a coarse one.
+  data.level = (d, mode) => (mode === "geometry" && d <= (ctx.phone() ? 200 : 320) ? 3 : d <= 900 ? 2 : 1);
+
+  data.plan = (x, y, mode, built) => {
+    const r = data.radius(mode), b = data.terrain.bounds;
+    const wanted = tilesNear(x, y, r)
+      .filter(w => (w.i + 1) * TILE_FT > b.west && w.i * TILE_FT < b.east && (w.j + 1) * TILE_FT > b.south && w.j * TILE_FT < b.north)
+      .map(w => ({...w, level: data.level(w.d, mode)}));
+    const keys = new Set(wanted.map(w => w.key));
+    const drop = [...built].filter(key => {
+      const [i, j] = key.split("_").map(Number);
+      return !keys.has(key) && Math.hypot((i + 0.5) * TILE_FT - x, (j + 0.5) * TILE_FT - y) > r + 900;
+    });
+    return {wanted, drop};
+  };
+
+  return data;
+}
