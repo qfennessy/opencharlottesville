@@ -24,9 +24,9 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 ## Where things are
 
 - `charlottesville/landing/`: the landing page at `/`. `build.mjs` fills its counts and places from `data/`, and holds the site address for sharing tags. The walk is at `/walk/`. Old walk links to `/` are sent on by the script at the top of `index.html`, so don't give a landing section the same id as a place key.
-- `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda.
+- `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda, `survey.mjs` draws the sidewalk survey.
 - `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: modules copied from Open Cambridge and OpenMedford (MIT). Change them only when the Charlottesville code can't do it.
-- `build/build_data.py`: raw downloads to `data/`. `build/parcel_facts.py`: the planning, environment and permit facts on building cards. `build/views.py`: opening views.
+- `build/build_data.py`: raw downloads to `data/`. `build/parcel_facts.py`: the planning, environment and permit facts on building cards. `build/sidewalk_survey.py`: the sidewalk survey. `build/views.py`: opening views.
 - Some internal names come from Boston. `mbta:*` layers are CAT buses and the City's rail lines, the `MassGIS` source key is City structures, and `city:trees` holds OpenStreetMap trees.
 
 ## Rules
@@ -43,6 +43,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 - City structures, parcels, addresses, assessor facts, roads, sidewalks, walkways, driveways, parking, parks, water, cemeteries, bridges, rail, and CAT routes and stops.
 - Building cards: historic and design districts, protected properties, neighborhood, zoning, entrance corridor, school zone, precinct, 2021 flood areas, 2025 tree cover, rooftop solar, LEED and Energy Star, latest building permits.
+- Sidewalk survey of 2023, off by default (Display menu, or `?survey=1`): curb ramps (161) and marked sidewalk points (164). No licence is stated; the owner chose to use them on 2026-12-28. Never say that a route is accessible.
 - 2,260 trees mapped in OpenStreetMap, and satellite tree crowns checked against the City's 2025 land cover.
 
 ## Known gaps
@@ -56,7 +57,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 ## Next, in order
 
-1. City accessibility survey: curb ramps (161), sidewalk condition (164), obstructions (162), crosswalk slope (160), from https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer. All surveyed in 2023, so say so and never promise that a route is accessible. **No licence is stated for any of them: the owner decides first.** The condition values Small, Medium, Large and Replace are undefined, so ask the City.
+1. The rest of the City's 2023 accessibility survey: obstructions (162) and crosswalk slope (160), from https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer. No licence is stated, so the owner decides first. Ask the City what the sidewalk classes Small, Medium, Large and Replace mean, what unit the sizes are in, and whether ramp width was checked at 3 ft or 4 ft (the field name and its label disagree, so the walk leaves it out).
 2. Bike racks (171), bike lanes (173) and City trails (177) from the same service. Check the licence first.
 3. Map overlays from CC BY 4.0 layers: flood areas, tree cover, historic districts, urban heat (OpenData_1 layers 88 to 90).
 4. More of the CC BY 4.0 catalogue: https://opendata.charlottesville.org/api/feed/dcat-us/1.1.json. Current Zoning, City Owned Property and the 2021 floodway have blank licences.

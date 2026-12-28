@@ -24,6 +24,7 @@ import {createMovement} from "./movement.mjs";
 import {createLife} from "./life.mjs";
 import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
+import {createSurvey} from "./survey.mjs";
 
 const $ = s => document.querySelector(s);
 const phone = () => Math.min(innerWidth, innerHeight) < 640 || matchMedia("(pointer: coarse)").matches;
@@ -261,12 +262,14 @@ async function start() {
   // Street sound effects follow the moved camera and street life; silent until a gesture (sound.mjs).
   modules.sound = W.sound = createSound(ctx);
   modules.ui = createUI(ctx);
+  modules.survey = createSurvey(ctx);
   // --- light builder: the distance beyond the loaded range (distance.mjs) ---
   modules.distance = createDistance(ctx);
   // --- end light builder ---
   modules.light = createLight(ctx);
   modules.ui.wire();
   modules.sound.wire();
+  modules.survey.wire();
   // "Open in the Walk" from the parcel map or the atlas: stand on the nearest street, facing the spot, as
   // an address search does. The streets come with the layers, so a link that arrives first waits for them.
   let layersIn = false, target = readTarget(location.hash);

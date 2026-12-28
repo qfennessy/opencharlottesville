@@ -69,7 +69,8 @@ Known gaps in this first version:
 3. `python3 build/fetch_other.py raw` unpacks the saved OpenStreetMap extract and lidar, and downloads terrain, tree canopy, land cover and Overture heights.
 4. `python3 build/build_data.py raw data`
 5. `python3 build/parcel_facts.py raw data`
-6. `python3 build/views.py`
+6. `python3 build/sidewalk_survey.py raw data`
+7. `python3 build/views.py`
 
 `raw/` takes about 500 MB and is not committed. Sources and terms are in [SOURCES.md](SOURCES.md).
 
