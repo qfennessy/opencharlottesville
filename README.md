@@ -28,7 +28,7 @@ Then open http://localhost:8000. `dist/` is a static site that any web server ca
 
 ## Deploy
 
-`vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments. The settings ask search engines not to list the site. Remove the `X-Robots-Tag` header once the licence questions below are settled.
+`vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments. The settings ask search engines not to list the site. Remove the `X-Robots-Tag` header when you want the site to be found.
 
 ## What is real and what is drawn
 
@@ -63,7 +63,7 @@ The grid is EPSG:2284 (US survey feet) minus (11486000, 3901000), stored as inte
 
 ## Licences
 
-The code keeps the [MIT licence](LICENSE) of Open Cambridge. Data and assets keep their own terms, listed in [SOURCES.md](SOURCES.md). Two matter before any public launch:
+The code keeps the [MIT licence](LICENSE) of Open Cambridge. Data and assets keep their own terms, listed in [SOURCES.md](SOURCES.md). Two to know about:
 
-- The City of Charlottesville's GIS service states no reuse licence.
+- City of Charlottesville open data is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit. The one exception is the bus routes, whose licence the City's catalogue leaves blank.
 - The AI-generated [sound clips](audio/sfx/SOURCES.md) come with a non-commercial condition.

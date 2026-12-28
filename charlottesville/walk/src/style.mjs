@@ -4,7 +4,7 @@
 
 export const SOURCES = {
   MassGIS: "City of Charlottesville structures and parcels, with OpenStreetMap buildings outside the city",
-  City: "City of Charlottesville GIS (reuse terms not stated)",
+  City: "City of Charlottesville Open Data (CC BY 4.0; bus routes: no licence listed)",
   OSM: "(c) OpenStreetMap contributors",
   MBTA: "City of Charlottesville GIS: CAT routes, stops and rail lines",
   USGS: "USGS 3DEP terrain",
