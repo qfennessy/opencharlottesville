@@ -198,7 +198,7 @@ for i in range(n_city, len(B)):
 B = [b for i, b in enumerate(B) if i not in drop]
 print("structures", n_city, "City +", len(B) - n_city, "OpenStreetMap")
 
-# Heights: the 2024 USGS lidar where its tile was read, else the City's HeightFt, else Overture's.
+# Heights: the City's HeightFt, else the 2024 USGS lidar where its tile was read, else Overture's.
 utm = pyproj.Transformer.from_crs(2284, 32617, always_xy=True).transform
 ras = {}
 for p in sorted((SRC / "ras").glob("*.npz")):
@@ -207,6 +207,8 @@ lid = 0
 if ras:
     cache = {k: (v["g"], np.fmax(v["v"], v["b"])) for k, v in ras.items()}
     for b in B:
+        if b["h"]:
+            continue  # the City measures nearer the eaves, about 8 ft under the lidar roof: do not mix the two
         c = b["g"].centroid
         ux, uy = utm(c.x + ox, c.y + oy)
         k = (int(ux // 1000), int(uy // 1000))
@@ -229,7 +231,7 @@ if ras:
         top = top[np.isfinite(top)]
         if len(top) < 4:
             continue
-        h = float(np.percentile(top, 90)) - float(ground(c.x, c.y))
+        h = float(np.median(top)) - float(ground(np.array([c.x]), np.array([c.y]))[0])
         if 6 < h < 260:
             b["h"], b["hs"] = h, "2024 USGS lidar"
             lid += 1
@@ -706,8 +708,57 @@ for i, j in zip(ti[order].tolist(), tj[order].tolist()):
     x, y = X0 + (j + 0.5) * C, Y1 - (i + 0.5) * C
     out.append([round(x * 10), round(y * 10), round(h * 10), round(max(8, min(w, 60)) * 10), 0, round(min(60, float(clear[i, j])) * 10)])
 out.sort()
-dump("walk/canopy.json", dict(rows=out, city_clear=[], source="Meta and World Resources Institute, Canopy Height Maps v2 (CC BY 4.0)"))
-dump("city/trees.json", dict(fields=["OBJECTID", "east", "north", "Common_Name", "Diameter_at_Breast_Height"], strings=[], trees=[]))
+
+# The satellite heights are from 2016 pictures. The City's 2025 land cover says which crowns still stand:
+# one with no tree canopy within 12 ft in 2025 is left out. Cloud (8) and unmapped ground (6) say nothing.
+gone = 0
+if (SRC / "landcover2025.tif").exists():
+    with rasterio.open(SRC / "landcover2025.tif") as ds:
+        k = 3
+        lc = ds.read(1, out_shape=(ds.height // k, ds.width // k))
+        inv = ~(ds.transform * ds.transform.scale(ds.width / lc.shape[1], ds.height / lc.shape[0]))
+        crs = ds.crs
+    cx, cy = pyproj.Transformer.from_crs(2284, crs, always_xy=True).transform([r[0] / 10 + ox for r in out], [r[1] / 10 + oy for r in out])
+    keep, reach = [], 5  # 5 cells of 0.79 m
+    for r, x, y in zip(out, cx, cy):
+        c, w = inv * (x, y)
+        i, j = int(w), int(c)
+        win = lc[max(0, i - reach):i + reach + 1, max(0, j - reach):j + reach + 1] if i >= 0 and j >= 0 else lc[:0]
+        if win.size and ((win == 1) | (win == 2) | (win == 3)).all():
+            gone += 1
+        else:
+            keep.append(r)
+    out = keep
+print("crowns gone by 2025", gone)
+
+# Trees mapped one by one in OpenStreetMap. Each takes the height and width of the nearest free crown within 20 ft.
+mapped, names = [], []
+for e in EL:
+    t = tags(e)
+    if e["type"] != "node" or t.get("natural") != "tree":
+        continue
+    x, y = to_sp(e["lon"], e["lat"])
+    x, y = x - ox, y - oy
+    if not AREA.contains(Point(x, y)):
+        continue
+    name = t.get("name") or t.get("species") or t.get("genus") or {"broadleaved": "Broadleaved tree", "needleleaved": "Needleleaved tree"}.get(t.get("leaf_type"), "")
+    if name and name not in names:
+        names.append(name)
+    mapped.append([e["id"], round(x * 10), round(y * 10), names.index(name) if name else None, 0])
+crowns = shapely.STRtree([Point(r[0] / 10, r[1] / 10) for r in out])
+pairs = []
+for m, t in enumerate(mapped):
+    p = Point(t[1] / 10, t[2] / 10)
+    pairs += [(p.distance(crowns.geometries[i]), m, int(i)) for i in crowns.query(p, "dwithin", distance=20)]
+used_t, used_c = set(), set()
+for _, m, i in sorted(pairs):
+    if m not in used_t and i not in used_c:
+        used_t.add(m)
+        used_c.add(i)
+        out[i][4] = mapped[m][0]
+print("mapped trees", len(mapped), "with a crown", len(used_t))
+dump("walk/canopy.json", dict(rows=out, city_clear=[], source="Meta and World Resources Institute, Canopy Height Maps v2 (CC BY 4.0); crowns gone by 2025 left out using City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)"))
+dump("city/trees.json", dict(source="OpenStreetMap natural=tree (ODbL)", fields=["OBJECTID", "east", "north", "Common_Name", "Diameter_at_Breast_Height"], strings=names, trees=mapped))
 print("tree crowns", len(out), "moved off paving", moved, "dropped", dropped)
 
 # ---------- places and the manifest ----------
@@ -725,6 +776,6 @@ for key, name, lon, lat in PLACES:
     schema=1, title="Charlottesville Walk", snapshot=DATE, crs="EPSG:2284", origin=ORIGIN, unit="0.1 US survey foot", tile_ft=TILE,
     counts=dict(buildings=len(B), parcels=len(P), tiles=len(entries), trees=len(out)), start=dict(place="downtown-mall", heading_deg=290, eye_ft=5.5), places=pl,
     osm=dict(attribution="© OpenStreetMap contributors", license="ODbL 1.0", extract_timestamp=STAMP, copyright_url="https://www.openstreetmap.org/copyright", layers=orefs),
-    city=dict(notice=CITY_NOTICE, credit=CITY_CREDIT, heights=dict(path="data/walk/heights.json", basis="2024 USGS lidar where read, else the City's HeightFt"), trees=dict(path="data/city/trees.json"), layers=refs),
+    city=dict(notice=CITY_NOTICE, credit=CITY_CREDIT, heights=dict(path="data/walk/heights.json", basis="City HeightFt, else 2024 USGS lidar where read, else Overture Maps"), trees=dict(path="data/city/trees.json"), layers=refs),
     layers=[dict(key="terrain", path="data/layers/terrain.json"), dict(key="service-shapes", path="data/layers/service-shapes.json"), dict(key="bus-routes", path="data/layers/bus-routes.json")],
     tiles=entries), indent=1, ensure_ascii=False))

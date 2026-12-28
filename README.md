@@ -36,7 +36,7 @@ Records and illustration stay apart. **Geometry** mode draws records only. In **
 
 Known gaps in this first version:
 
-- 579 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
+- 500 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
 - Scott Stadium is missing from the source data.
 - Tree crowns are estimated from satellite images.
 - The Rotunda's dome, drum and porticoes are an illustration at the published 77 ft height, not surveyed geometry.
@@ -55,9 +55,10 @@ Known gaps in this first version:
 `data/` is already converted, so you need this only to refresh the sources.
 
 1. Download the sources in [SOURCES.md](SOURCES.md) into a folder. The file names it needs are in `build/build_data.py`.
-2. `pip install numpy scipy shapely pyproj rasterio pyarrow`
-3. `python3 build/build_data.py <folder> data`
-4. `python3 build/views.py`
+2. `python3 build/fetch_city.py <folder>` downloads the City layers.
+3. `pip install numpy scipy shapely pyproj rasterio pyarrow`
+4. `python3 build/build_data.py <folder> data`, then `python3 build/parcel_facts.py <folder> data`
+5. `python3 build/views.py`
 
 The grid is EPSG:2284 (US survey feet) minus (11486000, 3901000), stored as integers in tenths of a foot.
 

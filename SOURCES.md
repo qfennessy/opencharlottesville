@@ -3,10 +3,13 @@
 | What | From | Terms |
 |---|---|---|
 | Structures, parcels, addresses, assessor facts, roads, sidewalks, walkways, driveways, parking, parks, water, cemeteries, bridges, city line, bus stops, rail | [City of Charlottesville Open Data](https://opendata.charlottesville.org) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), credit required. Converted, simplified and clipped for this walk. Owner fields were not downloaded. |
+| Historic and design districts, protected properties, entrance corridors, neighborhoods, school zones, precincts, zoning, 2021 flood areas, 2025 tree cover by parcel, rooftop solar, LEED and Energy Star buildings, building permits | City of Charlottesville Open Data | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Permit descriptions, contacts and owners were not downloaded. |
+| Which tree crowns still stood in 2025 | City of Charlottesville, Land Cover Classification 2025 GeoTIFF | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Trees mapped one by one | OpenStreetMap | ODbL. The City's Tree Inventory Point layer is in its catalogue, but its service answered "Layer not found" on 2026-12-28. |
 | Bus routes | City of Charlottesville Open Data, CAT Routes | Licence field is empty in the City's catalogue. Confirm with the City. |
 | Streets, paths, signs, buildings outside the city line | OpenStreetMap, extract 2026-12-28 | ODbL, credit required |
 | Extra building heights | Overture Maps | ODbL for OpenStreetMap-derived rows |
-| Terrain | USGS 3DEP | Public domain |
+| Terrain, and building heights where the City has none | USGS 3DEP, 2024 lidar | Public domain |
 | Tree crowns | Meta and World Resources Institute, Canopy Height Maps v2, 2026, imagery (c) 2016 Vantor | CC BY 4.0 |
 | Viewer code | [OpenMedford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge) | MIT |
 | Car models | Mike C. Fletcher, [blender-vehicles](https://github.com/mcfletch/blender-vehicles) | CC0 |

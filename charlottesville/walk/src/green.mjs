@@ -550,8 +550,8 @@ export function createGreen(ctx) {
     if (t.lidar === true) return {selected: {lidar: [Math.round(t.x), Math.round(t.y)]}, html: `<h2>${esc(t.name)}</h2>` + sized +
       `<p>Estimated from satellite images, so its height and place are approximate; a crown over a street is moved to the street edge. Illustration: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
     return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` +
-      `<p>City tree inventory, object ${esc(t.id)}. ` +
-      (t.dbh > 0 ? `Trunk diameter at breast height: ${esc(t.dbh)} in, as recorded.` : "Trunk diameter not recorded; drawn at 11 in.") +
+      `<p>Mapped in OpenStreetMap, node ${esc(t.id)}. ` +
+      "Trunk diameter not recorded; drawn at 11 in." +
       `</p>` + (sized && sized.replace("as detected.</p>", "as detected; the crown found within 20 ft of this record.</p>")) + `<p>Illustration: ${t.height ? "the branches" : "the height, branches"} and leaves are drawn, not recorded; the crown follows a ${esc(t.habit)} habit for the species.</p>`};
   }
 

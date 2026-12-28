@@ -13,7 +13,7 @@
   "buildings": 13681,
   "parcels": 14003,
   "tiles": 387,
-  "trees": 50682
+  "trees": 49909
  },
  "start": {
   "place": "downtown-mall",
@@ -201,7 +201,7 @@
   "credit": "City of Charlottesville, Virginia, Open Data (gisweb.charlottesville.org)",
   "heights": {
    "path": "data/walk/heights.json",
-   "basis": "2024 USGS lidar where read, else the City's HeightFt"
+   "basis": "City HeightFt, else 2024 USGS lidar where read, else Overture Maps"
   },
   "trees": {
    "path": "data/city/trees.json"
