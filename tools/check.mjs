@@ -1,5 +1,6 @@
 // Browser check: node tools/check.mjs [place ...] [--size 390x844] [--mode geometry] [--out shots]
 // Checks the landing page: it must not load the walk's code or data, scroll sideways or break old walk links.
+// Checks the place pages and the files for search engines and agents.
 // Then opens each place in the walk, waits for the scene to settle, taps a building or a surveyed curb ramp, saves a screenshot and
 // fails on a page error, a missing file, a request to another site, or a card without its City facts.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
@@ -44,7 +45,7 @@ async function report(name, page, problems) {
   await page.screenshot({path: join(options.out, `landing-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
   // The walk is not needed to check where a link goes, so it is not loaded.
   await page.route(/\/walk\/app\.js/, r => r.fulfill({contentType: "text/javascript", body: ""}));
-  const keys = await page.evaluate(() => [...document.querySelectorAll(".places a")].map(a => a.hash));
+  const keys = await page.evaluate(() => [...document.querySelectorAll(".places a:not(.about)")].map(a => a.hash));
   for (const old of ["#2618.0,-2260.0,297", "#to=2618,-2260", "?mode=geometry#rotunda", "?view=roof#-3955.0,-70.0,201", ...keys]) {
     await page.goto("about:blank");
     await page.goto(origin + "/" + old);
@@ -56,6 +57,37 @@ async function report(name, page, problems) {
     if (page.url() !== origin + "/" + own || !(await page.locator(own).count())) problems.push("section link broken: " + own);
   }
   await report("landing page", page, problems);
+}
+
+{
+  // The pages and files for search engines and agents: each answers with the right type, and pages read well with no JavaScript.
+  const {problems} = await open(), get = async path => {
+    const r = await fetch(origin + path);
+    return {ok: r.ok, type: r.headers.get("content-type"), text: await r.text()};
+  };
+  for (const [path, type] of [["/robots.txt", "text/plain"], ["/llms.txt", "text/plain"], ["/.well-known/security.txt", "text/plain"], ["/sitemap.xml", "application/xml"], ["/data/index.json", "application/json"],
+    ["/manifest.webmanifest", "application/manifest+json"], ["/favicon.ico", "image/x-icon"], ["/apple-touch-icon.png", "image/png"], ["/icon-192.png", "image/png"], ["/icon-512.png", "image/png"], ["/404.html", "text/html"]]) {
+    const r = await get(path);
+    if (!r.ok || r.type !== type || !r.text) problems.push(path + " is missing or has the wrong type");
+  }
+  const listed = [...(await get("/sitemap.xml")).text.matchAll(/<loc>(https:\/\/[^/]+)(.*?)<\/loc>/g)], site = listed[0][1], plain = await browser.newContext({javaScriptEnabled: false, viewport: {width, height}}), page = await plain.newPage();
+  if (listed.length < 14) problems.push("the site map lists only " + listed.length + " pages");
+  for (const [, , path] of listed) {
+    const {ok, text} = await get(path);
+    if (!ok || !text.includes(`<link rel="canonical" href="${site}${path}">`)) problems.push(path + " does not answer, or does not name itself as its main address");
+    for (const [, json] of text.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) if (JSON.parse(json)["@context"] !== "https://schema.org") problems.push(path + " has bad structured data");
+    if (/\{\{|undefined|NaN/.test(text.replace(/<script>.*?<\/script>/gs, ""))) problems.push(path + " has a gap in its text");
+    if (!path.startsWith("/places/")) continue;
+    await page.goto(origin + path);
+    if (!/Buildings drawn/.test(await page.locator("main").innerText())) problems.push(path + " has no facts");
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push(path + " scrolls sideways");
+  }
+  await page.goto(origin + "/places/court-square/");
+  await page.screenshot({path: join(options.out, `place-page-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
+  for (const f of JSON.parse((await get("/data/index.json")).text).files) if (!f.units || !(await get(f.url.replace(site, ""))).ok) problems.push("no data file or no units for " + f.url);
+  await plain.close();
+  failed += problems.length;
+  console.log(problems.length ? "FAIL" : "ok  ", "pages and files for search engines", [...new Set(problems)].join("; "));
 }
 
 for (const place of places) {
