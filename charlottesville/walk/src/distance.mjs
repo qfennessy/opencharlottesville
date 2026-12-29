@@ -11,6 +11,7 @@
 // Both take the scene fog, so they fade into the same haze as the sky's horizon (light.mjs).
 //
 // Interface: createDistance(ctx) -> {mode(), frame(), streets(), stats()}
+import {orientedBox, outlines} from "./fronts.mjs";
 import {eraMaterial} from "./time.mjs";
 
 const SKYLINE = "data/walk/skyline.json";
@@ -108,14 +109,13 @@ export function createDistance(ctx) {
     const b2 = ctx.get("buildings");
     if (heights) {
       for (const b of boxes.rows) {
-        const [row, i, j, x, y, hl, hw, turn] = b;
+        const [row, i, j, x, y, hl, hw, turn, top] = b;
         if (built.has(i + "_" + j)) continue;
-        const h = heights.get(row);
-        if (!h) continue;
+        const z = data.terrain.surface(x, y) - 1, ft = top ? top - z : heights.get(row)?.ft + 1;
+        if (!(ft > 0)) continue;
         if ((x - cx) ** 2 + (y - cy) ** 2 > far * far) continue;
-        const z = data.terrain.surface(x, y) - 1;
         q.setFromAxisAngle(up, (turn * Math.PI) / 180);
-        mat.compose(p.set(x, z, -y), q, s.set(2 * hl, h.ft + 1, 2 * hw));
+        mat.compose(p.set(x, z, -y), q, s.set(2 * hl, ft, 2 * hw));
         skyline.setMatrixAt(n, mat);
         skyline.geometry.attributes.era.setX(n, b2 && b2.built(row) || 1);
         // [integration r2] the buildings piece's own wall tone for the structure when it has one
@@ -133,8 +133,13 @@ export function createDistance(ctx) {
   function load() {
     if (loading) return loading;
     loading = getBoxes().then(d => {
-      boxes = d;
-      skyline = buildSkyline(d.rows.length);
+      // A building with several measured roof levels is a box for each.
+      const rows = d.rows.flatMap(b => data.levels?.get(b[0])?.parts.flatMap(([top, polys]) => outlines([0, 0, 0, 0, 0, polys]).map(o => {
+        const f = orientedBox(o.pts, o.area);
+        return [b[0], b[1], b[2], f.cx, f.cy, f.L, f.W, Math.atan2(f.ay, f.ax) * 180 / Math.PI, top];
+      })) || [b]);
+      boxes = {...d, rows};
+      skyline = buildSkyline(rows.length);
       skyline.setColorAt(0, tones[0]);
       group.add(skyline);
       dirty = true;

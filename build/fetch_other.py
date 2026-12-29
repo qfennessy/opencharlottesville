@@ -1,9 +1,10 @@
 """Download everything that is not a City map layer: python3 build/fetch_other.py <raw> [name ...]
 
-Names: saved, dem, canopy, landcover, overture, osm, lidar. With none given, the first five run (about 420 MB).
+Names: saved, dem, canopy, landcover, overture, osm, lidar, downtown. With none given, the first five run (about 420 MB).
 saved unpacks what build/saved keeps: the OpenStreetMap extract of 2026-12-28 and two lidar tiles.
 osm downloads a new extract in its place. The public servers block addresses that ask too often.
 lidar downloads the remaining tiles. USGS serves one at a time, about 20 minutes for each 120 MB tile.
+downtown downloads the 2024 lidar tile over the Downtown Mall for roof_levels.py, about 126 MB and 15 minutes.
 A file that is already there is kept, so delete it to refresh it.
 """
 import gzip, json, os, shutil, sys, time, urllib.parse, urllib.request
@@ -108,16 +109,18 @@ def overture():
 TILES = [(719, 4212), (718, 4213), (718, 4212), (721, 4212)]
 
 
+LAZ = "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/VA_Central_D24/VA_Central_1_D24/LAZ/"
+
+
 def lidar():
     import laspy
     (RAW / "ras").mkdir(exist_ok=True)
-    base = "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/VA_Central_D24/VA_Central_1_D24/LAZ/"
     for e, n in TILES:
         out = RAW / f"ras/{e}_{n}.npz"
         if out.exists():
             continue
         name = f"USGS_LPC_VA_Central_D24_17SQC{(e - 700) * 10:03d}{(n - 4200) * 10:03d}.laz"
-        save(base + name, RAW / name, tries=10, timeout=3600)
+        save(LAZ + name, RAW / name, tries=10, timeout=3600)
         las = laspy.read(RAW / name)
         c, z = np.asarray(las.classification), np.asarray(las.z)
         i, j = (np.asarray(las.x) - e * 1000).astype(int), (np.asarray(las.y) - n * 1000).astype(int)
@@ -134,11 +137,17 @@ def lidar():
         print("lidar", e, n, flush=True)
 
 
+def downtown():
+    (RAW / "laz24").mkdir(exist_ok=True)
+    save(LAZ + "USGS_LPC_VA_Central_D24_17SQC210120.laz", RAW / "laz24/USGS_LPC_VA_Central_D24_17SQC210120.laz", tries=10, timeout=3600)
+
+
 JOBS = {"saved": (saved, None), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "landcover": (landcover, "landcover2025.tif"),
-        "overture": (overture, "ov.parquet"), "lidar": (lidar, None)}
+        "overture": (overture, "ov.parquet"), "lidar": (lidar, None),
+        "downtown": (downtown, "laz24/USGS_LPC_VA_Central_D24_17SQC210120.laz")}
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
-    for name in sys.argv[2:] or [n for n in JOBS if n not in ("osm", "lidar")]:
+    for name in sys.argv[2:] or [n for n in JOBS if n not in ("osm", "lidar", "downtown")]:
         job, path = JOBS[name]
         if path and (RAW / path).exists():
             print(name, "kept")

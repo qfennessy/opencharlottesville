@@ -45,7 +45,7 @@ Records and illustration stay apart. **Geometry** mode draws records only. In **
 
 Known gaps in this first version:
 
-- 500 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
+- About 180 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
 - Scott Stadium is missing from the source data.
 - Tree crowns are estimated from satellite images.
 - The Rotunda is drawn from measurements: the University of Virginia Library's laser scan and USGS lidar. Its colours, glass and column capitals are illustration.
@@ -68,9 +68,10 @@ Known gaps in this first version:
 2. `python3 build/fetch_city.py raw` downloads the City layers.
 3. `python3 build/fetch_other.py raw` unpacks the saved OpenStreetMap extract and lidar, and downloads terrain, tree canopy, land cover and Overture heights.
 4. `python3 build/build_data.py raw data`
-5. `python3 build/parcel_facts.py raw data`
-6. `python3 build/sidewalk_survey.py raw data`
-7. `python3 build/views.py`
+5. `python3 build/roof_levels.py raw data` measures roofs in the USGS laser surveys. It downloads about 500 MB the first time. Run `python3 build/fetch_other.py raw downtown` before it for the newer survey of downtown, about 15 minutes.
+6. `python3 build/parcel_facts.py raw data`
+7. `python3 build/sidewalk_survey.py raw data`
+8. `python3 build/views.py`
 
 `python3 build/rotunda_scan.py raw` is separate. It prints the Rotunda sizes held in `charlottesville/walk/src/landmarks.mjs`, and downloads about 750 MB the first time.
 

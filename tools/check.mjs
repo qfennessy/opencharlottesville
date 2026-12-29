@@ -82,6 +82,9 @@ for (const place of places) {
       }
       if (!found) problems.push("no building card showed its City facts");
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
+      // The Omni hotel is drawn with its tower and its low base, not as one box.
+      const omni = await page.evaluate(() => cvilleWalk.modules.buildings.near(1559, -1757, 100).filter(r => r.row === 5533).map(r => Math.round(r.height)));
+      if (omni.length < 2 || Math.max(...omni) - Math.min(...omni) < 40) problems.push("the Omni hotel has roof heights " + omni);
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
       const where = () => page.evaluate(() => (({x, y}) => [x, y])(cvilleWalk.modules.movement.position()));
       const from = await where(), wide = await page.locator("#map").click().then(() => page.locator("#cityCanvas").boundingBox());

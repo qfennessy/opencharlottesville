@@ -538,7 +538,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses and assessor facts: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Terrain: USGS 3DEP", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses and assessor facts: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Terrain, measured roof levels and corrected heights: USGS 3DEP lidar, 2015 and 2024", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
@@ -711,7 +711,8 @@ export function createUI(ctx) {
     if (rec.measured)
       h = `${rec.measured.height} ft<small>From the Lawn to the tip of the skylight, measured. The terraces beside it are about ${Math.round(rec.height)} ft. Source: 2015 USGS lidar.</small>`;
     else if (rec.height !== null && rec.height !== undefined)
-      h = `${rec.height.toFixed(1)} ft<small>Source: ${esc(rec.heightSource)}.</small>`;
+      h = `${rec.height.toFixed(rec.levels ? 0 : 1)} ft<small>${rec.levels ? `This part only. The building has ${rec.levels} roof levels, measured by laser from the air. ` : ""}Source: ${esc(rec.heightSource)}.` +
+        `${rec.was ? ` ${rec.wasSource === "City HeightFt" ? "The City records" : esc(rec.wasSource) + ":"} ${rec.was} ft${rec.levels ? " for the whole building" : ""}.` : ""}</small>`;
     else if (storeys && ctx.style().name === "illustrated")
       h = `<span class="illus">Height not recorded; drawn from ${storeys} storeys as illustration.</span>` +
         `<small>Storeys: City assessor or OpenStreetMap record. In Geometry it stays a low marker.</small>`;
@@ -722,7 +723,7 @@ export function createUI(ctx) {
     else h = "Height not recorded. Drawn as a low marker. No height is invented.";
     const f = rec.front;
     const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
-    const area = areaOf(rec.rings);
+    const area = areaOf(rec.whole || rec.rings);
     // [gauntlet buildings] Illustrated fronts: what is drawn from the assessor record, and what is illustration.
     const assessor = f ? `<dt>Assessor (parcel ${esc(f.loc)})</dt><dd>${esc(f.style || "no style")}` +
       `${f.stories ? ", " + f.stories + " storeys" : ""}${f.year ? ", built " + f.year : ""}` +

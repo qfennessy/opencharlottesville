@@ -50,7 +50,7 @@ export function createData(ctx) {
   const packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
-    layers: {}, items: new Map(), heights: null, trees: [], stations: [], transit: {}, boundary: null,
+    layers: {}, items: new Map(), heights: null, levels: null, trees: [], stations: [], transit: {}, boundary: null,
     streets: null, nav: null, tiles: new Map(),
   };
 
@@ -65,7 +65,7 @@ export function createData(ctx) {
   data.loadLayers = async city => {
     const m = data.manifest;
     const items = new Map(), raw = {};
-    let boundary = null, stations = [], heights = null, trees = [];
+    let boundary = null, stations = [], heights = null, levels = null, trees = [];
     const tasks = m.osm.layers.map(async ref => {
       const d = await getJSON(ref.path);
       if (ref.key === "boundary") return void (boundary = d.features.flatMap(f => f.g));
@@ -95,14 +95,16 @@ export function createData(ctx) {
         raw["city:" + ref.key] = features;
         bucket(features, items, "city:" + ref.key);
       }));
-      tasks.push(getJSON(m.city.heights.path).then(d => (heights = new Map(d.rows.map(([row, ft, src]) => [row, {ft, source: d.sources[src]}])))));
+      tasks.push(getJSON(m.city.heights.path).then(d => (heights = new Map(d.rows.map(([row, ft, src, was, wasSrc]) =>
+        [row, {ft, source: d.sources[src], was: was || 0, wasSource: d.sources[wasSrc] || ""}])))));
+      tasks.push(getJSON(m.city.heights.levels).then(d => (levels = new Map(d.rows.map(([row, survey, parts]) => [row, {source: d.sources[survey], parts}])))));
       tasks.push(getJSON(m.city.trees.path).then(d => {
         trees = treeRecords(d);
         bucket(trees.map(t => ({g: [t.x * 10, t.y * 10], kind: t.kind, tree: t})), items, "city:trees");
       }));
     }
     await Promise.all(tasks);
-    Object.assign(data, {layers: raw, items, boundary, stations, heights, trees});
+    Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, trees});
     data.streets = streetSection(raw, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
     return data;
