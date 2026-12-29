@@ -10,6 +10,8 @@
 //
 // Units are feet on the Medford grid: x east, y north, z up (NAVD88 from the terrain).
 
+import {inRings} from "./geo.mjs";
+
 export const STOREY_FT = 10.5;
 export const BAY_FT = 8.1;
 
@@ -220,6 +222,10 @@ export function roofOf(cls, info, box, seed) {
  * rises to its peak), and body is true for a wall that carries storeys of windows.
  */
 export function plan(b, box, info, ground, index = null) {
+  // Only the tallest of a building's measured roof levels (meshes.mjs roofParts) has the storeys on record.
+  if (b.whole && info && b.part < b.levels.parts.length - 1) info = {...info, stories: 0};
+  // A wall between two parts looks into the building, so no door or shopfront goes on it.
+  const inner = w => !!b.whole && b.whole.some(poly => inRings(((w.x0 + w.x1) / 2 + w.nx * 1.5) * 10, ((w.y0 + w.y1) / 2 + w.ny * 1.5) * 10, poly));
   const shapes = outlines(b);
   if (!shapes.length) return null;
   const main = shapes[0];
@@ -250,9 +256,9 @@ export function plan(b, box, info, ground, index = null) {
   // steps up with the pavement (frontSegments). Any other masonry building stands above the highest
   // ground along its front, and lets the slope behind cover no more than SILL_FT, so no window or door
   // is under the ground. Where a wall stands well above its ground, shell.mjs draws a lower storey.
-  const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground);
+  const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground, inner);
   const low1 = Math.max(box.base + 0.3, (street ? street.lo : Math.min(hiGround, loGround + 2.5)) + low);
-  let floor, roof = roofOf(cls, info, obb, look.seed);
+  let floor, roof = b.whole ? {form: "flat"} : roofOf(cls, info, obb, look.seed); // a measured level is flat
   if (look.kind === "wood") floor = Math.max(box.base + 0.3, hiGround + low);
   else {
     const want = COMMERCIAL.has(cls) || cls === "industrial" ? (street ? street.hi - STEP_FT : hiGround - SILL_FT)
@@ -336,6 +342,7 @@ export function plan(b, box, info, ground, index = null) {
       walls.push({x0, y0, x1, y1, len, nx: (y1 - y0) / len, ny: -(x1 - x0) / len, z0: tops[i], z1: tops[j],
         body: !shed && len >= 5.5 && wallH >= 6.5, g: Math.min(ground(x0, y0), ground(x1, y1)), ring: rings.length - 1});
     }
+    if (b.whole) for (const w of walls) w.inner = inner(w);
     if (!shed) facets(walls.filter(w => w.ring === rings.length - 1), wallH, ground);
   }
   return {row: b[0], cls, look, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
@@ -445,7 +452,7 @@ export function streetWalls(p, index) {
   if (!index) return [];
   const out = [];
   p.walls.forEach((w, k) => {
-    if (!w.body || w.facet || w.len < 9) return;
+    if (!w.body || w.inner || w.facet || w.len < 9) return;
     if (k === p.front) return void out.push(k);
     const f = facing(index, w);
     if (f && f.d < 60) {
@@ -510,7 +517,7 @@ export function facing(index, w, max = 75) {
  * choice, made on the bare outline before a plan exists): {lo, hi}, its lower end and the highest ground
  * along it. Null when no wall looks at a street within 70 ft, or without a street index.
  */
-export function frontGround(pts, index, ground) {
+export function frontGround(pts, index, ground, inner = () => false) {
   if (!index || !pts || pts.length < 3) return null;
   let best = null, score = -Infinity;
   for (let i = 0; i < pts.length; i++) {
@@ -519,7 +526,7 @@ export function frontGround(pts, index, ground) {
     if (len < 7.5) continue;
     const w = {x0, y0, x1, y1, len, nx: (y1 - y0) / len, ny: -(x1 - x0) / len};
     const f = facing(index, w);
-    if (!f || f.d > 70) continue;
+    if (!f || f.d > 70 || inner(w)) continue;
     const sc = Math.min(len, 40) * 0.6 - f.d * 0.5 + (f.name ? 6 : 0) + f.major * 4 + f.square * 8;
     if (sc > score) [score, best] = [sc, w];
   }
@@ -531,7 +538,7 @@ export function frontWall(p, index) {
   if (!index) return -1;
   let best = -1, score = -Infinity;
   p.walls.forEach((w, k) => {
-    if (!w.body || w.len < 7.5) return;
+    if (!w.body || w.inner || w.len < 7.5) return;
     const f = facing(index, w);
     if (!f || f.d > 70) return;
     const s = Math.min(w.len, 40) * 0.6 - f.d * 0.5 + (f.name ? 6 : 0) + f.major * 4 + f.square * 8;

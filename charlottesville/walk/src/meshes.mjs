@@ -18,6 +18,16 @@ function area(r) {
   return a / 2;
 }
 
+/**
+ * A structure as the parts it is drawn from: itself, or one for each roof level measured in the laser surveys
+ * (data/walk/levels.json, a Map from row to {source, parts: [[roof, polygons]]}, lowest first). The parts fill the
+ * outline without overlapping. `whole` keeps the outline, to tell the walls between two parts from the outside.
+ */
+export function roofParts(b, levels) {
+  const l = !b.top && levels?.get(b[0]);
+  return l ? l.parts.map(([top, polys], k) => Object.assign([...b.slice(0, 5), polys, ...b.slice(6)], {top, whole: b[5], part: k, levels: l})) : [b];
+}
+
 /** The box a structure is drawn as, in feet: base, top and whether its height is mapped. */
 export function boxOf(b, heights, ground) {
   let lo = Infinity, hi = -Infinity, sx = 0, sy = 0, n = 0;

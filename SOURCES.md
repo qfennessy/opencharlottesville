@@ -13,6 +13,7 @@
 | Streets, paths, signs, buildings outside the city line | OpenStreetMap, extract 2026-12-28 | ODbL, credit required |
 | Extra building heights | Overture Maps | ODbL for OpenStreetMap-derived rows |
 | Terrain, and building heights where the City has none | USGS 3DEP, 2024 lidar | Public domain |
+| Roof levels of large buildings, and heights where the City's is missing or far off | USGS 3DEP, 2015 lidar (VA_ChesapeakeBaySouth_2015, from the open copy on Amazon S3), and 2024 lidar where downloaded | Public domain |
 | Tree crowns | Meta and World Resources Institute, Canopy Height Maps v2, 2026, imagery (c) 2016 Vantor | CC BY 4.0 |
 | Viewer code | [OpenMedford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge) | MIT |
 | Car models | Mike C. Fletcher, [blender-vehicles](https://github.com/mcfletch/blender-vehicles) | CC0 |

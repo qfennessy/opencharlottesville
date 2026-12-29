@@ -776,6 +776,6 @@ for key, name, lon, lat in PLACES:
     schema=1, title="Charlottesville Walk", snapshot=DATE, crs="EPSG:2284", origin=ORIGIN, unit="0.1 US survey foot", tile_ft=TILE,
     counts=dict(buildings=len(B), parcels=len(P), tiles=len(entries), trees=len(out)), start=dict(place="downtown-mall", heading_deg=290, eye_ft=5.5), places=pl,
     osm=dict(attribution="© OpenStreetMap contributors", license="ODbL 1.0", extract_timestamp=STAMP, copyright_url="https://www.openstreetmap.org/copyright", layers=orefs),
-    city=dict(notice=CITY_NOTICE, credit=CITY_CREDIT, heights=dict(path="data/walk/heights.json", basis="City HeightFt, else 2024 USGS lidar where read, else Overture Maps"), trees=dict(path="data/city/trees.json"), layers=refs),
+    city=dict(notice=CITY_NOTICE, credit=CITY_CREDIT, heights=dict(path="data/walk/heights.json", levels="data/walk/levels.json", basis="City HeightFt, else USGS lidar or Overture Maps; USGS lidar where a roof is far from it or has several levels"), trees=dict(path="data/city/trees.json"), layers=refs),
     layers=[dict(key="terrain", path="data/layers/terrain.json"), dict(key="service-shapes", path="data/layers/service-shapes.json"), dict(key="bus-routes", path="data/layers/bus-routes.json")],
     tiles=entries), indent=1, ensure_ascii=False))

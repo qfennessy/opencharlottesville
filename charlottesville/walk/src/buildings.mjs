@@ -20,7 +20,7 @@
 //   near(x, y, r)  structure records of loaded tiles within r ft of a point (bbox in feet, rings in tenths)
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
-import {boxOf, buildingMeshes} from "./meshes.mjs";
+import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
 import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
@@ -198,9 +198,16 @@ export function createBuildings(ctx) {
   }
 
   // ---------- tiles ----------
+  /** Where a drawn height comes from, for the card: the roof levels measured, and a City height it replaces. */
+  function heightRecord(b) {
+    const h = data.heights?.get(b[0]);
+    if (b.levels) return {heightSource: b.levels.source, levels: b.levels.parts.length, was: h ? h.was || h.ft : 0, wasSource: h ? h.wasSource || h.source : ""};
+    return {heightSource: h?.source || "", was: h?.was || 0, wasSource: h?.wasSource || ""};
+  }
+
   function tile(t) {
     if (!t.data.b.length) return null;
-    const rows = t.data.b.map(b => b[1] === ROTUNDA ? notched(b) : b);
+    const rows = t.data.b.flatMap(b => roofParts(b[1] === ROTUNDA ? notched(b) : b, data.levels));
     const style = ctx.style();
     const ground = data.terrain.surface;
     const group = new THREE.Group();
@@ -229,8 +236,8 @@ export function createBuildings(ctx) {
           }
         const info = p.info;
         p.record = {row: b[0], struct: b[1], imageryDate: b[2], imagery: b[3], type: b[4], ...box,
-          bbox: [bx0, by0, bx1, by1], rings: b[5], address: info && info.address || "",
-          heightSource: data.heights?.get(b[0])?.source || "", name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-storey garage or shed" : "",
+          bbox: [bx0, by0, bx1, by1], rings: b[5], whole: b.whole, address: info && info.address || "",
+          ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-storey garage or shed" : "",
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
           illustration: `Roof form (${p.roof.form}), ${info?.walls ? "wall colours" : "wall finish"}, paint, windows, doors` +
@@ -272,7 +279,7 @@ export function createBuildings(ctx) {
       b.mesh.castShadow = b.mesh.receiveShadow = true;
       group.add(...[b.mesh, b.windows, b.outlines].filter(Boolean));
       // The assessor site address of a structure's rank 1 parcel titles its card (a record, both modes).
-      if (fronts) for (const r of b.records) Object.assign(r, {address: fronts.get(r.row)?.address || "", name: fronts.get(r.row)?.name || "", heightSource: data.heights?.get(r.row)?.source || ""});
+      if (fronts) b.records.forEach((r, i) => Object.assign(r, {address: fronts.get(r.row)?.address || "", name: fronts.get(r.row)?.name || "", whole: rest[i].whole, ...heightRecord(rest[i])}));
       const round = b.records.find(r => r.struct === ROTUNDA);
       if (round) group.add(rotunda(THREE, round, ground, style.name === "illustrated"));
       recs = recs.concat(b.records);
@@ -330,7 +337,7 @@ export function createBuildings(ctx) {
       for (const w of tilesNear(x, y, r)) if (byTile.has(w.key)) out.push(...byTile.get(w.key));
       return out;
     },
-    count: () => [...byTile.values()].reduce((a, r) => a + r.length, 0),
+    count: () => [...byTile.values()].reduce((a, r) => a + new Set(r.map(v => v.row)).size, 0),
     stats: () => ({relief: relief.group ? {ms: relief.ms, ...relief.counts} : null,
       planned: [...plansByTile.values()].reduce((a, p) => a + p.length, 0)}),
   };

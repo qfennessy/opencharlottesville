@@ -201,7 +201,8 @@
   "credit": "City of Charlottesville, Virginia, Open Data (gisweb.charlottesville.org)",
   "heights": {
    "path": "data/walk/heights.json",
-   "basis": "City HeightFt, else 2024 USGS lidar where read, else Overture Maps"
+   "levels": "data/walk/levels.json",
+   "basis": "City HeightFt, else USGS lidar or Overture Maps; USGS lidar where a roof is far from it or has several levels"
   },
   "trees": {
    "path": "data/city/trees.json"

@@ -16,7 +16,7 @@ node tools/floors.mjs                         # every shopfront and window in th
 
 Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. Run `tools/floors.mjs` after a change to `fronts.mjs`, `shell.mjs`, `relief.mjs` or the terrain. There are no other tests for the Charlottesville code.
 
-Rebuilding `data/` is in the README. `build_data.py` takes about 75 seconds, and `parcel_facts.py` about 10.
+Rebuilding `data/` is in the README. `build_data.py` takes about 75 seconds, `roof_levels.py` about 15 after a one minute download, and `parcel_facts.py` about 10.
 
 ## Deploy
 
@@ -27,7 +27,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - `charlottesville/landing/`: the landing page at `/`. `build.mjs` fills its counts and places from `data/`, and holds the site address for sharing tags. The walk is at `/walk/`. Old walk links to `/` are sent on by the script at the top of `index.html`, so don't give a landing section the same id as a place key.
 - `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda, `survey.mjs` draws the sidewalk survey, `time.mjs` is the years panel (which buildings stood when, and colour by age), `citymap.mjs` is the full city map (its building outlines are written by `bundle.mjs`).
 - `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: modules copied from Open Cambridge and OpenMedford (MIT). Change them only when the Charlottesville code can't do it.
-- `build/build_data.py`: raw downloads to `data/`. `build/parcel_facts.py`: the planning, environment and permit facts on building cards. `build/sidewalk_survey.py`: the sidewalk survey. `build/rotunda_scan.py`: prints the Rotunda sizes held in `landmarks.mjs`. `build/views.py`: opening views.
+- `build/build_data.py`: raw downloads to `data/`. `build/roof_levels.py`: roof levels and corrected heights from USGS lidar. `build/parcel_facts.py`: the planning, environment and permit facts on building cards. `build/sidewalk_survey.py`: the sidewalk survey. `build/rotunda_scan.py`: prints the Rotunda sizes held in `landmarks.mjs`. `build/views.py`: opening views.
 - Some internal names come from Boston. `mbta:*` layers are CAT buses and the City's rail lines, the `MassGIS` source key is City structures, and `city:trees` holds OpenStreetMap trees.
 
 ## Rules
@@ -47,15 +47,17 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - The Rotunda, measured from UVA Library's CC0 laser scan and 2015 USGS lidar. It is drawn in both modes, because its shape is a record.
 - Sidewalk survey of 2023, off by default (Display menu, or `?survey=1`): curb ramps (161) and marked sidewalk points (164). No licence is stated; the owner chose to use them on 2026-12-28. Never say that a route is accessible.
 - The full city map (tap to travel), and the years panel. The year is the assessor's, for a parcel's main building only. The panel must keep saying that torn-down buildings are missing. Every material that draws a building goes through `eraMaterial`.
+- Measured roof levels: a tower and its low base are drawn at their own heights (`roofParts` in `meshes.mjs`). The card says so and keeps the City's figure.
 - 2,260 trees mapped in OpenStreetMap, and satellite tree crowns checked against the City's 2025 land cover.
 
 ## Known gaps
 
 - The City's Tree Inventory Point layer is in its catalogue, but its service answers "Layer not found" (checked 2026-12-28). Ask the City's GIS staff. The viewer already draws species and trunk size from `data/city/trees.json`.
-- 500 buildings have no height. Two lidar tiles are used. `python3 build/fetch_other.py raw lidar` gets the next two: UVA south (718, 4212), then downtown east (721, 4212).
-- The City's heights read about 8 ft below the lidar roof, so lidar only fills gaps. A few City heights look far too low, such as the Graduate hotel (48 ft against about 96 ft in lidar).
-- A building has one floor level, but each wall comes down to its own ground (`wallRows` and `frontSegments` in `fronts.mjs`), so a street wall has no tall blank stone under its windows. A wood house keeps up to 7 ft of plain foundation. `tools/floors.mjs` checks this. 165 stretches of shop wall stay plain, because no storey leaves room for a shopfront.
-- A roof is drawn at its recorded height above the middle of the building. On a steep site with a low City height, the uphill wall is mostly under the ground: 56 buildings show less than 4 ft of it, and 6 none.
+- About 180 buildings have no height. Most were built since 2015 or stand under trees.
+- `build/roof_levels.py` reads the 2015 USGS lidar for the whole city, and any 2024 tile in `raw/laz24/`. It writes `data/walk/levels.json` (large buildings cut into parts by roof level) and changes a height only when it is over 8 ft and 30 percent off. Run it after `build_data.py`. One 2024 tile, over the Downtown Mall, is used (`python3 build/fetch_other.py raw downtown`). The rest of that survey is not read, so a building altered between 2015 and 2024 may be drawn at its old height.
+- 138 buildings are cut into parts. A roof level is a flat part of at least 700 sq ft, about 9 ft from the next. Smaller towers, spires and pitched wings are left out, and so are buildings under 2,500 sq ft.
+- A building has one floor level, but each wall comes down to its own ground (`wallRows` and `frontSegments` in `fronts.mjs`), so a street wall has no tall blank stone under its windows. A wood house keeps up to 7 ft of plain foundation. `tools/floors.mjs` checks this. 160 stretches of shop wall stay plain, because no storey leaves room for a shopfront.
+- A roof is drawn at its recorded height above the middle of the building. On a steep site with a low height, the uphill wall is mostly under the ground: about 60 buildings show less than 4 ft of it, and 6 none.
 - Scott Stadium is missing. John Paul Jones Arena may lack a height.
 - The query in `fetch_other.py osm` has not been run successfully: the public servers refused the build machine. The saved extract works.
 - CAT Routes has a blank licence in the City's catalogue and is already on the site.
