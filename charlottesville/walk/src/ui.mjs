@@ -10,7 +10,7 @@
 //
 // Interface: createUI(ctx) -> {wire(), mode(), credits(), legend(), pick(x, y), frame(dt, now),
 //   addSwitch({id, label, title, checked, onChange}) -> input, notice(text, ms)}
-import {frameStats, parcelsAt, tileKey, tileOf} from "./geo.mjs";
+import {frameStats, inRings, parcelsAt, tileKey, tileOf} from "./geo.mjs";
 import {SOURCES} from "./style.mjs";
 import {createCityMap} from "./citymap.mjs";
 import {createMinimap} from "./minimap.mjs";
@@ -538,7 +538,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses and assessor facts: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Terrain, measured roof levels and corrected heights: USGS 3DEP lidar, 2015 and 2024", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses and assessor facts: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses along Route 29: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels and corrected heights: USGS 3DEP lidar, 2015 and 2024", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
@@ -703,6 +703,8 @@ export function createUI(ctx) {
       (n ? `<details class="fold"><summary>Building permits (${n})</summary>${list(latest.map(x => `${esc(x[2])}: ${esc(x[0])}, ${esc(x[1].toLowerCase())}, ${esc(x[3])}`))}` +
         `<p class="small">${n > latest.length ? "The latest " + latest.length + " by application date. " : ""}City records to ${esc(d.permits_to)}. Cancelled permits are left out.</p></details>` : "");
   }
+  // A building beyond the city line has a row after the city's own (build/county.py).
+  const beyond = row => row > (data.manifest.city_rows?.buildings ?? Infinity);
   function showBuilding(rec) {
     const m = data.manifest;
     // Recorded height, or (Illustrated, buildings piece) the assessor storeys it is drawn from as illustration.
@@ -725,16 +727,16 @@ export function createUI(ctx) {
     const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
     const area = areaOf(rec.whole || rec.rings);
     // [gauntlet buildings] Illustrated fronts: what is drawn from the assessor record, and what is illustration.
-    const assessor = f ? `<dt>Assessor (parcel ${esc(f.loc)})</dt><dd>${esc(f.style || "no style")}` +
+    const assessor = f && !beyond(rec.row) ? `<dt>Assessor (parcel ${esc(f.loc)})</dt><dd>${esc(f.style || "no style")}` +
       `${f.stories ? ", " + f.stories + " storeys" : ""}${f.year ? ", built " + f.year : ""}` +
       `${f.use ? "; " + esc(f.use) : ""}${f.main ? "" : ". Not the largest structure on the parcel."}</dd>` : "";
     const illustrated = rec.illustration ? `<dt>Illustration</dt><dd>${esc(rec.illustration)}</dd>` : "";
-    const loc = parcelOf(rec);
+    const loc = parcelOf(rec), county = beyond(rec.row);
     // [gauntlet buildings] The rank 1 parcel's assessor site address titles the card when there is one;
     // otherwise the parcel, renamed once the address list is in. [gauntlet feel r3] IDs sit in Record details.
     const title = rec.name ? esc(rec.name) : rec.address ? esc(titleCase(rec.address)) : loc ? "Structure on parcel " + esc(loc) : "Structure";
     showInfo(`<h2 id="infoTitle">${title}</h2>` +
-      `<p class="sub">${f && !f.main ? "One of several structures on its parcel" : "Structure"} · ${/^OpenStreetMap/.test(rec.struct) ? "OpenStreetMap record" : "City of Charlottesville records"}</p>` +
+      `<p class="sub">${f && !f.main ? "One of several structures on its parcel" : "Structure"} · ${/^OpenStreetMap/.test(rec.struct) ? "OpenStreetMap record" : /^VGIN/.test(rec.struct) ? "Virginia statewide record, Albemarle County" : "City of Charlottesville records"}</p>` +
       `<dl class="facts">` +
       row("Use", f && f.use ? esc(useOf(f.use)) : "") +
       row("Style", f && f.style ? esc(plain(f.style)) : "") +
@@ -753,11 +755,12 @@ export function createUI(ctx) {
       ${rec.address ? `<dt>Site address (as recorded)</dt><dd>${esc(rec.address)}</dd>` : ""}
       <dt>Structure</dt><dd>${esc(rec.struct)}</dd>
       <dt>Snapshot and row</dt><dd>${esc(m.snapshot)}, row ${rec.row}</dd>
-      ${loc ? `<dt>Parcel GPIN</dt><dd>${esc(loc)}</dd>` : ""}
+      ${loc ? `<dt>${county ? "Albemarle County parcel" : "Parcel GPIN"}</dt><dd>${esc(loc)}</dd>` : ""}
       <dt>Outline</dt><dd>${esc(rec.type)}</dd>
       ${rec.measured ? `<dt>Measured shape</dt><dd>${esc(rec.measured.text)}</dd>` : ""}${assessor}${illustrated}</dl>
-      <p class="small">Use, style, walls, roof, storeys and year come from the City assessor record of the parcel the building stands on;
-      the footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
+      <p class="small">${county ? "The State's outline gives no use, storeys, year or height. A use or a name comes from OpenStreetMap." :
+        "Use, style, walls, roof, storeys and year come from the City assessor record of the parcel the building stands on;"}
+      ${county ? "The" : "the"} footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
     if (loc) parcelFacts().then(d => {
       const box = $("#parcelFacts");
       if (d && box && ctx.W.selected === rec) box.innerHTML = factsHTML(d, d.parcels[loc]);
@@ -771,23 +774,24 @@ export function createUI(ctx) {
 
   function showGround(x, y, parcels, illustration = null) {
     const parts = parcelsAt({p: parcels || []}, x * 10, y * 10);
-    const lots = parts.map(p => `<li><b>${esc(p[0])}</b>${p[1] ? " · " + esc(p[1]) : ""}${p[2] ? " · " + esc(p[2]) : ""}` +
+    const lots = parts.map(p => `<li><b>${esc(p[0])}</b>${p[1] ? " · " + esc(p[1]) : ""}${p[2] === "TAX" ? " · Albemarle County, from the State's parcel layer" : p[2] ? " · " + esc(p[2]) : ""}` +
       `</li>`);
     showInfo(`<h2>Ground</h2><dl><dt>Point</dt><dd>${x.toFixed(1)} ft east, ${y.toFixed(1)} ft north of the map origin;
       ground ${data.terrain.surface(x, y).toFixed(1)} ft NAVD88 (USGS 3DEP)</dd>
-      <dt>Parcel GPIN</dt><dd>${lots.length ? `<ul>${lots.join("")}</ul>` : "No City parcel here (street, water or outside the city)."}</dd></dl>
+      <dt>Parcel</dt><dd>${lots.length ? `<ul>${lots.join("")}</ul>` : "No parcel here (street, water or outside the area with records)."}</dd></dl>
       <p class="small">Parcel lines are for planning, not legal or surveyed boundaries.</p>` +
       // [integration r1] A tap on an illustrated object (a lamp, a car, a person, paving) names it before the ground under it.
       (illustration ? `<p class="small illus">You tapped ${esc(illustration)}: illustration, not a record. The record below is the ground under it.</p>` : ""));
   }
 
   function showAddress(it) {
+    const county = (data.manifest.areas || []).some(a => inRings(it.x * 10, it.y * 10, a.outline));
     ctx.W.selected = {address: it.name, loc: it.loc, keep: true};
     showInfo(`<h2>${esc(it.name)}</h2><dl>
-      <dt>Parcel GPIN</dt><dd>${esc(it.loc)}</dd>
-      <dt>Where</dt><dd>You face a point inside the parcel, ${it.x.toFixed(0)} ft east and ${it.y.toFixed(0)} ft north of the map origin,
+      <dt>${county ? "Albemarle County parcel" : "Parcel GPIN"}</dt><dd>${esc(it.loc)}</dd>
+      <dt>Where</dt><dd>You face ${county ? "the address point" : "a point inside the parcel"}, ${it.x.toFixed(0)} ft east and ${it.y.toFixed(0)} ft north of the map origin,
       from the nearest mapped street.</dd></dl>
-      <p class="small">Address from the City parcel table. The point is not a surveyed door; parcel lines are for planning only.</p>`);
+      <p class="small">${county ? "Address from Virginia's statewide address points." : "Address from the City parcel table."} The point is not a surveyed door; parcel lines are for planning only.</p>`);
     // The next move closes it, as with any other record.
     setTimeout(() => ctx.W.selected && (ctx.W.selected.keep = false), 600);
   }

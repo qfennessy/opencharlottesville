@@ -63,7 +63,7 @@
 
   <section id="places" class="wrap">
     <h2>Pick a place to start</h2>
-    <p class="lead">Each one puts you on the street there. From then on you can go anywhere in the city.</p>
+    <p class="lead">Each one puts you on the street there. From then on you can go anywhere in the city, and up Route 29 as far as the South Fork Rivanna River.</p>
     <ul class="places">
       {{PLACES}}
     </ul>
@@ -110,20 +110,20 @@
       <table>
         <thead><tr><th scope="col">What</th><th scope="col">How many</th><th scope="col">Source</th><th scope="col">Licence</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Buildings</th><td>{{BUILDINGS}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>. Those outside the city line are from <a href="https://www.openstreetmap.org">OpenStreetMap</a>.</td><td>CC BY 4.0, ODbL</td></tr>
+          <tr><th scope="row">Buildings</th><td>{{BUILDINGS}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>. Along Route 29 in Albemarle County, the <a href="https://vgin.vdem.virginia.gov">Virginia Geographic Information Network</a> (VGIN). Others outside the city line are from <a href="https://www.openstreetmap.org">OpenStreetMap</a>.</td><td>CC BY 4.0, CC0, ODbL</td></tr>
           <tr><th scope="row">Building heights</th><td>Most buildings</td><td>City of Charlottesville. <a href="https://www.usgs.gov/3d-elevation-program">USGS lidar</a> of 2015 and 2024 for roof levels, wrong heights and missing ones, then <a href="https://overturemaps.org">Overture Maps</a></td><td>CC BY 4.0, public domain, ODbL</td></tr>
           <tr><th scope="row">The Rotunda</th><td>Drum, dome, porches and steps</td><td>University of Virginia Library <a href="https://doi.org/10.18130/V3/C1HNCH">laser scan</a> by Will Rourk and others, 2019 to 2021, and 2015 USGS lidar</td><td>CC0, public domain</td></tr>
-          <tr><th scope="row">Parcels</th><td>{{PARCELS}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>, with assessor, planning and permit facts</td><td>CC BY 4.0</td></tr>
-          <tr><th scope="row">Addresses</th><td>{{ADDRESSES}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a></td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Parcels</th><td>{{PARCELS}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>, with assessor, planning and permit facts. Along Route 29, outlines only, from <a href="https://vgin.vdem.virginia.gov">VGIN</a></td><td>CC BY 4.0, CC0</td></tr>
+          <tr><th scope="row">Addresses</th><td>{{ADDRESSES}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>. Along Route 29, <a href="https://vgin.vdem.virginia.gov">VGIN</a></td><td>CC BY 4.0, CC0</td></tr>
           <tr><th scope="row">Sidewalk outlines</th><td>{{SIDEWALKS}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a></td><td>CC BY 4.0</td></tr>
           <tr><th scope="row">Sidewalk survey</th><td>{{RAMPS}} curb ramps, {{SIDEWALK_POINTS}} marked points</td><td>City of Charlottesville <a href="https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161">curb ramps</a> and <a href="https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/164">sidewalk points</a>, June to August 2023. Later repairs are not in it.</td><td>None stated</td></tr>
           <tr><th scope="row">Storm drains</th><td>{{STORM_DRAINS}}</td><td>City of Charlottesville Open Data, <a href="https://opendata.charlottesville.org/datasets/567f74c9385f430db02196dd73d3c15e_86">Storm Structure Point</a></td><td>CC BY 4.0</td></tr>
           <tr><th scope="row">Map of 1907</th><td>19 sheets</td><td><a href="https://www.loc.gov/item/sanborn08995_005/">Library of Congress</a>, Geography and Map Division, Sanborn Maps Collection</td><td>Public domain</td></tr>
           <tr><th scope="row">Street segments</th><td>{{STREETS}}</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a>, copied {{OSM_DATE}}</td><td>ODbL</td></tr>
-          <tr><th scope="row">Tree crowns</th><td>{{CROWNS}}</td><td>Estimated from satellite images: <a href="https://registry.opendata.aws/dataforgood-fb-forests/">Meta and World Resources Institute, Canopy Height Maps v2</a>, 2026, imagery © 2016 Vantor. Checked against the City’s 2025 land cover.</td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Tree crowns</th><td>{{CROWNS}}</td><td>Estimated from satellite images: <a href="https://registry.opendata.aws/dataforgood-fb-forests/">Meta and World Resources Institute, Canopy Height Maps v2</a>, 2026, imagery © 2016 Vantor. Checked against the City’s 2025 land cover, except along Route 29.</td><td>CC BY 4.0</td></tr>
           <tr><th scope="row">Trees mapped one by one</th><td>{{OSM_TREES}}</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a></td><td>ODbL</td></tr>
           <tr><th scope="row">Bus routes and stops</th><td>{{ROUTES}} routes, {{STOPS}} stops</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>. A map, not live positions.</td><td>Stops CC BY 4.0. None stated for routes.</td></tr>
-          <tr><th scope="row">Shape of the ground</th><td>Whole city</td><td><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></td><td>Public domain</td></tr>
+          <tr><th scope="row">Shape of the ground</th><td>Whole city and Route 29</td><td><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></td><td>Public domain</td></tr>
           <tr><th scope="row">Other cities to visit</th><td>Those whose owners joined</td><td><a href="https://github.com/mjspeck/open-city-travel">Open City Travel</a>, a list shared by city projects</td><td>CC0</td></tr>
           <tr><th scope="row">Names on signs</th><td>Shops, libraries and landmarks</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a></td><td>ODbL</td></tr>
         </tbody>
@@ -156,7 +156,8 @@
       <div>
         <h3>Known gaps</h3>
         <ul>
-          <li>About 180 buildings, many around the University, have no recorded height.</li>
+          <li>About 180 buildings in the city, many around the University, have no recorded height. Along Route 29, one in four has none. More than half of those are small, under 800 square feet.</li>
+          <li>Along Route 29 the State’s records give an outline, a parcel and an address. They give no year built or use, and the tree heights are from 2016.</li>
           <li>Scott Stadium is missing from the source data.</li>
           <li>The Rotunda’s shape is measured, but its colours, glass and column capitals are drawn.</li>
         </ul>

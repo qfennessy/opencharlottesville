@@ -1,6 +1,6 @@
 # Open Charlottesville
 
-A walkable 3D Charlottesville, Virginia, built from open data. See it at [opencharlottesville.org](https://opencharlottesville.org). Walk or bike from the Downtown Mall to the Rotunda, cross town on a map, search for an address, take the train to another city's walk, and tap a building to see its City record. Pick a year to see which of today's buildings were already there.
+A walkable 3D Charlottesville, Virginia, built from open data. See it at [opencharlottesville.org](https://opencharlottesville.org). Walk or bike from the Downtown Mall to the Rotunda, go up Route 29 into Albemarle County, cross town on a map, search for an address, take the train to another city's walk, and tap a building to see its City record. Pick a year to see which of today's buildings were already there.
 
 This is an independent project. It is not a City of Charlottesville or University of Virginia site, and neither endorses it.
 
@@ -48,6 +48,7 @@ Records and illustration stay apart. **Geometry** mode draws records only. In **
 Known gaps in this first version:
 
 - About 180 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
+- Along Route 29 the records are the State's, which give no use, year or height. About 700 of the 2,888 buildings there have no height.
 - Scott Stadium is missing from the source data.
 - Tree crowns are estimated from satellite images.
 - The Rotunda is drawn from measurements: the University of Virginia Library's laser scan and USGS lidar. Its colours, glass and column capitals are illustration.
@@ -75,7 +76,8 @@ Known gaps in this first version:
 7. `python3 build/sidewalk_survey.py raw data`
 8. `python3 build/storm_drains.py raw data`
 9. `python3 build/old_map.py raw data` (the map of 1907, about 45 seconds after the download)
-9. `python3 build/views.py`
+10. `python3 build/fetch_county.py raw`, then `python3 build/county.py raw data` for the area along Route 29 (about 30 seconds after the download). Run it last: it adds to what the steps above made, and can be run again.
+11. `python3 build/views.py`
 
 `python3 build/rotunda_scan.py raw` is separate. It prints the Rotunda sizes held in `charlottesville/walk/src/landmarks.mjs`, and downloads about 750 MB the first time.
 
@@ -88,4 +90,5 @@ The grid is EPSG:2284 (US survey feet) minus (11486000, 3901000), stored as inte
 The code keeps the [MIT licence](LICENSE) of Open Cambridge. Data and assets keep their own terms, listed in [SOURCES.md](SOURCES.md). Two to know about:
 
 - City of Charlottesville open data is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit. The exceptions are the bus routes and the 2023 sidewalk survey, for which the City states no licence.
+- The State's outlines, parcels and addresses along Route 29 (VGIN) are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - The AI-generated [sound clips](audio/sfx/SOURCES.md) come with a non-commercial condition.

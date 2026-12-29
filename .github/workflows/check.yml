@@ -40,6 +40,7 @@ jobs:
         include:
           - {name: "desktop, Mall and Lawn", args: "downtown-mall the-lawn"}
           - {name: "desktop, station and Belmont", args: "amtrak-station belmont"}
+          - {name: "desktop, Route 29", args: "stonefield rio-hill"}
           - {name: "phone, Mall and Lawn", args: "--size 390x844 downtown-mall the-lawn"}
           - {name: "phone, station and Belmont", args: "--size 390x844 amtrak-station belmont"}
           - {name: "records only", args: "--mode geometry downtown-mall amtrak-station"}

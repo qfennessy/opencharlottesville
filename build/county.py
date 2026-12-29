@@ -1,0 +1,453 @@
+"""Add the walk beyond the city line, after build_data.py and roof_levels.py: python3 build/county.py <raw> <data>
+
+The area is a strip half a mile to each side of US 29 (Seminole Trail), from the city line to the South Fork Rivanna
+River. The city's own records are not changed: new rows go after the city's, and the manifest keeps where the city's
+end, so running this again gives the same answer. New map features and parcels carry a mark ("c", or the type TAX).
+
+- Building outlines, parcels and addresses: VGIN, Virginia's statewide layers (CC0). They have no height, storeys,
+  use or year, so none is given. A building that only OpenStreetMap has is added from there.
+- Heights: the 2015 USGS lidar, else OpenStreetMap or Overture Maps, else none. A building newer than 2015 that
+  stands where another stood may show the old one's height.
+- Streets, paths, parking, parks, water, shop names, and what a building is for: OpenStreetMap.
+"""
+import collections, json, math, re, sys
+from pathlib import Path
+import numpy as np, pyproj, rasterio, shapely
+from rasterio.features import rasterize
+from rasterio.transform import from_origin
+from scipy import ndimage as ndi
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.ops import polygonize, split, unary_union
+
+sys.path.insert(0, str(Path(__file__).parent))
+import roof_levels as roofs  # noqa: E402
+from signs import kind as sign_kind, personal  # noqa: E402
+
+RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
+SRC = RAW / "county"
+ORIGIN = np.array([11486000, 3901000])
+TILE, HALF = 1000, 2500          # feet: a walk tile, and how far the strip goes to each side of US 29
+ALBEMARLE = "51003"
+CROWNS_X0, CROWNS_Y1 = 11474000 - 11486000, 3930000 - 3901000  # the corner of chm.npy (fetch_county.py)
+PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446), ("rio-hill", "Rio Hill", -78.47331, 38.08725)]
+to_sp = pyproj.Transformer.from_crs(4326, 2284, always_xy=True).transform
+
+
+def load(rel):
+    return json.load(open(DATA / rel))
+
+
+def dump(rel, obj, **how):
+    (DATA / rel).write_text(json.dumps(obj, **(how or dict(separators=(",", ":"))), ensure_ascii=False, allow_nan=False))
+    return (DATA / rel).stat().st_size
+
+
+# ---------- shapes, as in build_data.py ----------
+def sp(pts):
+    x, y = to_sp([p["lon"] for p in pts], [p["lat"] for p in pts])
+    return np.column_stack([x, y]) - ORIGIN
+
+
+def polys(g):
+    if g is None or g.is_empty:
+        return []
+    return [g] if g.geom_type == "Polygon" else [p for h in getattr(g, "geoms", []) for p in polys(h)]
+
+
+def lines(g):
+    return [g] if g.geom_type == "LineString" else [l for h in getattr(g, "geoms", []) for l in lines(h)]
+
+
+def esri(g):
+    acc = Polygon()
+    for r in sorted((np.asarray(r, float)[:, :2] - ORIGIN for r in g.get("rings", []) if len(r) >= 4), key=lambda a: -abs(Polygon(a).area)):
+        acc = acc.symmetric_difference(Polygon(r).buffer(0))
+    return acc
+
+
+def flat(coords):
+    a = np.rint(np.asarray(coords)[:, :2] * 10).astype(int)
+    keep = np.ones(len(a), bool)
+    keep[1:] = (np.diff(a, axis=0) != 0).any(1)
+    return a[keep].ravel().tolist()
+
+
+def rings(p, tol=0.15):
+    q = p.simplify(tol)
+    q = q if q.geom_type == "Polygon" and q.is_valid and not q.is_empty else p
+    return [r for r in ([flat(q.exterior.coords)] + [flat(i.coords) for i in q.interiors if Polygon(i).area > 4]) if len(r) >= 8]
+
+
+def osm_area(e):
+    if e["type"] == "way":
+        g = e.get("geometry") or []
+        return Polygon(sp(g)).buffer(0) if len(g) >= 4 and e["nodes"][0] == e["nodes"][-1] else Polygon()
+    side = dict(inner=[], outer=[])
+    for m in e.get("members", []):
+        pts = [p for p in m.get("geometry") or [] if p]
+        if len(pts) > 1:
+            side["inner" if m.get("role") == "inner" else "outer"].append(LineString(sp(pts)))
+    a, b = (unary_union(list(polygonize(unary_union(s)))) if s else Polygon() for s in (side["outer"], side["inner"]))
+    return a.difference(b)
+
+
+def titled(s):
+    return " ".join(w if re.match(r"\d", w) or w in ("NE", "NW", "SE", "SW", "N", "S", "E", "W") else w.capitalize() for w in s.split())
+
+
+def number(v):
+    m = re.match(r"[\d.]+", v or "")
+    return float(m.group()) if m else 0
+
+
+# ---------- the city's own rows ----------
+M = load("walk/manifest.json")
+F, H, SKY = load("walk/fronts.json"), load("walk/heights.json"), load("walk/skyline.json")
+ADDR, CANOPY, SIGNS, TERRAIN = load("walk/addresses.json"), load("walk/canopy.json"), load("walk/signs.json"), load("layers/terrain.json")
+END = M.get("city_rows") or dict(buildings=M["counts"]["buildings"], parcels=M["counts"]["parcels"], fronts=len(F["parcels"]), styles=len(F["styles"]), uses=len(F["uses"]),
+                                 skyline=len(SKY["rows"]), addresses=len(ADDR["addresses"]), trees=len(CANOPY["rows"]), signs=len(SIGNS["signs"]),
+                                 north=TERRAIN["grid"]["north"], places=len(M["places"]))
+N0 = END["buildings"]
+F.update(parcels=F["parcels"][:END["fronts"]], styles=F["styles"][:END["styles"]], uses=F["uses"][:END["uses"]], structures=[s for s in F["structures"] if s[0] <= N0])
+H["rows"] = [r for r in H["rows"] if r[0] <= N0]
+SKY["rows"], ADDR["addresses"], CANOPY["rows"], SIGNS["signs"] = SKY["rows"][:END["skyline"]], ADDR["addresses"][:END["addresses"]], CANOPY["rows"][:END["trees"]], SIGNS["signs"][:END["signs"]]
+g = TERRAIN["grid"]
+cut = round((g["north"] - END["north"]) / g["step"])
+TERRAIN["values"] = TERRAIN["values"][cut:]
+g.update(north=END["north"], rows=g["rows"] - cut)
+M["places"] = M["places"][:END["places"]]
+PACKS = {}
+for f in sorted((DATA / "walk/tiles").glob("*.json")):
+    PACKS[f.name] = {k: dict(t, b=[b for b in t["b"] if b[0] <= N0], p=[p for p in t["p"] if p[2] != "TAX"]) for k, t in json.load(open(f)).items() if not t.get("c")}
+
+# ---------- the area ----------
+EL = list({(e["type"], e["id"]): e for e in json.load(open(SRC / "osm.json"))["elements"]}.values())
+tags = lambda e: e.get("tags", {})  # noqa: E731
+CITY = unary_union([Polygon(np.reshape(r, (-1, 2)) / 10).buffer(0) for f in load("osm/boundary.json")["features"] for r in f["g"]])
+cx, cy = to_sp([-78.522, -78.4985, -78.4985, -78.522], [38.0265, 38.0265, 38.0525, 38.0525])   # UVABOX in build_data.py
+DONE = CITY.union(Polygon(np.column_stack([cx, cy]) - ORIGIN))
+US29 = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == "way" and tags(e).get("name") == "Seminole Trail" and tags(e).get("highway") == "trunk"])
+RIVER = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == "way" and tags(e).get("waterway") == "river" and "South Fork" in tags(e).get("name", "")])
+RIVER = shapely.line_merge(RIVER)
+south = min((p.y for p in getattr(US29.intersection(RIVER), "geoms", [US29.intersection(RIVER)])))
+strip = US29.intersection(box(-20000, -20000, 20000, south + 200)).buffer(HALF)
+side = [strip]
+for l in lines(RIVER):
+    side = [q for p in side for q in polys(split(p, l))]
+AREA = max(side, key=lambda p: p.area).difference(DONE)
+AREA = max(polys(AREA.buffer(-60).buffer(60)), key=lambda p: p.area)
+NEAR, OLD = AREA.buffer(500), DONE.buffer(500)          # features reach a little past what is built, as in build_data.py
+OUTSIDE = NEAR.difference(OLD)
+for a in (AREA, NEAR, OLD, OUTSIDE):
+    shapely.prepare(a)
+print("area", round(AREA.area / 27878400, 2), "sq mi", [round(v) for v in AREA.bounds])
+
+# ---------- terrain: the same grid, further north ----------
+with rasterio.open(SRC / "dem.tif") as ds:
+    dem, t0 = ndi.uniform_filter(ds.read(1).astype(float) * 3937 / 1200, 3), ds.transform
+
+
+def ground(x, y):
+    return ndi.map_coordinates(dem, [(np.asarray(y) + ORIGIN[1] - t0.f) / t0.e - 0.5, (np.asarray(x) + ORIGIN[0] - t0.c) / t0.a - 0.5], order=1, mode="nearest")
+
+
+step = g["step"]
+north = math.ceil((AREA.bounds[3] + 2500) / 500) * 500
+assert north + ORIGIN[1] <= t0.f, "the terrain download ends south of the area"
+xs, ys = g["west"] + np.arange(g["cols"]) * step, np.arange(north, END["north"], -step)
+Z = ground(*np.meshgrid(xs, ys))
+seam = np.abs(ground(xs, np.full(len(xs), END["north"])) - np.array(TERRAIN["values"][0]) / 10)
+print("terrain seam, ft: median", round(float(np.median(seam)), 2), "worst", round(float(seam.max()), 2))
+TERRAIN["values"] = np.rint(Z * 10).astype(int).tolist() + TERRAIN["values"]
+g.update(north=north, rows=len(TERRAIN["values"]))
+V = np.array(TERRAIN["values"], float) / 10
+TERRAIN["min_ft"], TERRAIN["max_ft"] = round(float(V.min()), 1), round(float(V.max()), 1)
+dump("layers/terrain.json", TERRAIN)
+
+# ---------- buildings ----------
+before = shapely.STRtree([Polygon(np.reshape(r[0], (-1, 2)) / 10).buffer(0) for p in PACKS.values() for t in p.values() for b in t["b"] for r in b[5]])
+stands = lambda g, tree, share: sum(tree.geometries[i].intersection(g).area for i in tree.query(g, "intersects")) > share * g.area  # noqa: E731
+B = []
+for f in json.load(open(SRC / "buildings.json")):
+    if f["a"]["FIPS"] != ALBEMARLE:
+        continue
+    g = MultiPolygon([p for p in polys(esri(f["g"])) if p.area > 30])
+    if g.is_empty or not AREA.contains(g.representative_point()) or stands(g, before, 0.25):
+        continue
+    B.append(dict(g=g, id=f"VGIN {f['a']['OBJECTID']}", kind="Virginia statewide building outline (VGIN)", name="", osm="", levels=0, h=0, hs=0))
+B.sort(key=lambda b: tuple(np.round(b["g"].bounds, 1)))   # the State's row numbers change with each release
+n_state = len(B)
+tree = shapely.STRtree([b["g"] for b in B])
+extra = []
+for e in EL:
+    t = tags(e)
+    if "building" not in t or e["type"] == "node" or t["building"] in ("no", "roof", "construction", "ruins"):
+        continue
+    g = osm_area(e)
+    if g.area < 100 or not AREA.contains(g.representative_point()):
+        continue
+    hit = [(B[i]["g"].intersection(g).area, i) for i in tree.query(g, "intersects")]
+    if sum(a for a, _ in hit) > 0.25 * g.area:
+        a, i = max(hit)
+        if a > 0.5 * B[i]["g"].area:      # the same building: OpenStreetMap says what it is
+            B[i].update(name=B[i]["name"] or t.get("name", ""), osm=t["building"], levels=number(t.get("building:levels")))
+            if number(t.get("height")):
+                B[i].update(h=number(t["height"]) * 3.28084, hs=3)
+    elif not stands(g, before, 0.25):
+        extra.append(dict(g=MultiPolygon(polys(g)), id=f"OpenStreetMap {e['type']}/{e['id']}", kind="OpenStreetMap building outline", name=t.get("name", ""), osm=t["building"],
+                          levels=number(t.get("building:levels")), h=number(t.get("height")) * 3.28084, hs=3 if number(t.get("height")) else 0,
+                          addr=" ".join(filter(None, [t.get("addr:housenumber"), t.get("addr:street")]))))
+taken = []
+for b in sorted(extra, key=lambda b: -b["g"].area):     # OpenStreetMap maps some buildings twice: keep the larger
+    if not taken or not stands(b["g"], shapely.STRtree(taken), 0.5):
+        taken.append(b["g"])
+        B.append(b)
+print("buildings", n_state, "from the State +", len(B) - n_state, "from OpenStreetMap")
+
+# Heights. The laser survey measures the roof itself, so it goes first.
+roofs.SURVEY = SRC / "lidar2015.npz"
+P15 = roofs.Points(*roofs.survey2015(np.concatenate([shapely.get_coordinates(b["g"]) for b in B])))
+for b in B:
+    r = roofs.roof(b["g"], P15)
+    if r:
+        c = np.mean([c for p in b["g"].geoms for c in np.asarray(p.exterior.coords)[:-1]], 0)
+        h = float(np.median(r[1][:, 2])) - float(ground([c[0]], [c[1]])[0])
+        if 7 < h < 300:
+            b.update(h=h, hs=5)
+import pyarrow.parquet as pq  # noqa: E402
+O = [r for r in pq.read_table(SRC / "ov.parquet", columns=["height", "num_floors", "geometry"]).to_pylist() if r["height"] or r["num_floors"]]
+og = shapely.transform(shapely.from_wkb([r["geometry"] for r in O]), lambda a: np.column_stack(to_sp(a[:, 0], a[:, 1])) - ORIGIN)
+ot = shapely.STRtree(og)
+for b in B:
+    for i in ot.query(b["g"].representative_point(), "intersects"):
+        if not b["h"] and O[i]["height"]:
+            b.update(h=O[i]["height"] * 3.28084, hs=4)
+        if not b["levels"] and O[i]["num_floors"]:
+            b["levels"] = O[i]["num_floors"]
+print("heights", collections.Counter(H["sources"][b["hs"]] or "none" for b in B))
+
+# ---------- parcels and addresses ----------
+P = collections.defaultdict(list)
+for f in json.load(open(SRC / "parcels.json")):
+    if f["a"]["FIPS"] == ALBEMARLE and f["a"]["PARCELID"]:
+        P[f["a"]["PARCELID"].strip()].append(esri(f["g"]))
+P = {k: unary_union(v).intersection(NEAR).difference(DONE) for k, v in sorted(P.items())}
+P = {k: v for k, v in P.items() if v.area > 1 and AREA.intersects(v)}
+known = {p[0] for q in PACKS.values() for t in q.values() for p in t["p"]}
+assert not known & set(P), "a county parcel number is also a city one"
+pk = list(P)
+pt = shapely.STRtree([P[k] for k in pk])
+owner = []
+for b in B:
+    a = [(P[pk[j]].intersection(b["g"]).area, j) for j in pt.query(b["g"], "intersects")]
+    owner.append(pk[max(a)[1]] if a else "")
+main = {}
+for i, k in enumerate(owner):
+    if k and (k not in main or B[i]["g"].area > B[main[k]]["g"].area):
+        main[k] = i
+spots, seen = [], set()
+for f in json.load(open(SRC / "addresses.json")):
+    full = re.sub(r"\s+(UNIT|APT|STE|SUITE|BLDG|LOT|#)\b.*$", "", " ".join((f["a"]["FULLADDR"] or "").upper().split()))
+    q = Point(f["g"]["x"] - ORIGIN[0], f["g"]["y"] - ORIGIN[1])
+    if f["a"]["FIPS"] == ALBEMARLE and re.match(r"[1-9]", full) and full not in seen and AREA.contains(q):
+        seen.add(full)
+        j = pt.query(q, "intersects")
+        spots.append((titled(full), q, pk[j[0]] if len(j) else ""))
+spots.sort(key=lambda s: (s[0].split(" ", 1)[-1], number(s[0])))
+at = collections.defaultdict(list)
+for n, (name, q, k) in enumerate(spots):
+    at[k].append(name)
+st = shapely.STRtree([s[1] for s in spots])
+for i, b in enumerate(B):
+    inside = sorted((spots[j][0] for j in st.query(b["g"], "intersects")), key=number)
+    # The address point in the outline, or the only one of the lot for the lot's largest building. Never a guess between two.
+    b["addr"] = inside[0] if inside else at[owner[i]][0] if owner[i] and main[owner[i]] == i and len(at[owner[i]]) == 1 else titled(b.get("addr", ""))
+ADDR["addresses"] += [[n, round(q.x * 10), round(q.y * 10), k] for n, q, k in spots]
+dump("walk/addresses.json", ADDR)
+
+# ---------- fronts: what OpenStreetMap says a building is, and how it is drawn ----------
+USE = [(osm_area(e), tags(e)["landuse"]) for e in EL if tags(e).get("landuse") in ("retail", "commercial", "industrial", "residential") and e["type"] != "node"]
+ut = shapely.STRtree([u[0] for u in USE])
+KIND = dict(shop="retail supermarket kiosk", office="commercial office", industrial="industrial warehouse garages parking", outbuilding="shed garage carport service greenhouse",
+            civic="university college school church public civic hospital library chapel fire_station government", apartment="dormitory apartments hotel residential", house="house detached terrace semidetached_house")
+KIND = {w: k for k, v in KIND.items() for w in v.split()}
+
+
+def index(table, v):
+    if v not in table:
+        table.append(v)
+    return table.index(v)
+
+
+for i, b in enumerate(B):
+    area, k = b["g"].area, owner[i]
+    land = min(((USE[j][0].area, USE[j][1]) for j in ut.query(b["g"].representative_point(), "intersects")), default=(0, ""))[1]
+    cls = "outbuilding" if area < 500 else KIND.get(b["osm"]) or ("shop" if land == "retail" else "office" if land == "commercial" else "industrial" if land == "industrial"
+                                                                 else "house" if area < 4500 else "apartment" if land == "residential" else "other")
+    F["parcels"].append([k, "", index(F["styles"], "Church" if b["osm"] in ("church", "chapel") else ""), b["levels"], 0, 0, F["fronts"].index(cls),
+                         index(F["uses"], f"OpenStreetMap building={b['osm']}" if b["osm"] not in ("", "yes") else ""), b["addr"], "", "", b["name"]])
+    F["structures"].append([N0 + i + 1, len(F["parcels"]) - 1, int(not k or main[k] == i or b["osm"] in ("house", "terrace", "apartments", "retail")), 100])
+dump("walk/fronts.json", F)
+H["rows"] += [[N0 + i + 1, round(b["h"], 1), b["hs"]] for i, b in enumerate(B) if b["h"]]
+dump("walk/heights.json", H)
+
+# ---------- walk tiles ----------
+span = lambda lo, hi: range(math.floor(lo / TILE), math.floor(hi / TILE) + 1)  # noqa: E731
+
+
+def tile(a, d):
+    pack = PACKS.setdefault(f"{a // 4}_{d // 4}.json", {})
+    return pack.setdefault(f"{a}_{d}", dict(tile=[a, d], b=[], p=[], c=1))
+
+
+for a in span(AREA.bounds[0], AREA.bounds[2]):
+    for d in span(AREA.bounds[1], AREA.bounds[3]):
+        if AREA.intersects(box(a * TILE, d * TILE, (a + 1) * TILE, (d + 1) * TILE)):
+            tile(a, d)
+for i, b in enumerate(B):
+    c, row = b["g"].centroid, N0 + i + 1
+    a, d = math.floor(c.x / TILE), math.floor(c.y / TILE)
+    tile(a, d)["b"].append([row, b["id"], "", H["sources"][b["hs"]], b["kind"], [rings(p) for p in b["g"].geoms if rings(p)]])
+    if b["g"].area >= 450:
+        m = np.asarray(b["g"].minimum_rotated_rectangle.exterior.coords)
+        e1, e2 = m[1] - m[0], m[2] - m[1]
+        e, l, w = max((e1, np.hypot(*e1), np.hypot(*e2)), (e2, np.hypot(*e2), np.hypot(*e1)), key=lambda t: t[1])
+        q = m[:4].mean(0)
+        SKY["rows"].append([row, a, d, round(q[0]), round(q[1]), round(l / 2, 1), round(w / 2, 1), round(math.degrees(math.atan2(e[1], e[0]))) % 180])
+dump("walk/skyline.json", SKY)
+for k, lot in P.items():
+    x0, y0, x1, y1 = lot.bounds
+    for a in span(x0, x1):
+        for d in span(y0, y1):
+            rr = [rings(p, 0.3) for p in polys(lot.intersection(box(a * TILE, d * TILE, (a + 1) * TILE, (d + 1) * TILE))) if p.area > 1]
+            if any(rr):
+                tile(a, d)["p"].append([k, at[k][0] if len(at[k]) == 1 else "", "TAX", [r for r in rr if r]])
+for name, pack in PACKS.items():
+    if pack:
+        dump("walk/tiles/" + name, pack)
+    else:
+        (DATA / "walk/tiles" / name).unlink(missing_ok=True)
+
+# ---------- OpenStreetMap layers ----------
+ROADISH = set("motorway trunk primary secondary tertiary unclassified residential living_street motorway_link trunk_link primary_link secondary_link tertiary_link service track construction road busway raceway proposed".split())
+KEEP = set("name ref highway oneway lanes surface width bridge tunnel layer service leisure sport landuse natural water waterway footway crossing area parking amenity".split())
+L = collections.defaultdict(list)
+
+
+def add(key, e, kind, g, t=None):
+    keep = {k: v for k, v in (t or tags(e)).items() if k in KEEP or k.startswith(("sidewalk", "cycleway", "crossing", "lanes:", "turn:lanes"))}
+    if not re.fullmatch(r"[\d.]+", keep.get("width", "1")):
+        del keep["width"]
+    L[key].append(dict(id=f"{e['type']}/{e['id']}", tags=keep, kind=kind, g=g, c=1))
+
+
+def add_area(key, e, tol, least, t=None):
+    for p in polys(osm_area(e).intersection(OUTSIDE)):
+        if p.area > least:
+            add(key, e, "area", rings(p, tol), t)
+
+
+for e in EL:
+    t = tags(e)
+    hw, lei, nat = t.get("highway"), t.get("leisure"), t.get("natural")
+    if e["type"] == "node":
+        key = dict(crossing="crossings", traffic_signals="signals").get(hw)
+        if key and OUTSIDE.contains(Point(sp([e])[0])):
+            add(key, e, "point", [round(v * 10) for v in sp([e])[0]])
+        continue
+    if e["type"] == "way" and hw and e.get("geometry"):
+        if hw in ("corridor", "elevator", "bus_stop", "rest_area") or t.get("tunnel") in ("yes", "building_passage") or t.get("indoor") == "yes":
+            continue
+        if t.get("area") == "yes":
+            add_area("parks", e, 0.15, 40, dict(t, surface=t.get("surface", "concrete"), leisure="plaza"))
+            continue
+        fw = t.get("footway")
+        key = "crossings" if fw == "crossing" else "sidewalks" if fw == "sidewalk" else "streets" if hw in ROADISH or hw == "pedestrian" and t.get("name") else "paths"
+        gs = [flat(l.coords) for l in lines(LineString(sp(e["geometry"])).intersection(OUTSIDE))]
+        gs = [x for x in gs if len(x) >= 4]
+        if gs:
+            add(key, e, "line", gs)
+        continue
+    if t.get("waterway") in ("river", "stream") and e.get("geometry") and not t.get("tunnel"):
+        for l in lines(LineString(sp(e["geometry"])).intersection(OUTSIDE)):
+            add("water", e, "line", [flat(l.coords)])
+    elif t.get("amenity") == "parking" and t.get("parking", "surface") == "surface":
+        add_area("parking", e, 0.3, 200)
+    else:
+        key = "pools" if lei == "swimming_pool" and t.get("location") != "indoor" else "parks" if lei in ("park", "playground", "pitch", "garden", "nature_reserve") else dict(sand="sand", water="water").get(nat)
+        if key:
+            add_area(key, e, 0.4, 50)
+refs = [r for r in M["osm"]["layers"] if r["key"] != "parking"] + [dict(path="data/osm/parking.json", key="parking", label="Parking lots outside the city")]
+for r in refs:
+    rel = f"osm/{r['key']}.json"
+    doc = load(rel) if (DATA / rel).exists() else dict(features=[])
+    doc["features"] = [f for f in doc["features"] if not f.get("c")] + L[r["key"]]
+    r.update(bytes=dump(rel, doc), count=len(doc["features"]))
+M["osm"]["layers"] = refs
+print("OpenStreetMap", {k: len(v) for k, v in L.items()})
+
+for e in EL:
+    t = tags(e)
+    n, kd = " ".join(t.get("name", "").split()), sign_kind(t)
+    if not n or not kd or personal(n, kd):
+        continue
+    q = Point(sp([e])[0]) if e["type"] == "node" else osm_area(e).representative_point()
+    if not q.is_empty and AREA.contains(q):
+        SIGNS["signs"].append([round(q.x * 10), round(q.y * 10), n, kd, f"{e['type']}/{e['id']}"])
+dump("walk/signs.json", SIGNS)
+
+# ---------- tree crowns, found as in build_data.py ----------
+C = 3.0
+chm = np.load(SRC / "chm.npy").astype("f4") * 3.28084
+tr, shape = from_origin(CROWNS_X0, CROWNS_Y1, C, C), chm.shape
+mask = lambda gs: rasterize(((g, 1) for g in gs), shape, transform=tr, dtype="uint8").astype(bool)  # noqa: E731
+road = [LineString(np.reshape(l, (-1, 2)) / 10).buffer(20 if f["tags"]["highway"] in ("trunk", "primary", "secondary") else 7 if f["tags"]["highway"] in ("service", "track") else 13)
+        for f in L["streets"] for l in f["g"]]
+built = mask([b["g"] for b in B])
+hard = mask(road + [Polygon(np.reshape(f["g"][0], (-1, 2)) / 10).buffer(1) for f in L["parking"] if f["g"]])
+clear = ndi.distance_transform_edt(~built).astype("f4") * C
+chm[clear < 4] = 0
+s = ndi.gaussian_filter(chm, 1.1)
+top = np.zeros(shape, bool)
+for r, lo, hi in ((2, 13, 26), (3, 26, 46), (4, 46, 66), (5, 66, 999)):
+    top |= (s >= lo) & (s < hi) & (s >= ndi.maximum_filter(s, 2 * r + 1))
+top &= mask([AREA.buffer(150).difference(DONE.buffer(150))])
+ti, tj = np.nonzero(top)
+order = np.argsort(-s[ti, tj], kind="stable")
+used, crowns = np.zeros(shape, bool), []
+for i, j in zip(ti[order].tolist(), tj[order].tolist()):
+    if used[max(0, i - 2):i + 3, max(0, j - 2):j + 3].any():
+        continue
+    used[i, j] = True
+    h, rad = float(s[i, j]) * 1.06, 0.0
+    for di, dj in ((0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1)):
+        last, d = s[i, j], 0
+        for q in range(1, 11):
+            a, b = i + di * q, j + dj * q
+            if not (0 <= a < shape[0] and 0 <= b < shape[1]) or s[a, b] < 0.5 * h or s[a, b] > last + 1.2:
+                break
+            last, d = min(last, s[a, b]), q
+        rad += d * C * math.hypot(di, dj) + C / 2
+    if hard[i, j]:                      # the crown hangs over the street: the trunk stands beside it
+        i0, j0 = max(0, i - 5), max(0, j - 5)
+        fi, fj = np.nonzero(~hard[i0:i + 6, j0:j + 6] & ~built[i0:i + 6, j0:j + 6])
+        if not len(fi):
+            continue
+        q = np.argmin((fi + i0 - i) ** 2 + (fj + j0 - j) ** 2)
+        i, j = int(fi[q]) + i0, int(fj[q]) + j0
+    crowns.append([round((CROWNS_X0 + (j + 0.5) * C) * 10), round((CROWNS_Y1 - (i + 0.5) * C) * 10), round(h * 10), round(max(8, min(rad / 4, 60)) * 10), 0, round(min(60, float(clear[i, j])) * 10)])
+CANOPY["rows"] += sorted(crowns)
+dump("walk/canopy.json", CANOPY)
+print("trees", len(crowns))
+
+# ---------- the manifest ----------
+for key, name, lon, lat in PLACES:
+    x, y = to_sp(lon, lat)
+    M["places"].append(dict(key=key, name=name, point=[round((x - ORIGIN[0]) * 10), round((y - ORIGIN[1]) * 10)], area="route-29"))
+M["city_rows"] = END
+M["areas"] = [dict(key="route-29", name="Route 29", county="Albemarle County", bounds=[round(v) for v in AREA.bounds], outline=[flat(AREA.simplify(20).exterior.coords)])]
+M["tiles"] = [dict(tile=t["tile"], file="tiles/" + name) for name, pack in sorted(PACKS.items()) for t in pack.values()]
+M["tiles"].sort(key=lambda t: t["tile"])
+M["counts"].update(buildings=N0 + len(B), parcels=END["parcels"] + len(P), tiles=len(M["tiles"]), trees=len(CANOPY["rows"]))
+dump("walk/manifest.json", M, indent=1)
+print("parcels", len(P), "addresses", len(spots), "tiles", len(M["tiles"]))

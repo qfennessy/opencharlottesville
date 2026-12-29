@@ -21,6 +21,7 @@ RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 OX, OY = 11486000, 3901000
 EPT, DEPTH = "https://usgs-lidar-public.s3.amazonaws.com/VA_ChesapeakeBaySouth_2015/", 14
 FT = 3937 / 1200
+SURVEY = RAW / "lidar2015.npz"  # the points read, kept for the next run
 SOURCES = {2015: "2015 USGS lidar", 2024: "2024 USGS lidar"}
 CELL = 4.0       # feet: the grid a roof is read on, turned to the building's own walls
 LARGE = 2500     # square feet: smaller buildings keep one height
@@ -41,7 +42,7 @@ def get(path):
 
 def survey2015(corners):
     """Points of the 2015 survey near the structures: x, y, z in feet, and class, return number, number of returns."""
-    path = RAW / "lidar2015.npz"
+    path = SURVEY
     if path.exists():
         d = np.load(path)
         return d["p"], d["c"]
@@ -289,4 +290,5 @@ def main():
     print(len(levels), "buildings with several roof levels,", sum(len(v[1]) for v in levels.values()), "parts;", fixed, "heights corrected,", found, "added")
 
 
-main()
+if __name__ == "__main__":
+    main()
