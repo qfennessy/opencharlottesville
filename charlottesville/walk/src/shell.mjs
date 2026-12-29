@@ -2,7 +2,7 @@
 // foundation course, gables, pitched, hipped and flat roofs with eaves, and cornices. One mesh per
 // material; each mesh carries kind "structures" with starts and records, so the inspector picks a
 // structure from any of them. THREE is passed in, so Node tests can build it without a browser.
-import {bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
+import {coveredBays, bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
 
@@ -89,7 +89,10 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       // Shopfronts seen from afar, in this building's shop colour.
       const m = Math.max(1, Math.round(len / 13)), s13 = len / m;
       cur.frame = new THREE.Color(sg.accent);
-      wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, p.floor, p.floor, zG, zG, (u, z) => [(u - sg.u0) / s13, (z - p.floor) / p.ground]);
+      if (sg.shut) wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, p.floor, p.floor, zG, zG, (u, z) => [u / 8.1, (z - p.floor) / p.storey]);
+      else wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, sg.floor, sg.floor, zG, zG, (u, z) => [(u - sg.u0) / s13, (z - sg.floor) / (zG - sg.floor)]);
+      if (sg.floor > p.floor + 0.01) // the wall under a shopfront that stands higher up the slope
+        wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, p.floor, p.floor, sg.floor, sg.floor, (u, z) => [u / 8.1, (z - p.floor) / p.storey]);
       cur.frame = new THREE.Color(sg.trim);
       const shape = sg.shape;
       const {n, slot} = segBays(sg);
@@ -181,6 +184,16 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         // A facet of a curved run keeps its painted windows close up too: the relief draws no bays there.
         if (w.facet) [cur.cx, cur.cy] = [1e7, 1e7];
         const mask = "mask:" + L.finish + ":" + L.shape;
+        // The first storey, with plain wall in place of each window that the slope outside would cover.
+        const covered = coveredBays(p, w);
+        const firstStorey = (finish, windows) => {
+          for (let i = 0, j; i < B.n; i = j) {
+            for (j = i + 1; j < B.n && covered[j] === covered[i]; j++);
+            const u0 = i ? inset + slot * i : 0, u1 = j < B.n ? inset + slot * j : w.len;
+            if (covered[i]) wallQuad(get("plain:" + finish), w, u0, u1, p.floor, p.floor, zG, zG, (u, z) => [u / 8.1, (z - p.floor) / p.ground]);
+            else wallQuad(get(windows), w, u0, u1, p.floor, p.floor, zG, zG, (u, z) => [bu(u), (z - p.floor) / p.ground]);
+          }
+        };
         if (foot < p.floor)
           wallQuad(get(mask), w, 0, w.len, foot, foot, p.floor, p.floor, (u, z) => [bu(u), (z - p.floor) / p.storey]);
         if (shop) shopRow(p, w, wi, zG, zBody);
@@ -188,13 +201,13 @@ export function shellMeshes(THREE, plans, mats, name = "") {
           if (big) {
             // A base storey in a lighter stone under a tall block.
             cur.col = q.set("#d6cdbd");
-            wallQuad(get("mask:stucco:" + L.shape), w, 0, w.len, p.floor, p.floor, zG, zG, (u, z) => [bu(u), (z - p.floor) / p.ground]);
+            firstStorey("stucco", "mask:stucco:" + L.shape);
             cur.col = paint;
-          } else if (Math.abs(p.ground - p.storey) < 1e-6) {
+          } else if (Math.abs(p.ground - p.storey) < 1e-6 && !covered.includes(true)) {
             // Even storeys: one quad for the whole body.
             wallQuad(get(mask), w, 0, w.len, p.floor, p.floor, zBody, zBody, (u, z) => [bu(u), (z - p.floor) / p.storey]);
-          } else wallQuad(get(mask), w, 0, w.len, p.floor, p.floor, zG, zG, (u, z) => [bu(u), (z - p.floor) / p.ground]);
-          if (p.levels > 1 && (big || Math.abs(p.ground - p.storey) >= 1e-6))
+          } else firstStorey(L.finish, mask);
+          if (p.levels > 1 && (big || covered.includes(true) || Math.abs(p.ground - p.storey) >= 1e-6))
             wallQuad(get(mask), w, 0, w.len, zG, zG, zBody, zBody, (u, z) => [bu(u), (z - zG) / p.storey]);
           // Above the window storeys: the parapet strip of a flat roof or the gable of a pitched one.
           if (top0 > zBody + 0.02 || top1 > zBody + 0.02)

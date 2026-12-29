@@ -239,17 +239,24 @@ export function plan(b, box, info, ground, index = null) {
     }
   const look = lookOf(b[0], cls, info);
   const low = shed || cls === "outbuilding" ? 0.35 : look.kind === "wood" ? 1.75 : COMMERCIAL.has(cls) || cls === "industrial" ? 0.35 : 0.9;
-  // A wood house sits on a foundation above its highest ground; a masonry or commercial block steps
-  // down to its street, so its ground storey starts near the low side (the uphill side is set into the
-  // slope). Where a wall still stands well above its ground, shell.mjs draws a lower storey of windows.
-  // Where the street index is known, "its street" is the street its front wall faces: on a lot that falls
-  // away behind the street (High Street in Medford Square drops 9 ft to the back), a floor set from the
-  // lowest corner buried the shop doors and display windows under the sidewalk.
+  // Where the first floor meets a slope. A wood house sits on a foundation above its highest ground.
+  // A shop or office stands at the foot of its street wall, and each shopfront along that wall then
+  // steps up with the pavement (frontSegments). Any other masonry building stands above the highest
+  // ground along its front, and lets the slope behind cover no more than SILL_FT, so no window or door
+  // is under the ground. Where a wall stands well above its ground, shell.mjs draws a lower storey.
   const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground);
-  const sill = look.kind === "wood" ? hiGround
-    : street !== null ? Math.min(hiGround, Math.max(loGround, street)) : Math.min(hiGround, loGround + 2.5);
-  const floor = Math.max(box.base + 0.3, sill + low);
-  let roof = roofOf(cls, info, obb, look.seed);
+  const low1 = Math.max(box.base + 0.3, (street ? street.lo : Math.min(hiGround, loGround + 2.5)) + low);
+  let floor, roof = roofOf(cls, info, obb, look.seed);
+  if (look.kind === "wood") floor = Math.max(box.base + 0.3, hiGround + low);
+  else {
+    const want = COMMERCIAL.has(cls) || cls === "industrial" ? (street ? street.hi - STEP_FT : hiGround - SILL_FT)
+      : Math.max(street ? street.hi : loGround, hiGround - SILL_FT);
+    // The roof stays at its recorded height, so the floor never rises so far that a storey is lost.
+    const wall = 7.7 * Math.max(1, info && info.main ? Math.floor((info.stories || 1) + 0.01) : 1) + 0.4;
+    const need = roof.form === "flat" ? wall + 1.2 : Math.min(wall + obb.W * roof.pitch, wall / 0.52);
+    const room = box.height === null ? Infinity : top - need;
+    floor = Math.max(low1, Math.min(want + low, room));
+  }
   if (shed) {
     const eave = floor + 8.5;
     top = roof.form !== "flat" ? eave + Math.min(obb.W * roof.pitch, 5) : eave + 1;
@@ -281,7 +288,16 @@ export function plan(b, box, info, ground, index = null) {
     else {
       groundH = Math.min(15, Math.max(13.5, storey));
       if ((wallH - groundH) / (levels - 1) < 8.5) groundH = Math.max(storey, wallH - (levels - 1) * 8.5);
-      storey = (wallH - groundH) / (levels - 1);
+      // Where the street climbs along the front, the shops need a taller ground storey to reach its high
+      // end. The room comes from the storeys over them, down to 7.6 ft each, or from a storey that no
+      // record gives.
+      const need = street ? street.hi + 0.35 + SHOP_FT - floor : 0;
+      if (need > groundH) {
+        const recorded = info && info.main ? Math.floor((info.stories || 0) + 0.01) : 0;
+        while (levels > Math.max(1, recorded) && wallH - need < (levels - 1) * 7.6) levels--;
+        groundH = levels === 1 ? wallH : Math.max(groundH, Math.min(need, wallH - (levels - 1) * 7.6));
+      }
+      if (levels > 1) storey = (wallH - groundH) / (levels - 1);
     }
   }
   const walls = [];
@@ -318,7 +334,29 @@ export function plan(b, box, info, ground, index = null) {
   }
   return {row: b[0], cls, look, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
     ground: groundH, wallH, rings, walls, drawnFrom, shed, area, info,
-    trade: COMMERCIAL.has(cls) || cls === "industrial" ? tradeOf(info?.useDesc) : null};
+    trade: COMMERCIAL.has(cls) || cls === "industrial" ? tradeOf(info?.useDesc) : null, surface: ground};
+}
+
+const SILL_FT = 2.5; // the foot of a window over its floor: ground this high against a wall covers no glass
+const STEP_FT = 4;   // how far the shopfronts along one street wall may step up from its lowest one
+const SHOP_FT = 8.4; // the least height of a shopfront: a door, its transom and a sign board
+
+/** For each window bay of a wall, whether the slope outside covers the glass of its first storey. */
+export function coveredBays(p, w) {
+  const {n, slot, inset} = bays(w);
+  return Array.from({length: n}, (_, i) => !w.facet && !!p.surface &&
+    groundAlong(p.surface, w, inset + slot * i, inset + slot * (i + 1)) > p.floor + SILL_FT + 0.5);
+}
+
+/** The highest drawn ground along a wall between u0 and u1 feet, a foot out from its face. */
+export function groundAlong(ground, w, u0 = 0, u1 = w.len) {
+  let z = -Infinity;
+  const n = Math.max(1, Math.ceil((u1 - u0) / 5));
+  for (let k = 0; k <= n; k++) {
+    const t = (u0 + (u1 - u0) * k / n) / w.len;
+    z = Math.max(z, ground(w.x0 + (w.x1 - w.x0) * t + w.nx, w.y0 + (w.y1 - w.y0) * t + w.ny));
+  }
+  return z;
 }
 
 /** Classes whose street walls carry shopfronts on a tall ground storey. */
@@ -431,8 +469,8 @@ export function facing(index, w, max = 75) {
 
 /**
  * The ground at the foot of the wall of an outline `pts` that a front door would go on (frontWall's
- * choice, made on the bare outline before a plan exists): the lower of its two ends. Null when no wall
- * looks at a street within 70 ft, or without a street index.
+ * choice, made on the bare outline before a plan exists): {lo, hi}, its lower end and the highest ground
+ * along it. Null when no wall looks at a street within 70 ft, or without a street index.
  */
 export function frontGround(pts, index, ground) {
   if (!index || !pts || pts.length < 3) return null;
@@ -445,9 +483,9 @@ export function frontGround(pts, index, ground) {
     const f = facing(index, w);
     if (!f || f.d > 70) continue;
     const sc = Math.min(len, 40) * 0.6 - f.d * 0.5 + (f.name ? 6 : 0) + f.major * 4 + f.square * 8;
-    if (sc > score) [score, best] = [sc, Math.min(ground(x0, y0), ground(x1, y1))];
+    if (sc > score) [score, best] = [sc, w];
   }
-  return best;
+  return best && {lo: Math.min(ground(best.x0, best.y0), ground(best.x1, best.y1)), hi: groundAlong(ground, best)};
 }
 
 /** The wall a front door or shopfront goes on: the longest-facing, nearest wall that looks at a street. */
@@ -505,14 +543,20 @@ export function frontSegments(p, w, wi) {
   for (let i = 1; i < m; i++) cuts.push((i + (((hash(seed0 + i) % 1000) / 1000) - 0.5) * 0.4) * w.len / m);
   cuts.push(w.len);
   const out = [];
+  const zG = p.floor + p.ground;
   for (let i = 0; i < m; i++) {
     const h = hash(seed0 * 17 + i * 101);
+    // Each shopfront stands on the pavement in front of it; the storeys over the shops stay level.
+    // Where the slope leaves no room for one, `shut` leaves the wall plain.
+    const foot = p.surface ? groundAlong(p.surface, w, cuts[i], cuts[i + 1]) + 0.35 : p.floor;
+    const shut = foot > Math.max(p.floor, zG - SHOP_FT) + 0.8;
+    const floor = shut ? p.floor : Math.max(p.floor, Math.min(zG - SHOP_FT, foot));
     const end = i === 0 || i === m - 1;
     const r = h % 100;
     const finish = end && m > 1 ? L.finish : m === 1 ? L.finish : r < 45 ? "brick" : r < 62 ? "tan" : r < 90 ? "stucco" : "block";
     const masonry = finish === "brick" || finish === "tan";
     out.push({
-      u0: cuts[i], u1: cuts[i + 1], finish, seed: h,
+      u0: cuts[i], u1: cuts[i + 1], floor, shut, finish, seed: h,
       wall: finish === L.finish && end ? L.wall : masonry ? SEG_BRICK[(h >>> 5) % SEG_BRICK.length] : SEG_PAINT[(h >>> 5) % SEG_PAINT.length],
       accent: SEG_ACCENT[(h >>> 9) % SEG_ACCENT.length],
       trim: SEG_TRIM[(h >>> 13) % SEG_TRIM.length],
@@ -621,7 +665,7 @@ export function tradeSegment(p) {
   const wi = p.shopWalls.includes(p.front) ? p.front : p.shopWalls.reduce((a, b) => (p.walls[b].len > p.walls[a].len ? b : a));
   let best = -1, bl = 0;
   frontSegments(p, p.walls[wi], wi).forEach((sg, si) => {
-    if (sg.u1 - sg.u0 > bl) [best, bl] = [si, sg.u1 - sg.u0];
+    if (!sg.shut && sg.u1 - sg.u0 > bl) [best, bl] = [si, sg.u1 - sg.u0];
   });
   return best < 0 ? "" : wi + ":" + best;
 }
@@ -650,7 +694,7 @@ export function matchSigns(plans, signs, keep = () => true) {
     for (const wi of p.shopWalls || []) {
       const w = p.walls[wi], ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
       frontSegments(p, w, wi).forEach((sg, si) => {
-        if (sg.u1 - sg.u0 < 9) return;
+        if (sg.shut || sg.u1 - sg.u0 < 9) return;
         segs.push({p, key: wi + ":" + si, ax: w.x0 + ex * sg.u0, ay: w.y0 + ey * sg.u0, bx: w.x0 + ex * sg.u1, by: w.y0 + ey * sg.u1});
       });
     }
