@@ -1,7 +1,7 @@
 // The round minimap, after the Cambridge walk: about 700 ft across, north up, centred on the walker,
 // with MassGIS parcels and structures from the loaded walk tiles, the mapped street centrelines
-// (data.streets.paths), the town line, the named places and an arrow for the heading. Everything on
-// it is a record; nothing is illustration. A click or tap opens the city map (citymap.mjs).
+// (data.streets.paths), the town line, the named places and an arrow for the heading. With the
+// map of 1907 on (oldmap.mjs), it shows that instead. Everything on it is a record; nothing is illustration. A click or tap opens the city map (citymap.mjs).
 //
 // Interface: createMinimap(ctx, canvas) -> {draw(force)}
 const SIZE = 344, C = SIZE / 2, K = 0.49; // px per ft
@@ -10,7 +10,7 @@ const REACH = 560; // ft gathered around the anchor
 export function createMinimap(ctx, canvas) {
   const g = canvas.getContext("2d");
   canvas.width = canvas.height = SIZE;
-  let lots = [], shapes = [], roads = [], anchor = null, tilesSeen = -1, yearSeen = -1, pathsSeen = null, shown = "";
+  let lots = [], shapes = [], roads = [], anchor = null, tilesSeen = -1, yearSeen = -1, pathsSeen = null, oldSeen = -1, shown = "";
   const near = (box, x, y) => box[0] < x + REACH && box[2] > x - REACH && box[1] < y + REACH && box[3] > y - REACH;
   const boxOf = (rings, out) => {
     for (const r of rings) for (let k = 0; k < r.length; k += 2) {
@@ -34,6 +34,7 @@ export function createMinimap(ctx, canvas) {
     anchor = [x, y];
     tilesSeen = ctx.W.tiles.size;
     yearSeen = ctx.get("time").version();
+    oldSeen = ctx.get("oldmap").version();
     lots = [];
     shapes = [];
     for (const t of ctx.W.tiles.values()) {
@@ -96,15 +97,21 @@ export function createMinimap(ctx, canvas) {
       o.setLineDash([]);
     }
     o.restore();
+    const old = ctx.get("oldmap");
+    if (!old.on()) return;
+    // The map of 1907, over a paler map of today where 1907 has no sheet.
+    o.fillStyle = "#f9f7eeb8";
+    o.fillRect(0, 0, OFF, OFF);
+    old.paint(o, {cx: ax, cy: ay, k: K, w: OFF, h: OFF});
   }
 
   function draw(force) {
     if (!canvas.offsetWidth) return;
     const s = ctx.get("movement").position();
-    const key = Math.round(s.x * 2) + "," + Math.round(s.y * 2) + "," + Math.round(s.yaw * 100) + "," + ctx.W.tiles.size + "," + ctx.get("survey").version() + "," + ctx.get("time").version();
+    const key = Math.round(s.x * 2) + "," + Math.round(s.y * 2) + "," + Math.round(s.yaw * 100) + "," + ctx.W.tiles.size + "," + ctx.get("survey").version() + "," + ctx.get("time").version() + "," + ctx.get("oldmap").version();
     if (!force && key === shown) return;
     shown = key;
-    if (!anchor || Math.hypot(s.x - anchor[0], s.y - anchor[1]) > 150 || ctx.W.tiles.size !== tilesSeen || ctx.get("time").version() !== yearSeen ||
+    if (!anchor || Math.hypot(s.x - anchor[0], s.y - anchor[1]) > 150 || ctx.W.tiles.size !== tilesSeen || ctx.get("time").version() !== yearSeen || ctx.get("oldmap").version() !== oldSeen ||
         (ctx.data.streets && ctx.data.streets.paths) !== pathsSeen) {
       gather(s.x, s.y);
       paint();

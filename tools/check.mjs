@@ -154,6 +154,46 @@ for (const place of places) {
       await page.screenshot({path: join(options.out, `map-${options.size}.jpg`), type: "jpeg", quality: 80});
       await page.mouse.click(wide.x + 4, wide.y + wide.height - 40);
       if (await page.locator("#cityGo").isVisible()) problems.push("the city map offers to go where there is no street");
+      // The map of 1907: a note comes first, then the old map up to a line that the hand and the keys move.
+      const view = () => page.evaluate(() => cvilleWalk.modules.ui.cityMap().view()), kept = await view(), old = () => page.evaluate(() => cvilleWalk.modules.ui.cityMap().old());
+      await page.locator("#cityOld").click();
+      if ((await old()).on) problems.push("the map of 1907 shows before its note");
+      await page.keyboard.press("Shift+Tab");
+      if (await page.evaluate(() => document.querySelector("#cityMap").contains(document.activeElement) && !document.activeElement.closest("#cityOldNote") && document.activeElement.id !== "cityMap")) problems.push("the keyboard leaves the open note about 1907");
+      await page.locator("#cityOldNo").focus();
+      await page.keyboard.press("Escape");
+      if (!await page.locator("#cityCanvas").isVisible() || await page.locator("#cityOldNote").isVisible()) problems.push("Escape does not put away only the note about 1907");
+      await page.locator("#cityOld").click();
+      await page.locator("#cityOldYes").click();
+      // The walker stands on the Mall, which 1907 covers, so the map stays with the walker, even before the pictures are here.
+      await page.waitForFunction(() => cvilleWalk.modules.oldmap.covers(2591, -2218), null, {timeout: 15000}).catch(() => {});
+      await page.waitForTimeout(300);
+      const seen = await view(), me = await where();
+      if (Math.hypot(seen.cx - me[0], seen.cy - me[1]) > 60) problems.push("the first look at 1907 does not stay with the walker");
+      // Pink brick on the map of 1907, left of the line; none of it on today's map, right of the line.
+      const pink = () => page.evaluate(() => {
+        const c = document.querySelector("#cityCanvas"), at = cvilleWalk.modules.ui.cityMap().old().line * c.width / c.clientWidth, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, n = [0, 0];
+        for (let i = 0; i < d.length; i += 4) if (d[i] - d[i + 1] > 45 && d[i] - d[i + 1] < 100 && d[i] > 190 && d[i + 2] > 130) n[(i / 4) % c.width < at ? 0 : 1]++;
+        return n;
+      });
+      if (!await page.waitForFunction(() => performance.getEntriesByType("resource").filter(r => r.name.includes("/oldmap/1907/") && r.name.endsWith(".webp")).length > 5, null, {timeout: 15000}).then(() => true, () => false)) problems.push("the pictures of 1907 do not load");
+      await page.waitForTimeout(1200);
+      await page.screenshot({path: join(options.out, `map-1907-${options.size}.jpg`), type: "jpeg", quality: 80});
+      const [then, now] = await pink(), was = (await old()).line;
+      if (then < 500 || now > then / 10) problems.push(`the map of 1907 has ${then} pink pixels on its side and ${now} on today's`);
+      await page.locator("#citySplit").focus();
+      for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowLeft");
+      const keyed = (await old()).line;
+      if (keyed > was - 40) problems.push("the arrow keys do not move the line between 1907 and today");
+      const grip = await page.locator("#citySplit").boundingBox();
+      await page.mouse.move(grip.x + keyed, grip.y + 24);
+      await page.mouse.down();
+      await page.mouse.move(grip.x + keyed + 60, grip.y + 24, {steps: 4});
+      await page.mouse.up();
+      if (Math.abs((await old()).line - keyed - 60) > 12) problems.push("dragging does not move the line between 1907 and today");
+      await page.locator("#cityOld").click();
+      if ((await old()).on || await page.locator("#citySplit").isVisible()) problems.push("the map of 1907 stays on");
+      for (let i = 0; i < 9 && (await view()).k > kept.k * 1.05; i++) await page.locator("#cityOut").click();
       const [px, py] = await page.evaluate(() => cvilleWalk.modules.ui.cityMap().view().toScreen(-396, 6690)); // Rugby Road, far from the Mall
       await page.mouse.click(wide.x + px, wide.y + py);
       const name = await page.locator("#cityPick").innerText();

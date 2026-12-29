@@ -140,8 +140,18 @@
       <button id="cityIn" type="button" aria-label="Zoom in">+</button><button id="cityOut" type="button" aria-label="Zoom out">−</button>
       <button id="cityMe" type="button" aria-label="Show where I am" title="Show where I am"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 3l6 17-6-4-6 4z" fill="currentColor"/></svg></button>
     </div>
-    <div id="cityYears" hidden></div>
-    <p class="cityCredit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · City of Charlottesville open data</p>
+    <input id="citySplit" type="range" min="0" max="100" value="60" hidden aria-label="Line between the map of 1907 and the map of today">
+    <div class="cityNotes">
+      <div id="cityYears" hidden></div>
+      <p id="cityOldKey" hidden>1907: pink is brick, yellow is wood, blue is stone or cement. Labels are as printed.</p>
+    </div>
+    <button id="cityOld" type="button" aria-pressed="false">1907 map</button>
+    <div id="cityOldNote" role="alertdialog" aria-labelledby="cityOldTitle" aria-describedby="cityOldText" hidden>
+      <h3 id="cityOldTitle">Before you look</h3>
+      <p id="cityOldText">An insurance company drew this map in 1907, when the city was segregated by law. It marks churches, a hall and schools by race, in racist words of that time. We show it unchanged, because covering the words would hide what happened.</p>
+      <div><button id="cityOldYes" type="button" class="pine">Show the 1907 map</button><button id="cityOldNo" type="button">Not now</button></div>
+    </div>
+    <p class="cityCredit"><span id="cityOldCredit" hidden><a href="https://www.loc.gov/item/sanborn08995_005/" target="_blank" rel="noopener">1907: Library of Congress</a> · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · City of Charlottesville open data</p>
   </div>
   <div class="cityBar">
     <p id="cityPick" role="status">Tap a street or a place.</p>
