@@ -490,14 +490,21 @@ export function createCityMap(ctx, {find, go}) {
     split.setAttribute("aria-valuetext", `1907 on ${split.value} percent of the map, today on the rest`);
     queue();
   }
-  function showOld(on) {
-    oldNote.hidden = true;
-    old().set(on);
+  /** The note holds the keyboard: nothing else in the map answers until it is put away. */
+  function note(show) {
+    oldNote.hidden = !show;
+    for (const el of box.querySelectorAll(".cityTop, .cityBar, .cityStage > :not(#cityOldNote)")) el.inert = show;
+  }
+  async function showOld(on) {
+    note(false);
+    const ready = old().set(on);
     oldButton.setAttribute("aria-pressed", String(on));
     $("#cityOldKey").hidden = split.hidden = $("#cityOldCredit").hidden = !on;
     $("#map span").textContent = on ? "1907 map" : "City map";
     if (!on) return void redraw();
     saySplit();
+    await ready;
+    if (!old().on() || !box.open) return;
     // Close enough to read, over the walker if the old map reaches there, or else over Main Street.
     const me = ctx.get("movement").position();
     if (!old().covers(cx, cy) || k < 0.2) [cx, cy] = old().covers(me.x, me.y) ? [me.x, me.y] : [2450, -2190];
@@ -507,7 +514,7 @@ export function createCityMap(ctx, {find, go}) {
   }
   oldButton.addEventListener("click", () => {
     if (old().on() || warned) return showOld(!old().on());
-    oldNote.hidden = false;
+    note(true);
     $("#cityOldYes").focus();
   });
   $("#cityOldYes").addEventListener("click", () => {
@@ -516,7 +523,7 @@ export function createCityMap(ctx, {find, go}) {
     split.focus({preventScroll: true});
   });
   const notNow = () => {
-    oldNote.hidden = true;
+    note(false);
     oldButton.focus();
   };
   $("#cityOldNo").addEventListener("click", notNow);
@@ -589,7 +596,7 @@ export function createCityMap(ctx, {find, go}) {
   // The walk listens for its keys on the window: none of the map's keys may move the walker.
   box.addEventListener("keydown", e => e.stopPropagation());
   box.addEventListener("close", () => {
-    oldNote.hidden = true;
+    note(false);
     clearTimeout(timer);
     touches.clear();
   });

@@ -78,11 +78,12 @@ export function createOldMap(ctx) {
   return {
     paint, on: () => shown, version: () => version,
     covers: (x, y) => !!index && !within(index.levels.length - 2, x, y, x, y).next().done,
-    set(on) {
+    /** Settles once the list of pictures is here, so covers() can answer. */
+    async set(on) {
       if (on === shown) return;
       shown = on;
-      if (on) load();
       changed();
+      if (on) await load();
     },
   };
 }

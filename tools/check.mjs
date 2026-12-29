@@ -158,10 +158,18 @@ for (const place of places) {
       const view = () => page.evaluate(() => cvilleWalk.modules.ui.cityMap().view()), kept = await view(), old = () => page.evaluate(() => cvilleWalk.modules.ui.cityMap().old());
       await page.locator("#cityOld").click();
       if ((await old()).on) problems.push("the map of 1907 shows before its note");
+      await page.keyboard.press("Shift+Tab");
+      if (await page.evaluate(() => document.querySelector("#cityMap").contains(document.activeElement) && !document.activeElement.closest("#cityOldNote") && document.activeElement.id !== "cityMap")) problems.push("the keyboard leaves the open note about 1907");
+      await page.locator("#cityOldNo").focus();
       await page.keyboard.press("Escape");
       if (!await page.locator("#cityCanvas").isVisible() || await page.locator("#cityOldNote").isVisible()) problems.push("Escape does not put away only the note about 1907");
       await page.locator("#cityOld").click();
       await page.locator("#cityOldYes").click();
+      // The walker stands on the Mall, which 1907 covers, so the map stays with the walker, even before the pictures are here.
+      await page.waitForFunction(() => cvilleWalk.modules.oldmap.covers(2591, -2218), null, {timeout: 15000}).catch(() => {});
+      await page.waitForTimeout(300);
+      const seen = await view(), me = await where();
+      if (Math.hypot(seen.cx - me[0], seen.cy - me[1]) > 60) problems.push("the first look at 1907 does not stay with the walker");
       // Pink brick on the map of 1907, left of the line; none of it on today's map, right of the line.
       const pink = () => page.evaluate(() => {
         const c = document.querySelector("#cityCanvas"), at = cvilleWalk.modules.ui.cityMap().old().line * c.width / c.clientWidth, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, n = [0, 0];
