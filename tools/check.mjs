@@ -98,6 +98,45 @@ for (const place of places) {
       if (Math.hypot(to[0] + 396, to[1] - 6690) > 1000 || Math.hypot(to[0] - from[0], to[1] - from[1]) < 5000) problems.push(`the city map went to ${to.map(Math.round)} for ${name}`);
       if (await page.evaluate(() => document.querySelector("#cityMap").open)) problems.push("the city map stayed open");
     }
+    if (place === "belmont") {
+      // The years panel: 1920 leaves out newer buildings here and on the maps, a tap goes through them, and the close button brings them back.
+      const state = () => page.evaluate(() => {
+        const {modules, ctx} = cvilleWalk, all = modules.buildings.near(3940, -4224, 700), {time} = modules;
+        return {gone: all.filter(r => time.gone(r.row)).length, wrong: all.filter(r => time.gone(r.row) && !(time.built(r.row) > time.year())).length, here: all.length,
+          said: document.querySelector("#yearNow").textContent + " " + document.querySelector("#yearCount").textContent, life: ctx.world.getObjectByName("street life")?.visible, link: ctx.link()};
+      });
+      const details = () => page.waitForFunction(() => cvilleWalk.modules.buildings.stats().relief?.boxes, null, {timeout: 15000}).then(h => h.jsonValue());
+      const drawn = options.mode === "geometry" ? 0 : await details();
+      const before = await state();
+      await page.locator("#yearsButton").click();
+      await page.locator("#yearRange").fill("1920");
+      await page.waitForFunction(() => /buildings standing today were here/.test(document.querySelector("#yearCount").textContent), null, {timeout: 15000});
+      await page.waitForTimeout(1500);
+      const old = await state();
+      if (before.gone || !old.gone || old.gone === old.here || old.wrong || old.life || !/^1920 [\d,]+ buildings/.test(old.said) || !/year=1920/.test(old.link)) problems.push("the year 1920 is wrong: " + JSON.stringify(old));
+      if (!/torn down are missing/.test(await page.locator("#years").innerText())) problems.push("the years panel does not say what is missing");
+      await page.screenshot({path: join(options.out, `year-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+      const tapped = await page.evaluate(() => {
+        const {modules, pick, ctx} = cvilleWalk, seen = [];
+        for (let u = 0.1; u < 1; u += 0.2) for (let v = 0.3; v < 0.6; v += 0.1) {
+          pick(innerWidth * u, innerHeight * v);
+          if (ctx.W.selected?.row !== undefined) seen.push(ctx.W.selected.row);
+        }
+        return seen.filter(r => modules.time.gone(r)).length;
+      });
+      if (tapped) problems.push(tapped + " taps opened a building that is not there in 1920");
+      await page.locator("#yearRange").focus();
+      await page.keyboard.press("ArrowRight");
+      if (!/^1921 /.test((await state()).said)) problems.push("the arrow keys do not move the year");
+      await page.locator("#yearsClose").click();
+      const after = await state();
+      if (after.gone || /year=/.test(after.link) || await page.locator("#years").isVisible()) problems.push("closing the years does not go back to today");
+      if (drawn) {
+        await page.waitForTimeout(500);
+        const again = await details();
+        if (again !== drawn) problems.push(`${again} pieces of near detail came back of ${drawn}`);
+      }
+    }
     if (place === "rotunda") {
       // The measured Rotunda stands on its terraces in both modes, and its record says so.
       const top = await page.evaluate(() => {

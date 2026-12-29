@@ -183,9 +183,13 @@ export function createUI(ctx) {
   }
 
   let lifeOn = true;
+  ctx.on("year", () => {
+    showLife();
+    if (ctx.W.selected?.row !== undefined && ctx.get("time").gone(ctx.W.selected.row)) hideInfo();
+  });
   function showLife() {
     const g = ctx.world.getObjectByName("street life");
-    if (g) g.visible = lifeOn && ctx.state.mode === "illustrated";
+    if (g) g.visible = lifeOn && ctx.state.mode === "illustrated" && !ctx.get("time").past(); // no cars or people of today in another year
   }
   // Other modules add their own Display switches here (README.md, "Modules").
   function addSwitch({id, label, title, checked = true, onChange}) {
@@ -740,7 +744,8 @@ export function createUI(ctx) {
       row("Walls", rec.walls ? esc(plain(rec.walls)) : "") +
       row("Roof", rec.roofCover ? esc(plain(rec.roofCover)) : "") +
       row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
-      row("Built", f && f.year ? esc(String(f.year)) : "") +
+      row("Built", f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :
+        ctx.get("time").on() ? "No year on record" : "") +
       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
       `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl><div id="parcelFacts"></div>
       <details class="fold"><summary>Record details</summary><dl>
@@ -811,7 +816,12 @@ export function createUI(ctx) {
     if (!u.kind && label && /window|door|stoop|porch|shopfront|bays/.test(label) && b.structureAt) return b.structureAt(hit.point.x, -hit.point.z);
     return null;
   }
-  const visibleHit = h => h.object.visible !== false;
+  // A building of a later year than the chosen one is not drawn (time.mjs), so a tap goes through it.
+  const visibleHit = h => {
+    if (h.object.visible === false) return false;
+    const rec = ctx.get("time").past() && h.object.userData.kind === "structures" ? structureOf(h) : null;
+    return !(rec && ctx.get("time").gone(rec.row));
+  };
   function castAt(cx, cy, r, objects) {
     ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
     return ray.intersectObjects(objects, true).filter(visibleHit);

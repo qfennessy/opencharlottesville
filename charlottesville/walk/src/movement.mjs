@@ -104,6 +104,7 @@ export function createMovement(ctx) {
     wallsKey = "";
   }
   ctx.on("tile", tileFootprints);
+  ctx.on("year", () => (wallsKey = ""));
   ctx.on("untile", key => {
     footprints.delete(key);
     wallsKey = "";
@@ -116,7 +117,7 @@ export function createMovement(ctx) {
     const near = [], r = 90;
     for (const w of tilesNear(x, y, r))
       for (const f of footprints.get(w.key) || [])
-        if (x > f.box[0] - r && x < f.box[2] + r && y > f.box[1] - r && y < f.box[3] + r) near.push(f);
+        if (!ctx.get("time").gone(f[0]) && x > f.box[0] - r && x < f.box[2] + r && y > f.box[1] - r && y < f.box[3] + r) near.push(f);
     walls = createWalls(near);
     return walls;
   }

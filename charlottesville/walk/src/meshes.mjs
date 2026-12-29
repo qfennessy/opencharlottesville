@@ -48,7 +48,7 @@ export function boxOf(b, heights, ground) {
  */
 export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
   const pos = [], col = [], starts = [], records = [];
-  const win = [], winUv = [], edges = [];
+  const win = [], winUv = [], edges = [], winStarts = [], edgeStarts = [];
   const EDGE_FT = 0.8;
   const c = new THREE.Color();
   const illustrated = style.name === "illustrated";
@@ -61,6 +61,8 @@ export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
   for (const b of tile.b) {
     const box = boxOf(b, heights, ground);
     starts.push(tris);
+    winStarts.push(win.length / 3);
+    edgeStarts.push(edges.length / 3);
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     for (const poly of b[5])
       for (let k = 0; k < poly[0].length; k += 2) {
@@ -149,7 +151,7 @@ export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
     eg.setAttribute("position", new THREE.Float32BufferAttribute(edges, 3));
     outlines = new THREE.LineSegments(eg, opts.edgeMaterial || new THREE.LineBasicMaterial({color: style.building.slabEdge}));
     outlines.name = "height not mapped " + tile.tile.join("_");
-    outlines.userData = {source: "MassGIS", kind: "no-height outline"};
+    outlines.userData = {source: "MassGIS", kind: "no-height outline", vertexStarts: edgeStarts, records};
     outlines.raycast = () => {};
   }
   let windows = null;
@@ -159,7 +161,7 @@ export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
     wg.setAttribute("uv", new THREE.Float32BufferAttribute(winUv, 2));
     windows = new THREE.Mesh(wg, opts.windowMaterial || new THREE.MeshBasicMaterial({color: 0x34404e}));
     windows.name = "window rhythm " + tile.tile.join("_");
-    windows.userData = {illustration: "window rhythm", kind: "windows"};
+    windows.userData = {illustration: "window rhythm", kind: "windows", vertexStarts: winStarts, records};
     windows.raycast = () => {};
   }
   return {mesh, windows, outlines, starts, records};

@@ -169,6 +169,7 @@ export function createLight(ctx) {
   const later = () => (stale = Math.max(stale, 3));
   ctx.on("tile", later);
   ctx.on("block", later);
+  ctx.on("shade", () => (stale = 1)); // the year moved (time.mjs)
   // --- green.mjs (trees): refresh the shadow map when the trees are swapped ---
   ctx.on("green", later);
   // --- end green.mjs ---

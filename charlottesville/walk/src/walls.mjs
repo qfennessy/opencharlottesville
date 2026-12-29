@@ -12,6 +12,7 @@ import {materials as finishes} from "../../../viewer/finishes.js";
 import {shadeArchitecture} from "../../../viewer/architecture.js";
 import {detailBay} from "../../../viewer/details.js";
 import {cedarShingles, flatCover} from "../../../viewer/residential-finish.mjs";
+import {eraMaterial} from "./time.mjs";
 import {reflectSky} from "../../../viewer/window-sky.js";
 
 // The same mask as viewer/window-mask.mjs windowMask (not exported there): R casing, G glass, B lintel
@@ -223,8 +224,8 @@ export function createWallMaterials(THREE, renderer) {
   const mapOf = finish => (finish === "shingle" ? cedarShingles().map : maps[finish]);
 
   /** Cladding with no windows: gables, short walls and every wall inside the relief range. */
-  const plain = finish => once("plain:" + finish, () => finish === "shingle" ? cedarShingles() :
-    shared(shadeArchitecture(new THREE.MeshLambertMaterial({map: mapOf(finish), vertexColors: true, side: THREE.DoubleSide}))));
+  const plain = finish => once("plain:" + finish, () => eraMaterial(finish === "shingle" ? cedarShingles() :
+    shared(shadeArchitecture(new THREE.MeshLambertMaterial({map: mapOf(finish), vertexColors: true, side: THREE.DoubleSide})))));
 
   /** Cladding with painted windows, dropped where the relief takes over. */
   const masked = (finish, shape) => once("mask:" + finish + ":" + shape, () => {
@@ -254,12 +255,12 @@ export function createWallMaterials(THREE, renderer) {
           diffuseColor.a = 1.-.5*windowParts.g;
         `);
     };
-    return mat;
+    return eraMaterial(mat);
   });
 
-  const trim = once("trim", () => shared(shadeArchitecture(new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide}))));
-  const roof = once("roof", () => shared(shadeArchitecture(base.shingle.mat.clone())));
-  const flat = once("flat", () => flatCover({}, true));
+  const trim = once("trim", () => eraMaterial(shared(shadeArchitecture(new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide})))));
+  const roof = once("roof", () => eraMaterial(shared(shadeArchitecture(base.shingle.mat.clone()))));
+  const flat = once("flat", () => eraMaterial(flatCover({}, true)));
   // Relief: solid boxes and glass panes that open onto rooms (viewer/rooms.js through window-sky.js).
   const solid = once("solid", () => shared(shadeArchitecture(new THREE.MeshLambertMaterial({side: THREE.FrontSide}))));
   let glass = null;

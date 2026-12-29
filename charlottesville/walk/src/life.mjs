@@ -672,7 +672,7 @@ export function createLife(ctx) {
   const parkedDrawn = [];
   const parkedTooClose = (x, y) => parkedClose.some(c => bodyGap(c, x, y) < BODY_CLEAR);
   // The parked cars drawn within r ft of (x, y), for movement.mjs to walk round: [{x, y, h}].
-  const parkedAround = (x, y, r = 30) => parkedClose.filter(c => Math.hypot(c.x - x, c.y - y) < r);
+  const parkedAround = (x, y, r = 30) => ctx.get("time").past() ? [] : parkedClose.filter(c => Math.hypot(c.x - x, c.y - y) < r);
 
   // A parked car whose body would stand inside a mapped structure is left out. Undefined until the
   // buildings piece has the records there.

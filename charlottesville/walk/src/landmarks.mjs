@@ -9,6 +9,8 @@
 // drum that the scan sample does not show (the windows there follow the spacing of the others).
 //
 // Interface: rotunda(THREE, record, ground, illustrated) -> Group; notched(b) -> its structure row, as measured
+import {eraMaterial} from "./time.mjs";
+
 export const ROTUNDA = "OpenStreetMap relation/4809573";
 const FT = 3.280833, AT = [-4061.6, -347.4], NORTH = 66.4 * Math.PI / 180, FLOOR = 178.9; // FLOOR: metres above sea level, NAVD88
 const N = [Math.cos(NORTH), Math.sin(NORTH)], W = [-N[1], N[0]];
@@ -46,7 +48,7 @@ export function notched(b) {
 export function rotunda(THREE, record, ground, illustrated) {
   const group = new THREE.Group();
   group.name = "The Rotunda";
-  const paint = (hex, plain) => new THREE.MeshLambertMaterial({color: illustrated ? hex : plain, side: THREE.DoubleSide});
+  const paint = (hex, plain) => eraMaterial(new THREE.MeshLambertMaterial({color: illustrated ? hex : plain, side: THREE.DoubleSide}));
   const brick = paint(0x8f5644, 0x9b9da3), white = paint(0xf1eee4, 0xaeb0b6), dome = paint(0xe9e7df, 0xb9bbc0), glass = paint(0x3d4a55, 0x777a80);
   const add = (geometry, material, along, across, up, turn = 0) => {
     const m = new THREE.Mesh(geometry, material), [x, y] = P(along, across);
@@ -54,6 +56,7 @@ export function rotunda(THREE, record, ground, illustrated) {
     m.rotation.y = turn;
     m.scale.setScalar(FT);
     m.castShadow = m.receiveShadow = true;
+    m.userData.landmark = true; // no year on the City's records (time.mjs)
     group.add(m);
     return m;
   };

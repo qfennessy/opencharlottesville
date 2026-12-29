@@ -1,6 +1,6 @@
 # Open Charlottesville
 
-A walkable 3D Charlottesville, Virginia, built from open data. See it at [opencharlottesville.org](https://opencharlottesville.org). Walk or bike from the Downtown Mall to the Rotunda, search for an address, and tap a building to see its City record.
+A walkable 3D Charlottesville, Virginia, built from open data. See it at [opencharlottesville.org](https://opencharlottesville.org). Walk or bike from the Downtown Mall to the Rotunda, cross town on a map, search for an address, and tap a building to see its City record. Pick a year to see which of today's buildings were already there.
 
 This is an independent project. It is not a City of Charlottesville or University of Virginia site, and neither endorses it.
 
