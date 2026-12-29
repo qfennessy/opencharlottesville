@@ -27,7 +27,7 @@ for (const [from, to] of [["charlottesville/walk/index.html", "index.html"], ["c
 for (const f of ["evsedan24", "suv90", "fastback24"]) cpSync(resolve(root, `tour/traffic/${f}.glb`), resolve(walk, `tour/traffic/${f}.glb`));
 cpSync(resolve(root, "audio/sfx"), resolve(walk, "audio/sfx"), {recursive: true, filter: f => !f.endsWith(".py")});
 // The building outlines of the city map (citymap.mjs), from the walk tiles: whole feet, each point as a step from the last.
-const rings = [];
+const rings = [], rows = [];
 for (const f of readdirSync(resolve(root, "data/walk/tiles")))
   for (const t of Object.values(JSON.parse(read("data/walk/tiles/" + f))))
     for (const b of t.b) for (const poly of b[5]) for (const r of poly) {
@@ -39,9 +39,9 @@ for (const f of readdirSync(resolve(root, "data/walk/tiles")))
         out.push(X - x, Y - y);
         [x, y] = [X, Y];
       }
-      if (out.length >= 6) rings.push(out);
+      if (out.length >= 6) rows.push(b[0]), rings.push(out);
     }
-writeFileSync(resolve(walk, "data/walk/outlines.json"), JSON.stringify({unit: "feet, each point as a step from the last", rings}));
+writeFileSync(resolve(walk, "data/walk/outlines.json"), JSON.stringify({unit: "feet, each point as a step from the last; rows: the building of each ring", rows, rings}));
 buildLanding(root, dist);
 console.log("dist/walk/app.js " + result.outputFiles[0].text.length + " bytes");
 if (process.argv.includes("--inputs")) console.log(Object.keys(result.metafile.inputs).join("\n"));

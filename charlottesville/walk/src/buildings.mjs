@@ -18,6 +18,7 @@
 // Interface: createBuildings(ctx) -> {tile(t), frame(), mode(), streets(), near(x, y, r), count(), stats()}
 //   tile(t)        a Group for the tile, with userData.records for picking and collisions
 //   near(x, y, r)  structure records of loaded tiles within r ft of a point (bbox in feet, rings in tenths)
+import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes} from "./meshes.mjs";
 import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, COMMERCIAL} from "./fronts.mjs";
@@ -53,7 +54,7 @@ export function createBuildings(ctx) {
     windowMaterial: new THREE.MeshBasicMaterial({map: windowTexture, alphaTest: 0.5, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
   };
-  for (const m of Object.values(materials)) m.userData.shared = true;
+  for (const m of Object.values(materials)) eraMaterial(m).userData.shared = true;
   let walls = null;
   const byTile = new Map(), plansByTile = new Map();
   let fronts = null, index = null;
@@ -96,16 +97,20 @@ export function createBuildings(ctx) {
   }
   function startRelief(x, y) {
     const r = range();
-    const plans = [];
+    const plans = [], time = ctx.get("time"); // of the chosen year; a building with no year stays plain (time.mjs)
     for (const w of tilesNear(x, y, r + 60))
       for (const p of plansByTile.get(w.key) || [])
-        if (Math.hypot(p.roof.box.cx - x, p.roof.box.cy - y) < r) plans.push(p);
+        if (Math.hypot(p.roof.box.cx - x, p.roof.box.cy - y) < r && !(time.on() && (!time.built(p.row) || time.gone(p.row)))) plans.push(p);
     plans.sort((a, b) => Math.hypot(a.roof.box.cx - x, a.roof.box.cy - y) - Math.hypot(b.roof.box.cx - x, b.roof.box.cy - y));
     relief.job = {gen: reliefSteps(THREE, plans, {eye: [x, y], fine: fine(), mats: walls, sky: windowSky(),
       ground: data.terrain.surface, mobile: ctx.phone()}), x, y, r, t0: performance.now(), work: 0};
     relief.at = [x, y];
     relief.dirty = false;
   }
+  ctx.on("year", () => { // time.mjs
+    dropRelief();
+    relief.dirty = true;
+  });
   // ---------- the picked structure ----------
   // A tapped structure is ringed at its foot in a bright band (its MassGIS outline, a
   // record), until the card closes. Both modes.
@@ -156,6 +161,13 @@ export function createBuildings(ctx) {
   function frame() {
     showPicked();
     if (ctx.style().name !== "illustrated" || !walls) return;
+    // While the year moves (time.mjs), or buildings are coloured by age, the painted windows stand in for the relief.
+    const time = ctx.get("time");
+    if (time.moving() || time.on() && time.ages()) {
+      if (relief.group || relief.job) dropRelief();
+      relief.dirty = true;
+      return;
+    }
     const x = ctx.camera.position.x, y = -ctx.camera.position.z;
     if (!relief.job && (relief.dirty || Math.hypot(x - relief.at[0], y - relief.at[1]) > (ctx.phone() ? 45 : 70)))
       startRelief(x, y);
@@ -288,6 +300,8 @@ export function createBuildings(ctx) {
       dropRelief();
     },
     ready: () => frontsReady,
+    built: row => fronts ? fronts.built(row) : 0,
+    years: () => fronts ? fronts.years() : [],
     plans: () => [...plansByTile.values()].flat(),
     // [integration r1] A tap on near relief (bays, doors, stoops, porches, shopfronts) reads the structure it
     // stands on or against: the record whose outline holds the point, else the nearest outline within 8 ft.

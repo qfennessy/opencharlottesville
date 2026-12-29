@@ -80,7 +80,8 @@ export function readState(search, hash, places, start = {place: "downtown-mall",
   else if (parts.length >= 2 && parts.slice(0, 2).every(Number.isFinite)) {
     view = {x: parts[0], y: parts[1], heading: Number.isFinite(parts[2]) ? ((parts[2] % 360) + 360) % 360 : 0, place: null};
   }
-  return {mode, city, ...view};
+  const year = /^\d{4}$/.test(q.get("year")) ? Number(q.get("year")) : null; // time.mjs
+  return {mode, city, year, ages: q.get("ages") === "1", ...view};
 }
 
 /** The address for a view: query keeps the mode and the City switch, the hash keeps position and heading. */
@@ -95,6 +96,8 @@ export function writeState(s) {
   if (s.pace && s.pace !== 1) q.set("pace", s.pace);
   if (s.view === "roof") q.set("view", "roof");
   // --- end movement.mjs ---
+  if (s.year) q.set("year", s.year);
+  if (s.ages) q.set("ages", "1");
   const qs = q.toString();
   const h = ((Math.round(s.heading) % 360) + 360) % 360;
   return (qs ? "?" + qs : "") + "#" + s.x.toFixed(1) + "," + s.y.toFixed(1) + "," + h;

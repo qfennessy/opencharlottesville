@@ -26,6 +26,12 @@ export function frontsTable(json) {
   for (const [row, parcel, main, share] of json.structures) byRow.set(row, [parcel, main, share]);
   return {
     snapshot: json.snapshot,
+    /** The year on record of a parcel's main building, or 0. A shed does not take the year of the house (time.mjs). */
+    built(row) {
+      const s = byRow.get(row);
+      return s && s[1] && json.parcels[s[0]][4] || 0;
+    },
+    years: () => json.structures.map(s => s[2] && json.parcels[s[1]][4] || 0).filter(Boolean).sort((a, b) => a - b),
     get(row) {
       const s = byRow.get(row);
       if (!s) return null;

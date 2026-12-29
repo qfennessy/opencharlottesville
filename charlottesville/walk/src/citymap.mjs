@@ -12,16 +12,20 @@ const FINGER = 22; // px round a tap in which a named place, or a named street, 
 const REACH_FT = 400; // a tap farther than this (and than a finger) from any street goes nowhere
 const MAX_K = 1.6; // px per foot, zoomed right in
 
-/** Outline rows [x0, y0, dx, dy, ...] in feet as one path in feet. */
-function outlinesPath(doc) {
-  const p = new Path2D();
-  for (const r of doc.rings) {
+/** Outline rows [x0, y0, dx, dy, ...] in feet as one path in feet for each colour, of the chosen year (time.mjs). */
+function outlinePaths(doc, time) {
+  const paths = new Map();
+  doc.rings.forEach((r, n) => {
+    if (time.gone(doc.rows[n])) return;
+    const colour = time.colour(doc.rows[n]) || "#b9c0b9";
+    if (!paths.has(colour)) paths.set(colour, new Path2D());
+    const p = paths.get(colour);
     let x = r[0], y = r[1];
     p.moveTo(x, y);
     for (let k = 2; k < r.length; k += 2) p.lineTo((x += r[k]), (y += r[k + 1]));
     p.closePath();
-  }
-  return p;
+  });
+  return [...paths];
 }
 const ringsOf = g => (!g.length ? [] : typeof g[0] === "number" ? [g] : g.flatMap(ringsOf));
 function trace(p, line, close) {
@@ -55,7 +59,7 @@ export function createCityMap(ctx, {find, go}) {
   const sheet = document.createElement("canvas"), o = sheet.getContext("2d"), MARGIN = 0.25;
   let k = 0, cx = 0, cy = 0, fit = 0; // px per foot, and the feet at the middle of the window
   let W = 0, H = 0, dpr = 1, drawn = null, timer = 0, queued = false;
-  let layers = null, layersFor = null, outlines = null, asked = false, chosen = null, aiming = false;
+  let layers = null, layersFor = null, outlines = null, shapes = [], shapesFor = -1, asked = false, chosen = null, aiming = false;
 
   const paths = () => (ctx.data.streets && ctx.data.streets.paths) || [];
   const toScreen = (x, y) => [W / 2 + (x - cx) * k, H / 2 - (y - cy) * k];
@@ -96,7 +100,7 @@ export function createCityMap(ctx, {find, go}) {
     if (asked) return;
     asked = true;
     fetch(OUTLINES).then(r => (r.ok ? r.json() : Promise.reject(new Error(OUTLINES + " " + r.status)))).then(d => {
-      outlines = outlinesPath(d);
+      outlines = d;
       redraw();
     }).catch(err => {
       asked = false;
@@ -131,8 +135,14 @@ export function createCityMap(ctx, {find, go}) {
     };
     stroke(layers.streams, "#a8cbd9", Math.max(1.2 * px, 8));
     if (outlines) {
-      o.fillStyle = "#b9c0b9";
-      o.fill(outlines, "evenodd");
+      const time = ctx.get("time"), ages = time.on() && time.ages();
+      if (shapesFor !== time.version()) [shapes, shapesFor] = [outlinePaths(outlines, time), time.version()];
+      for (const [colour, p] of shapes) {
+        o.fillStyle = colour;
+        o.fill(p, "evenodd");
+        // Seen from far off, a house coloured by age is smaller than a pixel: a thin edge keeps it readable.
+        if (ages && k < 0.12) stroke(p, colour, 1.1 * px);
+      }
     }
     // Streets at their mapped class: a width in feet, never thinner than reads on the screen.
     const small = Math.max(0.6 * px, 11), street = Math.max(1.3 * px, 24), major = Math.max(2.6 * px, 36), edge = k > 0.09 ? 1.6 * px : 0;
@@ -502,6 +512,10 @@ export function createCityMap(ctx, {find, go}) {
     field.value = "";
     list.replaceChildren();
     box.showModal();
+    const time = ctx.get("time");
+    $("#cityTitle").textContent = time.past() ? "City map, " + time.year() : "City map";
+    $("#cityYears").innerHTML = time.mapNote();
+    $("#cityYears").hidden = !time.on();
     choose(null);
     measure();
     redraw();

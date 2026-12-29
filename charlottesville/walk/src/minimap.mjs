@@ -10,7 +10,7 @@ const REACH = 560; // ft gathered around the anchor
 export function createMinimap(ctx, canvas) {
   const g = canvas.getContext("2d");
   canvas.width = canvas.height = SIZE;
-  let lots = [], shapes = [], roads = [], anchor = null, tilesSeen = -1, pathsSeen = null, shown = "";
+  let lots = [], shapes = [], roads = [], anchor = null, tilesSeen = -1, yearSeen = -1, pathsSeen = null, shown = "";
   const near = (box, x, y) => box[0] < x + REACH && box[2] > x - REACH && box[1] < y + REACH && box[3] > y - REACH;
   const boxOf = (rings, out) => {
     for (const r of rings) for (let k = 0; k < r.length; k += 2) {
@@ -33,12 +33,16 @@ export function createMinimap(ctx, canvas) {
   function gather(x, y) {
     anchor = [x, y];
     tilesSeen = ctx.W.tiles.size;
+    yearSeen = ctx.get("time").version();
     lots = [];
     shapes = [];
     for (const t of ctx.W.tiles.values()) {
       if (!t.data) continue;
       for (const p of t.data.p || []) if (near(box(p, p[3]), x, y)) lots.push(p[3]);
-      for (const b of t.data.b || []) if (near(box(b, b[5]), x, y)) shapes.push(b[5]);
+      for (const b of t.data.b || []) if (near(box(b, b[5]), x, y)) {
+        const time = ctx.get("time");
+        if (!time.gone(b[0])) shapes.push([b[5], time.colour(b[0]) || "#9faeac"]);
+      }
     }
     const paths = (ctx.data.streets && ctx.data.streets.paths) || [];
     pathsSeen = ctx.data.streets && ctx.data.streets.paths;
@@ -70,10 +74,12 @@ export function createMinimap(ctx, canvas) {
     o.strokeStyle = "#bccbbd";
     o.lineWidth = 10;
     o.stroke();
-    o.beginPath();
-    for (const p of shapes) for (const poly of p) for (const r of poly) ring(r, true);
-    o.fillStyle = "#9faeac";
-    o.fill("evenodd");
+    for (const colour of new Set(shapes.map(s => s[1]))) {
+      o.beginPath();
+      for (const [p, c] of shapes) if (c === colour) for (const poly of p) for (const r of poly) ring(r, true);
+      o.fillStyle = colour;
+      o.fill("evenodd");
+    }
     o.beginPath();
     for (const r of roads) ring(r, false);
     o.strokeStyle = "#fffef7";
@@ -95,10 +101,10 @@ export function createMinimap(ctx, canvas) {
   function draw(force) {
     if (!canvas.offsetWidth) return;
     const s = ctx.get("movement").position();
-    const key = Math.round(s.x * 2) + "," + Math.round(s.y * 2) + "," + Math.round(s.yaw * 100) + "," + ctx.W.tiles.size + "," + ctx.get("survey").version();
+    const key = Math.round(s.x * 2) + "," + Math.round(s.y * 2) + "," + Math.round(s.yaw * 100) + "," + ctx.W.tiles.size + "," + ctx.get("survey").version() + "," + ctx.get("time").version();
     if (!force && key === shown) return;
     shown = key;
-    if (!anchor || Math.hypot(s.x - anchor[0], s.y - anchor[1]) > 150 || ctx.W.tiles.size !== tilesSeen ||
+    if (!anchor || Math.hypot(s.x - anchor[0], s.y - anchor[1]) > 150 || ctx.W.tiles.size !== tilesSeen || ctx.get("time").version() !== yearSeen ||
         (ctx.data.streets && ctx.data.streets.paths) !== pathsSeen) {
       gather(s.x, s.y);
       paint();

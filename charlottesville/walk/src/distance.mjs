@@ -11,6 +11,8 @@
 // Both take the scene fog, so they fade into the same haze as the sky's horizon (light.mjs).
 //
 // Interface: createDistance(ctx) -> {mode(), frame(), streets(), stats()}
+import {eraMaterial} from "./time.mjs";
+
 const SKYLINE = "data/walk/skyline.json";
 const FAR = 12000, FAR_PHONE = 7000; // ft: farther structures are lost in the haze
 
@@ -83,7 +85,8 @@ export function createDistance(ctx) {
     g.translate(0, 0.5, 0);
     g.clearGroups();
     g.setIndex(Array.from(g.index.array).filter((_, k) => Math.floor(k / 6) !== 3)); // face 3 is -y
-    const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial(), count);
+    const m = new THREE.InstancedMesh(g, eraMaterial(new THREE.MeshLambertMaterial()), count);
+    g.setAttribute("era", new THREE.InstancedBufferAttribute(new Float32Array(2 * count), 2)); // the year built (time.mjs)
     m.name = "Distant skyline";
     m.userData = {illustration: "distant skyline: building outlines simplified to boxes at their recorded heights; tones are illustration", kind: "distance"};
     m.frustumCulled = false;
@@ -114,6 +117,7 @@ export function createDistance(ctx) {
         q.setFromAxisAngle(up, (turn * Math.PI) / 180);
         mat.compose(p.set(x, z, -y), q, s.set(2 * hl, h.ft + 1, 2 * hw));
         skyline.setMatrixAt(n, mat);
+        skyline.geometry.attributes.era.setX(n, b2 && b2.built(row) || 1);
         // [integration r2] the buildings piece's own wall tone for the structure when it has one
         const tone = b2 && b2.wallTone ? b2.wallTone(row, 4 * hl * hw) : null;
         skyline.setColorAt(n, tone ? c2.set(tone) : tones[row % tones.length]);
@@ -122,6 +126,7 @@ export function createDistance(ctx) {
     }
     skyline.count = shown = n;
     skyline.instanceMatrix.needsUpdate = true;
+    skyline.geometry.attributes.era.needsUpdate = true;
     if (skyline.instanceColor) skyline.instanceColor.needsUpdate = true;
   }
 
@@ -149,6 +154,7 @@ export function createDistance(ctx) {
   // The tiles in range change as the walker moves; refill on the next frame after any change.
   ctx.on("tile", () => (dirty = true));
   ctx.on("untile", () => (dirty = true));
+  ctx.get("buildings").ready().then(() => (dirty = true)); // the years come with the fronts file
 
   function frame() {
     if (!group.visible) return;

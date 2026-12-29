@@ -24,7 +24,7 @@ button:active{transform:translateY(1px)}
 /* header: search, places, drawing toggle, display */
 .bar{position:fixed;left:20px;right:20px;top:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;z-index:6}
 .bar>*{pointer-events:auto}
-#searchbox{width:min(380px,36vw);position:relative}
+#searchbox{width:min(380px,36vw);min-width:170px;position:relative}
 #searchbox .back{border-right:1px solid var(--edge);border-radius:9px 0 0 9px;padding:10px;color:var(--pine)}
 #search{min-width:0;flex:1;padding:10px 6px 10px 10px;border:0;background:none;font-size:15px;font-weight:650;outline:none}
 #search{text-overflow:ellipsis}
@@ -144,6 +144,8 @@ body[data-mode=geometry] #lightBar{display:none}
 .cityZoom{position:absolute;right:12px;top:12px;display:grid;border-radius:12px;background:var(--paper);box-shadow:var(--shade)}
 .cityZoom button{width:44px;height:44px;padding:0;font-size:23px;line-height:1}
 .cityZoom button+button{border-top:1px solid var(--edge)}
+#cityYears{position:absolute;left:10px;top:10px;max-width:min(300px,calc(100% - 84px));padding:7px 11px;border-radius:11px;background:#fcf4e5eb;box-shadow:var(--shade);font-size:13px;font-weight:650;pointer-events:none}
+#cityYears .ageKey{margin:5px 0 1px;font-weight:400}
 .cityCredit{position:absolute;right:0;bottom:0;padding:2px 9px;border-top-left-radius:8px;background:#fcf4e5d9;font-size:11px}
 .cityCredit a{display:inline;padding:0;color:var(--pine)}
 .cityBar{display:flex;align-items:center;gap:14px;min-height:62px;padding:8px 18px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
@@ -214,6 +216,28 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
 #survey .close{position:absolute;right:5px;top:5px;padding:5px 10px;font-size:18px;line-height:1}
 body:has(#info:not([hidden])) #survey{display:none}
 
+/* The years panel (time.mjs). --years is its height, set there: on a phone the round map and Turn sit above it. */
+#yearsButton{height:50px;padding:0 15px;border-radius:14px;background:var(--paper)}
+#yearsButton:hover{background:#dceae3}
+#yearsButton.on{background:var(--pine);color:#fff}
+#years{position:fixed;left:50%;bottom:calc(var(--foot,24px) + 80px);transform:translateX(-50%);z-index:4;display:block;width:min(560px,calc(100vw - 20px));padding:10px 14px 11px}
+.yearTop{display:flex;align-items:center;gap:11px}
+#yearPlay{width:44px;height:44px;padding:0;flex:none;font-size:15px}
+#yearNow{font:normal 29px/1 Georgia,serif;min-width:80px;font-variant-numeric:lining-nums tabular-nums}
+#yearCount{font-size:13.5px;line-height:1.3;flex:1}
+#yearsClose{width:40px;height:40px;padding:0;margin-right:-6px;flex:none;font-size:22px;line-height:1}
+#yearRange{display:block;width:100%;height:30px;margin:3px 0 0;accent-color:var(--pine);cursor:pointer;touch-action:none}
+.yearTicks{position:relative;height:15px;margin:0 8px;font-size:11px;color:var(--quiet)}
+.yearTicks span{position:absolute;left:calc(100% * var(--at));transform:translateX(-50%)}
+.yearTicks span:first-child{transform:translateX(-8px)}
+.yearRow{display:flex;align-items:center;justify-content:space-between;margin-top:3px}
+.yearRow label{display:flex;gap:8px;align-items:center;min-height:36px;font-weight:600;cursor:pointer}
+.yearRow input{width:18px;height:18px;margin:0;accent-color:var(--pine)}
+#yearLink{color:var(--pine);padding:8px 6px}
+#ageKey,.ageKey{list-style:none;display:flex;flex-wrap:wrap;gap:3px 12px;margin:2px 0 6px;padding:0;font-size:12px}
+#ageKey i,.ageKey i{display:inline-block;width:13px;height:13px;border-radius:3px;border:1px solid #0003;margin-right:5px;vertical-align:-2px}
+#years .small{line-height:1.35}
+
 /* first load */
 #cover{position:fixed;inset:0;display:grid;place-items:center;z-index:30;background:var(--paper);text-align:center;padding:20px;pointer-events:none;transition:opacity .18s ease}
 #cover.gone{opacity:0}
@@ -225,13 +249,16 @@ body:has(#info:not([hidden])) #survey{display:none}
 
 @media (max-width:1050px){
   .bar{top:10px;left:10px;right:10px}
-  #searchbox{width:30vw}
+  #searchbox{width:30vw;min-width:130px}
   #style button,#camView button{font-size:12px;padding:10px}
   #map{width:125px;height:125px;left:12px}
   #info{left:10px;top:68px}
   #junction{right:10px}
   #nav button{min-width:37px;padding:8px}
   #toolbar{gap:4px}
+}
+@media (min-width:791px) and (max-width:930px){
+  #toolbar{flex-wrap:wrap;justify-content:flex-end}
 }
 @media (max-width:790px){
   .bar{flex-wrap:wrap;gap:8px}
@@ -247,15 +274,18 @@ body:has(#info:not([hidden])) #survey{display:none}
   #lightBar{order:5}
   #lightBar label{height:38px;padding-left:10px;font-size:13px}
   #sfx{width:40px;height:40px}
+  #yearsButton{height:40px;padding:0 13px;font-size:13px}
+  #years{bottom:calc(var(--foot,24px) + 68px);padding:7px 11px 8px}
+  #years .small{font-size:11.5px}
   #lightBar select{padding:10px 28px 10px 6px}
-  #geoKey{top:auto;right:10px;left:10px;bottom:calc(var(--foot,24px) + 190px);max-width:none;font-size:11px}
+  #geoKey{top:auto;right:10px;left:10px;bottom:calc(var(--foot,24px) + 190px + var(--years,0px));max-width:none;font-size:11px}
   #display>summary{height:40px;padding:0 13px;font-size:13px}
   /* The toolbar wraps on a phone, which can put Display at the left of a second row: the panel hangs
      from the toolbar's left edge, under both rows, so it never opens off the screen. */
   #toolbar{position:relative}
   #display{position:static}
   #displayPanel{left:0;right:auto;width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 140px)}
-  #info{top:158px;left:10px;width:min(330px,calc(100% - 20px));max-height:calc(100dvh - 370px);z-index:5}
+  #info{top:158px;left:10px;width:min(330px,calc(100% - 20px));max-height:calc(100dvh - 370px - var(--years,0px));z-index:5}
   #info h2{font-size:21px}
   #survey{top:158px;left:10px;width:auto;right:10px;padding:9px 12px}
   #survey #surveyNear{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;grid-auto-flow:column;grid-template-rows:auto 1fr}
@@ -263,11 +293,11 @@ body:has(#info:not([hidden])) #survey{display:none}
   #survey p{margin-top:6px;font-size:11.5px}
   body:has(#survey:not([hidden])) #placeBar{display:none}
   #notice{top:160px}
-  #placeBar{top:110px;left:auto;right:10px;transform:none;font-size:13px}
+  #placeBar{top:158px;left:auto;right:10px;transform:none;font-size:13px}
   #placeBar #vicinity{display:none}
   #nav{bottom:calc(var(--foot,24px) + 8px)}
-  #map{left:11px;bottom:calc(var(--foot,24px) + 74px);width:104px;height:104px}
-  #junction{bottom:calc(var(--foot,24px) + 74px);right:10px;max-width:min(250px,calc(100vw - 132px))}
+  #map{left:11px;bottom:calc(var(--foot,24px) + 74px + var(--years,0px));width:104px;height:104px}
+  #junction{bottom:calc(var(--foot,24px) + 74px + var(--years,0px));right:10px;max-width:min(250px,calc(100vw - 132px))}
   #turns{max-height:min(290px,46dvh)}
   #junction button{padding:8px;font-size:12px}
   #nav button{padding:8px;min-height:44px}

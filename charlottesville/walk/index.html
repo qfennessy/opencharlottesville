@@ -34,6 +34,7 @@
     <div class="card" id="style" role="group" aria-label="Drawing">
       <button id="art" type="button" class="on" aria-pressed="true" title="Illustrated: sky, light, surfaces, kerbs, walls, windows and trees drawn as illustration around the records">Illustrated</button><button id="mode" type="button" aria-pressed="false" title="Geometry: only what the records give, in neutral source colours">Geometry</button>
     </div>
+    <button id="yearsButton" type="button" class="card" aria-pressed="false" aria-controls="years" title="Which buildings stood when, and buildings coloured by age">Years</button>
     <button id="sfx" type="button" class="card" aria-pressed="true" aria-label="Sound effects" title="Sound effects on: illustrated street sounds, not recordings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.2h4.2L12.5 5v14l-5.3-4.2H3Z" fill="currentColor"/><path class="waves" d="M15.6 8.6a4.6 4.6 0 0 1 0 6.8M18.3 6a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M15.5 9l6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
     </button>
@@ -75,6 +76,22 @@
   <div id="surveyNear"><p class="small">Loading the survey…</p></div>
   <p class="small">City survey, summer 2023. Later repairs are not shown. It does not tell you that a route is accessible. Tap a marker for details.</p>
 </section>
+<section id="years" class="card" aria-label="Buildings by year" hidden>
+  <div class="yearTop">
+    <button id="yearPlay" type="button" class="pine" aria-label="Play the years"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg></button>
+    <b id="yearNow">Today</b>
+    <p id="yearCount">Loading the years…</p>
+    <button id="yearsClose" type="button" aria-label="Close the years and go back to today">×</button>
+  </div>
+  <input id="yearRange" type="range" step="1" aria-label="Year">
+  <div class="yearTicks" aria-hidden="true"><span style="--at:0">1800</span><span style="--at:.2212">1850</span><span style="--at:.4425">1900</span><span style="--at:.6637">1950</span><span style="--at:.885">2000</span></div>
+  <div class="yearRow">
+    <label><input id="yearAges" type="checkbox"> Colour by age</label>
+    <button id="yearLink" type="button">Copy link</button>
+  </div>
+  <ul id="ageKey" hidden></ul>
+  <p class="small">Only buildings that still stand. Those torn down are missing, and the streets and trees are today’s. <span id="yearUnknown"></span> Many old years look like round guesses, such as 1920.</p>
+</section>
 <button id="map" type="button" aria-haspopup="dialog" title="Open the city map (M)">
   <canvas id="overview" aria-hidden="true"></canvas>
   <span>City map</span>
@@ -113,6 +130,7 @@
       <button id="cityIn" type="button" aria-label="Zoom in">+</button><button id="cityOut" type="button" aria-label="Zoom out">−</button>
       <button id="cityMe" type="button" aria-label="Show where I am" title="Show where I am"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 3l6 17-6-4-6 4z" fill="currentColor"/></svg></button>
     </div>
+    <div id="cityYears" hidden></div>
     <p class="cityCredit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · City of Charlottesville open data</p>
   </div>
   <div class="cityBar">

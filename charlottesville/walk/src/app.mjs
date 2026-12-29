@@ -25,6 +25,7 @@ import {createLife} from "./life.mjs";
 import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
 import {createSurvey} from "./survey.mjs";
+import {createTime} from "./time.mjs";
 
 const $ = s => document.querySelector(s);
 const phone = () => Math.min(innerWidth, innerHeight) < 640 || matchMedia("(pointer: coarse)").matches;
@@ -59,6 +60,7 @@ const ctx = {
     for (const fn of listeners.get(event) || []) fn(payload);
   },
   get: name => modules[name],
+  link: () => writeState(ctx.state), // the address of this view, for a copied link
   save() {
     // [gauntlet feel] At most every 150 ms, and still while walking (a timer reset every frame never fired),
     // so a copied link puts you where you are.
@@ -265,6 +267,7 @@ async function start() {
   modules.sound = W.sound = createSound(ctx);
   modules.ui = createUI(ctx);
   modules.survey = createSurvey(ctx);
+  modules.time = createTime(ctx);
   // --- light builder: the distance beyond the loaded range (distance.mjs) ---
   modules.distance = createDistance(ctx);
   // --- end light builder ---
@@ -272,6 +275,7 @@ async function start() {
   modules.ui.wire();
   modules.sound.wire();
   modules.survey.wire();
+  modules.time.wire();
   // "Open in the Walk" from the parcel map or the atlas: stand on the nearest street, facing the spot, as
   // an address search does. The streets come with the layers, so a link that arrives first waits for them.
   let layersIn = false, target = readTarget(location.hash);
