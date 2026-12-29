@@ -4,6 +4,8 @@
 // map of 1907 on (oldmap.mjs), it shows that instead. Everything on it is a record; nothing is illustration. A click or tap opens the city map (citymap.mjs).
 //
 // Interface: createMinimap(ctx, canvas) -> {draw(force)}
+import {AIR_FT} from "./style.mjs";
+
 const SIZE = 344, C = SIZE / 2, K = 0.49; // px per ft
 const REACH = 560; // ft gathered around the anchor
 
@@ -75,6 +77,17 @@ export function createMinimap(ctx, canvas) {
     o.strokeStyle = "#bccbbd";
     o.lineWidth = 10;
     o.stroke();
+    // The airport's aprons, taxiways and runway.
+    const air = ctx.data.layers?.["osm:aeroway"] || [];
+    o.fillStyle = o.strokeStyle = "#cfccc4";
+    o.lineCap = "butt";
+    for (const f of air) {
+      o.beginPath();
+      for (const r of f.g) ring(r, f.kind !== "line");
+      o.lineWidth = AIR_FT[f.tags.aeroway] * 10;
+      if (f.kind === "line") o.stroke();
+      else o.fill("evenodd");
+    }
     for (const colour of new Set(shapes.map(s => s[1]))) {
       o.beginPath();
       for (const [p, c] of shapes) if (c === colour) for (const poly of p) for (const r of poly) ring(r, true);

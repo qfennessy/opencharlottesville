@@ -303,6 +303,38 @@ for (const place of places) {
       for (const words of ["Virginia statewide record, Albemarle County", "Albemarle County parcel", "VGIN"]) if (!card.includes(words)) problems.push(`the county building card does not say "${words}"`);
       if (/City of Charlottesville records|Parcel GPIN|assessor/i.test(card)) problems.push("the county building card names a City record");
     }
+    if (place === "airport") {
+      // The runway is a record, so both modes draw it. The board lists cities that a plane reaches, and stands in Illustrated mode only.
+      const city = {key: "skytown", city: "skytown", name: "Open skytown", url: "https://skytown.example/", reads_at: false, arrivals: [{name: "skytown airport", kind: "airport", link: "https://skytown.example/#at=1,2,3"}]};
+      const card = await page.evaluate(() => {
+        for (let v = 0.35; v < 0.6; v += 0.03) {
+          cvilleWalk.pick(innerWidth / 2, innerHeight * v);
+          if (cvilleWalk.ctx.W.selected?.row !== undefined) return document.querySelector("#info").textContent.replace(/\s+/g, " ");
+        }
+        return "";
+      });
+      if (!card.includes("Charlottesville-Albemarle Airport Terminal") || !/\d+(\.\d)? ft/.test(card)) problems.push("the terminal's card has no name or no height: " + card.slice(0, 200));
+      const [board, runways] = await page.evaluate(c => {
+        const {ctx, modules} = cvilleWalk;
+        modules.travel.show({version: 1, cities: [c]});
+        return [modules.travel.at("plane"), ctx.data.layers["osm:aeroway"].filter(f => f.tags.aeroway === "runway").length];
+      }, city);
+      if (!!board !== (options.mode !== "geometry")) problems.push("the airport's departures board is wrong for this mode");
+      if (!runways) problems.push("the runway is missing");
+      if (board) {
+        await page.evaluate(({x, y}) => {
+          const {ctx, pick, modules} = cvilleWalk;
+          modules.movement.goSpot(x + 14, y - 5, 290);
+          return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
+            const v = ctx.camera.position.clone().set(x, ctx.data.terrain.surface(x, y) + 5.5, -y).project(ctx.camera);
+            done(pick((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight));
+          })));
+        }, board);
+        await page.screenshot({path: join(options.out, `airport-board-${options.size}.jpg`), type: "jpeg", quality: 80});
+        if (!await page.locator("#travel").isVisible()) problems.push("a tap on the airport's departures board opens nothing");
+        else await page.locator("#travelClose").click();
+      }
+    }
     if (place === "rotunda") {
       // The measured Rotunda stands on its terraces in both modes, and its record says so.
       const top = await page.evaluate(() => {

@@ -13,7 +13,7 @@
 | Rotunda dome, porch roofs and position | USGS 3DEP, 2015 lidar | Public domain |
 | Bus routes | City of Charlottesville Open Data, CAT Routes | Licence field is empty in the City's catalogue. Confirm with the City. |
 | Building outlines, parcel outlines and address points along Route 29, in Albemarle County | Virginia Geographic Information Network (VGIN), statewide [building footprints](https://www.arcgis.com/home/item.html?id=994d0afa44c046498f9774613671ce9a), [parcels](https://www.arcgis.com/home/item.html?id=29627d7c051a47dc8ce71b4484531ab3) and [address points](https://www.arcgis.com/home/item.html?id=8105f26377d2495f8eb8aeed0794fe7c), downloaded 2026-12-29 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Editors' names, comments and owner tables were not downloaded. |
-| Streets, paths, signs, buildings outside the city line | OpenStreetMap, extract 2026-12-28. Along Route 29, 2026-12-29, with parking lots, and what a building is for | ODbL, credit required |
+| Streets, paths, signs, buildings outside the city line | OpenStreetMap, extract 2026-12-28. Along Route 29, 2026-12-29, with parking lots, the airport's runway, taxiways and aprons, and what a building is for | ODbL, credit required |
 | Extra building heights | Overture Maps | ODbL for OpenStreetMap-derived rows |
 | Terrain, and building heights where the City has none | USGS 3DEP, 2024 lidar | Public domain |
 | Roof levels of large buildings, and heights where the City's is missing or far off | USGS 3DEP, 2015 lidar (VA_ChesapeakeBaySouth_2015, from the open copy on Amazon S3), and 2024 lidar where downloaded | Public domain |

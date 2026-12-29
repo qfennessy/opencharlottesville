@@ -1,6 +1,6 @@
 # Open Charlottesville
 
-A walkable 3D Charlottesville, Virginia, built from open data. See it at [opencharlottesville.org](https://opencharlottesville.org). Walk or bike from the Downtown Mall to the Rotunda, go up Route 29 into Albemarle County, cross town on a map, search for an address, take the train to another city's walk, and tap a building to see its City record. Pick a year to see which of today's buildings were already there.
+A walkable 3D Charlottesville, Virginia, built from open data. See it at [opencharlottesville.org](https://opencharlottesville.org). Walk or bike from the Downtown Mall to the Rotunda, go up Route 29 to the airport, cross town on a map, search for an address, take the train to another city's walk, and tap a building to see its City record. Pick a year to see which of today's buildings were already there.
 
 This is an independent project. It is not a City of Charlottesville or University of Virginia site, and neither endorses it.
 
@@ -48,7 +48,7 @@ Records and illustration stay apart. **Geometry** mode draws records only. In **
 Known gaps in this first version:
 
 - About 180 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
-- Along Route 29 the records are the State's, which give no use, year or height. About 640 of the 2,887 buildings there have no height.
+- Along Route 29 the records are the State's, which give no use, year or height. About 1,220 of the 5,295 buildings there have no height.
 - Scott Stadium is missing from the source data.
 - Tree crowns are estimated from satellite images.
 - The Rotunda is drawn from measurements: the University of Virginia Library's laser scan and USGS lidar. Its colours, glass and column capitals are illustration.

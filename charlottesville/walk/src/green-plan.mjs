@@ -429,8 +429,13 @@ export function roadPits(trees, streets) {
 
 // ---------- lidar crowns (round 2) ----------
 
-/** Rows of data/medford/walk/green/canopy.json.gz in feet: {x, y, h, w, city}. */
+/** Rows of data/walk/canopy.json in feet: {x, y, h, w, city}. "columns" (build/county.py) hold east and north as steps from the tree before. */
 export function canopyRows(doc) {
+  if (doc && Array.isArray(doc.columns)) {
+    const [e, n, h, w, city, clear] = doc.columns;
+    let x = 0, y = 0;
+    return e.map((dx, i) => ({x: (x += dx) / 10, y: (y += n[i]) / 10, h: h[i] / 10, w: w[i] / 10, city: city[i], clear: clear[i] == null ? 60 : clear[i] / 10}));
+  }
   if (!doc || !Array.isArray(doc.rows)) return [];
   return doc.rows.map(([e, n, h, w, city, clear]) => ({x: e / 10, y: n / 10, h: h / 10, w: w / 10, city, clear: clear == null ? 60 : clear / 10}));
 }

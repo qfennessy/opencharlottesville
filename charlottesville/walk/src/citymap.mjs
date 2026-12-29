@@ -6,6 +6,8 @@
 //
 // Interface: createCityMap(ctx, {find, go}) -> {open(), isOpen(), pickAt(clientX, clientY), view(), old()}
 //   find(text) -> Promise<[{kind, name, x, y}]> (search.mjs); go(item) moves the walker, item.kind as there.
+import {AIR_FT, isRunway, isTaxiway} from "./style.mjs";
+
 const OUTLINES = "data/walk/outlines.json";
 const $ = s => document.querySelector(s);
 const FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
@@ -93,7 +95,8 @@ export function createCityMap(ctx, {find, go}) {
     for (const s of (ctx.data.transit && ctx.data.transit.rail && ctx.data.transit.rail.shapes) || []) trace(rail, s.line.flat().map(v => v * 10), false);
     layers = {
       parks: fills(["osm:parks", "city:parks-rec", "city:cemeteries"]), water: fills(["osm:water", "city:ponds"]),
-      streams: lined((raw["osm:water"] || []).filter(f => f.kind === "line")),
+      runways: lined((raw["osm:aeroway"] || []).filter(f => f.kind === "line" && isRunway(f))), taxiways: lined((raw["osm:aeroway"] || []).filter(f => f.kind === "line" && isTaxiway(f))),
+      aprons: fills(["osm:aeroway"]), streams: lined((raw["osm:water"] || []).filter(f => f.kind === "line")),
       small: lined(streets, f => small.test(kind(f))), streets: lined(streets, f => !small.test(kind(f)) && !major.test(kind(f))),
       major: lined(streets, f => major.test(kind(f))), line, rail,
       names: streets.filter(f => f.tags && f.tags.name && !small.test(kind(f))).flatMap(f => ringsOf(f.g).map(r => ({name: f.tags.name, r, major: major.test(kind(f))})))
@@ -138,6 +141,10 @@ export function createCityMap(ctx, {find, go}) {
       o.stroke(p);
     };
     stroke(layers.streams, "#a8cbd9", Math.max(1.2 * px, 8));
+    o.fillStyle = "#dcdad3";
+    for (const p of layers.aprons) o.fill(p, "evenodd");
+    stroke(layers.taxiways, "#dcdad3", AIR_FT.taxiway);
+    stroke(layers.runways, "#b9b7b3", AIR_FT.runway);
     if (outlines) {
       const time = ctx.get("time"), ages = time.on() && time.ages();
       if (shapesFor !== time.version()) [shapes, shapesFor] = [outlinePaths(outlines, time), time.version()];
@@ -368,10 +375,18 @@ export function createCityMap(ctx, {find, go}) {
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     // The whole walk: the city line and the areas beyond it, with a little room round them.
-    const r = [...(ctx.data.boundary || []), ...(ctx.data.manifest.areas || []).flatMap(a => a.outline)].flat(), xs = r.filter((_, i) => i % 2 === 0), ys = r.filter((_, i) => i % 2);
-    const e = r.length ? [Math.min(...xs) / 10, Math.min(...ys) / 10, Math.max(...xs) / 10, Math.max(...ys) / 10] : [-10000, -10000, 12500, 12500];
-    fit = Math.min(W / (e[2] - e[0]), H / (e[3] - e[1])) * 0.95;
-    if (!k) [k, cx, cy] = [fit, (e[0] + e[2]) / 2, (e[1] + e[3]) / 2];
+    const around = rings => {
+      const r = rings.flat(), xs = r.filter((_, i) => i % 2 === 0), ys = r.filter((_, i) => i % 2);
+      return r.length ? [Math.min(...xs) / 10, Math.min(...ys) / 10, Math.max(...xs) / 10, Math.max(...ys) / 10] : [-10000, -10000, 12500, 12500];
+    };
+    const scale = e => Math.min(W / (e[2] - e[0]), H / (e[3] - e[1])) * 0.95;
+    const city = around(ctx.data.boundary || []), all = around([...(ctx.data.boundary || []), ...(ctx.data.manifest.areas || []).flatMap(a => a.outline)]);
+    fit = scale(all);
+    if (!k) {
+      // It opens on the city for someone in the city, so its streets are large enough to tap, and on the whole walk for the rest.
+      const {x, y} = ctx.get("movement").position(), e = x > city[0] && x < city[2] && y > city[1] && y < city[3] ? city : all;
+      [k, cx, cy] = [scale(e), (e[0] + e[2]) / 2, (e[1] + e[3]) / 2];
+    }
     k = Math.max(fit * 0.7, k);
   }
 

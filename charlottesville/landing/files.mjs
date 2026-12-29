@@ -16,7 +16,7 @@ const LIMITS = ["Facades, windows, doors, colours, tree shapes, cars, people and
   "The sidewalk survey is from June to August 2023. Later repairs are not shown, and nothing here says that a route is accessible.",
   "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
   "Years built are the City assessor's, and many old ones look like round guesses. Buildings that were torn down are missing.",
-  "Along Route 29, in Albemarle County, the records are the State's outlines, parcels and addresses. They give no use, year or height. More than one building in five there has no height, and one that changed after the 2015 laser survey may be drawn at its old height."];
+  "Along Route 29, in Albemarle County, the records are the State's outlines, parcels and addresses. They give no use, year or height. Nearly one building in four there has no height, and one that changed after the 2015 laser survey may be drawn at its old height."];
 
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
 const DATA = [
@@ -33,7 +33,7 @@ const DATA = [
   ["walk/addresses.json", "Street addresses with a point for each", CITY + "; along Route 29, " + VGIN, "https://opendata.charlottesville.org", CC, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows",
     "Address, east and north in tenths of a foot from the origin, parcel"],
   ["walk/canopy.json", "Tree crowns estimated from satellite images", "Meta and World Resources Institute, Canopy Height Maps v2, imagery © 2016 Vantor", "https://registry.opendata.aws/dataforgood-fb-forests/", CC, "CC BY 4.0",
-    "rows: east, north, tree height above the ground, crown width, OpenStreetMap tree ID, distance to the nearest building (60 ft at most). Lengths are in tenths of a foot, and positions are from the origin. The ID is a plain number that matches OBJECTID in city/trees.json, or 0 for none"],
+    "columns, one entry for each tree: east, north, tree height above the ground, crown width, OpenStreetMap tree ID, distance to the nearest building (60 ft at most). Lengths are in tenths of a foot, and positions are from the origin. After the first, each east and north is the difference from the tree before it. The ID is a plain number that matches OBJECTID in city/trees.json, or 0 for none"],
   ["walk/sidewalk-survey.json", "Curb ramps and marked sidewalk points, surveyed June to August 2023", "City of Charlottesville", "https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161", null, "None stated. Ask the City before you reuse it.",
     "Each row starts with east and north in tenths of a foot from the origin. The other numbers point into values, in the order of the field lists"],
   ["city/storm-drains.json", "Storm drains in use", CITY, "https://opendata.charlottesville.org/datasets/567f74c9385f430db02196dd73d3c15e_86", CC, "CC BY 4.0",
@@ -48,10 +48,12 @@ const DATA = [
     "Lines in tenths of a foot from the origin"],
   ["osm/parking.json", "Parking lots along Route 29", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
     "Outlines in tenths of a foot from the origin"],
+  ["osm/aeroway.json", "Airport runway, taxiways and aprons", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Middle lines and outlines in tenths of a foot from the origin"],
   ["layers/bus-routes.json", "Charlottesville Area Transit routes and stops", CITY, "https://opendata.charlottesville.org", null, "Stops CC BY 4.0. None stated for routes. Ask the City before you reuse them.",
     "Positions in feet from the origin, not tenths"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
-    "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first"],
+    "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first. In each row, every value after the first is the difference from the one before it. Far from the walk, only every 400 ft is measured"],
 ];
 
 export function siteFiles({root, dist, site, json, esc, n, day}) {
