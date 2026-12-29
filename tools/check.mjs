@@ -84,7 +84,7 @@ async function report(name, page, problems) {
   }
   await page.goto(origin + "/places/court-square/");
   await page.screenshot({path: join(options.out, `place-page-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
-  for (const f of JSON.parse((await get("/data/index.json")).text).files) if (!(await get(f.url.replace(site, ""))).ok) problems.push("no data file at " + f.url);
+  for (const f of JSON.parse((await get("/data/index.json")).text).files) if (!f.units || !(await get(f.url.replace(site, ""))).ok) problems.push("no data file or no units for " + f.url);
   await plain.close();
   failed += problems.length;
   console.log(problems.length ? "FAIL" : "ok  ", "pages and files for search engines", [...new Set(problems)].join("; "));

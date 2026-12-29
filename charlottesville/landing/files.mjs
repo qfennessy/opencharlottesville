@@ -16,22 +16,36 @@ const LIMITS = ["Facades, windows, doors, colours, tree shapes, cars, people and
   "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
   "Years built are the City assessor's, and many old ones look like round guesses. Buildings that were torn down are missing."];
 
-// The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name].
+// The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
 const DATA = [
-  ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, ODbL 1.0 for OpenStreetMap rows"],
-  ["walk/heights.json", "Building heights", CITY + ", USGS lidar, Overture Maps", "https://opendata.charlottesville.org", ODBL, "CC BY 4.0, public domain, and ODbL 1.0 for Overture Maps and OpenStreetMap rows"],
-  ["walk/levels.json", "Roof levels of large buildings", "USGS 3D Elevation Program lidar, 2015 and 2024", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain"],
-  ["walk/fronts.json", "Assessor facts used to draw buildings: use, storeys, year built, walls and roof", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0"],
-  ["walk/parcel-facts.json", "Zoning, neighborhood, school zone, historic district, 2021 flood area, tree cover, rooftop solar and permits by parcel", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0"],
-  ["walk/addresses.json", "Street addresses with a point for each", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0"],
-  ["walk/canopy.json", "Tree crowns estimated from satellite images", "Meta and World Resources Institute, Canopy Height Maps v2, imagery © 2016 Vantor", "https://registry.opendata.aws/dataforgood-fb-forests/", CC, "CC BY 4.0"],
-  ["walk/sidewalk-survey.json", "Curb ramps and marked sidewalk points, surveyed June to August 2023", "City of Charlottesville", "https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161", null, "None stated. Ask the City before you reuse it."],
-  ["city/storm-drains.json", "Storm drains in use", CITY, "https://opendata.charlottesville.org/datasets/567f74c9385f430db02196dd73d3c15e_86", CC, "CC BY 4.0"],
-  ["city/sidewalks.json", "Sidewalk outlines", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0"],
-  ["city/trees.json", "Trees mapped one by one", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0"],
-  ["osm/streets.json", "Streets and paths", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0"],
-  ["layers/bus-routes.json", "Charlottesville Area Transit routes and stops", CITY, "https://opendata.charlottesville.org", null, "Stops CC BY 4.0. None stated for routes. Ask the City before you reuse them."],
-  ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain"],
+  ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, ODbL 1.0 for OpenStreetMap rows",
+    "Outlines in tenths of a foot from the origin"],
+  ["walk/heights.json", "Building heights", CITY + ", USGS lidar, Overture Maps", "https://opendata.charlottesville.org", ODBL, "CC BY 4.0, public domain, and ODbL 1.0 for Overture Maps and OpenStreetMap rows",
+    "rows: building, height in feet above its ground, source"],
+  ["walk/levels.json", "Roof levels of large buildings", "USGS 3D Elevation Program lidar, 2015 and 2024", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
+    "Roof heights in feet above sea level (NAVD88). Outlines in tenths of a foot from the origin"],
+  ["walk/fronts.json", "Assessor facts used to draw buildings: use, storeys, year built, walls and roof", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "No positions. structures joins a building in the tiles to its parcel"],
+  ["walk/parcel-facts.json", "Zoning, neighborhood, school zone, historic district, 2021 flood area, tree cover, rooftop solar and permits by parcel", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "No positions. Keyed by the City's parcel number. canopy, flood100 and flood500 are percent of the parcel"],
+  ["walk/addresses.json", "Street addresses with a point for each", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Address, east and north in tenths of a foot from the origin, parcel"],
+  ["walk/canopy.json", "Tree crowns estimated from satellite images", "Meta and World Resources Institute, Canopy Height Maps v2, imagery © 2016 Vantor", "https://registry.opendata.aws/dataforgood-fb-forests/", CC, "CC BY 4.0",
+    "rows: east, north, tree height above the ground, crown width, unused, distance to the nearest building (60 ft at most), all in tenths of a foot. Positions are from the origin"],
+  ["walk/sidewalk-survey.json", "Curb ramps and marked sidewalk points, surveyed June to August 2023", "City of Charlottesville", "https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161", null, "None stated. Ask the City before you reuse it.",
+    "Each row starts with east and north in tenths of a foot from the origin. The other numbers point into values, in the order of the field lists"],
+  ["city/storm-drains.json", "Storm drains in use", CITY, "https://opendata.charlottesville.org/datasets/567f74c9385f430db02196dd73d3c15e_86", CC, "CC BY 4.0",
+    "Each row starts with east and north in tenths of a foot from the origin. The other numbers point into values, in the order of fields"],
+  ["city/sidewalks.json", "Sidewalk outlines", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Outlines in tenths of a foot from the origin"],
+  ["city/trees.json", "Trees mapped one by one", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "east and north in tenths of a foot from the origin"],
+  ["osm/streets.json", "Streets and paths", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Lines in tenths of a foot from the origin"],
+  ["layers/bus-routes.json", "Charlottesville Area Transit routes and stops", CITY, "https://opendata.charlottesville.org", null, "Stops CC BY 4.0. None stated for routes. Ask the City before you reuse them.",
+    "Positions in feet from the origin, not tenths"],
+  ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
+    "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first"],
 ];
 
 export function siteFiles({root, dist, site, json, esc, n, day}) {
@@ -143,10 +157,10 @@ ${body}
     const s = statSync(resolve(root, "data", p));
     return s.isDirectory() ? readdirSync(resolve(root, "data", p)).reduce((t, f) => t + statSync(resolve(root, "data", p, f)).size, 0) : s.size;
   };
-  const files = DATA.map(([path, holds, source, page, licence, terms]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, bytes: bytes(path),
+  const files = DATA.map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units, bytes: bytes(path),
     ...(path.endsWith("/") ? {note: "The url is the list of tiles. Each tile's file is relative to walk/data/walk/."} : {})}));
   write("data/index.json", JSON.stringify({title: "Open Charlottesville data files", home: site + "/", put_together: m.snapshot, code: REPO,
-    coordinates: {crs: m.crs, name: "NAD83 / Virginia South, US survey feet", origin: m.origin, unit: m.unit, how: "Most files store whole numbers. Divide by 10 for feet, then add the origin to get EPSG:2284 east and north. bus-routes.json is already in feet, so only add the origin.", heights: "feet, NAVD88"},
+    coordinates: {crs: m.crs, name: "NAD83 / Virginia South, US survey feet", origin: m.origin, how: "Turn a position into feet from the origin, using the units given with each file. Then add the origin to get EPSG:2284 east and north."},
     limits: LIMITS, files}, null, 1) + "\n");
 
   // ---------- for crawlers ----------
