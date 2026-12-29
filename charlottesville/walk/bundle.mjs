@@ -22,7 +22,7 @@ const result = await esbuild.build({
 rmSync(dist, {recursive: true, force: true});
 mkdirSync(walk, {recursive: true});
 writeFileSync(resolve(walk, "app.js"), result.outputFiles[0].text);
-for (const [from, to] of [["charlottesville/walk/index.html", "index.html"], ["charlottesville/walk/walk.css", "walk.css"], ["data", "data"], ["LICENSE", "LICENSE.txt"]])
+for (const [from, to] of [["charlottesville/walk/walk.css", "walk.css"], ["data", "data"], ["LICENSE", "LICENSE.txt"]])
   cpSync(resolve(root, from), resolve(walk, to), {recursive: true});
 for (const f of ["evsedan24", "suv90", "fastback24"]) cpSync(resolve(root, `tour/traffic/${f}.glb`), resolve(walk, `tour/traffic/${f}.glb`));
 cpSync(resolve(root, "audio/sfx"), resolve(walk, "audio/sfx"), {recursive: true, filter: f => !f.endsWith(".py")});

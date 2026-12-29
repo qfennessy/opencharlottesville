@@ -5,7 +5,7 @@ import {extname, join, normalize} from "node:path";
 import {fileURLToPath} from "node:url";
 
 const root = fileURLToPath(new URL("../dist/", import.meta.url));
-const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".glb": "model/gltf-binary", ".mp3": "audio/mpeg", ".jpg": "image/jpeg"};
+const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".glb": "model/gltf-binary", ".mp3": "audio/mpeg", ".jpg": "image/jpeg", ".png": "image/png", ".ico": "image/x-icon", ".xml": "application/xml", ".webmanifest": "application/manifest+json"};
 
 export async function serve() {
   const server = createServer(async (req, res) => {
