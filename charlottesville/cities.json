@@ -13,8 +13,9 @@
       "owners": [
         "qfennessy"
       ],
+      "roamhere_id": "open-charlottesville",
       "opt_in": "https://github.com/qfennessy/opencharlottesville/issues/24#issuecomment-8195758023",
-      "reads_at": false,
+      "reads_at": true,
       "arrivals": [
         {
           "name": "Amtrak station",
@@ -22,7 +23,7 @@
           "lat": 38.0317,
           "lon": -78.49173,
           "heading": 208,
-          "link": "https://opencharlottesville.org/walk/#-701.0,-1781.0,208",
+          "link": "https://opencharlottesville.org/walk/#at=38.0317,-78.49173,208",
           "trains": [
             "open-dc"
           ]
