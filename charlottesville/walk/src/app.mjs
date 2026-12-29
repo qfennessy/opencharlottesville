@@ -8,7 +8,7 @@
 //   mode()                         the drawing mode changed; tiles are rebuilt by the shell
 //   streets()                      the layer set changed (City switch); data.streets is new
 import * as THREE from "three";
-import {frameStats, readAt, readState, readTarget, tileKey, writeState} from "./geo.mjs";
+import {frameStats, onGround, readAt, readState, readTarget, tileKey, writeState} from "./geo.mjs";
 import {STYLES} from "./style.mjs";
 import {illustrationsIn} from "./meshes.mjs";
 import {createData} from "./data.mjs";
@@ -254,7 +254,7 @@ async function start() {
   const m = data.manifest;
   W.manifest = m;
   W.ground = data.terrain;
-  ctx.state = W.state = readState(location.search, location.hash, m.places, m.start);
+  ctx.state = W.state = readState(location.search, location.hash, m.places, m.start, data.terrain.bounds);
   if (!m.city) ctx.state.city = false;
   // Order matters only for frame(): movement first, the light last before render.
   modules.movement = createMovement(ctx);
@@ -289,14 +289,14 @@ async function start() {
     if (!spot || !layersIn) return;
     const {x, y, heading} = spot, first = m.places.find(p => p.key === m.start.place);
     spot = null;
-    if (modules.movement.goSpot(x, y, heading)) return;
+    if (onGround(data.terrain.bounds, x, y) && modules.movement.goSpot(x, y, heading)) return;
     modules.movement.goPlace(first.point[0] / 10, first.point[1] / 10, m.start.heading_deg);
     modules.ui.notice("That spot is outside the city drawn here, so you are on the " + first.name + ".", 8000);
   };
   modules.travel.arrived(spot?.from);
   const faceTarget = () => {
     if (!target || !layersIn) return;
-    modules.movement.goAddress(target.x, target.y);
+    if (onGround(data.terrain.bounds, target.x, target.y)) modules.movement.goAddress(target.x, target.y);
     target = null;
   };
   addEventListener("hashchange", () => {
@@ -305,7 +305,7 @@ async function start() {
       modules.travel.arrived(spot.from);
       return faceSpot();
     }
-    const s = readState(location.search, location.hash, m.places, m.start);
+    const s = readState(location.search, location.hash, m.places, m.start, data.terrain.bounds);
     if (Math.hypot(s.x - ctx.state.x, s.y - ctx.state.y) > 1 || Math.abs(s.heading - ctx.state.heading) > 1) modules.movement.goTo(s.x, s.y, s.heading);
   });
   modules.movement.goTo(ctx.state.x, ctx.state.y, ctx.state.heading);

@@ -276,7 +276,7 @@ export function createMovement(ctx) {
   }
   // A spot from another city's link: the nearest street or path, facing the way the link says. False if there is none near.
   function goSpot(x, y, h) {
-    const n = nav(), road = n ? n.nearest(x, y) : null;
+    const n = nav(), road = n ? n.nearest(x, y, {dx: Math.sin(h * RAD), dy: Math.cos(h * RAD)}) : null; // Walk then goes on the way the link faces
     if (!road || road.dist > OUTSIDE) return false;
     clearTurn();
     ctx.emit("jump");

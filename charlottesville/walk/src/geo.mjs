@@ -75,6 +75,9 @@ export function writeAt(x, y, heading) {
   return `#at=${lat.toFixed(5)},${lon.toFixed(5)},${((Math.round(heading) % 360) + 360) % 360}`;
 }
 
+/** Is a spot on the ground drawn here? A search for the nearest street from far outside it would never end. */
+export const onGround = (b, x, y) => x >= b.west && x <= b.east && y >= b.south && y <= b.north;
+
 /** View state from location.search and location.hash. Hash: #east,north,heading in local feet and degrees. */
 /** A spot to face from the nearest street, from the parcel map's and atlas's "Open in the Walk" links:
  * #to=x,y in local feet. Returns {x, y} or null. */
@@ -85,13 +88,14 @@ export function readTarget(hash) {
   return Number.isFinite(x) && Number.isFinite(y) ? {x, y} : null;
 }
 
-export function readState(search, hash, places, start = {place: "downtown-mall", heading_deg: 0}) {
+export function readState(search, hash, places, start = {place: "downtown-mall", heading_deg: 0}, bounds = null) {
   const q = new URLSearchParams(String(search || "").replace(/^\?/, ""));
   const mode = MODES.includes(q.get("mode")) ? q.get("mode") : "illustrated";
   const city = q.get("city") !== "0";
   const parts = String(hash || "").replace(/^#/, "").split(",").map(Number);
   const first = places.find(p => p.key === start.place) || places[0];
-  let view = {x: first.point[0] / 10, y: first.point[1] / 10, heading: start.heading_deg || 0, place: first.key};
+  const home = {x: first.point[0] / 10, y: first.point[1] / 10, heading: start.heading_deg || 0, place: first.key};
+  let view = home;
   const named = places.find(p => "#" + p.key === hash);
   const target = readTarget(hash), spot = readAt(hash);
   if (named) view = {x: named.point[0] / 10, y: named.point[1] / 10, heading: 0, place: named.key};
@@ -101,6 +105,7 @@ export function readState(search, hash, places, start = {place: "downtown-mall",
   else if (parts.length >= 2 && parts.slice(0, 2).every(Number.isFinite)) {
     view = {x: parts[0], y: parts[1], heading: Number.isFinite(parts[2]) ? ((parts[2] % 360) + 360) % 360 : 0, place: null};
   }
+  if (bounds && !onGround(bounds, view.x, view.y)) view = home;
   const year = /^\d{4}$/.test(q.get("year")) ? Number(q.get("year")) : null; // time.mjs
   return {mode, city, year, ages: q.get("ages") === "1", ...view};
 }

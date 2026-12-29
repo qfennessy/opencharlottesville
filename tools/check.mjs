@@ -144,6 +144,10 @@ for (const place of places) {
       }
       await page.locator("#views summary").click();
       await page.locator("#openTravel").click();
+      const stood = await page.evaluate(() => cvilleWalk.modules.movement.position().yaw);
+      await page.keyboard.press("ArrowLeft", {delay: 300});
+      await page.keyboard.press("m");
+      if (await page.evaluate(y => document.querySelector("#cityMap").open || cvilleWalk.modules.movement.position().yaw !== y, stood)) problems.push("keys pressed in the list of cities move the walker");
       await page.screenshot({path: join(options.out, `travel-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
       if (!(await page.locator("#cities a").count()) || await page.evaluate(() => [...document.querySelectorAll("#cities a")].some(a => a.protocol !== "https:" || a.host === location.host))) problems.push("the list of cities is wrong");
       await page.locator("#travelClose").click();
@@ -154,6 +158,9 @@ for (const place of places) {
         return page.evaluate(() => ({...cvilleWalk.modules.movement.position(), h: Math.round(cvilleWalk.modules.movement.position().yaw * 180 / Math.PI), back: document.querySelector("#backTo").hidden ? null : document.querySelector("#backLink").href, said: document.querySelector("#notice").textContent}));
       };
       const near = await go("#at=38.03186,-78.48023,297&from=open-dc"), other = await go("#at=38.03186,-78.48023,90&from=//example.com"), far = await go("#at=38.8977,-77.0365,10");
+      const turned = await go("#at=38.03186,-78.48023,297"), ahead = Math.cos(Math.atan2(turned.dx, turned.dy) - turned.yaw), back = await go("#at=38.03186,-78.48023,117");
+      if (ahead < 0 || Math.cos(Math.atan2(back.dx, back.dy) - back.yaw) < 0) problems.push("Walk goes backwards after a link from another city");
+      if (!/Downtown Mall/.test((await go("#at=-38,145,0")).said)) problems.push("a link to the other side of the world is not handled");
       if (Math.hypot(near.x - 2608, near.y + 1722) > 50 || near.h !== 297) problems.push("a link from another city landed at " + [near.x, near.y, near.h].map(Math.round));
       if (!/^https:\/\/gregmiller00/.test(near.back || "") || other.back) problems.push("the way back is wrong: " + [near.back, other.back]);
       if (Math.hypot(far.x - 2618, far.y + 2260) > 50 || !/outside the city/.test(far.said)) problems.push("a link to a spot outside the city is not explained");

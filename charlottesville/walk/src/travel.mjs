@@ -97,6 +97,7 @@ export function createTravel(ctx) {
     });
     $("#travelClose").addEventListener("click", () => box.close());
     box.addEventListener("click", e => e.target === box && box.close()); // a tap outside the panel
+    for (const type of ["keydown", "keyup"]) box.addEventListener(type, e => e.stopPropagation()); // the keys here do not walk
     $("#backClose").addEventListener("click", () => ($("#backTo").hidden = true));
     $("#spotLink").addEventListener("click", async () => {
       const {x, y, heading} = ctx.state, link = location.origin + location.pathname + writeAt(x, y, heading), said = $("#spotSaid");
