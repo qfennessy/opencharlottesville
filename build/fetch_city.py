@@ -32,6 +32,8 @@ LAYERS = {
     "energystar": (ONE + "61", "OBJECTID,Entry,Certification", True), "leed": (ONE + "62", "OBJECTID,Entry,Certification", True),
     "canopy": (ALL + "208", "OBJECTID,ParcelNumb,CanopyPct", True),
     "permits": (TWO + "33", "OBJECTID,ParcelNo,PropertyAddress,PermitNumber,PermitType,PermitSubType,Status,AppliedDate,IssuedDate", True),
+    # Storm drains (build/storm_drains.py). The layer also holds staff names, notes and contractor comments: never request them.
+    "storm": (ONE + "86", "OBJECTID,Type,Status,VDOTDIClass,Size,Depth,Material,DrainageBasin,XYSource", True),
     # The 2023 sidewalk survey (build/sidewalk_survey.py). Creator and Editor hold staff names: never request them.
     "ramps": (NEW + "161", "OBJECTID,CreationDate,Replace,Inaccessible,DetWarn,FlushTransition,RunningSlope,CrossSlope,Landing4x4,CounterSlope,Ponding,TripHazardsPresent", True),
     "sidewalkpoints": (NEW + "164", "OBJECTID,CreationDate,Condition,Width,Length,TreesAffectingSidewalk", True),

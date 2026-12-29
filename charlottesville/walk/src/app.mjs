@@ -24,6 +24,7 @@ import {createMovement} from "./movement.mjs";
 import {createLife} from "./life.mjs";
 import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
+import {createDrains} from "./drains.mjs";
 import {createSurvey} from "./survey.mjs";
 import {createTime} from "./time.mjs";
 
@@ -266,6 +267,7 @@ async function start() {
   // Street sound effects follow the moved camera and street life; silent until a gesture (sound.mjs).
   modules.sound = W.sound = createSound(ctx);
   modules.ui = createUI(ctx);
+  modules.drains = createDrains(ctx);
   modules.survey = createSurvey(ctx);
   modules.time = createTime(ctx);
   // --- light builder: the distance beyond the loaded range (distance.mjs) ---
