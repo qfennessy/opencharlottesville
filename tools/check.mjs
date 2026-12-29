@@ -66,6 +66,13 @@ for (const place of places) {
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     if (place === "downtown-mall") {
+      // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
+      const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
+      if (await sound() !== "false") problems.push("sound is on at a first visit");
+      await page.locator("#sfx").click();
+      if (await sound() !== "true" || !await page.evaluate(() => JSON.parse(localStorage.getItem("open-cambridge.sfx.v1")).on)) problems.push("the sound button does not turn sound on");
+      await page.locator("#sfx").click();
+      if (await sound() !== "false") problems.push("the sound button does not turn sound off");
       // A tap can land on a tree or the sky, so try a few spots: one must open a card with its historic district.
       const facts = () => /architectural design control district/.test(document.querySelector("#parcelFacts")?.innerText || "");
       let found = false;
