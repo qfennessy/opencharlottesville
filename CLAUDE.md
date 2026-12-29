@@ -11,9 +11,10 @@ python3 -m http.server --directory dist 8000  # run it at http://localhost:8000
 npm ci --prefix tools                         # once, for the check
 node tools/pictures.mjs                       # retake the landing page's pictures; add names to retake only some
 node tools/check.mjs downtown-mall the-lawn   # browser check of the landing page and these places; --size 390x844 for a phone, --mode geometry for records only
+node tools/floors.mjs                         # every shopfront and window in the city against the ground (1 second)
 ```
 
-Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. There are no unit tests for the Charlottesville code.
+Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. Run `tools/floors.mjs` after a change to `fronts.mjs`, `shell.mjs`, `relief.mjs` or the terrain. There are no other tests for the Charlottesville code.
 
 Rebuilding `data/` is in the README. `build_data.py` takes about 75 seconds, and `parcel_facts.py` about 10.
 
@@ -52,6 +53,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - The City's Tree Inventory Point layer is in its catalogue, but its service answers "Layer not found" (checked 2026-12-28). Ask the City's GIS staff. The viewer already draws species and trunk size from `data/city/trees.json`.
 - 500 buildings have no height. Two lidar tiles are used. `python3 build/fetch_other.py raw lidar` gets the next two: UVA south (718, 4212), then downtown east (721, 4212).
 - The City's heights read about 8 ft below the lidar roof, so lidar only fills gaps. A few City heights look far too low, such as the Graduate hotel (48 ft against about 96 ft in lidar).
+- A roof is drawn at its recorded height above the middle of the building. On a steep site with a low City height, the uphill wall is mostly under the ground: 56 buildings show less than 4 ft of it, and 6 none.
 - Scott Stadium is missing. John Paul Jones Arena may lack a height.
 - The query in `fetch_other.py osm` has not been run successfully: the public servers refused the build machine. The saved extract works.
 - CAT Routes has a blank licence in the City's catalogue and is already on the site.

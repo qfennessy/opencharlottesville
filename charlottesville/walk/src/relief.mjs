@@ -12,7 +12,7 @@ import {detailBay, belt} from "../../../viewer/details.js";
 import {storefront} from "../../../viewer/shop.js";
 import {deepBay, depthLimits} from "../../../viewer/depth.js";
 import {HOME, SHOP, OFFICE, instanceRooms} from "../../../viewer/rooms.js";
-import {bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, signRoom, boardText, SEG_INSET} from "./fronts.mjs";
+import {coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, signRoom, boardText, SEG_INSET} from "./fronts.mjs";
 import {letteringMesh} from "./lettering.mjs";
 
 const RAIL = "#2f3134";
@@ -139,6 +139,7 @@ export function* reliefSteps(THREE, plans, opts) {
         shopRow();
         return;
       }
+      const covered = coveredBays(p, w);
       for (let level = 0; level < p.levels; level++) {
         bz = p.floor + levelZ(p, level);
         const sh = storeyH(p, level);
@@ -161,6 +162,7 @@ export function* reliefSteps(THREE, plans, opts) {
             entry(p, w, box, pane, width, near, porch);
             continue;
           }
+          if (level === 0 && covered[i]) continue; // the slope covers this one: shell.mjs leaves plain wall
           if (i === bayAt) {
             if (level === 0) bayWindow(Math.min(slot * 1.1, 9.5), Math.min(2, p.levels), near);
             continue;
@@ -181,14 +183,16 @@ export function* reliefSteps(THREE, plans, opts) {
       // name recorded in OpenStreetMap nearest it (fronts.mjs matchSigns); otherwise it stays plain.
       function shopRow() {
         const segs = frontSegments(p, w, wi);
-        const sh0 = storeyH(p, 0);
-        const H = Math.min(13.6, Math.max(8, sh0 - 0.4));
         segs.forEach((sg, si) => {
           const len = sg.u1 - sg.u0, mid = (sg.u0 + sg.u1) / 2;
           const skind = sg.finish === "brick" || sg.finish === "tan" ? "brick" : "stucco";
           const sign = named.get(wi + ":" + si);
-          bz = p.floor;
+          bz = sg.floor;
+          const H = Math.min(13.6, Math.max(8, p.floor + storeyH(p, 0) - sg.floor - 0.4));
           room = null;
+          // The wall under a shopfront that stands higher up the slope than the lowest one.
+          cu = mid;
+          if (sg.floor > p.floor + 0.05) box(0, (p.floor - sg.floor) / 2, 0.1, len, sg.floor - p.floor, 0.2, "#aaa294");
           // A shop door in its own entry bay at one end of the segment where there is room, with the
           // display windows across the rest; a narrow shop keeps the storefront's own recessed door.
           const DW = 4.8, entry = len - 1.4 - DW >= 7.4, atLeft = (sg.seed >>> 13) % 2 === 0;
@@ -198,7 +202,7 @@ export function* reliefSteps(THREE, plans, opts) {
           }
           const m = Math.max(1, Math.round((a1 - a0) / 13)), s = (a1 - a0) / m;
           const fasH = Math.min(1.8, Math.max(1.1, H * 0.13)), fy = H - 0.5 - fasH / 2;
-          if (s >= 7.2) {
+          if (s >= 7.2 && !sg.shut) {
             const [roomKind, show] = shopDisplay(sign, sg.seed, p.cls, p.trade);
             const board = boardText(sign, p.trade, p.tradeSeg === wi + ":" + si);
             const warm = p.trade?.awning === "warm";
