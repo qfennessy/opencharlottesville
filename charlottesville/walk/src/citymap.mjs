@@ -485,7 +485,7 @@ export function createCityMap(ctx, {find, go}) {
   // ---------- the map of 1907 ----------
 
   const oldButton = $("#cityOld"), oldNote = $("#cityOldNote");
-  let warned = false;
+  let warned = false, closings = 0; // closings: a wait begun in one opening of the map must not move the next
   function saySplit() {
     split.setAttribute("aria-valuetext", `1907 on ${split.value} percent of the map, today on the rest`);
     queue();
@@ -497,14 +497,14 @@ export function createCityMap(ctx, {find, go}) {
   }
   async function showOld(on) {
     note(false);
-    const ready = old().set(on);
+    const ready = old().set(on), opening = closings;
     oldButton.setAttribute("aria-pressed", String(on));
     $("#cityOldKey").hidden = split.hidden = $("#cityOldCredit").hidden = !on;
     $("#map span").textContent = on ? "1907 map" : "City map";
     if (!on) return void redraw();
     saySplit();
     await ready;
-    if (!old().on() || !box.open) return;
+    if (!old().on() || opening !== closings) return;
     // Close enough to read, over the walker if the old map reaches there, or else over Main Street.
     const me = ctx.get("movement").position();
     if (!old().covers(cx, cy) || k < 0.2) [cx, cy] = old().covers(me.x, me.y) ? [me.x, me.y] : [2450, -2190];
@@ -596,6 +596,7 @@ export function createCityMap(ctx, {find, go}) {
   // The walk listens for its keys on the window: none of the map's keys may move the walker.
   box.addEventListener("keydown", e => e.stopPropagation());
   box.addEventListener("close", () => {
+    closings++;
     note(false);
     clearTimeout(timer);
     touches.clear();
