@@ -39,6 +39,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - The site is public. Don't add a layer without a stated licence until the owner decides.
 - Don't publish arrests, crime, owner names, contact details, permit descriptions or staff names, such as `Creator` and `Editor`. `fetch_city.py` never requests owner fields, so keep it that way.
 - Don't copy code from The Grounds (AGPL-3.0).
+- Other cities' walks: follow `docs/shared-city-list.md`. Change only our own file in the shared list, and get the owner's yes before linking to a city.
 - The page loads nothing from other sites. Keep it that way.
 - Coordinates are EPSG:2284 US survey feet minus (11486000, 3901000), stored as integers in tenths of a foot.
 
