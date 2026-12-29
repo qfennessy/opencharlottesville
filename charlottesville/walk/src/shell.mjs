@@ -2,7 +2,7 @@
 // foundation course, gables, pitched, hipped and flat roofs with eaves, and cornices. One mesh per
 // material; each mesh carries kind "structures" with starts and records, so the inspector picks a
 // structure from any of them. THREE is passed in, so Node tests can build it without a browser.
-import {coveredBays, bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
+import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
 
@@ -77,33 +77,36 @@ export function shellMeshes(THREE, plans, mats, name = "") {
   // A shop or office street wall as a row of storefront buildings (fronts.mjs frontSegments): each
   // with its own finish and tone, shop colour, upper windows, cornice profile and parapet step, a
   // storefront cornice over the shops and a pier between buildings.
-  function shopRow(p, w, wi, zG, zBody) {
+  function shopRow(p, w, wi, zBody, footing) {
     const segs = frontSegments(p, w, wi);
     const paint = cur.col, frame = cur.frame;
     const tb = get("trim");
     const tops = segs.map(sg => p.top + sg.parapet);
     segs.forEach((sg, i) => {
       const len = sg.u1 - sg.u0, masonry = sg.finish === "brick" || sg.finish === "tan";
-      const wallCol = new THREE.Color(sg.wall), stone = new THREE.Color(masonry ? "#d8cfbf" : sg.trim);
+      cur.col = footing; // down to its own pavement
+      if (sg.floor > p.base) wallQuad(get("plain:stucco"), w, sg.u0, sg.u1, p.base, p.base, sg.floor, sg.floor, (u, z) => [u / 8, (z - p.base) / 8]);
+      const {line, shopTop} = sg, wallCol = new THREE.Color(sg.wall), stone = new THREE.Color(masonry ? "#d8cfbf" : sg.trim);
       cur.col = wallCol;
       // Shopfronts seen from afar, in this building's shop colour.
       const m = Math.max(1, Math.round(len / 13)), s13 = len / m;
       cur.frame = new THREE.Color(sg.accent);
-      if (sg.shut) wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, p.floor, p.floor, zG, zG, (u, z) => [u / 8.1, (z - p.floor) / p.storey]);
-      else wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, sg.floor, sg.floor, zG, zG, (u, z) => [(u - sg.u0) / s13, (z - sg.floor) / (zG - sg.floor)]);
-      if (sg.floor > p.floor + 0.01) // the wall under a shopfront that stands higher up the slope
-        wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, p.floor, p.floor, sg.floor, sg.floor, (u, z) => [u / 8.1, (z - p.floor) / p.storey]);
+      if (sg.shut) wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, p.floor, p.floor, line, line, (u, z) => [u / 8.1, (z - p.floor) / p.storey]);
+      else wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, sg.floor, sg.floor, shopTop, shopTop, (u, z) => [(u - sg.u0) / s13, (z - sg.floor) / (shopTop - sg.floor)]);
       cur.frame = new THREE.Color(sg.trim);
       const shape = sg.shape;
       const {n, slot} = segBays(sg);
-      if (p.levels > 1)
-        wallQuad(get("mask:" + sg.finish + ":" + shape), w, sg.u0, sg.u1, zG, zG, zBody, zBody, (u, z) => [(u - sg.u0 - SEG_INSET) / slot, (z - zG) / p.storey]);
+      const upper = "mask:" + sg.finish + ":" + shape, over = zBody - line > 0.5;
+      for (const r of sg.mids) // storeys between the shop and the building's own, where the street is far below its floor
+        wallQuad(get(upper), w, sg.u0, sg.u1, r.z, r.z, r.z + r.h, r.z + r.h, (u, z) => [(u - sg.u0 - SEG_INSET) / slot, (z - r.z) / r.h]);
+      if (over)
+        wallQuad(get(upper), w, sg.u0, sg.u1, line, line, zBody, zBody, (u, z) => [(u - sg.u0 - SEG_INSET) / slot, (z - line) / p.storey]);
       const top = tops[i];
       if (top > zBody + 0.02)
-        wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, zBody, zBody, top, top, (u, z) => [u / 8.1, (z - zG) / p.storey]);
+        wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, zBody, zBody, top, top, (u, z) => [u / 8.1, (z - line) / p.storey]);
       // Storefront cornice between the shops and the storeys over them.
       cur.col = stone;
-      if (p.levels > 1) prism(tb, w, sg.u0, sg.u1, zG - 0.55, zG + 0.2, 0.85, "ftb");
+      if (zBody - shopTop > 0.5) prism(tb, w, sg.u0, sg.u1, shopTop - 0.55, shopTop + 0.2, 0.85, "ftb");
       // The top: a heavy cornice with a frieze, a plain coping, or corbelled brick courses.
       if (sg.cornice === 0) {
         prism(tb, w, sg.u0, sg.u1, top - 1.0, top + 0.35, 1.5, "ftb");
@@ -136,7 +139,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       // A pier between this building and the next, up past the higher of their tops.
       if (i > 0) {
         cur.col = masonry ? q.set("#cbbfae") : q.copy(wallCol).multiplyScalar(0.85);
-        prism(tb, w, sg.u0 - 0.7, sg.u0 + 0.7, p.floor - 0.2, Math.max(top, tops[i - 1]) + 0.45, 0.45, "ftse");
+        prism(tb, w, sg.u0 - 0.7, sg.u0 + 0.7, Math.min(sg.floor, segs[i - 1].floor) - 0.2, Math.max(top, tops[i - 1]) + 0.45, 0.45, "ftse");
       }
     });
     cur.col = paint;
@@ -164,18 +167,13 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const site = [cur.cx, cur.cy];
     p.walls.forEach((w, wi) => {
       const feet = (u, z) => [u / 8, (z - p.base) / 8];
-      // A wall standing well above its own ground (a slope) gets lower storeys of windows down to it.
-      let foot = p.floor;
-      if (w.body && p.floor - w.g > 6.5) {
-        const nb = Math.floor((p.floor - w.g - 1.2) / p.storey);
-        if (nb >= 1) foot = p.floor - nb * p.storey;
-      }
+      // Each wall comes down to its own ground (fronts.mjs wallRows).
+      const shop = shopWalls.has(wi), {foot, rows} = wallRows(p, w);
       // Foundation: below the lowest storey, rough and darker.
       cur.col = footing;
-      wallQuad(get("plain:stucco"), w, 0, w.len, p.base, p.base, foot, foot, feet);
+      if (!shop) wallQuad(get("plain:stucco"), w, 0, w.len, p.base, p.base, foot, foot, feet);
       cur.col = paint;
       const top0 = w.z0, top1 = w.z1;
-      const shop = shopWalls.has(wi);
       const B = w.body ? bays(w) : null;
       if (w.body && (B.n > 0 || shop)) {
         const {slot, inset} = B;
@@ -184,30 +182,29 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         // A facet of a curved run keeps its painted windows close up too: the relief draws no bays there.
         if (w.facet) [cur.cx, cur.cy] = [1e7, 1e7];
         const mask = "mask:" + L.finish + ":" + L.shape;
-        // The first storey, with plain wall in place of each window that the slope outside would cover.
-        const covered = coveredBays(p, w);
-        const firstStorey = (finish, windows) => {
+        // The storeys up to the floor over the first one, with plain wall in place of each window that the slope outside would cover.
+        const covered = rows.flatMap(r => coveredBays(p, w, r.z)), stepped = rows.length > 1 || foot < p.floor - 0.01;
+        const firstStorey = (finish, windows) => rows.forEach(({z: z0, h}) => {
+          const covered = coveredBays(p, w, z0), z1 = z0 + h;
           for (let i = 0, j; i < B.n; i = j) {
             for (j = i + 1; j < B.n && covered[j] === covered[i]; j++);
             const u0 = i ? inset + slot * i : 0, u1 = j < B.n ? inset + slot * j : w.len;
-            if (covered[i]) wallQuad(get("plain:" + finish), w, u0, u1, p.floor, p.floor, zG, zG, (u, z) => [u / 8.1, (z - p.floor) / p.ground]);
-            else wallQuad(get(windows), w, u0, u1, p.floor, p.floor, zG, zG, (u, z) => [bu(u), (z - p.floor) / p.ground]);
+            if (covered[i]) wallQuad(get("plain:" + finish), w, u0, u1, z0, z0, z1, z1, (u, z) => [u / 8.1, (z - z0) / h]);
+            else wallQuad(get(windows), w, u0, u1, z0, z0, z1, z1, (u, z) => [bu(u), (z - z0) / h]);
           }
-        };
-        if (foot < p.floor)
-          wallQuad(get(mask), w, 0, w.len, foot, foot, p.floor, p.floor, (u, z) => [bu(u), (z - p.floor) / p.storey]);
-        if (shop) shopRow(p, w, wi, zG, zBody);
+        });
+        if (shop) shopRow(p, w, wi, zBody, footing);
         else {
           if (big) {
             // A base storey in a lighter stone under a tall block.
             cur.col = q.set("#d6cdbd");
             firstStorey("stucco", "mask:stucco:" + L.shape);
             cur.col = paint;
-          } else if (Math.abs(p.ground - p.storey) < 1e-6 && !covered.includes(true)) {
+          } else if (!stepped && Math.abs(p.ground - p.storey) < 1e-6 && !covered.includes(true)) {
             // Even storeys: one quad for the whole body.
             wallQuad(get(mask), w, 0, w.len, p.floor, p.floor, zBody, zBody, (u, z) => [bu(u), (z - p.floor) / p.storey]);
           } else firstStorey(L.finish, mask);
-          if (p.levels > 1 && (big || covered.includes(true) || Math.abs(p.ground - p.storey) >= 1e-6))
+          if (p.levels > 1 && (big || stepped || covered.includes(true) || Math.abs(p.ground - p.storey) >= 1e-6))
             wallQuad(get(mask), w, 0, w.len, zG, zG, zBody, zBody, (u, z) => [bu(u), (z - zG) / p.storey]);
           // Above the window storeys: the parapet strip of a flat roof or the gable of a pitched one.
           if (top0 > zBody + 0.02 || top1 > zBody + 0.02)
@@ -233,7 +230,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         }
         cur.col = paint;
       } else {
-        wallQuad(get("plain:" + L.finish), w, 0, w.len, p.floor, p.floor, top0, top1, (u, z) => [u / 8.1, (z - p.floor) / 10.5]);
+        wallQuad(get("plain:" + L.finish), w, 0, w.len, foot, foot, top0, top1, (u, z) => [u / 8.1, (z - p.floor) / 10.5]);
         if (wood && w.len >= 6) {
           cur.col = trimCol;
           prism(get("trim"), w, 0, 0.5, p.floor - 0.2, Math.min(top0, top1, zBody), 0.12, "fs");

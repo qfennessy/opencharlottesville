@@ -1,11 +1,12 @@
 // Checks the ground floor of every building in the city against the drawn ground, without a browser:
 //   node tools/floors.mjs
-// A shopfront must stand on the ground in front of it, and the slope must not cover a drawn window.
+// A shopfront must stand on the ground in front of it, the slope must not cover a drawn window, and a street wall
+// of brick or stone must not have tall blank wall under its lowest windows.
 import {readFileSync, readdirSync} from "node:fs";
 import {terrain} from "../charlottesville/walk/src/geo.mjs";
 import {boxOf} from "../charlottesville/walk/src/meshes.mjs";
 import {streetSection} from "../charlottesville/walk/src/streets.mjs";
-import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, groundAlong, plan, streetIndex, streetWalls} from "../charlottesville/walk/src/fronts.mjs";
+import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json")).surface;
@@ -16,7 +17,8 @@ for (const r of manifest.city.layers) raw["city:" + r.key] = read(r.path).featur
 const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(read("data/walk/fronts.json"));
 
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
-let buildings = 0, shops = 0, plain = 0;
+const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
+let buildings = 0, shops = 0, plain = 0, blank = 0;
 const bad = new Map();
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
@@ -38,17 +40,26 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
             shops++;
             const ft = groundAlong(ground, w, s.u0, s.u1) - s.floor;
             if (ft > SHOP) sunk(b, "shopfront", ft);
+            if (-ft > BLANK) blank++, sunk(b, "shopfront over blank wall", -ft);
           }
           return;
         }
-        const {n, slot, inset} = bays(w), covered = coveredBays(p, w);
-        for (let i = 0; i < n; i++) {
-          const ft = groundAlong(ground, w, inset + slot * i, inset + slot * (i + 1)) - p.floor;
-          if (!covered[i] && ft > WINDOW) sunk(b, "window", ft);
+        const {n, slot, inset} = bays(w), {foot, rows} = wallRows(p, w);
+        for (const {z} of rows) {
+          const covered = coveredBays(p, w, z);
+          for (let i = 0; i < n; i++) {
+            const ft = groundAlong(ground, w, inset + slot * i, inset + slot * (i + 1)) - z;
+            if (!covered[i] && ft > WINDOW) sunk(b, "window", ft);
+          }
+        }
+        const street = facing(index, w);
+        if (p.look.kind !== "wood" && (k === p.front || street && street.d < 60)) {
+          const ft = foot - groundAlong(ground, w);
+          if (ft > BLANK) blank++, sunk(b, "windows over blank wall,", ft);
         }
       });
     }
 console.log(`${buildings} buildings, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
-for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft under the ground at", at.join(","));
-console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground");
+for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft from the ground at", at.join(","));
+console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
 process.exit(bad.size ? 1 : 0);
