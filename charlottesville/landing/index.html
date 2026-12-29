@@ -39,6 +39,7 @@
     <a href="walk/">Walk</a>
     <a href="#places">Places</a>
     <a href="#records">Sources</a>
+    <a href="#about">About</a>
     <a href="https://github.com/qfennessy/opencharlottesville">GitHub</a>
   </nav>
 </header>
@@ -106,22 +107,33 @@
       <table>
         <thead><tr><th scope="col">What</th><th scope="col">How many</th><th scope="col">Source</th><th scope="col">Licence</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Buildings</th><td>{{BUILDINGS}}</td><td>City of Charlottesville Open Data. Those outside the city line are from OpenStreetMap.</td><td>CC BY 4.0, ODbL</td></tr>
-          <tr><th scope="row">Building heights</th><td>Most buildings</td><td>City of Charlottesville, then 2024 USGS lidar and Overture Maps where the City has none</td><td>CC BY 4.0, public domain, ODbL</td></tr>
-          <tr><th scope="row">The Rotunda</th><td>Drum, dome, porches and steps</td><td>University of Virginia Library laser scan, 2019 to 2021, and 2015 USGS lidar</td><td>CC0, public domain</td></tr>
-          <tr><th scope="row">Parcels</th><td>{{PARCELS}}</td><td>City of Charlottesville Open Data, with assessor, planning and permit facts</td><td>CC BY 4.0</td></tr>
-          <tr><th scope="row">Addresses</th><td>{{ADDRESSES}}</td><td>City of Charlottesville Open Data</td><td>CC BY 4.0</td></tr>
-          <tr><th scope="row">Sidewalk outlines</th><td>{{SIDEWALKS}}</td><td>City of Charlottesville Open Data</td><td>CC BY 4.0</td></tr>
-          <tr><th scope="row">Sidewalk survey</th><td>{{RAMPS}} curb ramps, {{SIDEWALK_POINTS}} marked points</td><td>City of Charlottesville, June to August 2023. Later repairs are not in it.</td><td>None stated</td></tr>
-          <tr><th scope="row">Street segments</th><td>{{STREETS}}</td><td>OpenStreetMap, copied {{OSM_DATE}}</td><td>ODbL</td></tr>
-          <tr><th scope="row">Tree crowns</th><td>{{CROWNS}}</td><td>Estimated from satellite images: Meta and World Resources Institute, Canopy Height Maps v2, 2026, imagery © 2016 Vantor. Checked against the City’s 2025 land cover.</td><td>CC BY 4.0</td></tr>
-          <tr><th scope="row">Trees mapped one by one</th><td>{{OSM_TREES}}</td><td>OpenStreetMap</td><td>ODbL</td></tr>
-          <tr><th scope="row">Bus routes and stops</th><td>{{ROUTES}} routes, {{STOPS}} stops</td><td>City of Charlottesville Open Data. A map, not live positions.</td><td>Stops CC BY 4.0. None stated for routes.</td></tr>
-          <tr><th scope="row">Shape of the ground</th><td>Whole city</td><td>USGS 3D Elevation Program</td><td>Public domain</td></tr>
+          <tr><th scope="row">Buildings</th><td>{{BUILDINGS}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>. Those outside the city line are from <a href="https://www.openstreetmap.org">OpenStreetMap</a>.</td><td>CC BY 4.0, ODbL</td></tr>
+          <tr><th scope="row">Building heights</th><td>Most buildings</td><td>City of Charlottesville, then 2024 <a href="https://www.usgs.gov/3d-elevation-program">USGS lidar</a> and <a href="https://overturemaps.org">Overture Maps</a> where the City has none</td><td>CC BY 4.0, public domain, ODbL</td></tr>
+          <tr><th scope="row">The Rotunda</th><td>Drum, dome, porches and steps</td><td>University of Virginia Library <a href="https://doi.org/10.18130/V3/C1HNCH">laser scan</a>, 2019 to 2021, and 2015 USGS lidar</td><td>CC0, public domain</td></tr>
+          <tr><th scope="row">Parcels</th><td>{{PARCELS}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>, with assessor, planning and permit facts</td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Addresses</th><td>{{ADDRESSES}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a></td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Sidewalk outlines</th><td>{{SIDEWALKS}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a></td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Sidewalk survey</th><td>{{RAMPS}} curb ramps, {{SIDEWALK_POINTS}} marked points</td><td>City of Charlottesville <a href="https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161">curb ramps</a> and <a href="https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/164">sidewalk points</a>, June to August 2023. Later repairs are not in it.</td><td>None stated</td></tr>
+          <tr><th scope="row">Street segments</th><td>{{STREETS}}</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a>, copied {{OSM_DATE}}</td><td>ODbL</td></tr>
+          <tr><th scope="row">Tree crowns</th><td>{{CROWNS}}</td><td>Estimated from satellite images: <a href="https://registry.opendata.aws/dataforgood-fb-forests/">Meta and World Resources Institute, Canopy Height Maps v2</a>, 2026, imagery © 2016 Vantor. Checked against the City’s 2025 land cover.</td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Trees mapped one by one</th><td>{{OSM_TREES}}</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a></td><td>ODbL</td></tr>
+          <tr><th scope="row">Bus routes and stops</th><td>{{ROUTES}} routes, {{STOPS}} stops</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>. A map, not live positions.</td><td>Stops CC BY 4.0. None stated for routes.</td></tr>
+          <tr><th scope="row">Shape of the ground</th><td>Whole city</td><td><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></td><td>Public domain</td></tr>
+          <tr><th scope="row">Names on signs</th><td>Shops, libraries and landmarks</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a></td><td>ODbL</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="hint">City data was converted, simplified and clipped for the walk. Parcel lines are not for legal or survey use.</p>
+    <p class="hint">City data was converted, simplified and clipped for the walk. Parcel lines are not for legal or survey use. The full list, with every licence, is in <a href="https://github.com/qfennessy/opencharlottesville/blob/main/SOURCES.md">SOURCES.md</a>.</p>
+    <h3 class="sub">The code and models it is built on</h3>
+    <ul class="links">
+      <li><a href="https://github.com/burhanazeem/open-cambridge">Open Cambridge</a><p>By burhanazeem. Much of this viewer began here. MIT.</p></li>
+      <li><a href="https://github.com/natea/OpenMedford">Open Medford</a><p>By natea. The walk through a whole city, which this one grew from. MIT.</p></li>
+      <li><a href="https://github.com/acoh64/Boston-Drive">Boston Drive</a><p>By acoh64. Building and street details, through Open Cambridge. MIT.</p></li>
+      <li><a href="https://github.com/mcfletch/blender-vehicles">Blender vehicles</a><p>By Mike C. Fletcher. The cars. CC0.</p></li>
+      <li><a href="https://threejs.org">three.js</a><p>Draws the 3D. MIT.</p></li>
+      <li><a href="https://github.com/mapbox/earcut">Earcut</a><p>By Mapbox. Fills in the map shapes. ISC.</p></li>
+      <li><a href="https://github.com/lucaong/minisearch">MiniSearch</a><p>By Luca Ongaro. Runs the search box. MIT.</p></li>
+    </ul>
   </section>
 
   <section class="wrap" aria-labelledby="real">
@@ -146,10 +158,69 @@
     </div>
   </section>
 
-  <section class="wrap" aria-labelledby="mistake">
-    <h2 id="mistake">Found a mistake?</h2>
-    <p class="lead">Tell us the address and what is wrong. A public record or a photo taken from the street helps. A person checks each report before anything changes.</p>
-    <p class="report"><a href="mailto:qfennessy@gmail.com?subject=Open%20Charlottesville%20mistake">Email qfennessy@gmail.com</a> <span>or</span> <a href="https://github.com/qfennessy/opencharlottesville/issues">open an issue on GitHub</a></p>
+  <section id="similar" class="wrap">
+    <h2>Similar projects</h2>
+    <p class="lead">Many people are drawing, mapping and recording this city and others. If you like this one, visit theirs. Being listed here does not mean they endorse this project.</p>
+    <h3 class="sub">Charlottesville and the University</h3>
+    <ul class="links">
+      <li><a href="https://grounds.entropinia.com">The Grounds</a><p>A 3D University of Virginia by realAllenSong. You can go inside buildings.</p></li>
+      <li><a href="https://uva-simulator.vercel.app">UVA Simulator</a><p>Walk, bike or fly over the University at full size. A fan project by shqrxy.</p></li>
+      <li><a href="https://abodery.com/va/charlottesville/">Abodery</a><p>House and street histories, with old fire insurance maps you can fade into today’s map.</p></li>
+      <li><a href="https://mappingcville.com">Mapping Cville</a><p>Maps the racial covenants written into Charlottesville property deeds.</p></li>
+      <li><a href="https://jeffschoolheritagecenter.org">Jefferson School African American Heritage Center</a><p>African American history and culture in Charlottesville and Albemarle.</p></li>
+      <li><a href="https://www.cvillepedia.org">Cvillepedia</a><p>The community encyclopedia of Charlottesville.</p></li>
+      <li><a href="https://www.fadedcontours.com">Faded Contours</a><p>Old maps of central Virginia.</p></li>
+      <li><a href="https://www.jeffersonsuniversity.org/en/">Jefferson’s University: the Early Life</a><p>Records of the University’s first decades.</p></li>
+      <li><a href="https://sketchfab.com/UVA3D">UVA3D</a><p>3D scans and models from the University.</p></li>
+      <li><a href="https://landandlegacy.scholarslab.org/other-dh-projects.html">Scholars’ Lab: Land and Legacy</a><p>A list of more digital history projects.</p></li>
+      <li><a href="https://www.rivannatrails.org">Rivanna Trails Foundation</a><p>The trail around the city.</p></li>
+      <li><a href="https://codeforcville.org">Code for Charlottesville</a><p>Volunteers who build technology for local groups.</p></li>
+    </ul>
+    <h3 class="sub">Other towns in 3D</h3>
+    <ul class="links">
+      <li><a href="https://burhanazeem.github.io/open-cambridge/">Open Cambridge</a><p>Cambridge, Massachusetts.</p></li>
+      <li><a href="https://openmedford.org/medford/">Open Medford</a><p>Medford, Massachusetts.</p></li>
+      <li><a href="https://github.com/crschmidt/open-somerville">Open Somerville</a><p>Somerville, Massachusetts.</p></li>
+      <li><a href="https://vyahhi.github.io/open-arlington/">Open Arlington</a><p>Arlington, Massachusetts.</p></li>
+      <li><a href="https://citizenlee.github.io/openbrookline/">Open Brookline</a><p>Brookline, Massachusetts.</p></li>
+      <li><a href="https://github.com/goldcaddy77/open-town">Open Town</a><p>Cambridge, Massachusetts, past and present.</p></li>
+      <li><a href="https://acoh64.github.io/Boston-Drive/">Boston Drive</a><p>A game about driving in Boston, Cambridge and Somerville.</p></li>
+    </ul>
+    <h3 class="sub">Further afield</h3>
+    <ul class="links">
+      <li><a href="https://virginia-tech-virtual-campus-tour.vercel.app/">Virginia Tech Virtual Campus Tour</a><p>The Blacksburg campus in 3D, by chenyuan99.</p></li>
+      <li><a href="https://streets.gl">Streets GL</a><p>The whole world in 3D from OpenStreetMap.</p></li>
+      <li><a href="https://osmbuildings.org">OSM Buildings</a><p>3D buildings from OpenStreetMap.</p></li>
+      <li><a href="https://demo.f4map.com">F4map</a><p>A 3D world map from OpenStreetMap.</p></li>
+      <li><a href="https://urbangeoanalytics.com/algorithms-softwares/opengeoworld/">OpenGeoWorld</a><p>Builds a 3D city from open data, then lets you fly over it.</p></li>
+    </ul>
+    <p class="hint">Is one missing? <a href="#contact">Tell us</a> and we will add it.</p>
+  </section>
+
+  <section id="about" class="wrap">
+    <h2>Who makes this</h2>
+    <p class="lead">I’m Quentin Fennessy, and I make Open Charlottesville. I would like to meet people at UVA and around Charlottesville who work with maps, data, history or software.</p>
+    <div class="split">
+      <div>
+        <h3>You know the city</h3>
+        <p>Tell me what is wrong, what is missing, or which street deserves more care.</p>
+      </div>
+      <div>
+        <h3>You have data or scans</h3>
+        <p>I’m looking for building heights around the University, the City’s tree inventory, and anything else with a clear licence.</p>
+      </div>
+      <div>
+        <h3>You write code</h3>
+        <p>The code is open, and so is the <a href="https://github.com/qfennessy/opencharlottesville/issues">list of what comes next</a>. Use it for a class, a project or your own town.</p>
+      </div>
+    </div>
+    <p class="report"><a href="#contact">Say hello</a></p>
+  </section>
+
+  <section id="contact" class="wrap" aria-labelledby="mistake">
+    <h2 id="mistake">Say hello, or report a mistake</h2>
+    <p class="lead">One address does for both. For a mistake, tell us the address and what is wrong. A public record or a photo taken from the street helps. A person checks each report before anything changes.</p>
+    <p class="report"><a href="mailto:qfennessy@gmail.com?subject=Open%20Charlottesville">Email qfennessy@gmail.com</a> <span>or</span> <a href="https://github.com/qfennessy/opencharlottesville/issues">open an issue on GitHub</a></p>
     <p class="hint">GitHub issues are public. Email if you would rather keep yours private.</p>
   </section>
 </main>
