@@ -15,9 +15,13 @@ if (process.argv.includes("--update")) {
 const {cities} = JSON.parse(await readFile(copy, "utf8"));
 const bad = (await Promise.all(cities.map(async c => {
   if (!https(c.url) || !https(c.opt_in) || !c.arrivals.length || !c.arrivals.every(a => https(a.link))) return c.key + ": an address or the owner's yes is missing";
-  const r = await fetch(c.url, {signal: AbortSignal.timeout(15000)}).catch(e => ({status: e.message}));
-  console.log(c.name, r.status);
-  return r.ok ? null : `${c.key}: ${r.status}`;
-}))).filter(Boolean);
+  // The home page, and each page that a visitor arrives at. The spot after the # never reaches a server.
+  const pages = new Set([c.url, ...c.arrivals.map(a => a.link)].map(u => u.split("#")[0]));
+  return Promise.all([...pages].map(async u => {
+    const r = await fetch(u, {signal: AbortSignal.timeout(15000)}).catch(e => ({status: e.message}));
+    console.log(c.name, u, r.status);
+    return r.ok ? null : `${c.key}: ${u} ${r.status}`;
+  }));
+}))).flat().filter(Boolean);
 if (bad.length) console.error("FAIL " + bad.join("; "));
 process.exit(bad.length ? 1 : 0);
