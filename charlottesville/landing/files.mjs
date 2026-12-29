@@ -46,6 +46,8 @@ const DATA = [
     "east and north in tenths of a foot from the origin"],
   ["osm/streets.json", "Streets and paths", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
     "Lines in tenths of a foot from the origin"],
+  ["osm/parking.json", "Parking lots along Route 29", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Outlines in tenths of a foot from the origin"],
   ["layers/bus-routes.json", "Charlottesville Area Transit routes and stops", CITY, "https://opendata.charlottesville.org", null, "Stops CC BY 4.0. None stated for routes. Ask the City before you reuse them.",
     "Positions in feet from the origin, not tenths"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
