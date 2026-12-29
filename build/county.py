@@ -193,7 +193,7 @@ for e in EL:
             B[i].update(name=B[i]["name"] or t.get("name", ""), osm=t["building"], levels=number(t.get("building:levels")))
             if number(t.get("height")):
                 B[i].update(h=number(t["height"]) * 3.28084, hs=3)
-    elif not stands(g, before, 0.25):
+    elif not any(a > 0.5 * B[i]["g"].area for a, i in hit) and not stands(g, before, 0.25):
         extra.append(dict(g=MultiPolygon(polys(g)), id=f"OpenStreetMap {e['type']}/{e['id']}", kind="OpenStreetMap building outline", name=t.get("name", ""), osm=t["building"],
                           levels=number(t.get("building:levels")), h=number(t.get("height")) * 3.28084, hs=3 if number(t.get("height")) else 0,
                           addr=" ".join(filter(None, [t.get("addr:housenumber"), t.get("addr:street")]))))

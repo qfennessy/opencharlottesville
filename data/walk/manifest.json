@@ -10,7 +10,7 @@
  "unit": "0.1 US survey foot",
  "tile_ft": 1000,
  "counts": {
-  "buildings": 16569,
+  "buildings": 16568,
   "parcels": 16053,
   "tiles": 509,
   "trees": 62218

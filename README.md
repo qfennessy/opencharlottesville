@@ -48,7 +48,7 @@ Records and illustration stay apart. **Geometry** mode draws records only. In **
 Known gaps in this first version:
 
 - About 180 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
-- Along Route 29 the records are the State's, which give no use, year or height. About 700 of the 2,888 buildings there have no height.
+- Along Route 29 the records are the State's, which give no use, year or height. About 700 of the 2,887 buildings there have no height.
 - Scott Stadium is missing from the source data.
 - Tree crowns are estimated from satellite images.
 - The Rotunda is drawn from measurements: the University of Virginia Library's laser scan and USGS lidar. Its colours, glass and column capitals are illustration.
