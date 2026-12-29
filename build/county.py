@@ -421,11 +421,11 @@ for e in EL:
         if gs:
             add(key, e, "line", gs)
         continue
-    if t.get("aeroway") in AIR and e.get("geometry"):
+    if t.get("aeroway") == "apron" or t.get("aeroway") in AIR and t.get("area") == "yes":     # an outline, not a middle line
+        add_area("aeroway", e, 0.3, 200)
+    elif t.get("aeroway") in AIR and e.get("geometry"):
         for l in lines(LineString(sp(e["geometry"])).intersection(OUTSIDE)):
             add("aeroway", e, "line", [flat(l.coords)])
-    elif t.get("aeroway") == "apron":
-        add_area("aeroway", e, 0.3, 200)
     elif t.get("waterway") in ("river", "stream") and e.get("geometry") and not t.get("tunnel"):
         for l in lines(LineString(sp(e["geometry"])).intersection(OUTSIDE)):
             add("water", e, "line", [flat(l.coords)])

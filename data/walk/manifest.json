@@ -240,7 +240,7 @@
     "path": "data/osm/aeroway.json",
     "key": "aeroway",
     "label": "Airport runway, taxiways and aprons",
-    "bytes": 8775,
+    "bytes": 8708,
     "count": 34
    }
   ]

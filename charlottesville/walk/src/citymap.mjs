@@ -144,7 +144,9 @@ export function createCityMap(ctx, {find, go}) {
     o.fillStyle = "#dcdad3";
     for (const p of layers.aprons) o.fill(p, "evenodd");
     stroke(layers.taxiways, "#dcdad3", AIR_FT.taxiway);
+    o.lineCap = "butt"; // a runway ends square
     stroke(layers.runways, "#b9b7b3", AIR_FT.runway);
+    o.lineCap = "round";
     if (outlines) {
       const time = ctx.get("time"), ages = time.on() && time.ages();
       if (shapesFor !== time.version()) [shapes, shapesFor] = [outlinePaths(outlines, time), time.version()];

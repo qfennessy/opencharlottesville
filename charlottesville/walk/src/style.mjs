@@ -28,7 +28,8 @@ const isRoad = f => f.tags && ROAD_FT[String(f.tags.highway || "").replace(/_lin
 export const AISLE_FT = 60;
 /** The airport: the runway's width is mapped (45.72 m). No taxiway has a mapped width, so 50 ft is drawn. */
 export const AIR_FT = {runway: 150, taxiway: 50};
-export const isRunway = f => f.tags.aeroway === "runway", isTaxiway = f => f.tags.aeroway === "taxiway";
+export const isRunway = f => f.kind === "line" && f.tags.aeroway === "runway", isTaxiway = f => f.kind === "line" && f.tags.aeroway === "taxiway";
+export const isPaved = f => f.kind !== "line"; // an outline; the rest are middle lines, drawn at a width
 export const isAisle = f => !!f.c && f.tags.service === "parking_aisle";
 const tree = f => f.kind === "tree";
 const notTree = f => f.kind !== "tree";
@@ -50,7 +51,7 @@ const GEOMETRY = {
     {layer: "city:streams", kind: "line", color: "#4fa7a8", width: 3, source: "City"},
     {layer: "city:parking", kind: "fill", color: "#c3dcd9", source: "City"},
     {layer: "osm:parking", kind: "fill", color: "#f3e0cb", source: "OSM"},
-    {layer: "osm:aeroway", kind: "fill", color: "#e3e1ea", source: "OSM"},
+    {layer: "osm:aeroway", kind: "fill", filter: isPaved, color: "#e3e1ea", source: "OSM"},
     {layer: "osm:aeroway", kind: "line", color: "#d3cfdf", width: AIR_FT.taxiway, filter: isTaxiway, source: "OSM", illustration: "taxiway width"},
     {layer: "osm:aeroway", kind: "line", color: "#c2bdd4", width: AIR_FT.runway, filter: isRunway, source: "OSM"},
     {layer: "city:driveways", kind: "fill", color: "#a9d4d0", source: "City"},
@@ -100,7 +101,7 @@ const ILLUSTRATED = {
       illustration: "street width (from its lanes or its class where none is measured)"},
     {layer: "city:parking", kind: "fill", color: "#9c9890", source: "City", illustration: "paving colour"},
     {layer: "osm:parking", kind: "fill", color: "#9c9890", source: "OSM", illustration: "paving colour"},
-    {layer: "osm:aeroway", kind: "fill", color: "#a9a69f", source: "OSM", illustration: "paving colour"},
+    {layer: "osm:aeroway", kind: "fill", filter: isPaved, color: "#a9a69f", source: "OSM", illustration: "paving colour"},
     {layer: "osm:aeroway", kind: "line", color: "#9c9890", width: AIR_FT.taxiway, filter: isTaxiway, source: "OSM", illustration: "taxiway width"},
     {layer: "osm:aeroway", kind: "line", color: "#8f8c86", width: AIR_FT.runway, filter: isRunway, source: "OSM", illustration: "paving colour"},
     {layer: "osm:streets", kind: "line", color: "#9c9890", width: AISLE_FT, filter: isAisle, source: "OSM", illustration: "parking bays beside a mapped aisle"},
