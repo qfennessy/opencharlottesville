@@ -13,6 +13,7 @@
 // person or bird is (live vehicles are heard where they are drawn). The clips are AI-generated
 // (audio/sfx/SOURCES.md); the rest is synthesized in the browser.
 //
+// Sound is off until a visitor turns it on; their choice is then kept in this browser.
 // Nothing is created or fetched before a click, tap or movement key in the Illustrated street view,
 // and nothing at all while Sound effects is off (the switch and its setting open-cambridge.sfx.v1
 // are shared with the Cambridge Walk), in Geometry, in Rooftops, while riding along, or when the
@@ -148,11 +149,23 @@ export function footfalls(people, x, y, span, phase, reach = STEP_FT, voices = S
   return out;
 }
 
+// The shared engine takes a missing setting as on. Here a missing or unreadable one is off.
+export const offAtFirst = store => ({
+  getItem(key) {
+    let kept = null;
+    try {
+      kept = store().getItem(key);
+    } catch {}
+    return kept ?? (key === SFX_KEY ? '{"on":false}' : null);
+  },
+  setItem: (key, value) => store().setItem(key, value),
+});
+
 // ---------- the module ----------
 
 export function createSound(ctx, opts = {}) {
   const doc = opts.doc || globalThis.document, win = opts.win || globalThis;
-  const storage = "storage" in opts ? opts.storage : globalThis.localStorage;
+  const storage = offAtFirst(() => "storage" in opts ? opts.storage : globalThis.localStorage);
   const reduced = win.matchMedia ? win.matchMedia("(prefers-reduced-motion: reduce)") : {matches: false};
   let engine = null, wait = 0, last = null, wet = false, sloshWait = 0, lapWait = 2, birdWait = 3;
   let setting = null, settingAt = -Infinity, clock = 0, water = null, pools = null, parks = null, indexed = null;
