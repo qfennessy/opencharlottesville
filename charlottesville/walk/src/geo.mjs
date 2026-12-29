@@ -12,7 +12,11 @@ export function terrain(json) {
   const g = json.grid;
   const rows = json.values.length, cols = json.values[0].length;
   const v = new Float32Array(rows * cols);
-  json.values.forEach((row, r) => row.forEach((x, c) => (v[r * cols + c] = x / 10)));
+  // With "differences" each value after the first of a row is the step from the one before it (build/county.py).
+  json.values.forEach((row, r) => {
+    let sum = 0;
+    row.forEach((x, c) => (v[r * cols + c] = (sum = json.differences ? sum + x : x) / 10));
+  });
   const at = (c, r) => v[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
   /** Ground height at a point in local feet, bilinear between grid posts, clamped at the edge. */
   function height(x, y) {

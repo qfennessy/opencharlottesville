@@ -63,4 +63,18 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
 console.log(`${buildings} buildings, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft from the ground at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
-process.exit(bad.size ? 1 : 0);
+
+// Two streets join only where their ends are the same point. Where the halves of one street end an inch apart at the city line, a walker is stopped.
+const halves = new Map(), broken = [];
+for (const f of read("data/osm/streets.json").features) if (f.kind === "line") {
+  if (!halves.has(f.id)) halves.set(f.id, [[], []]);
+  for (const l of f.g) for (const k of [0, l.length - 2]) halves.get(f.id)[f.c ? 1 : 0].push({x: l[k], y: l[k + 1], name: f.tags.name || f.tags.highway});
+}
+for (const [city, beyond] of halves.values())
+  for (const e of city.length ? beyond : []) {
+    const gap = Math.min(...city.map(c => Math.hypot(c.x - e.x, c.y - e.y)));
+    if (gap > 0 && gap <= 60) broken.push(e);
+  }
+for (const e of broken.slice(0, 20)) console.log("FAIL", e.name, "is broken at the city line, at", e.x / 10 + "," + e.y / 10);
+console.log(broken.length ? `FAIL ${broken.length} streets do not join` : "ok   every street that crosses the city line joins its other half");
+process.exit(bad.size || broken.length ? 1 : 0);

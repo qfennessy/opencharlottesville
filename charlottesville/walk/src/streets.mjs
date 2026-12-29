@@ -45,7 +45,7 @@
 //             with a dropped kerb (apronKerbs) on the street side instead of a kerb across the walk.
 //   ramps     a detectable warning panel where a mapped crossing meets a kerb (illustration).
 //   bands     a 2.5 ft brick band inside the kerb of sidewalks 9 ft wide or more (illustration).
-import {AISLE_FT, isAisle, roadWidth} from "./style.mjs";
+import {AIR_FT, AISLE_FT, isAisle, roadWidth} from "./style.mjs";
 
 export const ILLUSTRATION = {
   roads: "road surface widened from OpenStreetMap centerlines to the City sidewalk edges",
@@ -966,7 +966,8 @@ export function streetSection(layers, trees = []) {
     walks,
     drives: areas(["city:driveways"], f => !(f.p && f.p.Type === "UNPAVED")),
     gravel: areas(["city:driveways"], f => !!(f.p && f.p.Type === "UNPAVED")),
-    parking: [...areas(["city:parking", "osm:parking"]), ...get("osm:streets").filter(isAisle).flatMap(f => lines(f.g).flatMap(l => widen(l, AISLE_FT)))],
+    parking: [...areas(["city:parking", "osm:parking", "osm:aeroway"]), ...get("osm:aeroway").filter(f => f.kind === "line").flatMap(f => lines(f.g).flatMap(l => widen(l, AIR_FT[f.tags.aeroway]))),
+      ...get("osm:streets").filter(isAisle).flatMap(f => lines(f.g).flatMap(l => widen(l, AISLE_FT)))],
     walkways: areas(["city:walkways"]),
     footpaths,
     pathKinds,

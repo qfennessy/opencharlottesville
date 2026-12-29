@@ -48,7 +48,7 @@ def saved():
 
 
 def osm():
-    keys = "building|building:part|highway|natural|waterway|landuse|leisure|amenity|shop|railway|barrier|man_made|tourism|office|craft|historic|public_transport"
+    keys = "building|building:part|highway|natural|waterway|landuse|leisure|amenity|shop|railway|barrier|man_made|tourism|office|craft|historic|public_transport|aeroway"
     box = f"{SOUTH},{WEST},{NORTH},{EAST}"
     # Relation 2504948 is the city line.
     q = f'[out:json][timeout:180];(nwr[~"^({keys})$"~"."]({box});relation(2504948););out body geom;'
@@ -67,8 +67,20 @@ def osm():
 
 
 def dem():
-    q = dict(bbox=f"{X0},{Y0},{X1},{Y1}", bboxSR=2284, imageSR=2284, size=f"{(X1 - X0) // 10},{(Y1 - Y0) // 10}", format="tiff", pixelType="F32", interpolation="RSP_BilinearInterpolation", f="image")
-    save("https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?" + urllib.parse.urlencode(q), RAW / "dem.tif")
+    """10 ft cells. The server fails on a picture much taller than 2,500 rows, so a tall area comes in strips."""
+    import rasterio
+    from rasterio.merge import merge
+    strips = -(-(Y1 - Y0) // 25000)
+    parts = []
+    for k in range(strips):
+        a, b = (Y0 + (Y1 - Y0) // 10 * n // strips * 10 for n in (k, k + 1))
+        parts.append(RAW / ("dem.tif" if strips == 1 else f"dem{k}.tif"))
+        q = dict(bbox=f"{X0},{a},{X1},{b}", bboxSR=2284, imageSR=2284, size=f"{(X1 - X0) // 10},{(b - a) // 10}", format="tiff", pixelType="F32", interpolation="RSP_BilinearInterpolation", f="image")
+        save("https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?" + urllib.parse.urlencode(q), parts[-1])
+    if strips > 1:
+        merge(parts, dst_path=RAW / "dem.tif")
+        for p in parts:
+            p.unlink()
 
 
 def landcover():

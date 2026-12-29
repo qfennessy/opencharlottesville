@@ -1,6 +1,6 @@
-// Travel to other cities' walks: the departures board at the Amtrak station, the list it opens, the way back for a
+// Travel to other cities' walks: the departures boards at the Amtrak station and the airport, the list they open, the way back for a
 // visitor who came from another city, and a link to this spot that the other projects can read (docs/city-links.md).
-// The station is a City record. The board is illustration: no such board stands there, and it shows no train times.
+// The station and the terminal are records. The boards are illustration: none stands there, and they show no times.
 // The cities come from the shared list, https://github.com/mjspeck/open-city-travel, which holds only cities whose owners
 // said yes. charlottesville/cities.json is our copy, built into the page, so the page asks no other site for anything.
 // A train goes only to a city that our entry says a real passenger train can reach. Any other city is a flight.
@@ -9,7 +9,8 @@
 import doc from "../../cities.json";
 import {writeAt} from "./geo.mjs";
 
-export const BOARD = {x: -727, y: -1821, faces: 38}; // feet, and the way it faces, in degrees from north
+// Feet, the way each faces in degrees from north, and the kind of trip it lists.
+export const BOARDS = [{x: -727, y: -1821, faces: 38, by: "train", where: "at the Amtrak station"}, {x: 11668, y: 37462, faces: 110, by: "plane", where: "at the airport"}];
 const WIDE = 9, TALL = 4.6, FOOT = 3.4; // ft: the panel, and its height above the ground
 const $ = s => document.querySelector(s);
 const US = "charlottesville";
@@ -50,9 +51,9 @@ function face(THREE, cities) {
 
 export function createTravel(ctx) {
   const {THREE, data} = ctx, box = $("#travel");
-  let board = null, cities = others(doc);
+  let boards = [], cities = others(doc);
 
-  function build() {
+  function build(at) {
     const group = new THREE.Group(), post = new THREE.MeshLambertMaterial({color: "#2c3a3d"});
     const add = (w, h, d, x, y, z, mat) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -61,22 +62,20 @@ export function createTravel(ctx) {
       group.add(m);
     };
     // The box faces +z. The posts go 2 ft into the ground, which slopes.
-    const front = new THREE.MeshBasicMaterial({map: face(THREE, cities.filter(c => c.by === "train"))});
+    const front = new THREE.MeshBasicMaterial({map: face(THREE, cities.filter(c => c.by === at.by))});
     add(WIDE, TALL, 0.4, 0, FOOT + TALL / 2, 0, [post, post, post, post, front, post]);
     for (const s of [-1, 1]) add(0.35, FOOT + 2, 0.35, s * (WIDE / 2 - 0.8), FOOT / 2 - 1, 0, post);
     group.name = "departures board";
-    group.userData = {kind: "travel", illustration: "the departures board at the Amtrak station"};
-    group.position.set(BOARD.x, data.terrain.surface(BOARD.x, BOARD.y), -BOARD.y);
-    group.rotation.y = Math.PI - BOARD.faces * Math.PI / 180;
+    group.userData = {kind: "travel", illustration: "the departures board " + at.where, at};
+    group.position.set(at.x, data.terrain.surface(at.x, at.y), -at.y);
+    group.rotation.y = Math.PI - at.faces * Math.PI / 180;
     return group;
   }
-  // Geometry mode draws records only, and the board is not part of another year.
+  // Geometry mode draws records only, and the boards are not part of another year.
   function mode() {
-    const on = cities.some(c => c.by === "train") && ctx.state.mode === "illustrated" && !ctx.get("time")?.past();
-    if (on && !board) board = build();
-    if (!board) return;
-    if (on) ctx.world.add(board);
-    else ctx.world.remove(board);
+    const on = ctx.state.mode === "illustrated" && !ctx.get("time")?.past();
+    if (on && !boards.length) boards = BOARDS.filter(at => cities.some(c => c.by === at.by)).map(build);
+    if (boards.length) ctx.world[on ? "add" : "remove"](...boards);
   }
   ctx.on("year", mode);
 
@@ -108,8 +107,8 @@ export function createTravel(ctx) {
   }
   /** Take another list, for the check in tools/check.mjs. */
   function show(list) {
-    if (board) ctx.world.remove(board);
-    board = null;
+    if (boards.length) ctx.world.remove(...boards);
+    boards = [];
     cities = others(list);
     fill();
     mode();
@@ -136,5 +135,5 @@ export function createTravel(ctx) {
     });
   }
 
-  return {wire, open, arrived, mode, show, at: () => (board && board.parent ? BOARD : null)};
+  return {wire, open, arrived, mode, show, at: (by = "train") => boards.find(b => b.parent && b.userData.at.by === by)?.userData.at || null};
 }

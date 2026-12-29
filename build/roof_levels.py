@@ -235,6 +235,8 @@ def main():
     middle = {b[0]: np.mean([c for r in b[5] for c in np.reshape(r[0], (-1, 2))], 0) / 10 for b in tiles}  # as boxOf in meshes.mjs
     T = json.load(open(DATA / "layers/terrain.json"))
     grid, V = T["grid"], np.array(T["values"], float).reshape(T["grid"]["rows"], T["grid"]["cols"]) / 10
+    if T.get("differences"):
+        V = np.cumsum(V, 1)
 
     def ground(x, y):
         return float(ndimage.map_coordinates(V, [[(grid["north"] - y) / grid["step"]], [(x - grid["west"]) / grid["step"]]], order=1, mode="nearest")[0])

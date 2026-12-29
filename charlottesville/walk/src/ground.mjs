@@ -119,7 +119,7 @@ export function createGround(ctx) {
   // asphalt, concrete), and leaves out the parcel lines the block does not draw, so the ground does not
   // change colour where the block ends.
   const FAR = {"osm:parks": "#668748", "city:parks-rec": "#668748", "city:open-space": "#62834a", "city:cemeteries": "#6b8a4e",
-    "city:recreation": "#6f8d50", "osm:streets": "#5b5d61", "city:driveways": "#5b5d61", "city:parking": "#5b5d61", "osm:parking": "#5b5d61", "city:walkways": "#b7b1a4", "city:sidewalks": "#b7b1a4",
+    "city:recreation": "#6f8d50", "osm:streets": "#5b5d61", "city:driveways": "#5b5d61", "city:parking": "#5b5d61", "osm:parking": "#5b5d61", "osm:aeroway": "#5b5d61", "city:walkways": "#b7b1a4", "city:sidewalks": "#b7b1a4",
     "osm:sidewalks": "#b7b1a4", "osm:paths": "#8f8a80", "osm:crossings-line": "#dcd8cc"};
   let far = null;
   const farStyle = st => {

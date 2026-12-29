@@ -15,7 +15,7 @@ node tools/cities.mjs --update                # copy the shared list of cities a
 node tools/floors.mjs                         # every shopfront and window in the city against the ground (1 second)
 ```
 
-Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. Run `tools/floors.mjs` after a change to `fronts.mjs`, `shell.mjs`, `relief.mjs` or the terrain. GitHub runs the build, `floors.mjs` and the browser check on six places for every pull request and after every merge (`.github/workflows/check.yml`). Its machine draws in software, so it is slower than a Mac. There are no other tests for the Charlottesville code.
+Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. `tools/floors.mjs` also fails when the two halves of a street do not meet at the city line. Run it after `county.py` and after a change to `fronts.mjs`, `shell.mjs`, `relief.mjs` or the terrain. GitHub runs the build, `floors.mjs` and the browser check on six places for every pull request and after every merge (`.github/workflows/check.yml`). Its machine draws in software, so it is slower than a Mac. There are no other tests for the Charlottesville code.
 
 Rebuilding `data/` is in the README. `build_data.py` takes about 75 seconds, `roof_levels.py` about 15 after a one minute download, and `parcel_facts.py` about 10.
 
@@ -29,7 +29,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda, `survey.mjs` draws the sidewalk survey, `drains.mjs` draws the storm drains, `time.mjs` is the years panel (which buildings stood when, and colour by age), `travel.mjs` is the departures board at the Amtrak station and the list of other cities (`charlottesville/cities.json`), `oldmap.mjs` draws the map of 1907 for both maps, `citymap.mjs` is the full city map (its building outlines are written by `bundle.mjs`).
 - `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: modules copied from Open Cambridge and OpenMedford (MIT). Change them only when the Charlottesville code can't do it.
 - `build/build_data.py`: raw downloads to `data/`. `build/roof_levels.py`: roof levels and corrected heights from USGS lidar. `build/parcel_facts.py`: the planning, environment and permit facts on building cards. `build/sidewalk_survey.py`: the sidewalk survey. `build/storm_drains.py`: the storm drains. `build/old_map.py`: the map of 1907. `build/rotunda_scan.py`: prints the Rotunda sizes held in `landmarks.mjs`. `build/views.py`: opening views.
-- `build/fetch_county.py` and `build/county.py`: the walk beyond the city line, along Route 29 to the South Fork Rivanna River. `county.py` runs last, in 30 seconds, and can be run again: `city_rows` in the manifest keeps where the city's rows end, and added map features carry `"c":1`. A building row after `city_rows.buildings` is a county one (`beyond` in `ui.mjs`), and a county parcel has the type `TAX`.
+- `build/fetch_county.py` and `build/county.py`: the walk beyond the city line, along Route 29 and Airport Road to the airport. `county.py` runs last, in 30 seconds, and can be run again: `city_rows` in the manifest keeps where the city's rows end, and added map features carry `"c":1`. A building row after `city_rows.buildings` is a county one (`beyond` in `ui.mjs`), and a county parcel has the type `TAX`.
 - Some internal names come from Boston. `mbta:*` layers are CAT buses and the City's rail lines, the `MassGIS` source key is City structures, and `city:trees` holds OpenStreetMap trees.
 
 ## Rules
@@ -56,17 +56,17 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - The map of 1907 (Sanborn, Library of Congress, public domain), over part of the city map with a line to drag, and on the round map while it is on. The owner decided on 2026-12-29 to show its racist labels unchanged, with a note before the first look. Keep that note, and don't use the labels anywhere else. Sheets 20 and 22 to 27 are not placed.
 - 2,260 trees mapped in OpenStreetMap, and satellite tree crowns checked against the City's 2025 land cover.
 
-- Route 29, first part: 2,887 buildings, 2,050 parcels and 2,346 addresses in Albemarle County, from the State's layers (VGIN, CC0), with places at Stonefield and Rio Hill. The State gives no use, year or height, so cards there show none.
+- Route 29 and the airport: 5,295 buildings, 4,050 parcels and 4,228 addresses in Albemarle County, from the State's layers (VGIN, CC0), with places at Stonefield, Rio Hill and the airport terminal. The runway, taxiways and aprons are OpenStreetMap records (`osm:aeroway`), so both modes draw them. No taxiway has a mapped width, and runway markings are not drawn, because no record gives them. A second departures board there lists the cities reached by plane. The State gives no use, year or height, so cards there show none.
 
 ## Known gaps
 
-- Along Route 29, 644 buildings have no height, and one rebuilt since the 2015 lidar may have the old one's. There are no sidewalk outlines, bus stops or storm drains. The class of a building (shop, house) is a guess from OpenStreetMap and its size, for drawing only. Parking beside a mapped aisle is illustration.
-- The files that load whole (terrain, trees, addresses, streets) grew by 0.6 MB with Route 29. Split them into tiles before the walk goes on to the airport.
+- Along Route 29, 1,224 buildings have no height (692 are under 800 sq ft; of the rest, three in four are north of Rio Hill), and one rebuilt since the 2015 lidar may have the old one's. There are no sidewalk outlines, bus stops or storm drains. The class of a building (shop, house) is a guess from OpenStreetMap and its size, for drawing only. Parking beside a mapped aisle is illustration.
+- The files that load whole (terrain, trees, addresses, streets) are about 3.1 MB compressed. `county.py` writes the terrain and the trees as differences to keep them small, and measures the ground only every 400 ft where it is over 4,000 ft from the walk. Split them into tiles before the walk grows again.
 - The City's Tree Inventory Point layer is in its catalogue, but its service answers "Layer not found" (checked 2026-12-28). Ask the City's GIS staff. The viewer already draws species and trunk size from `data/city/trees.json`.
 - About 180 buildings have no height. Most were built since 2015 or stand under trees.
 - `build/roof_levels.py` reads the 2015 USGS lidar for the whole city, and any 2024 tile in `raw/laz24/`. It writes `data/walk/levels.json` (large buildings cut into parts by roof level) and changes a height only when it is over 8 ft and 30 percent off. Run it after `build_data.py`. One 2024 tile, over the Downtown Mall, is used (`python3 build/fetch_other.py raw downtown`). The rest of that survey is not read, so a building altered between 2015 and 2024 may be drawn at its old height.
 - 138 buildings are cut into parts. A roof level is a flat part of at least 700 sq ft, about 9 ft from the next. Smaller towers, spires and pitched wings are left out, and so are buildings under 2,500 sq ft.
-- A building has one floor level, but each wall comes down to its own ground (`wallRows` and `frontSegments` in `fronts.mjs`), so a street wall has no tall blank stone under its windows. A wood house keeps up to 7 ft of plain foundation. `tools/floors.mjs` checks this. 160 stretches of shop wall stay plain, because no storey leaves room for a shopfront.
+- A building has one floor level, but each wall comes down to its own ground (`wallRows` and `frontSegments` in `fronts.mjs`), so a street wall has no tall blank stone under its windows. A wood house keeps up to 7 ft of plain foundation. `tools/floors.mjs` checks this. 292 stretches of shop wall stay plain, because no storey leaves room for a shopfront.
 - A roof is drawn at its recorded height above the middle of the building. On a steep site with a low height, the uphill wall is mostly under the ground: about 60 buildings show less than 4 ft of it, and 6 none.
 - Scott Stadium is missing. John Paul Jones Arena may lack a height.
 - The query in `fetch_other.py osm` has not been run successfully: the public servers refused the build machine. The saved extract works.
@@ -74,7 +74,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 ## Next, in order
 
-The owner's next step is Route 29 from the river to the airport (issues #6 and #33). After that:
+The owner's next step is stronger colours. After that:
 
 1. The rest of the City's 2023 accessibility survey: obstructions (162) and crosswalk slope (160), from https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer. No licence is stated, so the owner decides first. Ask the City what the sidewalk classes Small, Medium, Large and Replace mean, what unit the sizes are in, and whether ramp width was checked at 3 ft or 4 ft (the field name and its label disagree, so the walk leaves it out).
 2. Bike racks (171), bike lanes (173) and City trails (177) from the same service. Check the licence first.
