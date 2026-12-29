@@ -207,6 +207,9 @@
   "trees": {
    "path": "data/city/trees.json"
   },
+  "drains": {
+   "path": "data/city/storm-drains.json"
+  },
   "layers": [
    {
     "path": "data/city/sidewalks.json",

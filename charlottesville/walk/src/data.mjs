@@ -10,6 +10,7 @@
 //   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts}
 //   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
 //   data.radius(mode)             loading radius in feet
+import {shapeOf, sizeOf} from "./drains.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {streetSection} from "./streets.mjs";
@@ -50,7 +51,7 @@ export function createData(ctx) {
   const packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
-    layers: {}, items: new Map(), heights: null, levels: null, trees: [], stations: [], transit: {}, boundary: null,
+    layers: {}, items: new Map(), heights: null, levels: null, trees: [], drains: [], stations: [], transit: {}, boundary: null,
     streets: null, nav: null, tiles: new Map(),
   };
 
@@ -65,7 +66,7 @@ export function createData(ctx) {
   data.loadLayers = async city => {
     const m = data.manifest;
     const items = new Map(), raw = {};
-    let boundary = null, stations = [], heights = null, levels = null, trees = [];
+    let boundary = null, stations = [], heights = null, levels = null, trees = [], drains = [];
     const tasks = m.osm.layers.map(async ref => {
       const d = await getJSON(ref.path);
       if (ref.key === "boundary") return void (boundary = d.features.flatMap(f => f.g));
@@ -102,9 +103,18 @@ export function createData(ctx) {
         trees = treeRecords(d);
         bucket(trees.map(t => ({g: [t.x * 10, t.y * 10], kind: t.kind, tree: t})), items, "city:trees");
       }));
+      tasks.push(getJSON(m.city.drains.path).then(d => {
+        drains = d.rows.map(r => {
+          const o = {x: r[0] / 10, y: r[1] / 10, ...Object.fromEntries(d.fields.map((f, k) => [f, d.values[r[k + 2]]]))};
+          o.size = sizeOf(o.Size);
+          o.shape = shapeOf(o.VDOTDIClass, o.size);
+          return o;
+        });
+        bucket(d.rows.map(r => ({g: [r[0], r[1]]})), items, "city:storm-drains");
+      }));
     }
     await Promise.all(tasks);
-    Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, trees});
+    Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, trees, drains});
     data.streets = streetSection(raw, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
     return data;

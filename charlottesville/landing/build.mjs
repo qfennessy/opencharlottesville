@@ -21,7 +21,7 @@ export function buildLanding(root, dist) {
     PLACES: m.places.map(p => `<li><a href="walk/#${esc(p.key)}"><img src="img/${esc(p.key)}.jpg" alt="" width="640" height="400" loading="lazy"><span>${esc(p.name)}</span></a></li>`).join("\n      "),
     SNAPSHOT: day(m.snapshot), OSM_DATE: day(m.osm.extract_timestamp),
     BUILDINGS: n(m.counts.buildings), PARCELS: n(m.counts.parcels), CROWNS: n(m.counts.trees),
-    ADDRESSES: n(json("walk/addresses.json").addresses.length), OSM_TREES: n(json("city/trees.json").trees.length),
+    ADDRESSES: n(json("walk/addresses.json").addresses.length), OSM_TREES: n(json("city/trees.json").trees.length), STORM_DRAINS: n(json("city/storm-drains.json").rows.length),
     SIDEWALKS: n(layer("city", "sidewalks")), STREETS: n(layer("osm", "streets")),
     RAMPS: n(survey.ramps.length), SIDEWALK_POINTS: n(survey.points.length),
     ROUTES: n(routes.routes.length), STOPS: n(routes.stops.length),

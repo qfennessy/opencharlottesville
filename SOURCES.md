@@ -7,6 +7,7 @@
 | Which tree crowns still stood in 2025 | City of Charlottesville, Land Cover Classification 2025 GeoTIFF | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Trees mapped one by one | OpenStreetMap | ODbL. The City's Tree Inventory Point layer is in its catalogue, but its service answered "Layer not found" on 2026-12-28. |
 | Sidewalk survey: curb ramps, and sidewalk points marked Small, Medium, Large or Replace, June to August 2023 | City of Charlottesville, [ADA Curb Ramps](https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161) and [ADA Sidewalk Conditions](https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/164) | No licence stated. The owner chose to use it on 2026-12-28. Surveyor names were not downloaded. |
+| Storm drains (inlets in use) | City of Charlottesville Open Data, [Storm Structure Point](https://opendata.charlottesville.org/datasets/567f74c9385f430db02196dd73d3c15e_86) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Staff names, notes and contractor comments were not downloaded. |
 | Shape of the Rotunda | University of Virginia Library, [The University of Virginia Rotunda 3D Data](https://doi.org/10.18130/V3/C1HNCH), scanned 2019 to 2021 | CC0 1.0 |
 | Rotunda dome, porch roofs and position | USGS 3DEP, 2015 lidar | Public domain |
 | Bus routes | City of Charlottesville Open Data, CAT Routes | Licence field is empty in the City's catalogue. Confirm with the City. |

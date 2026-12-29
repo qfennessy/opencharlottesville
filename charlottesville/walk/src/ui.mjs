@@ -23,7 +23,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
 // Plain names for the map layers in the legend, and the City layers this city does not publish.
-const LAYER_NAMES = {"water-line": "streams and rivers", "crossings-line": "crossings", "parks-rec": "City parks", ponds: "ponds and river"};
+const LAYER_NAMES = {"storm-drains": "storm drains", "water-line": "streams and rivers", "crossings-line": "crossings", "parks-rec": "City parks", ponds: "ponds and river"};
 const EMPTY_LAYERS = new Set(["asphalt-paint", "open-space", "recreation", "mystic-river", "streams", "trails"]);
 
 export function createUI(ctx) {
@@ -530,7 +530,7 @@ export function createUI(ctx) {
       sw(st.building.wall, "building, recorded height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
       sw("#a9aba4", "detected tree crown") +
       sw(color("osm:streets"), "street centreline", 1) + (city ? sw(color("city:sidewalks"), "City sidewalk") : "") +
-      sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1);
+      sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1) + (city ? sw(color("city:storm-drains"), "storm drain") : "");
   }
 
   function credits() {
@@ -542,7 +542,7 @@ export function createUI(ctx) {
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
-      "Bus routes and stops, rail lines: City of Charlottesville", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
+      "Bus routes and stops, rail lines: City of Charlottesville", "Storm drains: City of Charlottesville (CC BY 4.0)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `City of Charlottesville layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
       (city ? `<span class="notice">${m.city.notice}</span>` : `<span>City of Charlottesville layers ${m.city ? "off" : "not in this build"}</span>`) +
@@ -871,6 +871,11 @@ export function createUI(ctx) {
         return showInfo(`<h2>CAT bus${o.userData.route ? ", route " + esc(o.userData.route) : ""}</h2><p>Illustration. The route is the City's map of a Charlottesville Area Transit route. ` +
           `The bus, its place and its timing are drawn, not live.</p>`);
       }
+    const drain = ctx.get("drains").pick(cx, cy, hit);
+    if (drain) {
+      ctx.W.selected = drain.selected;
+      return showInfo(drain.html);
+    }
     const near = structureNear(cx, cy, r, hits);
     if (near) {
       ctx.W.selected = near;

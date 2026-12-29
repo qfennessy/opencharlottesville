@@ -85,6 +85,35 @@ for (const place of places) {
       // The Omni hotel is drawn with its tower and its low base, not as one box.
       const omni = await page.evaluate(() => cvilleWalk.modules.buildings.near(1559, -1757, 100).filter(r => r.row === 5533).map(r => Math.round(r.height)));
       if (omni.length < 2 || Math.max(...omni) - Math.min(...omni) < 40) problems.push("the Omni hotel has roof heights " + omni);
+      // Storm drains: some are drawn on the Mall, and a tap on one that is in view opens its record.
+      const drained = await page.evaluate(async () => {
+        const {modules, ctx, pick} = cvilleWalk, geometry = ctx.state.mode === "geometry", cam = ctx.camera, v = cam.position.clone();
+        for (let k = 0; k < 40 && !geometry && !modules.drains.placed().length; k++) await new Promise(r => setTimeout(r, 250));
+        const list = geometry ? ctx.data.drains : modules.drains.placed();
+        for (const d of list.filter(d => Math.hypot(d.x - cam.position.x, d.y + cam.position.z) < 150)) {
+          v.set(d.x, ctx.data.terrain.surface(d.x, d.y) + 0.3, -d.y).project(cam);
+          if (v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95) continue;
+          pick((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
+          if (/^Storm drain/.test(document.querySelector("#info h2")?.textContent || "") && !document.querySelector("#info").hidden) return true;
+        }
+        return false;
+      });
+      if (!drained) problems.push("no storm drain could be tapped");
+      if (options.mode !== "geometry") {
+        // With the City layers off the drains go, and with them on again they come back.
+        const drains = async want => {
+          await page.evaluate(() => {
+            cvilleWalk.covered = 1; // build in large slices, as under the opening cover: frames are slow here
+            document.querySelector("#city").click();
+          });
+          return page.waitForFunction(w => cvilleWalk.ready && cvilleWalk.stats().settled && !!cvilleWalk.modules.drains.placed().length === w, want, {timeout: 20000}).then(() => page.waitForTimeout(800))
+            .then(() => page.evaluate(w => !!cvilleWalk.modules.drains.placed().length === w, want), () => false);
+        };
+        if (!await drains(false)) problems.push("storm drains stay when the City layers are off");
+        if (!await drains(true)) problems.push("storm drains do not come back with the City layers");
+        await page.evaluate(() => (cvilleWalk.covered = 0));
+      }
+      await page.screenshot({path: join(options.out, `drain-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
       const where = () => page.evaluate(() => (({x, y}) => [x, y])(cvilleWalk.modules.movement.position()));
       const from = await where(), wide = await page.locator("#map").click().then(() => page.locator("#cityCanvas").boundingBox());

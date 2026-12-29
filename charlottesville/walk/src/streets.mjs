@@ -142,6 +142,20 @@ function segmentIndex(items) {
           }
       return best;
     },
+    /** The nearest street within about 50 ft: {edge, ux, uy}, with the street on the right of (ux, uy); else null. */
+    nearest(x, y) {
+      let best = null;
+      const i = Math.floor(x / cell), j = Math.floor(y / cell);
+      for (let a = i - 1; a <= i + 1; a++)
+        for (let b = j - 1; b <= j + 1; b++)
+          for (const [ax, ay, bx, by, half] of grid.get(cellKey(a, b)) || []) {
+            const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (l * l))), ex = ax + t * dx - x, ey = ay + t * dy - y;
+            const edge = Math.hypot(ex, ey) - half, side = dy * ex - dx * ey >= 0 ? 1 : -1;
+            if (!best || edge < best.edge) best = {edge, ux: (side * dx) / l, uy: (side * dy) / l};
+          }
+      return best;
+    },
     /** True when (x, y) lies on a street and the unit direction (ux, uy) runs across it. */
     across(x, y, ux, uy) {
       const i = Math.floor(x / cell), j = Math.floor(y / cell);
@@ -965,6 +979,12 @@ export function streetSection(layers, trees = []) {
     pools: areas(["osm:pools"]),
     trees: trees.filter(t => t.kind === "tree").map(t => [Math.round(t.x * 10), Math.round(t.y * 10), t.dbh || 0]),
     illustration,
+  };
+  // For the storm drains (drains.mjs), in feet.
+  out.onWalk = (x, y) => city && walkGrid().within(x * 10, y * 10) >= 0;
+  out.nearestStreet = (x, y) => {
+    const n = index.nearest(x * 10, y * 10);
+    return n && {...n, edge: n.edge / 10};
   };
   lazy(out, "walkKinds", kindsOfWalks);
   lazy(out, "plazaKinds", () => get("osm:parks").filter(f => shapes(f) && paved(f) && !court(f)).flatMap(f => polygonsOf(lines(f.g)).map(() => surfaceKind(f.tags.surface))));
