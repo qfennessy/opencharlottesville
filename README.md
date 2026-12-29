@@ -59,6 +59,7 @@ Known gaps in this first version:
 | `viewer/`, `walk/`, `tour/`, `trees/`, `journey/`, `audio/` | Modules and assets from Open Cambridge and OpenMedford |
 | `data/` | Converted Charlottesville data |
 | `build/` | Python scripts that convert the raw downloads into `data/` |
+| `docs/` | How we work with other cities' walks: [the shared list of cities](docs/shared-city-list.md) |
 
 ## Rebuild the data
 
