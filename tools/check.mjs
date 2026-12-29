@@ -4,7 +4,7 @@
 // Then opens each place in the walk, waits for the scene to settle, taps a building or a surveyed curb ramp, saves a screenshot and
 // fails on a page error, a missing file, a request to another site, or a card without its City facts.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
-// about 20 seconds a place; a real graphics card is far quicker.
+// about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir} from "node:fs/promises";
 import {join} from "node:path";
 import {chromium} from "playwright-core";
@@ -14,6 +14,7 @@ const args = process.argv.slice(2), options = {size: "1280x720", mode: "illustra
 for (let i = 0; i < args.length; i++) args[i].startsWith("--") ? (options[args[i].slice(2)] = args[++i]) : places.push(args[i]);
 if (!places.length) places.push("downtown-mall", "the-lawn");
 const [width, height] = options.size.split("x").map(Number);
+const SLOW = Number(process.env.SLOW) || 1;
 
 const {server, origin} = await serve();
 const browser = await chromium.launch({...(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: "chrome"}),
@@ -22,6 +23,7 @@ await mkdir(options.out, {recursive: true});
 let failed = 0;
 async function open() {
   const page = await browser.newPage({viewport: {width, height}, hasTouch: width < 600}), problems = [];
+  page.setDefaultTimeout(30000 * SLOW);
   page.on("pageerror", e => problems.push("page error: " + e.message));
   page.on("response", r => r.status() > 399 && problems.push(r.status() + " " + r.url()));
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
@@ -38,7 +40,7 @@ async function report(name, page, problems) {
   page.on("request", r => asked.push(new URL(r.url()).pathname));
   await page.goto(origin + "/");
   for (const img of await page.locator("img").all()) await img.scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => [...document.images].every(i => i.complete && i.naturalWidth), null, {timeout: 10000}).catch(() => problems.push("a picture did not load"));
+  await page.waitForFunction(() => [...document.images].every(i => i.complete && i.naturalWidth), null, {timeout: 10000 * SLOW}).catch(() => problems.push("a picture did not load"));
   if (asked.some(p => p.startsWith("/walk/"))) problems.push("the landing page loaded part of the walk");
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push("the landing page scrolls sideways");
   await page.evaluate(() => scrollTo({top: 0, behavior: "instant"}));
@@ -49,7 +51,7 @@ async function report(name, page, problems) {
   for (const old of ["#2618.0,-2260.0,297", "#to=2618,-2260", "?mode=geometry#rotunda", "?view=roof#-3955.0,-70.0,201", "#at=38.0307,-78.4811,297", ...keys]) {
     await page.goto("about:blank");
     await page.goto(origin + "/" + old);
-    await page.waitForURL(origin + "/walk/" + old, {timeout: 5000}).catch(() => problems.push("old link not sent on: " + old));
+    await page.waitForURL(origin + "/walk/" + old, {timeout: 5000 * SLOW}).catch(() => problems.push("old link not sent on: " + old));
   }
   for (const own of ["#places", "#records"]) {
     await page.goto("about:blank");
@@ -94,7 +96,7 @@ for (const place of places) {
   const {page, problems} = await open();
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
-    await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000, polling: 500});
+    await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     if (place === "downtown-mall") {
@@ -110,7 +112,7 @@ for (const place of places) {
       let found = false;
       for (const [u, v] of [[0.7, 0.42], [0.95, 0.42], [0.8, 0.3], [0.05, 0.55], [0.6, 0.4]]) {
         await page.evaluate(([x, y]) => cvilleWalk.pick(x, y), [width * u, height * v]);
-        if ((found = await page.waitForFunction(facts, null, {timeout: 4000}).then(() => true, () => false))) break;
+        if ((found = await page.waitForFunction(facts, null, {timeout: 4000 * SLOW}).then(() => true, () => false))) break;
       }
       if (!found) problems.push("no building card showed its City facts");
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
@@ -138,7 +140,7 @@ for (const place of places) {
             cvilleWalk.covered = 1; // build in large slices, as under the opening cover: frames are slow here
             document.querySelector("#city").click();
           });
-          return page.waitForFunction(w => cvilleWalk.ready && cvilleWalk.stats().settled && !!cvilleWalk.modules.drains.placed().length === w, want, {timeout: 20000}).then(() => page.waitForTimeout(800))
+          return page.waitForFunction(w => cvilleWalk.ready && cvilleWalk.stats().settled && !!cvilleWalk.modules.drains.placed().length === w, want, {timeout: 20000 * SLOW}).then(() => page.waitForTimeout(800))
             .then(() => page.evaluate(w => !!cvilleWalk.modules.drains.placed().length === w, want), () => false);
         };
         if (!await drains(false)) problems.push("storm drains stay when the City layers are off");
@@ -149,7 +151,7 @@ for (const place of places) {
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
       const where = () => page.evaluate(() => (({x, y}) => [x, y])(cvilleWalk.modules.movement.position()));
       const from = await where(), wide = await page.locator("#map").click().then(() => page.locator("#cityCanvas").boundingBox());
-      await page.waitForFunction(() => cvilleWalk.modules.ui.cityMap().view().buildings, null, {timeout: 15000});
+      await page.waitForFunction(() => cvilleWalk.modules.ui.cityMap().view().buildings, null, {timeout: 15000 * SLOW});
       await page.waitForTimeout(400);
       await page.screenshot({path: join(options.out, `map-${options.size}.jpg`), type: "jpeg", quality: 80});
       await page.mouse.click(wide.x + 4, wide.y + wide.height - 40);
@@ -166,7 +168,7 @@ for (const place of places) {
       await page.locator("#cityOld").click();
       await page.locator("#cityOldYes").click();
       // The walker stands on the Mall, which 1907 covers, so the map stays with the walker, even before the pictures are here.
-      await page.waitForFunction(() => cvilleWalk.modules.oldmap.covers(2591, -2218), null, {timeout: 15000}).catch(() => {});
+      await page.waitForFunction(() => cvilleWalk.modules.oldmap.covers(2591, -2218), null, {timeout: 15000 * SLOW}).catch(() => {});
       await page.waitForTimeout(300);
       const seen = await view(), me = await where();
       if (Math.hypot(seen.cx - me[0], seen.cy - me[1]) > 60) problems.push("the first look at 1907 does not stay with the walker");
@@ -176,7 +178,7 @@ for (const place of places) {
         for (let i = 0; i < d.length; i += 4) if (d[i] - d[i + 1] > 45 && d[i] - d[i + 1] < 100 && d[i] > 190 && d[i + 2] > 130) n[(i / 4) % c.width < at ? 0 : 1]++;
         return n;
       });
-      if (!await page.waitForFunction(() => performance.getEntriesByType("resource").filter(r => r.name.includes("/oldmap/1907/") && r.name.endsWith(".webp")).length > 5, null, {timeout: 15000}).then(() => true, () => false)) problems.push("the pictures of 1907 do not load");
+      if (!await page.waitForFunction(() => performance.getEntriesByType("resource").filter(r => r.name.includes("/oldmap/1907/") && r.name.endsWith(".webp")).length > 5, null, {timeout: 15000 * SLOW}).then(() => true, () => false)) problems.push("the pictures of 1907 do not load");
       await page.waitForTimeout(1200);
       await page.screenshot({path: join(options.out, `map-1907-${options.size}.jpg`), type: "jpeg", quality: 80});
       const [then, now] = await pink(), was = (await old()).line;
@@ -252,12 +254,12 @@ for (const place of places) {
         return {gone: all.filter(r => time.gone(r.row)).length, wrong: all.filter(r => time.gone(r.row) && !(time.built(r.row) > time.year())).length, here: all.length,
           said: document.querySelector("#yearNow").textContent + " " + document.querySelector("#yearCount").textContent, life: ctx.world.getObjectByName("street life")?.visible, link: ctx.link()};
       });
-      const details = () => page.waitForFunction(() => cvilleWalk.modules.buildings.stats().relief?.boxes, null, {timeout: 15000}).then(h => h.jsonValue());
+      const details = () => page.waitForFunction(() => cvilleWalk.modules.buildings.stats().relief?.boxes, null, {timeout: 15000 * SLOW}).then(h => h.jsonValue());
       const drawn = options.mode === "geometry" ? 0 : await details();
       const before = await state();
       await page.locator("#yearsButton").click();
       await page.locator("#yearRange").fill("1920");
-      await page.waitForFunction(() => /buildings standing today were here/.test(document.querySelector("#yearCount").textContent), null, {timeout: 15000});
+      await page.waitForFunction(() => /buildings standing today were here/.test(document.querySelector("#yearCount").textContent), null, {timeout: 15000 * SLOW});
       await page.waitForTimeout(1500);
       const old = await state();
       if (before.gone || !old.gone || old.gone === old.here || old.wrong || old.life || !/^1920 [\d,]+ buildings/.test(old.said) || !/year=1920/.test(old.link)) problems.push("the year 1920 is wrong: " + JSON.stringify(old));
@@ -295,7 +297,7 @@ for (const place of places) {
     if (place === "court-square") {
       // The sidewalk survey: turn it on, then tap the nearest curb ramp in view and read its card.
       await page.evaluate(() => document.querySelector("#surveySwitch").click());
-      await page.waitForFunction(() => cvilleWalk.modules.survey.dots().length && document.querySelector("#surveyNear li"), null, {timeout: 15000});
+      await page.waitForFunction(() => cvilleWalk.modules.survey.dots().length && document.querySelector("#surveyNear li"), null, {timeout: 15000 * SLOW});
       await page.waitForTimeout(1500);
       await page.screenshot({path: join(options.out, `survey-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
       const ramp = await page.evaluate(() => {
