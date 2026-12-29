@@ -1,0 +1,65 @@
+# Runs on every pull request and after every merge. Merging to main publishes the site, so nothing should reach main untested.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and ground
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: npm ci --prefix viewer --ignore-scripts --no-audit --no-fund
+      - run: node charlottesville/walk/bundle.mjs
+      - run: node tools/floors.mjs
+      - run: python3 -m py_compile build/*.py
+
+  browser:
+    name: Walk (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "desktop, Mall and Lawn", args: "downtown-mall the-lawn"}
+          - {name: "desktop, station and Belmont", args: "amtrak-station belmont"}
+          - {name: "phone, Mall and Lawn", args: "--size 390x844 downtown-mall the-lawn"}
+          - {name: "phone, station and Belmont", args: "--size 390x844 amtrak-station belmont"}
+          - {name: "records only", args: "--mode geometry downtown-mall amtrak-station"}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: npm ci --prefix viewer --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix tools --ignore-scripts --no-audit --no-fund
+      - run: node charlottesville/walk/bundle.mjs
+      # GitHub's machine has Google Chrome. It has no graphics card, so Chrome draws in software.
+      - run: node tools/check.mjs ${{ matrix.args }}
+      - name: Keep the pictures of a failed check
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shots-${{ strategy.job-index }}
+          path: shots/
+          retention-days: 7
