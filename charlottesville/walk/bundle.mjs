@@ -2,7 +2,7 @@
 // The landing page is dist/index.html. The walk and everything it loads are in dist/walk/.
 // Uses esbuild and three from viewer/node_modules (npm ci --prefix viewer --ignore-scripts).
 import {createRequire} from "node:module";
-import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from "node:fs";
+import {cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from "node:fs";
 import {dirname, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {buildLanding} from "../landing/build.mjs";
@@ -26,6 +26,22 @@ for (const [from, to] of [["charlottesville/walk/index.html", "index.html"], ["c
   cpSync(resolve(root, from), resolve(walk, to), {recursive: true});
 for (const f of ["evsedan24", "suv90", "fastback24"]) cpSync(resolve(root, `tour/traffic/${f}.glb`), resolve(walk, `tour/traffic/${f}.glb`));
 cpSync(resolve(root, "audio/sfx"), resolve(walk, "audio/sfx"), {recursive: true, filter: f => !f.endsWith(".py")});
+// The building outlines of the city map (citymap.mjs), from the walk tiles: whole feet, each point as a step from the last.
+const rings = [];
+for (const f of readdirSync(resolve(root, "data/walk/tiles")))
+  for (const t of Object.values(JSON.parse(read("data/walk/tiles/" + f))))
+    for (const b of t.b) for (const poly of b[5]) for (const r of poly) {
+      const out = [];
+      let x = 0, y = 0;
+      for (let k = 0; k < r.length; k += 2) {
+        const X = Math.round(r[k] / 10), Y = Math.round(r[k + 1] / 10);
+        if (out.length && X === x && Y === y) continue;
+        out.push(X - x, Y - y);
+        [x, y] = [X, Y];
+      }
+      if (out.length >= 6) rings.push(out);
+    }
+writeFileSync(resolve(walk, "data/walk/outlines.json"), JSON.stringify({unit: "feet, each point as a step from the last", rings}));
 buildLanding(root, dist);
 console.log("dist/walk/app.js " + result.outputFiles[0].text.length + " bytes");
 if (process.argv.includes("--inputs")) console.log(Object.keys(result.metafile.inputs).join("\n"));

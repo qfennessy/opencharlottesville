@@ -12,6 +12,7 @@
 //   addSwitch({id, label, title, checked, onChange}) -> input, notice(text, ms)}
 import {frameStats, parcelsAt, tileKey, tileOf} from "./geo.mjs";
 import {SOURCES} from "./style.mjs";
+import {createCityMap} from "./citymap.mjs";
 import {createMinimap} from "./minimap.mjs";
 import {createSearch} from "./search.mjs";
 import {turnLabel} from "../../../viewer/walking.mjs";
@@ -29,7 +30,7 @@ export function createUI(ctx) {
   const {THREE, camera, state, data} = ctx;
   const ray = new THREE.Raycaster();
   const mv = () => ctx.get("movement");
-  let minimap = null, search = null;
+  let minimap = null, search = null, cityMap = null;
 
   // ---------- notices ----------
 
@@ -68,6 +69,18 @@ export function createUI(ctx) {
     }));
   }
 
+  // Go to something the search or the city map found: {kind: "Address" | "Place" | "Street", name, x, y}.
+  function goFound(it) {
+    closeTurns();
+    if (it.kind === "Address") {
+      mv().goAddress(it.x, it.y);
+      return showAddress(it);
+    }
+    if (it.kind === "Place") mv().goPlace(it.x, it.y, 0);
+    else mv().goStreet(it.x, it.y);
+    hideInfo();
+  }
+
   function wireSearch() {
     search = createSearch(ctx);
     const q = $("#search"), list = $("#results");
@@ -102,16 +115,7 @@ export function createUI(ctx) {
     function choose(it) {
       q.blur();
       list.replaceChildren();
-      if (it.kind === "Address") {
-        mv().goAddress(it.x, it.y);
-        showAddress(it);
-      } else if (it.kind === "Place") {
-        mv().goPlace(it.x, it.y, 0);
-        hideInfo();
-      } else {
-        mv().goStreet(it.x, it.y);
-        hideInfo();
-      }
+      goFound(it);
       show();
     }
     q.addEventListener("focus", () => {
@@ -352,18 +356,19 @@ export function createUI(ctx) {
   }
 
   function wireMap() {
-    const canvas = $("#overview");
-    minimap = createMinimap(ctx, canvas);
-    canvas.addEventListener("click", e => {
-      const [x, y] = minimap.at(e.clientX, e.clientY);
-      for (const p of data.manifest.places)
-        if (Math.hypot(p.point[0] / 10 - x, p.point[1] / 10 - y) < 37) {
-          mv().goPlace(p.point[0] / 10, p.point[1] / 10, 0);
-          return hideInfo();
-        }
-      closeTurns();
-      hideInfo();
-      mv().goStreet(x, y);
+    minimap = createMinimap(ctx, $("#overview"));
+    cityMap = createCityMap(ctx, {find: text => search.find(text), go: goFound});
+    const open = () => {
+      closeMenus();
+      cityMap.open();
+    };
+    $("#map").addEventListener("click", open);
+    $("#openMap").addEventListener("click", open);
+    addEventListener("keydown", e => {
+      if (e.code !== "KeyM" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || ctx.W.covered) return;
+      if (e.target.closest && e.target.closest("input, select, textarea")) return;
+      e.preventDefault();
+      open();
     });
   }
 
@@ -893,6 +898,7 @@ export function createUI(ctx) {
     legend,
     pick,
     addSwitch,
+    cityMap: () => cityMap,
     notice,
     frame(dt, now) {
       cover(now);

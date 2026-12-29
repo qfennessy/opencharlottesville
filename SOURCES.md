@@ -20,4 +20,6 @@
 
 The Rotunda's drum, dome, porches, columns and outside steps are drawn from the scan and lidar measurements that `build/rotunda_scan.py` reads. Its windows and doors were read from pictures of the scan. Colours, glass, column capitals, the number of steps and the middle of each side of the drum are illustration. The scan itself is not in this repository.
 
+The Rotunda scan is by Will Rourk, Natalie Chavez, Jie Zhang, Matthew Schneider, Chris MacDonnell, Wade Goodrich, Michelle Colbert, Hannah Wolfe and Shaheen Alikhan (2025), "The University of Virginia Rotunda 3D Data", University of Virginia Dataverse, V1, https://doi.org/10.18130/V3/C1HNCH.
+
 The City licences were checked on 2026-12-28 against the City's [catalogue](https://opendata.charlottesville.org/api/feed/dcat-us/1.1.json), by matching the map service layer numbers this project downloaded.
