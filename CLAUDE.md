@@ -11,6 +11,7 @@ python3 -m http.server --directory dist 8000  # run it at http://localhost:8000
 npm ci --prefix tools                         # once, for the check
 node tools/pictures.mjs                       # retake the landing page's pictures; add names to retake only some
 node tools/check.mjs downtown-mall the-lawn   # browser check of the landing page and these places; --size 390x844 for a phone, --mode geometry for records only
+node tools/cities.mjs                         # do the other cities on the departures board still answer
 node tools/floors.mjs                         # every shopfront and window in the city against the ground (1 second)
 ```
 
@@ -25,7 +26,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 ## Where things are
 
 - `charlottesville/landing/`: the landing page at `/`. `build.mjs` fills its counts and places from `data/`, and holds the site address for sharing tags. The walk is at `/walk/`. Old walk links to `/` are sent on by the script at the top of `index.html`, so don't give a landing section the same id as a place key.
-- `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda, `survey.mjs` draws the sidewalk survey, `drains.mjs` draws the storm drains, `time.mjs` is the years panel (which buildings stood when, and colour by age), `citymap.mjs` is the full city map (its building outlines are written by `bundle.mjs`).
+- `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda, `survey.mjs` draws the sidewalk survey, `drains.mjs` draws the storm drains, `time.mjs` is the years panel (which buildings stood when, and colour by age), `travel.mjs` is the departures board at the Amtrak station and the list of other cities (`charlottesville/cities.json`), `citymap.mjs` is the full city map (its building outlines are written by `bundle.mjs`).
 - `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: modules copied from Open Cambridge and OpenMedford (MIT). Change them only when the Charlottesville code can't do it.
 - `build/build_data.py`: raw downloads to `data/`. `build/roof_levels.py`: roof levels and corrected heights from USGS lidar. `build/parcel_facts.py`: the planning, environment and permit facts on building cards. `build/sidewalk_survey.py`: the sidewalk survey. `build/storm_drains.py`: the storm drains. `build/rotunda_scan.py`: prints the Rotunda sizes held in `landmarks.mjs`. `build/views.py`: opening views.
 - Some internal names come from Boston. `mbta:*` layers are CAT buses and the City's rail lines, the `MassGIS` source key is City structures, and `city:trees` holds OpenStreetMap trees.
@@ -49,6 +50,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - 6,890 storm drains (inlets in use), on in both modes. A tap opens the record. The City gives a kind for only 638, so `shapeOf` in `drains.mjs` picks a grate or a curb opening from the recorded size, and a drain within 4 to 6 ft of a drawn curb is moved onto it. The layer has almost none on the University Grounds. Manholes, junction boxes, outfalls and pipes are not drawn.
 - The full city map (tap to travel), and the years panel. The year is the assessor's, for a parcel's main building only. The panel must keep saying that torn-down buildings are missing. Every material that draws a building goes through `eraMaterial`.
 - Measured roof levels: a tower and its low base are drawn at their own heights (`roofParts` in `meshes.mjs`). The card says so and keeps the City's figure.
+- Travel to other cities' walks: the Amtrak Station place with an illustrated departures board, `#at=latitude,longitude,heading&from=city` links (`docs/city-links.md`), and a way back. **Add a city only after its owner says yes.**
 - 2,260 trees mapped in OpenStreetMap, and satellite tree crowns checked against the City's 2025 land cover.
 
 ## Known gaps

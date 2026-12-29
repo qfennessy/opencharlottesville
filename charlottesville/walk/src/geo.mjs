@@ -1,6 +1,8 @@
 // Pure helpers for the Medford Walk: terrain, tiles, the address bar and point lookups.
 // No DOM and no three.js, so Node tests can load them directly.
 
+import {project, unproject} from "./vehicles.mjs";
+
 export const TILE_FT = 1000;
 export const EYE_FT = 5.5;
 export const SLAB_FT = 1.5;
@@ -55,6 +57,24 @@ export function tilesNear(x, y, r) {
 
 const MODES = ["illustrated", "geometry"];
 
+/**
+ * A link that any city project can read (docs/city-links.md): #at=latitude,longitude,heading&from=city.
+ * Returns {x, y, heading, from} in local feet, or null.
+ */
+export function readAt(hash) {
+  const q = new URLSearchParams(String(hash || "").replace(/^#/, "")), n = "(-?\\d+(?:\\.\\d+)?)";
+  const m = new RegExp(`^${n},${n}(?:,${n})?$`).exec(q.get("at") || "");
+  if (!m || Math.abs(m[1]) > 90 || Math.abs(m[2]) > 180) return null;
+  const [x, y] = project(Number(m[2]), Number(m[1]));
+  return {x, y, heading: ((Number(m[3] || 0) % 360) + 360) % 360, from: q.get("from")};
+}
+
+/** The same kind of link for a spot in local feet. */
+export function writeAt(x, y, heading) {
+  const [lon, lat] = unproject(x, y);
+  return `#at=${lat.toFixed(5)},${lon.toFixed(5)},${((Math.round(heading) % 360) + 360) % 360}`;
+}
+
 /** View state from location.search and location.hash. Hash: #east,north,heading in local feet and degrees. */
 /** A spot to face from the nearest street, from the parcel map's and atlas's "Open in the Walk" links:
  * #to=x,y in local feet. Returns {x, y} or null. */
@@ -73,8 +93,9 @@ export function readState(search, hash, places, start = {place: "downtown-mall",
   const first = places.find(p => p.key === start.place) || places[0];
   let view = {x: first.point[0] / 10, y: first.point[1] / 10, heading: start.heading_deg || 0, place: first.key};
   const named = places.find(p => "#" + p.key === hash);
-  const target = readTarget(hash);
+  const target = readTarget(hash), spot = readAt(hash);
   if (named) view = {x: named.point[0] / 10, y: named.point[1] / 10, heading: 0, place: named.key};
+  else if (spot) view = {x: spot.x, y: spot.y, heading: spot.heading, place: null};
   // Load around the spot; the start moves to the nearest street once the streets are in.
   else if (target) view = {x: target.x, y: target.y, heading: 0, place: null};
   else if (parts.length >= 2 && parts.slice(0, 2).every(Number.isFinite)) {

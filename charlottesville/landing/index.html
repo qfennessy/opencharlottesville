@@ -9,7 +9,7 @@
   var places = {{PLACE_KEYS}};
   function forward() {
     var hash = location.hash;
-    if (/^#(to=)?-?[\d.]+,-?[\d.]+/.test(hash) || places.indexOf(hash.slice(1)) >= 0 || /[?&](mode|city|light|pace|view)=/.test(location.search))
+    if (/^#(to=|at=)?-?[\d.]+,-?[\d.]+/.test(hash) || places.indexOf(hash.slice(1)) >= 0 || /[?&](mode|city|light|pace|view)=/.test(location.search))
       location.replace("walk/" + location.search + hash);
   }
   addEventListener("hashchange", forward);

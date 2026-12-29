@@ -17,7 +17,7 @@
 // Bike rides the street at Cambridge's cruising speed (viewer/bike.mjs, 12 mph) at a cyclist's eye height.
 //
 // Interface: createMovement(ctx) -> {frame(dt), goTo(x, y, heading), goStreet(x, y), goPlace(x, y, heading),
-//   goAddress(x, y), setWalking(on), walking(), stepBy(feet), reverse(), lookAhead(), pace(), setPace(p),
+//   goAddress(x, y), goSpot(x, y, h) -> bool, setWalking(on), walking(), stepBy(feet), reverse(), lookAhead(), pace(), setPace(p),
 //   junctions(), chooseTurn(item), jumpTurn(), clearTurn(), turn(), street(), position(), inside(x, y),
 //   setCapture(on), view(), setView("street" | "roof"), riding(), setRiding(on)}
 // Events emitted: walking (bool), moved, street (name), pace (pace), turn (item | null), notice (text),
@@ -34,6 +34,7 @@ const TILT = 5 * RAD;            // Cambridge looks 5 degrees up along a street
 const FARTHEST = 700;            // ft a walker may roam from any mapped street
 const STEP = 28;                 // ft for the − and + buttons, as in Cambridge
 const SNAP = 260;                // ft: a place or start further than this from a street is not moved to it
+const OUTSIDE = 1500;            // ft: a link from another city to a spot further than this from a street is outside this one
 const TRAIL = 9;                 // ft: the walked point trails the centreline, rounding kinks and corners
 const AHEAD = 38;                // ft: Walk looks at the route this far on
 const CAR_GAP = 2;               // ft: held keys walk round a parked car's body this far off it (life.mjs parkedAround)
@@ -273,6 +274,21 @@ export function createMovement(ctx) {
     place();
     ctx.emit("moved");
   }
+  // A spot from another city's link: the nearest street or path, facing the way the link says. False if there is none near.
+  function goSpot(x, y, h) {
+    const n = nav(), road = n ? n.nearest(x, y) : null;
+    if (!road || road.dist > OUTSIDE) return false;
+    clearTurn();
+    ctx.emit("jump");
+    setWalking(false);
+    pos = road;
+    foot = snapWanted = null;
+    onLine();
+    look(h, TILT);
+    place();
+    ctx.emit("moved");
+    return true;
+  }
   // An address: the nearest street, turned to face the parcel's label point.
   function goAddress(x, y) {
     clearTurn();
@@ -455,7 +471,7 @@ export function createMovement(ctx) {
   }
 
   const api = {
-    goTo, goStreet, goPlace, goAddress, setWalking, setPace,
+    goTo, goStreet, goPlace, goSpot, goAddress, setWalking, setPace,
     walking: () => auto,
     riding: () => riding,
     setRiding,

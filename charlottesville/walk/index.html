@@ -24,6 +24,7 @@
     <nav class="card" id="destinations" aria-label="Charlottesville places">
       <button id="openMap" type="button" aria-haspopup="dialog">Choose on the city map <span aria-hidden="true">→</span></button>
       <div id="placeList"></div>
+      <button id="openTravel" type="button" aria-haspopup="dialog">Visit another city <span aria-hidden="true">→</span></button>
     </nav>
   </details>
   <div id="toolbar">
@@ -68,6 +69,7 @@
   </div>
 </header>
 <div id="placeBar" class="card" hidden><span id="vicinity"></span><button id="nextPlace" type="button"></button></div>
+<div id="backTo" class="card" hidden><a id="backLink" href="../"></a><button id="backClose" type="button" aria-label="Hide the way back">×</button></div>
 <div id="notice" role="status" hidden></div>
 <section id="info" class="card" hidden aria-live="polite"></section>
 <section id="survey" class="card" aria-label="Sidewalk survey" hidden>
@@ -136,6 +138,21 @@
   <div class="cityBar">
     <p id="cityPick" role="status">Tap a street or a place.</p>
     <button id="cityGo" type="button" class="pine" hidden>Go here</button>
+  </div>
+</dialog>
+<dialog id="travel" aria-labelledby="travelTitle">
+  <div class="cityTop">
+    <h2 id="travelTitle">Visit another city</h2>
+    <button id="travelClose" type="button" aria-label="Close">×</button>
+  </div>
+  <div class="travelBody">
+    <p>Each city is its own project, made by other people. It opens on their site, in place of this one.</p>
+    <ul id="cities"></ul>
+    <p><a href="../#similar">More towns in 3D</a></p>
+    <h3>Bring someone here</h3>
+    <p>This link uses latitude and longitude, so other city projects can make one too.</p>
+    <p class="spotRow"><button id="spotLink" type="button">Copy a link to this spot</button> <span id="spotSaid" role="status"></span></p>
+    <p class="small">The departures board outside the Amtrak station is illustration. It shows no train times.</p>
   </div>
 </dialog>
 <div id="cover">

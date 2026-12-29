@@ -45,7 +45,7 @@ async function report(name, page, problems) {
   // The walk is not needed to check where a link goes, so it is not loaded.
   await page.route(/\/walk\/app\.js/, r => r.fulfill({contentType: "text/javascript", body: ""}));
   const keys = await page.evaluate(() => [...document.querySelectorAll(".places a")].map(a => a.hash));
-  for (const old of ["#2618.0,-2260.0,297", "#to=2618,-2260", "?mode=geometry#rotunda", "?view=roof#-3955.0,-70.0,201", ...keys]) {
+  for (const old of ["#2618.0,-2260.0,297", "#to=2618,-2260", "?mode=geometry#rotunda", "?view=roof#-3955.0,-70.0,201", "#at=38.0307,-78.4811,297", ...keys]) {
     await page.goto("about:blank");
     await page.goto(origin + "/" + old);
     await page.waitForURL(origin + "/walk/" + old, {timeout: 5000}).catch(() => problems.push("old link not sent on: " + old));
@@ -129,6 +129,34 @@ for (const place of places) {
       const to = await where();
       if (Math.hypot(to[0] + 396, to[1] - 6690) > 1000 || Math.hypot(to[0] - from[0], to[1] - from[1]) < 5000) problems.push(`the city map went to ${to.map(Math.round)} for ${name}`);
       if (await page.evaluate(() => document.querySelector("#cityMap").open)) problems.push("the city map stayed open");
+    }
+    if (place === "amtrak-station") {
+      // The departures board: a tap opens the list of cities, and Geometry mode, which shows records only, has no board.
+      const board = await page.evaluate(() => cvilleWalk.modules.travel.at());
+      if (!!board !== (options.mode !== "geometry")) problems.push("the departures board is wrong for this mode");
+      if (board) {
+        await page.evaluate(({x, y}) => {
+          const {ctx, pick} = cvilleWalk, v = ctx.camera.position.clone().set(x, ctx.data.terrain.surface(x, y) + 5.5, -y).project(ctx.camera);
+          pick((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
+        }, board);
+        if (!await page.locator("#travel").isVisible()) problems.push("a tap on the departures board opens nothing");
+        else await page.locator("#travelClose").click();
+      }
+      await page.locator("#views summary").click();
+      await page.locator("#openTravel").click();
+      await page.screenshot({path: join(options.out, `travel-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+      if (!(await page.locator("#cities a").count()) || await page.evaluate(() => [...document.querySelectorAll("#cities a")].some(a => a.protocol !== "https:" || a.host === location.host))) problems.push("the list of cities is wrong");
+      await page.locator("#travelClose").click();
+      // Links from other cities: the right corner and heading, a way back only to a city we list, and the start for a spot far away.
+      const go = async hash => {
+        await page.evaluate(h => (location.hash = h), hash);
+        await page.waitForTimeout(500);
+        return page.evaluate(() => ({...cvilleWalk.modules.movement.position(), h: Math.round(cvilleWalk.modules.movement.position().yaw * 180 / Math.PI), back: document.querySelector("#backTo").hidden ? null : document.querySelector("#backLink").href, said: document.querySelector("#notice").textContent}));
+      };
+      const near = await go("#at=38.03186,-78.48023,297&from=open-dc"), other = await go("#at=38.03186,-78.48023,90&from=//example.com"), far = await go("#at=38.8977,-77.0365,10");
+      if (Math.hypot(near.x - 2608, near.y + 1722) > 50 || near.h !== 297) problems.push("a link from another city landed at " + [near.x, near.y, near.h].map(Math.round));
+      if (!/^https:\/\/gregmiller00/.test(near.back || "") || other.back) problems.push("the way back is wrong: " + [near.back, other.back]);
+      if (Math.hypot(far.x - 2618, far.y + 2260) > 50 || !/outside the city/.test(far.said)) problems.push("a link to a spot outside the city is not explained");
     }
     if (place === "belmont") {
       // The years panel: 1920 leaves out newer buildings here and on the maps, a tap goes through them, and the close button brings them back.

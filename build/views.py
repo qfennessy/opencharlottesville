@@ -17,6 +17,7 @@ V = {"downtown-mall": ("East Main Street", (-78.48015, 38.03050), (-78.4830, 38.
      "court-square": ("Park Street", (-78.47745, 38.03190), (-78.4774, 38.0312)),
      "belmont": ("Monticello Road", (-78.47600, 38.02480), (-78.4748, 38.0233)),
      "ix-art-park": (2121, -3911, 318, "IX Art Park"),
+     "amtrak-station": (-701, -1781, 208, "service"),
      "dairy-market": ("Grady Avenue", (-78.49060, 38.03760), (-78.4913, 38.0380)),
      "mcintire-park": ("McIntire Park Drive", (-78.4786, 38.0473), (-78.4768, 38.0484)),
      "riverview-park": (None, (-78.4572, 38.0255), (-78.4541, 38.0252))}

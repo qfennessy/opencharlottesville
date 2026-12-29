@@ -866,7 +866,8 @@ export function createUI(ctx) {
     closeMenus();
     if (!hit) return hideInfo();
     for (let o = hit.object; o && o !== ctx.world; o = o.parent)
-      if (o.userData.transit) {
+      if (o.userData.kind === "travel") return ctx.get("travel").open();
+      else if (o.userData.transit) {
         ctx.W.selected = {transit: true};
         return showInfo(`<h2>CAT bus${o.userData.route ? ", route " + esc(o.userData.route) : ""}</h2><p>Illustration. The route is the City's map of a Charlottesville Area Transit route. ` +
           `The bus, its place and its timing are drawn, not live.</p>`);

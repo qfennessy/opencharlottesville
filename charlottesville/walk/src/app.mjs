@@ -8,7 +8,7 @@
 //   mode()                         the drawing mode changed; tiles are rebuilt by the shell
 //   streets()                      the layer set changed (City switch); data.streets is new
 import * as THREE from "three";
-import {frameStats, readState, readTarget, tileKey, writeState} from "./geo.mjs";
+import {frameStats, readAt, readState, readTarget, tileKey, writeState} from "./geo.mjs";
 import {STYLES} from "./style.mjs";
 import {illustrationsIn} from "./meshes.mjs";
 import {createData} from "./data.mjs";
@@ -25,6 +25,7 @@ import {createLife} from "./life.mjs";
 import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
 import {createDrains} from "./drains.mjs";
+import {createTravel} from "./travel.mjs";
 import {createSurvey} from "./survey.mjs";
 import {createTime} from "./time.mjs";
 
@@ -268,6 +269,7 @@ async function start() {
   modules.sound = W.sound = createSound(ctx);
   modules.ui = createUI(ctx);
   modules.drains = createDrains(ctx);
+  modules.travel = createTravel(ctx);
   modules.survey = createSurvey(ctx);
   modules.time = createTime(ctx);
   // --- light builder: the distance beyond the loaded range (distance.mjs) ---
@@ -277,10 +279,21 @@ async function start() {
   modules.ui.wire();
   modules.sound.wire();
   modules.survey.wire();
+  modules.travel.wire();
   modules.time.wire();
   // "Open in the Walk" from the parcel map or the atlas: stand on the nearest street, facing the spot, as
   // an address search does. The streets come with the layers, so a link that arrives first waits for them.
-  let layersIn = false, target = readTarget(location.hash);
+  // A link from another city's walk (#at=) waits for them too.
+  let layersIn = false, target = readTarget(location.hash), spot = readAt(location.hash);
+  const faceSpot = () => {
+    if (!spot || !layersIn) return;
+    const {x, y, heading} = spot, first = m.places.find(p => p.key === m.start.place);
+    spot = null;
+    if (modules.movement.goSpot(x, y, heading)) return;
+    modules.movement.goPlace(first.point[0] / 10, first.point[1] / 10, m.start.heading_deg);
+    modules.ui.notice("That spot is outside the city drawn here, so you are on the " + first.name + ".", 8000);
+  };
+  modules.travel.arrived(spot?.from);
   const faceTarget = () => {
     if (!target || !layersIn) return;
     modules.movement.goAddress(target.x, target.y);
@@ -288,6 +301,10 @@ async function start() {
   };
   addEventListener("hashchange", () => {
     if ((target = readTarget(location.hash))) return faceTarget();
+    if ((spot = readAt(location.hash))) {
+      modules.travel.arrived(spot.from);
+      return faceSpot();
+    }
     const s = readState(location.search, location.hash, m.places, m.start);
     if (Math.hypot(s.x - ctx.state.x, s.y - ctx.state.y) > 1 || Math.abs(s.heading - ctx.state.heading) > 1) modules.movement.goTo(s.x, s.y, s.heading);
   });
@@ -299,6 +316,7 @@ async function start() {
   ctx.emit("layers");
   layersIn = true;
   faceTarget();
+  faceSpot();
   // Car detail: Auto, Detailed or Simple (life.mjs setCarDetail). The choice is kept in this browser only.
   const carSelect = $("#carDetail"), carNote = $("#cars-note");
   const showCars = st => {

@@ -1,0 +1,14 @@
+{
+  "about": "Other cities you can walk in 3D, for the departures board. A city is added only after its owner says yes. The link formats are in docs/city-links.md, and tools/cities.mjs checks that every address answers.",
+  "edited": "2026-12-29",
+  "cities": [
+    {
+      "key": "open-dc",
+      "city": "Washington, DC",
+      "project": "Open DC",
+      "arrive": "Union Station",
+      "home": "https://gregmiller00.github.io/open-dc/",
+      "link": "https://gregmiller00.github.io/open-dc/#@38.89600,-77.00700,25"
+    }
+  ]
+}
