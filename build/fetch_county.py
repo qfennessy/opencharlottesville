@@ -14,7 +14,7 @@ from pathlib import Path
 import fetch_other as other
 
 BOX = (-78.515, 38.050, -78.440, 38.114)                 # west, south, east, north
-X0, Y0, X1, Y1 = 11474000, 3914000, 11500000, 3930000    # the added terrain and trees, in EPSG:2284, US survey feet
+X0, Y0, X1, Y1 = 11474000, 3908000, 11500000, 3930000    # the added terrain and trees, in EPSG:2284, US survey feet
 VGIN = "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VA_Base_Layers/"
 ITEMS = dict(buildings="994d0afa44c046498f9774613671ce9a", parcels="29627d7c051a47dc8ce71b4484531ab3", addresses="8105f26377d2495f8eb8aeed0794fe7c")
 ASKED = dict(buildings=("VA_Building_Footprints", "OBJECTID,BUILDINGCLASS,LASTUPDATE,FIPS"),

@@ -60,7 +60,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 ## Known gaps
 
-- Along Route 29, 707 buildings have no height, and one rebuilt since the 2015 lidar may have the old one's. There are no sidewalk outlines, bus stops or storm drains. The class of a building (shop, house) is a guess from OpenStreetMap and its size, for drawing only. Parking beside a mapped aisle is illustration.
+- Along Route 29, 644 buildings have no height, and one rebuilt since the 2015 lidar may have the old one's. There are no sidewalk outlines, bus stops or storm drains. The class of a building (shop, house) is a guess from OpenStreetMap and its size, for drawing only. Parking beside a mapped aisle is illustration.
 - The files that load whole (terrain, trees, addresses, streets) grew by 0.6 MB with Route 29. Split them into tiles before the walk goes on to the airport.
 - The City's Tree Inventory Point layer is in its catalogue, but its service answers "Layer not found" (checked 2026-12-28). Ask the City's GIS staff. The viewer already draws species and trunk size from `data/city/trees.json`.
 - About 180 buildings have no height. Most were built since 2015 or stand under trees.

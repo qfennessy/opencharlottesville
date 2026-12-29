@@ -16,7 +16,7 @@ const LIMITS = ["Facades, windows, doors, colours, tree shapes, cars, people and
   "The sidewalk survey is from June to August 2023. Later repairs are not shown, and nothing here says that a route is accessible.",
   "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
   "Years built are the City assessor's, and many old ones look like round guesses. Buildings that were torn down are missing.",
-  "Along Route 29, in Albemarle County, the records are the State's outlines, parcels and addresses. They give no use, year or height. One building in four there has no height, and one that changed after the 2015 laser survey may be drawn at its old height."];
+  "Along Route 29, in Albemarle County, the records are the State's outlines, parcels and addresses. They give no use, year or height. More than one building in five there has no height, and one that changed after the 2015 laser survey may be drawn at its old height."];
 
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
 const DATA = [

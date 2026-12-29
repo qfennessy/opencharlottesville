@@ -143,8 +143,15 @@ for a in (AREA, NEAR, OLD, OUTSIDE):
 print("area", round(AREA.area / 27878400, 2), "sq mi", [round(v) for v in AREA.bounds])
 
 # ---------- terrain: the same grid, further north ----------
+def covers(what, west, south, east, north):
+    """Past the edge of a download the nearest value would be read, and it would look like a real one."""
+    x0, y0, x1, y1 = AREA.buffer(500).bounds + np.tile(ORIGIN, 2)
+    assert west <= x0 and south <= y0 and x1 <= east and y1 <= north, f"the {what} download does not reach the whole area: change X0 to Y1 in fetch_county.py"
+
+
 with rasterio.open(SRC / "dem.tif") as ds:
     dem, t0 = ndi.uniform_filter(ds.read(1).astype(float) * 3937 / 1200, 3), ds.transform
+    covers("terrain", *ds.bounds)
 
 
 def ground(x, y):
@@ -153,7 +160,6 @@ def ground(x, y):
 
 step = g["step"]
 north = math.ceil((AREA.bounds[3] + 2500) / 500) * 500
-assert north + ORIGIN[1] <= t0.f, "the terrain download ends south of the area"
 xs, ys = g["west"] + np.arange(g["cols"]) * step, np.arange(north, END["north"], -step)
 Z = ground(*np.meshgrid(xs, ys))
 seam = np.abs(ground(xs, np.full(len(xs), END["north"])) - np.array(TERRAIN["values"][0]) / 10)
@@ -399,6 +405,8 @@ dump("walk/signs.json", SIGNS)
 # ---------- tree crowns, found as in build_data.py ----------
 C = 3.0
 chm = np.load(SRC / "chm.npy").astype("f4") * 3.28084
+x0, y1 = CROWNS_X0 + ORIGIN[0], CROWNS_Y1 + ORIGIN[1]
+covers("tree", x0, y1 - chm.shape[0] * C, x0 + chm.shape[1] * C, y1)
 tr, shape = from_origin(CROWNS_X0, CROWNS_Y1, C, C), chm.shape
 mask = lambda gs: rasterize(((g, 1) for g in gs), shape, transform=tr, dtype="uint8").astype(bool)  # noqa: E731
 road = [LineString(np.reshape(l, (-1, 2)) / 10).buffer(20 if f["tags"]["highway"] in ("trunk", "primary", "secondary") else 7 if f["tags"]["highway"] in ("service", "track") else 13)

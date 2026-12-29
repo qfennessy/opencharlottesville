@@ -120,22 +120,24 @@ for (const place of places) {
       const omni = await page.evaluate(() => cvilleWalk.modules.buildings.near(1559, -1757, 100).filter(r => r.row === 5533).map(r => Math.round(r.height)));
       if (omni.length < 2 || Math.max(...omni) - Math.min(...omni) < 40) problems.push("the Omni hotel has roof heights " + omni);
       // Storm drains: some are drawn on the Mall, and a tap on one that is in view opens its record.
-      // On a slow computer they are drawn late, and a passer-by can stand in front of one, so keep trying for a while.
+      // They are built a little in each frame, so a slow computer draws them late. Then a passer-by can stand in front of one, so keep trying for a while.
+      if (options.mode !== "geometry") await page.waitForFunction(() => cvilleWalk.modules.drains.placed().length, null, {timeout: 60000 * SLOW}).catch(() => problems.push("no storm drain was drawn"));
       const drained = await page.evaluate(async tries => {
-        const {modules, ctx, pick} = cvilleWalk, geometry = ctx.state.mode === "geometry", cam = ctx.camera, v = cam.position.clone();
+        const {modules, ctx, pick} = cvilleWalk, geometry = ctx.state.mode === "geometry", cam = ctx.camera, v = cam.position.clone(), opened = new Set();
         for (let k = 0; k < tries; k++) {
           const list = geometry ? ctx.data.drains : modules.drains.placed();
           for (const d of list.filter(d => Math.hypot(d.x - cam.position.x, d.y + cam.position.z) < 150)) {
             v.set(d.x, ctx.data.terrain.surface(d.x, d.y) + 0.3, -d.y).project(cam);
             if (v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95) continue;
             pick((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
-            if (/^Storm drain/.test(document.querySelector("#info h2")?.textContent || "") && !document.querySelector("#info").hidden) return true;
+            if (/^Storm drain/.test(document.querySelector("#info h2")?.textContent || "") && !document.querySelector("#info").hidden) return "";
+            opened.add(document.querySelector("#info h2")?.textContent || "nothing");
           }
           await new Promise(r => setTimeout(r, 250));
         }
-        return false;
+        return "no storm drain could be tapped. Taps opened: " + ([...opened].join(", ") || "none was in view");
       }, 40 * SLOW);
-      if (!drained) problems.push("no storm drain could be tapped");
+      if (drained) problems.push(drained);
       if (options.mode !== "geometry") {
         // With the City layers off the drains go, and with them on again they come back.
         const drains = async want => {
