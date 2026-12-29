@@ -56,12 +56,17 @@ export function stretch(line, x, y, want, reach) {
   }
 }
 
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+
 export function createDrains(ctx) {
   const {THREE, data, camera} = ctx;
   const cells = new Map(), CELL = 100, keyOf = (i, j) => i + "," + j;
-  let placed = [], group = null, job = null, models = null;
+  let placed = [], group = null, job = null, built = null, models = null;
 
+  // The City layers can be switched off and on, so what was drawn goes, and the next street section draws it again.
   ctx.on("layers", () => {
+    job = built = null;
+    clear();
     cells.clear();
     for (const d of data.drains || []) {
       const k = keyOf(Math.floor(d.x / CELL), Math.floor(d.y / CELL));
@@ -212,7 +217,6 @@ export function createDrains(ctx) {
   }
 
   // The street section is new, so its curbs and heights are too.
-  let built = null;
   ctx.on("block", at => {
     const block = ctx.world.getObjectByName("street section"); // other modules send "block" too, with no place
     if (!at || !block || block === built || !data.drains?.length) return;
@@ -222,7 +226,7 @@ export function createDrains(ctx) {
 
   // ---------- a tap ----------
 
-  const row = (k, v) => (v === null || v === undefined ? "" : `<dt>${k}</dt><dd>${v}</dd>`);
+  const row = (k, v) => (v === null || v === undefined ? "" : `<dt>${k}</dt><dd>${esc(v)}</dd>`);
   const KINDS = {Curb: "Opening in the curb", Area: "Grate in open ground", Combo: "Curb opening and grate", Trench: "Long trench"};
   const card = d => `<h2>Storm drain</h2><p class="sub">City of Charlottesville records</p><dl class="facts">` +
     row("Kind", d.VDOTDIClass && (KINDS[d.VDOTDIClass] || d.VDOTDIClass)) + row("Drainage basin", d.DrainageBasin) + row("Size recorded", d.Size && d.Size.replace(/x/i, " by ")) +

@@ -99,7 +99,8 @@ export function createSurvey(ctx) {
 
   // ---------- a tap ----------
 
-  const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+  const row = (k, v) => `<dt>${k}</dt><dd>${esc(v)}</dd>`;
   const months = d => new Date(d + "T00:00Z").toLocaleDateString("en-US", {month: "long", year: "numeric", timeZone: "UTC"});
   const note = () => `<p class="small">City of Charlottesville survey, ${months(doc.surveyed[0])} to ${months(doc.surveyed[1])}. Later repairs are not shown, and the marker can be a few feet off.</p>`;
   const rampCard = r => `<h2>Curb ramp</h2><p class="sub">Surveyed in 2023</p><dl class="facts">` +

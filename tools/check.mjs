@@ -99,6 +99,20 @@ for (const place of places) {
         return false;
       });
       if (!drained) problems.push("no storm drain could be tapped");
+      if (options.mode !== "geometry") {
+        // With the City layers off the drains go, and with them on again they come back.
+        const drains = async want => {
+          await page.evaluate(() => {
+            cvilleWalk.covered = 1; // build in large slices, as under the opening cover: frames are slow here
+            document.querySelector("#city").click();
+          });
+          return page.waitForFunction(w => cvilleWalk.ready && cvilleWalk.stats().settled && !!cvilleWalk.modules.drains.placed().length === w, want, {timeout: 20000}).then(() => page.waitForTimeout(800))
+            .then(() => page.evaluate(w => !!cvilleWalk.modules.drains.placed().length === w, want), () => false);
+        };
+        if (!await drains(false)) problems.push("storm drains stay when the City layers are off");
+        if (!await drains(true)) problems.push("storm drains do not come back with the City layers");
+        await page.evaluate(() => (cvilleWalk.covered = 0));
+      }
       await page.screenshot({path: join(options.out, `drain-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
       const where = () => page.evaluate(() => (({x, y}) => [x, y])(cvilleWalk.modules.movement.position()));
