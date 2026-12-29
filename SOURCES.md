@@ -8,6 +8,7 @@
 | Trees mapped one by one | OpenStreetMap | ODbL. The City's Tree Inventory Point layer is in its catalogue, but its service answered "Layer not found" on 2026-12-28. |
 | Sidewalk survey: curb ramps, and sidewalk points marked Small, Medium, Large or Replace, June to August 2023 | City of Charlottesville, [ADA Curb Ramps](https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161) and [ADA Sidewalk Conditions](https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/164) | No licence stated. The owner chose to use it on 2026-12-28. Surveyor names were not downloaded. |
 | Storm drains (inlets in use) | City of Charlottesville Open Data, [Storm Structure Point](https://opendata.charlottesville.org/datasets/567f74c9385f430db02196dd73d3c15e_86) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Staff names, notes and contractor comments were not downloaded. |
+| Map of October 1907 (19 of 27 sheets) | Library of Congress, Geography and Map Division, Sanborn Maps Collection: [Sanborn Fire Insurance Map from Charlottesville](https://www.loc.gov/item/sanborn08995_005/) | Public domain. The Library says it is free to use and reuse. Checked 2026-12-29. |
 | Shape of the Rotunda | University of Virginia Library, [The University of Virginia Rotunda 3D Data](https://doi.org/10.18130/V3/C1HNCH), scanned 2019 to 2021 | CC0 1.0 |
 | Rotunda dome, porch roofs and position | USGS 3DEP, 2015 lidar | Public domain |
 | Bus routes | City of Charlottesville Open Data, CAT Routes | Licence field is empty in the City's catalogue. Confirm with the City. |
@@ -19,6 +20,8 @@
 | Viewer code | [OpenMedford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge) | MIT |
 | Car models | Mike C. Fletcher, [blender-vehicles](https://github.com/mcfletch/blender-vehicles) | CC0 |
 | Sound clips | AI-generated, Stable Audio 3 Small SFX | Non-commercial condition, see the clip notes |
+
+The map of 1907 was cut at the sheet edges, turned, sized and joined by `build/old_map.py`. Nothing on it was changed. Of the buildings on it that still stand and that the assessor dates before 1908, 27 could be measured against today's outlines: half are within 6 ft and nine in ten within 13 ft. Its labels include racist words of its time, and the walk says so before it shows the map.
 
 The Rotunda's drum, dome, porches, columns and outside steps are drawn from the scan and lidar measurements that `build/rotunda_scan.py` reads. Its windows and doors were read from pictures of the scan. Colours, glass, column capitals, the number of steps and the middle of each side of the drum are illustration. The scan itself is not in this repository.
 

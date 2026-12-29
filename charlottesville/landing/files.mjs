@@ -36,6 +36,8 @@ const DATA = [
     "Each row starts with east and north in tenths of a foot from the origin. The other numbers point into values, in the order of the field lists"],
   ["city/storm-drains.json", "Storm drains in use", CITY, "https://opendata.charlottesville.org/datasets/567f74c9385f430db02196dd73d3c15e_86", CC, "CC BY 4.0",
     "Each row starts with east and north in tenths of a foot from the origin. The other numbers point into values, in the order of fields"],
+  ["oldmap/1907/index.json", "Fire insurance map of October 1907, 19 sheets joined and placed on the grid", "Library of Congress, Geography and Map Division, Sanborn Maps Collection", "https://www.loc.gov/item/sanborn08995_005/", PUBLIC, "Public domain",
+    "Feet from the origin. The list names square WebP pictures in five sizes, in the same folder. Labels are as printed in 1907, and some are racist"],
   ["city/sidewalks.json", "Sidewalk outlines", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
     "Outlines in tenths of a foot from the origin"],
   ["city/trees.json", "Trees mapped one by one", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",

@@ -72,6 +72,7 @@ Known gaps in this first version:
 6. `python3 build/parcel_facts.py raw data`
 7. `python3 build/sidewalk_survey.py raw data`
 8. `python3 build/storm_drains.py raw data`
+9. `python3 build/old_map.py raw data` (the map of 1907, about 45 seconds after the download)
 9. `python3 build/views.py`
 
 `python3 build/rotunda_scan.py raw` is separate. It prints the Rotunda sizes held in `charlottesville/walk/src/landmarks.mjs`, and downloads about 750 MB the first time.
