@@ -12,7 +12,8 @@
 | Shape of the Rotunda | University of Virginia Library, [The University of Virginia Rotunda 3D Data](https://doi.org/10.18130/V3/C1HNCH), scanned 2019 to 2021 | CC0 1.0 |
 | Rotunda dome, porch roofs and position | USGS 3DEP, 2015 lidar | Public domain |
 | Bus routes | City of Charlottesville Open Data, CAT Routes | Licence field is empty in the City's catalogue. Confirm with the City. |
-| Streets, paths, signs, buildings outside the city line | OpenStreetMap, extract 2026-12-28 | ODbL, credit required |
+| Building outlines, parcel outlines and address points along Route 29, in Albemarle County | Virginia Geographic Information Network (VGIN), statewide [building footprints](https://www.arcgis.com/home/item.html?id=994d0afa44c046498f9774613671ce9a), [parcels](https://www.arcgis.com/home/item.html?id=29627d7c051a47dc8ce71b4484531ab3) and [address points](https://www.arcgis.com/home/item.html?id=8105f26377d2495f8eb8aeed0794fe7c), downloaded 2026-12-29 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Editors' names, comments and owner tables were not downloaded. |
+| Streets, paths, signs, buildings outside the city line | OpenStreetMap, extract 2026-12-28. Along Route 29, 2026-12-29, with parking lots, and what a building is for | ODbL, credit required |
 | Extra building heights | Overture Maps | ODbL for OpenStreetMap-derived rows |
 | Terrain, and building heights where the City has none | USGS 3DEP, 2024 lidar | Public domain |
 | Roof levels of large buildings, and heights where the City's is missing or far off | USGS 3DEP, 2015 lidar (VA_ChesapeakeBaySouth_2015, from the open copy on Amazon S3), and 2024 lidar where downloaded | Public domain |
@@ -23,6 +24,10 @@
 | Sound clips | AI-generated, Stable Audio 3 Small SFX | Non-commercial condition, see the clip notes |
 
 The map of 1907 was cut at the sheet edges, turned, sized and joined by `build/old_map.py`. Nothing on it was changed. Of the buildings on it that still stand and that the assessor dates before 1908, 27 could be measured against today's outlines: half are within 6 ft and nine in ten within 13 ft. Its labels include racist words of its time, and the walk says so before it shows the map.
+
+VGIN states CC0 on the pages of its three datasets, checked 2026-12-29. Its download files use a compressed format that free tools cannot open, so `build/fetch_county.py` asks VGIN's own live service for the same layers. It stops if a page no longer says CC0.
+
+Along Route 29, heights come from the 2015 lidar and Overture Maps, and tree crowns from the 2016 imagery without the check against the City's 2025 land cover, which ends near the city line.
 
 The Rotunda's drum, dome, porches, columns and outside steps are drawn from the scan and lidar measurements that `build/rotunda_scan.py` reads. Its windows and doors were read from pictures of the scan. Colours, glass, column capitals, the number of steps and the middle of each side of the drum are illustration. The scan itself is not in this repository.
 

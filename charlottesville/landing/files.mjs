@@ -10,25 +10,27 @@ const EDITED = "2026-12-29"; // the last change to the words on these pages, for
 const NEAR = 500; // ft: a place page describes what is this close
 const REPO = "https://github.com/qfennessy/opencharlottesville";
 const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opendatacommons.org/licenses/odbl/1-0/", PUBLIC = "https://www.usa.gov/government-works";
+const VGIN = "Virginia Geographic Information Network (VGIN)";
 const CITY = "City of Charlottesville Open Data", OSM = "OpenStreetMap contributors";
 const LIMITS = ["Facades, windows, doors, colours, tree shapes, cars, people and sounds are illustration, not records.",
   "The sidewalk survey is from June to August 2023. Later repairs are not shown, and nothing here says that a route is accessible.",
   "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
-  "Years built are the City assessor's, and many old ones look like round guesses. Buildings that were torn down are missing."];
+  "Years built are the City assessor's, and many old ones look like round guesses. Buildings that were torn down are missing.",
+  "Along Route 29, in Albemarle County, the records are the State's outlines, parcels and addresses. They give no use, year or height. More than one building in five there has no height, and one that changed after the 2015 laser survey may be drawn at its old height."];
 
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
 const DATA = [
-  ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, ODbL 1.0 for OpenStreetMap rows",
+  ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; along Route 29, " + VGIN + "; elsewhere outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap rows",
     "Outlines in tenths of a foot from the origin"],
   ["walk/heights.json", "Building heights", CITY + ", USGS lidar, Overture Maps", "https://opendata.charlottesville.org", ODBL, "CC BY 4.0, public domain, and ODbL 1.0 for Overture Maps and OpenStreetMap rows",
     "rows: building, height in feet above its ground, source"],
   ["walk/levels.json", "Roof levels of large buildings", "USGS 3D Elevation Program lidar, 2015 and 2024", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
     "Roof heights in feet above sea level (NAVD88). Outlines in tenths of a foot from the origin"],
-  ["walk/fronts.json", "Assessor facts used to draw buildings: use, storeys, year built, walls and roof", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+  ["walk/fronts.json", "Assessor facts used to draw buildings: use, storeys, year built, walls and roof. Along Route 29, the address and the OpenStreetMap building type", CITY + "; along Route 29, " + VGIN + " and " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN addresses, ODbL 1.0 for OpenStreetMap names and types",
     "No positions. structures joins a building in the tiles to its parcel"],
   ["walk/parcel-facts.json", "Zoning, neighborhood, school zone, historic district, 2021 flood area, tree cover, rooftop solar and permits by parcel", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
     "No positions. Keyed by the City's parcel number. canopy, flood100 and flood500 are percent of the parcel"],
-  ["walk/addresses.json", "Street addresses with a point for each", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+  ["walk/addresses.json", "Street addresses with a point for each", CITY + "; along Route 29, " + VGIN, "https://opendata.charlottesville.org", CC, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows",
     "Address, east and north in tenths of a foot from the origin, parcel"],
   ["walk/canopy.json", "Tree crowns estimated from satellite images", "Meta and World Resources Institute, Canopy Height Maps v2, imagery © 2016 Vantor", "https://registry.opendata.aws/dataforgood-fb-forests/", CC, "CC BY 4.0",
     "rows: east, north, tree height above the ground, crown width, OpenStreetMap tree ID, distance to the nearest building (60 ft at most). Lengths are in tenths of a foot, and positions are from the origin. The ID is a plain number that matches OBJECTID in city/trees.json, or 0 for none"],
@@ -44,6 +46,8 @@ const DATA = [
     "east and north in tenths of a foot from the origin"],
   ["osm/streets.json", "Streets and paths", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
     "Lines in tenths of a foot from the origin"],
+  ["osm/parking.json", "Parking lots along Route 29", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Outlines in tenths of a foot from the origin"],
   ["layers/bus-routes.json", "Charlottesville Area Transit routes and stops", CITY, "https://opendata.charlottesville.org", null, "Stops CC BY 4.0. None stated for routes. Ask the City before you reuse them.",
     "Positions in feet from the origin, not tenths"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
@@ -133,18 +137,20 @@ ${body}
     row("Bus stops", f.stops && `${f.stops}, on ${f.lines.length === 1 ? "route" : "routes"} ${esc(names(f.lines))}`);
     row("Named on OpenStreetMap", esc(names(f.named)));
     row("Latitude and longitude", `${f.lat}, ${f.lon}`);
-    const about = `Walk around ${name} in Charlottesville, Virginia, in 3D, free in your browser.${f.count > 1 ? ` See ${n(f.count)} buildings within ${NEAR} ft, drawn from public records.` : " Drawn from public records."}`;
-    write(path + "index.html", shell({title: `${p.name}, Charlottesville: walk it in 3D`, about, path, up: "../../", image: `img/${p.key}.jpg`,
+    const county = (m.areas || []).find(a => a.key === p.area)?.county, where = county ? `${county}, Virginia, just outside Charlottesville` : "Charlottesville, Virginia";
+    const about = `Walk around ${name} in ${where}, in 3D, free in your browser.${f.count > 1 ? ` See ${n(f.count)} buildings within ${NEAR} ft, drawn from public records.` : " Drawn from public records."}`;
+    write(path + "index.html", shell({title: `${p.name}, ${county || "Charlottesville"}: walk it in 3D`, about, path, up: "../../", image: `img/${p.key}.jpg`,
       head: ld({"@type": "Place", name: p.name, url: `${site}/${path}`, image: `${site}/img/${p.key}.jpg`, geo: {"@type": "GeoCoordinates", latitude: Number(f.lat), longitude: Number(f.lon)},
-        containedInPlace: {"@type": "City", name: "Charlottesville", address: {"@type": "PostalAddress", addressLocality: "Charlottesville", addressRegion: "VA", addressCountry: "US"}}}),
+        containedInPlace: county ? {"@type": "AdministrativeArea", name: county, address: {"@type": "PostalAddress", addressRegion: "VA", addressCountry: "US"}}
+          : {"@type": "City", name: "Charlottesville", address: {"@type": "PostalAddress", addressLocality: "Charlottesville", addressRegion: "VA", addressCountry: "US"}}}),
       body: `<h1>${esc(p.name)}</h1>
-<p class="lead">Stand on the street at ${esc(name)} in Charlottesville, Virginia, and walk or bike from there to anywhere in the city.</p>
+<p class="lead">Stand on the street at ${esc(name)} in ${where}, and walk or bike from there to anywhere in the city.</p>
 <p><a class="go" href="../../walk/#${esc(p.key)}">Walk here in 3D</a></p>
 <img src="../../img/${esc(p.key)}.jpg" alt="${esc(p.name)} in the 3D walk" width="640" height="400">
 <p class="hint">The picture is from the walk. Facades, tree shapes, cars and people are illustration.</p>
 <h2>Within ${NEAR} ft</h2>
 <div class="scroll"><table><tbody>${rows.join("\n")}</tbody></table></div>
-<p class="hint">From the City of Charlottesville, OpenStreetMap and USGS, put together on ${day(m.snapshot)}. Buildings that were torn down are missing, and many old years look like round guesses.</p>
+<p class="hint">From ${county ? "the State (VGIN)" : "the City of Charlottesville"}, OpenStreetMap and USGS, put together on ${day(m.snapshot)}. Buildings that were torn down are missing${county ? ". The State gives no year built or use" : ", and many old years look like round guesses"}.</p>
 <h2>Other places</h2>
 <ul class="others">${m.places.filter(q => q !== p).map(q => `<li><a href="../${esc(q.key)}/">${esc(q.name)}</a></li>`).join("")}</ul>`}));
   }
@@ -184,7 +190,7 @@ ${m.places.map(p => `- [${p.name}](${site}/places/${p.key}/): what the records s
 ## Links into the walk
 
 - \`${site}/walk/#rotunda\` opens a named place. The names are: ${m.places.map(p => p.key).join(", ")}
-- \`${site}/walk/#at=38.0307,-78.4811,297\` opens any spot in the city: latitude, longitude, then a compass heading. [How other city walks can use this](${REPO}/blob/main/docs/city-links.md)
+- \`${site}/walk/#at=38.0307,-78.4811,297\` opens any spot in the walk: latitude, longitude, then a compass heading. [How other city walks can use this](${REPO}/blob/main/docs/city-links.md)
 - \`${site}/walk/#2618,-2260,297\` opens a spot: feet east and north of the origin, then a compass heading
 - Add \`?mode=geometry\` before the # for records only, \`?survey=1\` for the 2023 sidewalk survey, or \`?year=1920\` for the buildings of today that stood then
 
@@ -198,7 +204,7 @@ ${m.places.map(p => `- [${p.name}](${site}/places/${p.key}/): what the records s
 
 ${LIMITS.map(l => "- " + l).join("\n")}
 - Owner names, crime and contact details are left out on purpose.
-- When you use the data, credit the City of Charlottesville and OpenStreetMap contributors.
+- When you use the data, credit the City of Charlottesville and OpenStreetMap contributors. VGIN data is CC0, and we credit it too.
 `);
 
   // ---------- for phones, browsers and people who find a security fault ----------

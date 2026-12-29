@@ -17,6 +17,8 @@ export const VIEWS = {
   "dairy-market": {x: -289, y: 539, heading: 265, street: "Grady Avenue"},
   "mcintire-park": {x: 3050, y: 3847, heading: 50, street: "McIntire Park Drive"},
   "riverview-park": {x: 9220, y: -4085, heading: 94, street: "service"},
+  "stonefield": {x: -695, y: 10226, heading: 128, street: "Bond Street"},
+  "rio-hill": {x: 4594, y: 18451, heading: 215, street: "service"},
 };
 
 export function viewFor(key) {

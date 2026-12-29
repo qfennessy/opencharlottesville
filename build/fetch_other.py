@@ -14,6 +14,7 @@ import numpy as np
 RAW = Path(sys.argv[1])
 WEST, SOUTH, EAST, NORTH = -78.535, 37.998, -78.438, 38.078
 X0, Y0, X1, Y1 = 11474000, 3890000, 11500000, 3915000  # the same area in EPSG:2284, US survey feet
+LEAST = 40000  # elements in a whole extract
 AGENT = {"User-Agent": "open-city-walk-build/1.0"}
 
 
@@ -60,13 +61,13 @@ def osm():
     else:
         raise RuntimeError("no OpenStreetMap server answered: try again later")
     n = len(json.load(open(RAW / "osm.json"))["elements"])
-    if n < 40000:
+    if n < LEAST:
         os.remove(RAW / "osm.json")
         raise RuntimeError(f"OpenStreetMap returned only {n} elements")
 
 
 def dem():
-    q = dict(bbox=f"{X0},{Y0},{X1},{Y1}", bboxSR=2284, imageSR=2284, size="2600,2500", format="tiff", pixelType="F32", interpolation="RSP_BilinearInterpolation", f="image")
+    q = dict(bbox=f"{X0},{Y0},{X1},{Y1}", bboxSR=2284, imageSR=2284, size=f"{(X1 - X0) // 10},{(Y1 - Y0) // 10}", format="tiff", pixelType="F32", interpolation="RSP_BilinearInterpolation", f="image")
     save("https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?" + urllib.parse.urlencode(q), RAW / "dem.tif")
 
 

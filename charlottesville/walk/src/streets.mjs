@@ -45,7 +45,7 @@
 //             with a dropped kerb (apronKerbs) on the street side instead of a kerb across the walk.
 //   ramps     a detectable warning panel where a mapped crossing meets a kerb (illustration).
 //   bands     a 2.5 ft brick band inside the kerb of sidewalks 9 ft wide or more (illustration).
-import {roadWidth} from "./style.mjs";
+import {AISLE_FT, isAisle, roadWidth} from "./style.mjs";
 
 export const ILLUSTRATION = {
   roads: "road surface widened from OpenStreetMap centerlines to the City sidewalk edges",
@@ -857,7 +857,9 @@ export function streetSection(layers, trees = []) {
   const areas = (keys, keep = () => true) => keys.flatMap(k => get(k).filter(f => shapes(f) && keep(f)).flatMap(f => polygonsOf(lines(f.g))));
   const streets = get("osm:streets").filter(DRIVEN);
   const index = segmentIndex(streets.flatMap(f => lines(f.g).map(line => ({line, half: roadWidth(f.tags) * 5}))));
-  const walks = city ? areas(["city:sidewalks"]) : get("osm:sidewalks").flatMap(f => lines(f.g).flatMap(l => widen(l, 5)));
+  // Outside the city (c, set by build/county.py) no outline of a sidewalk exists, so a mapped line is drawn 5 ft wide.
+  const walkLines = get("osm:sidewalks").filter(f => f.kind === "line" && (!city || f.c));
+  const walks = [...(city ? areas(["city:sidewalks"]) : []), ...walkLines.flatMap(f => lines(f.g).flatMap(l => widen(l, 5)))];
   // The finish (kerb fitting, surface kinds, tree pits, paint pairs) costs a few hundred milliseconds,
   // so each piece is worked out the first time a block asks for it.
   let grid;
@@ -964,7 +966,7 @@ export function streetSection(layers, trees = []) {
     walks,
     drives: areas(["city:driveways"], f => !(f.p && f.p.Type === "UNPAVED")),
     gravel: areas(["city:driveways"], f => !!(f.p && f.p.Type === "UNPAVED")),
-    parking: areas(["city:parking"]),
+    parking: [...areas(["city:parking", "osm:parking"]), ...get("osm:streets").filter(isAisle).flatMap(f => lines(f.g).flatMap(l => widen(l, AISLE_FT)))],
     walkways: areas(["city:walkways"]),
     footpaths,
     pathKinds,

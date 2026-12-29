@@ -367,8 +367,8 @@ export function createCityMap(ctx, {find, go}) {
     dpr = Math.min(2, devicePixelRatio || 1);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
-    // The whole city: its line, with a little room round it.
-    const r = (ctx.data.boundary || []).flat(), xs = r.filter((_, i) => i % 2 === 0), ys = r.filter((_, i) => i % 2);
+    // The whole walk: the city line and the areas beyond it, with a little room round them.
+    const r = [...(ctx.data.boundary || []), ...(ctx.data.manifest.areas || []).flatMap(a => a.outline)].flat(), xs = r.filter((_, i) => i % 2 === 0), ys = r.filter((_, i) => i % 2);
     const e = r.length ? [Math.min(...xs) / 10, Math.min(...ys) / 10, Math.max(...xs) / 10, Math.max(...ys) / 10] : [-10000, -10000, 12500, 12500];
     fit = Math.min(W / (e[2] - e[0]), H / (e[3] - e[1])) * 0.95;
     if (!k) [k, cx, cy] = [fit, (e[0] + e[2]) / 2, (e[1] + e[3]) / 2];

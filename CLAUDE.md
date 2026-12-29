@@ -15,7 +15,7 @@ node tools/cities.mjs --update                # copy the shared list of cities a
 node tools/floors.mjs                         # every shopfront and window in the city against the ground (1 second)
 ```
 
-Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. Run `tools/floors.mjs` after a change to `fronts.mjs`, `shell.mjs`, `relief.mjs` or the terrain. GitHub runs the build, `floors.mjs` and the browser check on four places for every pull request and after every merge (`.github/workflows/check.yml`). Its machine draws in software, so it is slower than a Mac. There are no other tests for the Charlottesville code.
+Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. Run `tools/floors.mjs` after a change to `fronts.mjs`, `shell.mjs`, `relief.mjs` or the terrain. GitHub runs the build, `floors.mjs` and the browser check on six places for every pull request and after every merge (`.github/workflows/check.yml`). Its machine draws in software, so it is slower than a Mac. There are no other tests for the Charlottesville code.
 
 Rebuilding `data/` is in the README. `build_data.py` takes about 75 seconds, `roof_levels.py` about 15 after a one minute download, and `parcel_facts.py` about 10.
 
@@ -29,6 +29,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda, `survey.mjs` draws the sidewalk survey, `drains.mjs` draws the storm drains, `time.mjs` is the years panel (which buildings stood when, and colour by age), `travel.mjs` is the departures board at the Amtrak station and the list of other cities (`charlottesville/cities.json`), `oldmap.mjs` draws the map of 1907 for both maps, `citymap.mjs` is the full city map (its building outlines are written by `bundle.mjs`).
 - `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: modules copied from Open Cambridge and OpenMedford (MIT). Change them only when the Charlottesville code can't do it.
 - `build/build_data.py`: raw downloads to `data/`. `build/roof_levels.py`: roof levels and corrected heights from USGS lidar. `build/parcel_facts.py`: the planning, environment and permit facts on building cards. `build/sidewalk_survey.py`: the sidewalk survey. `build/storm_drains.py`: the storm drains. `build/old_map.py`: the map of 1907. `build/rotunda_scan.py`: prints the Rotunda sizes held in `landmarks.mjs`. `build/views.py`: opening views.
+- `build/fetch_county.py` and `build/county.py`: the walk beyond the city line, along Route 29 to the South Fork Rivanna River. `county.py` runs last, in 30 seconds, and can be run again: `city_rows` in the manifest keeps where the city's rows end, and added map features carry `"c":1`. A building row after `city_rows.buildings` is a county one (`beyond` in `ui.mjs`), and a county parcel has the type `TAX`.
 - Some internal names come from Boston. `mbta:*` layers are CAT buses and the City's rail lines, the `MassGIS` source key is City structures, and `city:trees` holds OpenStreetMap trees.
 
 ## Rules
@@ -55,8 +56,12 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - The map of 1907 (Sanborn, Library of Congress, public domain), over part of the city map with a line to drag, and on the round map while it is on. The owner decided on 2026-12-29 to show its racist labels unchanged, with a note before the first look. Keep that note, and don't use the labels anywhere else. Sheets 20 and 22 to 27 are not placed.
 - 2,260 trees mapped in OpenStreetMap, and satellite tree crowns checked against the City's 2025 land cover.
 
+- Route 29, first part: 2,887 buildings, 2,050 parcels and 2,346 addresses in Albemarle County, from the State's layers (VGIN, CC0), with places at Stonefield and Rio Hill. The State gives no use, year or height, so cards there show none.
+
 ## Known gaps
 
+- Along Route 29, 644 buildings have no height, and one rebuilt since the 2015 lidar may have the old one's. There are no sidewalk outlines, bus stops or storm drains. The class of a building (shop, house) is a guess from OpenStreetMap and its size, for drawing only. Parking beside a mapped aisle is illustration.
+- The files that load whole (terrain, trees, addresses, streets) grew by 0.6 MB with Route 29. Split them into tiles before the walk goes on to the airport.
 - The City's Tree Inventory Point layer is in its catalogue, but its service answers "Layer not found" (checked 2026-12-28). Ask the City's GIS staff. The viewer already draws species and trunk size from `data/city/trees.json`.
 - About 180 buildings have no height. Most were built since 2015 or stand under trees.
 - `build/roof_levels.py` reads the 2015 USGS lidar for the whole city, and any 2024 tile in `raw/laz24/`. It writes `data/walk/levels.json` (large buildings cut into parts by roof level) and changes a height only when it is over 8 ft and 30 percent off. Run it after `build_data.py`. One 2024 tile, over the Downtown Mall, is used (`python3 build/fetch_other.py raw downtown`). The rest of that survey is not read, so a building altered between 2015 and 2024 may be drawn at its old height.
@@ -68,6 +73,8 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - CAT Routes has a blank licence in the City's catalogue and is already on the site.
 
 ## Next, in order
+
+The owner's next step is Route 29 from the river to the airport (issues #6 and #33). After that:
 
 1. The rest of the City's 2023 accessibility survey: obstructions (162) and crosswalk slope (160), from https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer. No licence is stated, so the owner decides first. Ask the City what the sidewalk classes Small, Medium, Large and Replace mean, what unit the sizes are in, and whether ramp width was checked at 3 ft or 4 ft (the field name and its label disagree, so the walk leaves it out).
 2. Bike racks (171), bike lanes (173) and City trails (177) from the same service. Check the licence first.

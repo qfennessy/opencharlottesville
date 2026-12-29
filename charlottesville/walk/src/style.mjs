@@ -3,7 +3,7 @@
 // that invents anything carries `illustration`, and geometry mode may hold none.
 
 export const SOURCES = {
-  MassGIS: "City of Charlottesville structures and parcels, with OpenStreetMap buildings outside the city",
+  MassGIS: "City of Charlottesville structures and parcels; along Route 29, Virginia statewide outlines and parcels (VGIN); OpenStreetMap buildings outside the city",
   City: "City of Charlottesville Open Data (CC BY 4.0; bus routes: no licence listed)",
   OSM: "(c) OpenStreetMap contributors",
   MBTA: "City of Charlottesville GIS: CAT routes, stops and rail lines",
@@ -14,16 +14,19 @@ export const SOURCES = {
 const ROAD_FT = {motorway: 44, trunk: 40, primary: 40, secondary: 34, tertiary: 30, unclassified: 24,
   residential: 24, living_street: 20, service: 12, track: 10, busway: 12};
 
-/** Illustrated street width in feet: the mapped `width` tag (metres) when it is a number, else a class default. */
+/** Illustrated street width in feet: the mapped `width` tag (metres) when it is a number, else 12 ft for each mapped lane or a class default, whichever is wider. */
 export function roadWidth(tags) {
   const w = parseFloat(tags.width);
   if (Number.isFinite(w) && w > 2 && w < 40) return w * 3.2808;
   const k = String(tags.highway || "").replace(/_link$/, "");
-  return ROAD_FT[k] || 0;
+  return ROAD_FT[k] ? Math.max(ROAD_FT[k], Math.min(8, parseInt(tags.lanes, 10) || 0) * 12) : 0;
 }
 
 const isRoad = f => f.tags && ROAD_FT[String(f.tags.highway || "").replace(/_link$/, "")] !== undefined &&
   !/^(proposed|construction)$/.test(f.tags.highway);
+/** A mapped parking aisle beyond the city line (c), where few parking lots have a mapped outline: cars park about 18 ft deep on each side. */
+export const AISLE_FT = 60;
+export const isAisle = f => !!f.c && f.tags.service === "parking_aisle";
 const tree = f => f.kind === "tree";
 const notTree = f => f.kind !== "tree";
 
@@ -43,6 +46,7 @@ const GEOMETRY = {
     {layer: "city:mystic-river", kind: "fill", color: "#7cbfc0", source: "City"},
     {layer: "city:streams", kind: "line", color: "#4fa7a8", width: 3, source: "City"},
     {layer: "city:parking", kind: "fill", color: "#c3dcd9", source: "City"},
+    {layer: "osm:parking", kind: "fill", color: "#f3e0cb", source: "OSM"},
     {layer: "city:driveways", kind: "fill", color: "#a9d4d0", source: "City"},
     {layer: "city:walkways", kind: "fill", color: "#8fc9c4", source: "City"},
     {layer: "city:sidewalks", kind: "fill", color: "#6fbab4", source: "City"},
@@ -87,8 +91,10 @@ const ILLUSTRATED = {
     {layer: "city:streams", kind: "line", color: "#7fa9c2", width: 4, source: "City", illustration: "water colour"},
     {layer: "osm:water-line", kind: "line", color: "#7fa9c2", width: 4, source: "OSM", illustration: "water colour"},
     {layer: "osm:streets", kind: "road", color: "#6c6e72", filter: isRoad, source: "OSM",
-      illustration: "street width (class default where OpenStreetMap maps none)"},
+      illustration: "street width (from its lanes or its class where none is measured)"},
     {layer: "city:parking", kind: "fill", color: "#9c9890", source: "City", illustration: "paving colour"},
+    {layer: "osm:parking", kind: "fill", color: "#9c9890", source: "OSM", illustration: "paving colour"},
+    {layer: "osm:streets", kind: "line", color: "#9c9890", width: AISLE_FT, filter: isAisle, source: "OSM", illustration: "parking bays beside a mapped aisle"},
     {layer: "city:driveways", kind: "fill", color: "#9c9890", source: "City", illustration: "paving colour"},
     {layer: "city:walkways", kind: "fill", color: "#cfcbc2", source: "City", illustration: "paving colour"},
     {layer: "city:sidewalks", kind: "fill", color: "#cfcbc2", raise: 0.5, source: "City",
@@ -110,7 +116,7 @@ const ILLUSTRATED = {
     roof: "#77706a", edge: "#5e5750", slab: "#8f8a80", slabRoof: "#a19b90", slabEdge: "#4b4336",
   },
   illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures", "street widths",
-    "kerb lines and height", "paint line width", "the departures board at the Amtrak station",
+    "kerb lines and height", "paint line width", "parking bays beside the mapped aisles along Route 29", "the departures board at the Amtrak station",
     // [gauntlet buildings] fronts drawn from the assessor record
     "roof forms and covers (fitted inside the recorded height)", "eaves, rakes and cornices", "paint colours, and wall finishes where the assessor records none",
     "window bays and rhythm, glass, its reflections and rooms",
