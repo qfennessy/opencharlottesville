@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Charlottesville Walk</title>
+<title>Charlottesville Walk: the whole city in 3D</title>
+<link rel="canonical" href="{{SITE}}/walk/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Walk any street in Charlottesville">
+<meta property="og:description" content="A 3D Charlottesville drawn from public records. Tap a building to read its City record.">
+<meta property="og:url" content="{{SITE}}/walk/">
+<meta property="og:image" content="{{SITE}}/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <meta name="claude:search" content="A walkable 3D view of Charlottesville, Virginia, at street level: the Downtown Mall, the University of Virginia, Belmont, West Main and every other street. Walk, bike, search an address or jump to a place, and tap a building to read its public record. Drawn from City GIS, OpenStreetMap and USGS terrain, with an illustrated mode and a records-only Geometry mode. Also: city walk, digital twin, 3D map, street view.">
 <meta name="description" content="Walk any street in Charlottesville, Virginia in 3D, drawn from dated public records.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23176d78'/%3E%3Cpath d='M5 26V15h22v11zM9 14a7 7 0 0 1 14 0z' fill='%23fdf3df'/%3E%3C/svg%3E">
@@ -11,6 +20,7 @@
 <script defer src="app.js"></script>
 </head>
 <body data-mode="illustrated">
+<noscript><div class="plain"><h1>Charlottesville in 3D</h1><p>The walk needs JavaScript. You can read about these places without it:</p><ul>{{PLACE_LINKS}}</ul><p><a href="../">Home page</a></p></div><style>.plain{position:fixed;inset:0;z-index:99;overflow:auto;padding:24px;background:#fcf4e5}</style></noscript>
 <canvas id="scene" tabindex="0" aria-label="Street-level 3D view of Charlottesville. Drag to look. W A S D or the up and down arrows walk, the left and right arrows turn, Space starts and pauses Walk. Click a structure or the ground to read its record."></canvas>
 <div id="backdrop" aria-hidden="true"></div>
 <header class="bar">

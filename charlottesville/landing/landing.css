@@ -45,6 +45,16 @@ main>.wrap{padding-top:clamp(56px,8vw,96px)}
 .places a:hover span{text-decoration:underline}
 .places a:hover img{transform:translateY(-3px)}
 
+.places .about{display:inline-block;padding:2px 0 6px;color:var(--pine);font-size:.9rem;font-weight:600;text-decoration:underline}
+.page{padding-top:clamp(28px,5vw,56px)}
+.page h2{margin-top:44px}
+.page img{max-width:760px;margin-top:28px;border-radius:12px}
+.page .scroll{max-width:760px}
+.page tr:first-child>*{border-top:0}
+@media (min-width:901px){.page tbody th{width:38%}}
+.others{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:14px;list-style:none}
+.others a{display:inline-block;padding:8px 0;font-weight:650}
+
 .features{display:grid;grid-template-columns:1fr 1fr;gap:44px 32px;margin-top:30px}
 .features img{border-radius:12px}
 .features h3{margin-top:18px}
