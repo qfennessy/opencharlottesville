@@ -194,6 +194,8 @@ function frame(now) {
   if (W.ready) W.frameTimes.push(now - last);
   if (W.frameTimes.length > 2000) W.frameTimes.splice(0, 1000);
   last = now;
+  // The walk behind the open city map (citymap.mjs) holds still, so the map gets the whole machine.
+  if (modules.ui.cityMap()?.isOpen()) return void requestAnimationFrame(frame);
   for (const m of Object.values(modules)) m.frame && m.frame(dt, now);
   pump();
   // [gauntlet feel r3] Under the cover (and the held frame of a mode switch) nothing drawn is seen: compile

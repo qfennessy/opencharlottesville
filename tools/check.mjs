@@ -75,6 +75,21 @@ for (const place of places) {
       }
       if (!found) problems.push("no building card showed its City facts");
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
+      // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
+      const where = () => page.evaluate(() => (({x, y}) => [x, y])(cvilleWalk.modules.movement.position()));
+      const from = await where(), wide = await page.locator("#map").click().then(() => page.locator("#cityCanvas").boundingBox());
+      await page.waitForFunction(() => cvilleWalk.modules.ui.cityMap().view().buildings, null, {timeout: 15000});
+      await page.waitForTimeout(400);
+      await page.screenshot({path: join(options.out, `map-${options.size}.jpg`), type: "jpeg", quality: 80});
+      await page.mouse.click(wide.x + 4, wide.y + wide.height - 40);
+      if (await page.locator("#cityGo").isVisible()) problems.push("the city map offers to go where there is no street");
+      const [px, py] = await page.evaluate(() => cvilleWalk.modules.ui.cityMap().view().toScreen(-396, 6690)); // Rugby Road, far from the Mall
+      await page.mouse.click(wide.x + px, wide.y + py);
+      const name = await page.locator("#cityPick").innerText();
+      await page.locator("#cityGo").click();
+      const to = await where();
+      if (Math.hypot(to[0] + 396, to[1] - 6690) > 1000 || Math.hypot(to[0] - from[0], to[1] - from[1]) < 5000) problems.push(`the city map went to ${to.map(Math.round)} for ${name}`);
+      if (await page.evaluate(() => document.querySelector("#cityMap").open)) problems.push("the city map stayed open");
     }
     if (place === "rotunda") {
       // The measured Rotunda stands on its terraces in both modes, and its record says so.

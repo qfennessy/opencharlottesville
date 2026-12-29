@@ -1,9 +1,9 @@
 // The round minimap, after the Cambridge walk: about 700 ft across, north up, centred on the walker,
 // with MassGIS parcels and structures from the loaded walk tiles, the mapped street centrelines
 // (data.streets.paths), the town line, the named places and an arrow for the heading. Everything on
-// it is a record; nothing is illustration. A click or tap moves the walker to the nearest street there.
+// it is a record; nothing is illustration. A click or tap opens the city map (citymap.mjs).
 //
-// Interface: createMinimap(ctx, canvas) -> {draw(force), at(clientX, clientY) -> [x, y] in feet}
+// Interface: createMinimap(ctx, canvas) -> {draw(force)}
 const SIZE = 344, C = SIZE / 2, K = 0.49; // px per ft
 const REACH = 560; // ft gathered around the anchor
 
@@ -148,10 +148,5 @@ export function createMinimap(ctx, canvas) {
     g.fillText("N", C, 36);
   }
 
-  function at(clientX, clientY) {
-    const b = canvas.getBoundingClientRect(), s = ctx.get("movement").position();
-    return [s.x + (((clientX - b.left) / b.width - 0.5) * SIZE) / K, s.y - (((clientY - b.top) / b.height - 0.5) * SIZE) / K];
-  }
-
-  return {draw, at};
+  return {draw};
 }

@@ -25,7 +25,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 ## Where things are
 
 - `charlottesville/landing/`: the landing page at `/`. `build.mjs` fills its counts and places from `data/`, and holds the site address for sharing tags. The walk is at `/walk/`. Old walk links to `/` are sent on by the script at the top of `index.html`, so don't give a landing section the same id as a place key.
-- `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda, `survey.mjs` draws the sidewalk survey.
+- `charlottesville/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards, legend and credits, `style.mjs` lists what each mode draws, `green.mjs` draws trees, `landmarks.mjs` draws the Rotunda, `survey.mjs` draws the sidewalk survey, `citymap.mjs` is the full city map (its building outlines are written by `bundle.mjs`).
 - `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: modules copied from Open Cambridge and OpenMedford (MIT). Change them only when the Charlottesville code can't do it.
 - `build/build_data.py`: raw downloads to `data/`. `build/parcel_facts.py`: the planning, environment and permit facts on building cards. `build/sidewalk_survey.py`: the sidewalk survey. `build/rotunda_scan.py`: prints the Rotunda sizes held in `landmarks.mjs`. `build/views.py`: opening views.
 - Some internal names come from Boston. `mbta:*` layers are CAT buses and the City's rail lines, the `MassGIS` source key is City structures, and `city:trees` holds OpenStreetMap trees.
