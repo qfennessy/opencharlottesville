@@ -184,6 +184,7 @@ ${m.places.map(p => `- [${p.name}](${site}/places/${p.key}/): what the records s
 ## Links into the walk
 
 - \`${site}/walk/#rotunda\` opens a named place. The names are: ${m.places.map(p => p.key).join(", ")}
+- \`${site}/walk/#at=38.0307,-78.4811,297\` opens any spot in the city: latitude, longitude, then a compass heading. [How other city walks can use this](${REPO}/blob/main/docs/city-links.md)
 - \`${site}/walk/#2618,-2260,297\` opens a spot: feet east and north of the origin, then a compass heading
 - Add \`?mode=geometry\` before the # for records only, \`?survey=1\` for the 2023 sidewalk survey, or \`?year=1920\` for the buildings of today that stood then
 

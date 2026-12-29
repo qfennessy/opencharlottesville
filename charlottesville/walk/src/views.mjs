@@ -13,6 +13,7 @@ export const VIEWS = {
   "court-square": {x: 3527, y: -1752, heading: 206, street: "Park Street"},
   "belmont": {x: 3940, y: -4224, heading: 159, street: "Monticello Road"},
   "ix-art-park": {x: 2121, y: -3911, heading: 318, street: "IX Art Park"},
+  "amtrak-station": {x: -701, y: -1781, heading: 208, street: "service"},
   "dairy-market": {x: -289, y: 539, heading: 265, street: "Grady Avenue"},
   "mcintire-park": {x: 3050, y: 3847, heading: 50, street: "McIntire Park Drive"},
   "riverview-park": {x: 9220, y: -4085, heading: 94, street: "service"},

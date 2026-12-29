@@ -17,6 +17,7 @@
 | Terrain, and building heights where the City has none | USGS 3DEP, 2024 lidar | Public domain |
 | Roof levels of large buildings, and heights where the City's is missing or far off | USGS 3DEP, 2015 lidar (VA_ChesapeakeBaySouth_2015, from the open copy on Amazon S3), and 2024 lidar where downloaded | Public domain |
 | Tree crowns | Meta and World Resources Institute, Canopy Height Maps v2, 2026, imagery (c) 2016 Vantor | CC BY 4.0 |
+| Other cities to visit (`charlottesville/cities.json`) | [Open City Travel](https://github.com/mjspeck/open-city-travel), a list that each city's owner joins for themselves | CC0 1.0 |
 | Viewer code | [OpenMedford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge) | MIT |
 | Car models | Mike C. Fletcher, [blender-vehicles](https://github.com/mcfletch/blender-vehicles) | CC0 |
 | Sound clips | AI-generated, Stable Audio 3 Small SFX | Non-commercial condition, see the clip notes |

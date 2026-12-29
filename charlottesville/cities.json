@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "cities": [
+    {
+      "key": "charlottesville",
+      "name": "Open Charlottesville",
+      "city": "Charlottesville",
+      "region": "Virginia",
+      "country": "United States",
+      "url": "https://opencharlottesville.org/",
+      "repo": "https://github.com/qfennessy/opencharlottesville",
+      "description": "A walkable 3D Charlottesville built from open data, from the Downtown Mall to the Rotunda.",
+      "owners": [
+        "qfennessy"
+      ],
+      "opt_in": "https://github.com/qfennessy/opencharlottesville/issues/24#issuecomment-8195758023",
+      "reads_at": false,
+      "arrivals": [
+        {
+          "name": "Amtrak station",
+          "kind": "station",
+          "lat": 38.0317,
+          "lon": -78.49173,
+          "heading": 208,
+          "link": "https://opencharlottesville.org/walk/#-701.0,-1781.0,208",
+          "trains": [
+            "open-dc"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -9,7 +9,7 @@
   var places = {{PLACE_KEYS}};
   function forward() {
     var hash = location.hash;
-    if (/^#(to=)?-?[\d.]+,-?[\d.]+/.test(hash) || places.indexOf(hash.slice(1)) >= 0 || /[?&](mode|city|light|pace|view)=/.test(location.search))
+    if (/^#(to=|at=)?-?[\d.]+,-?[\d.]+/.test(hash) || places.indexOf(hash.slice(1)) >= 0 || /[?&](mode|city|light|pace|view)=/.test(location.search))
       location.replace("walk/" + location.search + hash);
   }
   addEventListener("hashchange", forward);
@@ -124,6 +124,7 @@
           <tr><th scope="row">Trees mapped one by one</th><td>{{OSM_TREES}}</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a></td><td>ODbL</td></tr>
           <tr><th scope="row">Bus routes and stops</th><td>{{ROUTES}} routes, {{STOPS}} stops</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>. A map, not live positions.</td><td>Stops CC BY 4.0. None stated for routes.</td></tr>
           <tr><th scope="row">Shape of the ground</th><td>Whole city</td><td><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></td><td>Public domain</td></tr>
+          <tr><th scope="row">Other cities to visit</th><td>Those whose owners joined</td><td><a href="https://github.com/mjspeck/open-city-travel">Open City Travel</a>, a list shared by city projects</td><td>CC0</td></tr>
           <tr><th scope="row">Names on signs</th><td>Shops, libraries and landmarks</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a></td><td>ODbL</td></tr>
         </tbody>
       </table>

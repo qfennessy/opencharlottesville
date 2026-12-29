@@ -110,7 +110,7 @@ const ILLUSTRATED = {
     roof: "#77706a", edge: "#5e5750", slab: "#8f8a80", slabRoof: "#a19b90", slabEdge: "#4b4336",
   },
   illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures", "street widths",
-    "kerb lines and height", "paint line width",
+    "kerb lines and height", "paint line width", "the departures board at the Amtrak station",
     // [gauntlet buildings] fronts drawn from the assessor record
     "roof forms and covers (fitted inside the recorded height)", "eaves, rakes and cornices", "paint colours, and wall finishes where the assessor records none",
     "window bays and rhythm, glass, its reflections and rooms",

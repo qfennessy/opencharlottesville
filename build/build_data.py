@@ -765,7 +765,7 @@ print("tree crowns", len(out), "moved off paving", moved, "dropped", dropped)
 PLACES = [("downtown-mall", "Downtown Mall", -78.4803, 38.0305), ("rotunda", "The Rotunda", -78.50339, 38.0359), ("the-lawn", "The Lawn, UVA", -78.50414, 38.03425),
           ("the-corner", "The Corner", -78.5003, 38.0350), ("west-main", "West Main Street", -78.4918, 38.0318), ("ting-pavilion", "Ting Pavilion", -78.4766, 38.0292),
           ("court-square", "Court Square", -78.4776, 38.0315), ("belmont", "Downtown Belmont", -78.4752, 38.0238), ("ix-art-park", "IX Art Park", -78.48268, 38.02542),
-          ("dairy-market", "Dairy Market", -78.49123, 38.0379), ("mcintire-park", "McIntire Park", -78.4786, 38.0473),
+          ("dairy-market", "Dairy Market", -78.49123, 38.0379), ("amtrak-station", "Amtrak Station", -78.49179, 38.03144), ("mcintire-park", "McIntire Park", -78.4786, 38.0473),
           ("riverview-park", "Riverview Park", -78.4572, 38.0255)]
 pl = []
 for key, name, lon, lat in PLACES:

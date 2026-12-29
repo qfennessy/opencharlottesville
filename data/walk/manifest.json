@@ -102,6 +102,14 @@
    ]
   },
   {
+   "key": "amtrak-station",
+   "name": "Amtrak Station",
+   "point": [
+    -7185,
+    -18763
+   ]
+  },
+  {
    "key": "mcintire-park",
    "name": "McIntire Park",
    "point": [

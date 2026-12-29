@@ -171,6 +171,23 @@ body[data-mode=geometry] #lightBar{display:none}
 #cityGo{margin-left:auto;min-height:46px;padding:10px 24px;font-size:16px}
 #openMap{justify-content:space-between;width:100%;background:var(--pine);color:#fff}
 #openMap:hover{background:var(--ink)}
+#openTravel{justify-content:space-between;width:100%;margin-top:4px;border-top:1px solid var(--edge);border-radius:0 0 10px 10px;text-align:left}
+#travel{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:18px;overflow:auto;background:var(--paper);color:var(--ink);box-shadow:0 18px 60px #0a23287a}
+#travel::backdrop{background:#12283099}
+#travel .cityTop{justify-content:space-between}
+#travelClose,#backClose{width:44px;height:44px;padding:0;font-size:25px;line-height:1}
+.travelBody{display:grid;gap:10px;padding:0 18px 18px}
+.travelBody h3{margin:6px 0 0;font-size:16px}
+#cities{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+#cities a{display:block;padding:12px 14px;border-radius:12px;background:var(--pine);color:#fff;text-decoration:none}
+#cities a:hover{background:var(--ink)}
+#cities b,#cities span{display:block}
+#cities b{font-size:18px}
+#spotLink{min-height:44px;background:#dceae3}
+#spotSaid{overflow-wrap:anywhere}
+#backTo{position:fixed;left:50%;transform:translateX(-50%);top:136px;z-index:5;display:flex;align-items:center}
+#backTo[hidden]{display:none}
+#backTo a{padding:12px 4px 12px 16px;color:var(--pine);font-weight:650;white-space:nowrap}
 @media (max-width:790px),(max-height:530px){
   #cityMap{width:100vw;height:100dvh;border-radius:0}
   .cityTop{gap:8px;padding:7px 6px 7px 12px}
@@ -314,6 +331,7 @@ body:has(#info:not([hidden])) #survey{display:none}
   #notice{top:160px}
   #placeBar{top:158px;left:auto;right:10px;transform:none;font-size:13px}
   #placeBar #vicinity{display:none}
+  #backTo{top:204px;left:auto;right:10px;transform:none}
   #nav{bottom:calc(var(--foot,24px) + 8px)}
   #map{left:11px;bottom:calc(var(--foot,24px) + 74px + var(--years,0px));width:104px;height:104px}
   #junction{bottom:calc(var(--foot,24px) + 74px + var(--years,0px));right:10px;max-width:min(250px,calc(100vw - 132px))}
