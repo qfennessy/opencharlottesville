@@ -53,6 +53,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - The City's Tree Inventory Point layer is in its catalogue, but its service answers "Layer not found" (checked 2026-12-28). Ask the City's GIS staff. The viewer already draws species and trunk size from `data/city/trees.json`.
 - 500 buildings have no height. Two lidar tiles are used. `python3 build/fetch_other.py raw lidar` gets the next two: UVA south (718, 4212), then downtown east (721, 4212).
 - The City's heights read about 8 ft below the lidar roof, so lidar only fills gaps. A few City heights look far too low, such as the Graduate hotel (48 ft against about 96 ft in lidar).
+- A building has one floor level, but each wall comes down to its own ground (`wallRows` and `frontSegments` in `fronts.mjs`), so a street wall has no tall blank stone under its windows. A wood house keeps up to 7 ft of plain foundation. `tools/floors.mjs` checks this. 165 stretches of shop wall stay plain, because no storey leaves room for a shopfront.
 - A roof is drawn at its recorded height above the middle of the building. On a steep site with a low City height, the uphill wall is mostly under the ground: 56 buildings show less than 4 ft of it, and 6 none.
 - Scott Stadium is missing. John Paul Jones Arena may lack a height.
 - The query in `fetch_other.py osm` has not been run successfully: the public servers refused the build machine. The saved extract works.

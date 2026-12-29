@@ -12,7 +12,7 @@ import {detailBay, belt} from "../../../viewer/details.js";
 import {storefront} from "../../../viewer/shop.js";
 import {deepBay, depthLimits} from "../../../viewer/depth.js";
 import {HOME, SHOP, OFFICE, instanceRooms} from "../../../viewer/rooms.js";
-import {coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, signRoom, boardText, SEG_INSET} from "./fronts.mjs";
+import {wallRows, coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, groundAlong, signRoom, boardText, SEG_INSET} from "./fronts.mjs";
 import {letteringMesh} from "./lettering.mjs";
 
 const RAIL = "#2f3134";
@@ -111,21 +111,24 @@ export function* reliefSteps(THREE, plans, opts) {
       const wood = L.kind === "wood";
       const style = {kind: L.kind === "stucco" ? "stucco" : L.kind, style: L.bayStyle || L.style, year: L.year,
         trim: L.trim, accent: L.accent, front, levels: p.levels};
+      if (shopWalls.has(wi)) return shopRow();
       // Water table and corner boards on wood; a stone base course on masonry.
+      const {foot, rows} = wallRows(p, w);
       cu = w.len / 2;
-      bz = p.floor;
+      bz = foot;
       box(0, 0.08, 0.06, w.len + (wood ? 0.3 : 0), 0.18, wood ? 0.16 : 0.12, wood ? L.trim : "#c9c0b0");
       // The foundation, standing a little proud of the wall from below the ground to just over the first
       // floor: poured concrete, brick or fieldstone under a house, a granite course under masonry.
       {
         const g = Math.min(ground(w.x0 + w.nx, w.y0 + w.ny), ground(w.x1 + w.nx, w.y1 + w.ny), ground(mx + w.nx, my + w.ny));
-        const drop = p.floor - g;
+        const drop = foot - g;
         if (drop > -0.5 && drop < 12) {
           const fc = wood ? ["#9a958c", "#8a4a3a", "#7f786d", "#a29c91"][L.seed % 4] : "#aaa294";
           box(0, (0.35 - drop - 0.8) / 2, 0.1, w.len + (wood ? 0.36 : 0.2), drop + 0.35 + 0.8, 0.2, fc);
           if (!wood && p.levels >= 2 && near) box(0, 1.1, 0.12, w.len + 0.2, 1.4, 0.16, "#b8b0a2");
         }
       }
+      bz = p.floor;
       const bodyH = levelZ(p, p.levels);
       if (wood && near)
         for (const s of [-1, 1]) box(s * (w.len / 2 - 0.2), bodyH / 2, 0.06, 0.42, bodyH, 0.12, L.trim);
@@ -135,20 +138,21 @@ export function* reliefSteps(THREE, plans, opts) {
       // A two-storey box bay window on some wood houses: the front bay farthest from the door.
       const bayAt = front && wood && !porch && p.cls === "house" && p.levels >= 2 && n >= 3 && L.seed % 3 === 1 ?
         (door <= n / 2 ? n - 1 : 0) : -1;
-      if (shopWalls.has(wi)) {
-        shopRow();
-        return;
-      }
-      const covered = coveredBays(p, w);
-      for (let level = 0; level < p.levels; level++) {
-        bz = p.floor + levelZ(p, level);
-        const sh = storeyH(p, level);
+      // The wall's storeys: its own down to the ground, then the building's. The door is in the lowest one that
+      // the ground outside it does not cover, or over the foundation on a wood house.
+      const stack = [...rows.map(r => ({...r, level: 0, covered: coveredBays(p, w, r.z)})),
+        ...Array.from({length: p.levels - 1}, (_, k) => ({z: p.floor + levelZ(p, k + 1), h: storeyH(p, k + 1), level: k + 1}))];
+      const doorGround = door < 0 ? 0 : groundAlong(ground, w, inset + slot * door, inset + slot * (door + 1));
+      const doorRow = wood ? rows.length - 1 : Math.max(0, rows.findIndex(r => doorGround < r.z + 2));
+      for (const [k, {z, h: sh, level, covered}] of stack.entries()) {
+        const under = wood && k < rows.length - 1; // a lower storey in the foundation of a wood house
+        bz = z;
         cu = w.len / 2;
         room = null;
         // A pitched roof's eave and fascia finish the top storey; a flat roof gets the cornice from belt().
         if (level < p.levels - 1 || p.roof.form === "flat")
           belt({...style, width: w.len, height: sh, story: level, seed: L.seed + level}, box);
-        if (porch && level === 0) {
+        if (porch && k === doorRow) {
           const db = doorBay(p, w), other = db === 0 ? 1 : db - 1;
           cu = inset + slot * ((Math.min(db, other) + Math.max(db, other)) / 2 + 0.5);
           porchFront(Math.min(2 * slot - 0.4, 17), porch, db < other ? -1 : 1, near);
@@ -158,16 +162,24 @@ export function* reliefSteps(THREE, plans, opts) {
           cu = inset + slot * (i + 0.5);
           const width = Math.min(10.9, slot - 0.22);
           if (width < 3.2) continue;
+          if (under && porch) continue; // behind the porch
           if (level === 0 && i === door) {
+            if (k < doorRow || under) continue;
+            if (k > doorRow) {
+              detailBay({...style, width, height: Math.min(14, Math.max(6, sh)), story: 1, seed: L.seed, quality: near ? 1 : 0}, box, pane);
+              continue;
+            }
+            bz = Math.max(z, Math.min(z + 2, doorGround + 0.15));
             entry(p, w, box, pane, width, near, porch);
+            bz = z;
             continue;
           }
-          if (level === 0 && covered[i]) continue; // the slope covers this one: shell.mjs leaves plain wall
+          if (covered?.[i]) continue; // the slope covers this one: shell.mjs leaves plain wall
           if (i === bayAt) {
-            if (level === 0) bayWindow(Math.min(slot * 1.1, 9.5), Math.min(2, p.levels), near);
+            if (level === 0 && !under) bayWindow(Math.min(slot * 1.1, 9.5), Math.min(2, p.levels), near);
             continue;
           }
-          const seed = (L.seed + level * 109 + i * 31) >>> 0;
+          const seed = (L.seed + k * 109 + i * 31) >>> 0;
           room = [Math.max(slot - 0.3, width), sh, (seed % 9973) * 0.37,
             kind === OFFICE && seed % 3 === 0 ? HOME : kind === SHOP ? 1 + 0.08 * (p.trade && p.trade.show >= 0 ? p.trade.show : (L.seed >>> 9) % 6) : kind];
           const q = {...style, width, height: Math.min(14, Math.max(6, sh)), story: level, seed, quality: near ? 1 : 0};
@@ -188,11 +200,12 @@ export function* reliefSteps(THREE, plans, opts) {
           const skind = sg.finish === "brick" || sg.finish === "tan" ? "brick" : "stucco";
           const sign = named.get(wi + ":" + si);
           bz = sg.floor;
-          const H = Math.min(13.6, Math.max(8, p.floor + storeyH(p, 0) - sg.floor - 0.4));
+          const H = Math.min(15.6, Math.max(8, sg.shopTop - sg.floor - 0.4));
           room = null;
-          // The wall under a shopfront that stands higher up the slope than the lowest one.
+          // The stone under a shopfront, down to the lower end of its own pavement.
           cu = mid;
-          if (sg.floor > p.floor + 0.05) box(0, (p.floor - sg.floor) / 2, 0.1, len, sg.floor - p.floor, 0.2, "#aaa294");
+          const under = sg.floor - Math.min(...[sg.u0, mid, sg.u1].map(u => ground(w.x0 + ex * u + w.nx, w.y0 + ey * u + w.ny)));
+          if (under > 0 && under < 12) box(0, -(under + 0.8) / 2, 0.1, len, under + 0.8, 0.2, "#aaa294");
           // A shop door in its own entry bay at one end of the segment where there is room, with the
           // display windows across the rest; a narrow shop keeps the storefront's own recessed door.
           const DW = 4.8, entry = len - 1.4 - DW >= 7.4, atLeft = (sg.seed >>> 13) % 2 === 0;
@@ -278,9 +291,10 @@ export function* reliefSteps(THREE, plans, opts) {
           const {n: un, slot: us} = segBays(sg);
           const ustyle = {kind: skind, style: L.style, year: L.year, trim: sg.trim, accent: sg.accent, front: false,
             levels: p.levels};
-          for (let level = 1; level < p.levels; level++) {
-            bz = p.floor + levelZ(p, level);
-            const sh = storeyH(p, level);
+          const upper = sg.mids.map((r, k) => ({z: r.z, sh: r.h, level: k + 20}));
+          for (let level = sg.from; level < p.levels; level++) upper.push({z: p.floor + levelZ(p, level), sh: storeyH(p, level), level});
+          for (const {z, sh, level} of upper) {
+            bz = z;
             for (let i = 0; i < un; i++) {
               cu = sg.u0 + SEG_INSET + us * (i + 0.5);
               const width = Math.min(10.9, us - 0.22);
@@ -485,7 +499,7 @@ export function* reliefSteps(THREE, plans, opts) {
         }
         // Stoop: risers from the first floor down to the ground at the foot of the steps.
         const gx = w.x0 + ex * cu + w.nx * 4, gy = w.y0 + ey * cu + w.ny * 4;
-        const drop = Math.max(0, p.floor - ground(gx, gy));
+        const drop = Math.max(0, bz - ground(gx, gy));
         const steps = Math.min(8, Math.max(1, Math.round(drop / 0.62)));
         const riser = drop / steps;
         const stone = wood ? "#b8b0a2" : "#a9a196";
