@@ -11,7 +11,7 @@ python3 -m http.server --directory dist 8000  # run it at http://localhost:8000
 npm ci --prefix tools                         # once, for the check
 node tools/pictures.mjs                       # retake the landing page's pictures; add names to retake only some
 node tools/check.mjs downtown-mall the-lawn   # browser check of the landing page and these places; --size 390x844 for a phone, --mode geometry for records only
-node tools/cities.mjs                         # do the other cities on the departures board still answer
+node tools/cities.mjs --update                # copy the shared list of cities and ask if each still answers
 node tools/floors.mjs                         # every shopfront and window in the city against the ground (1 second)
 ```
 
@@ -50,7 +50,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - 6,890 storm drains (inlets in use), on in both modes. A tap opens the record. The City gives a kind for only 638, so `shapeOf` in `drains.mjs` picks a grate or a curb opening from the recorded size, and a drain within 4 to 6 ft of a drawn curb is moved onto it. The layer has almost none on the University Grounds. Manholes, junction boxes, outfalls and pipes are not drawn.
 - The full city map (tap to travel), and the years panel. The year is the assessor's, for a parcel's main building only. The panel must keep saying that torn-down buildings are missing. Every material that draws a building goes through `eraMaterial`.
 - Measured roof levels: a tower and its low base are drawn at their own heights (`roofParts` in `meshes.mjs`). The card says so and keeps the City's figure.
-- Travel to other cities' walks: the Amtrak Station place with an illustrated departures board, `#at=latitude,longitude,heading&from=city` links (`docs/city-links.md`), and a way back. **Add a city only after its owner says yes.**
+- Travel to other cities' walks: the Amtrak Station place with an illustrated departures board, `#at=latitude,longitude,heading&from=city` links (`docs/city-links.md`), and a way back. The list is a copy of the shared one, [open-city-travel](https://github.com/mjspeck/open-city-travel), where each owner joins for themselves: run `node tools/cities.mjs --update` before a release, and never add a city by hand. When our own links change, change our entry there too.
 - 2,260 trees mapped in OpenStreetMap, and satellite tree crowns checked against the City's 2025 land cover.
 
 ## Known gaps

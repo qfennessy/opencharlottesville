@@ -2,7 +2,7 @@
 
 Created: 2026-12-29. Last edited: 2026-12-29.
 
-Several cities now have a free 3D walk made by volunteers. This page says how one walk can send a visitor to a spot in another. It was agreed as a starting point with a contributor to [Open DC](https://github.com/gregmiller00/open-dc) in [issue 24](https://github.com/qfennessy/opencharlottesville/issues/24). Please suggest changes there.
+Several cities now have a free 3D walk made by volunteers. This page says how a visitor can traverse from one walk to a spot in another. It was agreed as a starting point with a contributor to [Open DC](https://github.com/gregmiller00/open-dc) in [issue 24](https://github.com/qfennessy/opencharlottesville/issues/24). Please suggest changes there.
 
 ## The link
 
@@ -27,13 +27,11 @@ Example: https://opencharlottesville.org/walk/#at=38.03170,-78.49173,208
 
 ## The list of cities
 
-Open Charlottesville keeps its list in [`charlottesville/cities.json`](../charlottesville/cities.json) until there is a shared one. The list is built into the page, so the page asks no other site for anything.
+The cities that visitors can traverse to are in a shared list, [Open City Travel](https://github.com/mjspeck/open-city-travel). Each owner adds, changes or removes their own city there. Its [TRAVEL.md](https://github.com/mjspeck/open-city-travel/blob/main/TRAVEL.md) now holds the rules for every site, and this page explains what Open Charlottesville does with them.
 
-- A city is added only after its owner says yes.
-- `key` is the name used in `from`. `link` is the full address of the arrival spot, in whatever format that city reads today.
-- `node tools/cities.mjs` checks that every address answers. Take out a city that has gone.
+- [`charlottesville/cities.json`](../charlottesville/cities.json) is our copy. It is built into the page, so the page asks no other site for anything.
+- `node tools/cities.mjs --update` takes the newest list and checks that every address answers.
+- A train goes only to a city that our entry lists under `trains`, because a real passenger train can reach it. Any other city is offered by plane.
+- The departures board stands at the Amtrak station only when a city that a train can reach has joined.
 
-| City | Key | Arrive at | Reads `#at=` |
-|---|---|---|---|
-| Charlottesville, VA | `charlottesville` | Amtrak station, `38.03170,-78.49173,208` | Yes |
-| Washington, DC | `open-dc` | Union Station, `38.89600,-77.00700,25` | Not yet. It reads `#@latitude,longitude,heading`. |
+Our own entry is [`cities/charlottesville.json`](https://github.com/mjspeck/open-city-travel/blob/main/cities/charlottesville.json). Visitors arrive at the Amtrak station, `38.03170,-78.49173,208`.

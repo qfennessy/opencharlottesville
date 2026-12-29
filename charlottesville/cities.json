@@ -1,14 +1,33 @@
 {
-  "about": "Other cities you can walk in 3D, for the departures board. A city is added only after its owner says yes. The link formats are in docs/city-links.md, and tools/cities.mjs checks that every address answers.",
-  "edited": "2026-12-29",
+  "version": 1,
   "cities": [
     {
-      "key": "open-dc",
-      "city": "Washington, DC",
-      "project": "Open DC",
-      "arrive": "Union Station",
-      "home": "https://gregmiller00.github.io/open-dc/",
-      "link": "https://gregmiller00.github.io/open-dc/#@38.89600,-77.00700,25"
+      "key": "charlottesville",
+      "name": "Open Charlottesville",
+      "city": "Charlottesville",
+      "region": "Virginia",
+      "country": "United States",
+      "url": "https://opencharlottesville.org/",
+      "repo": "https://github.com/qfennessy/opencharlottesville",
+      "description": "A walkable 3D Charlottesville built from open data, from the Downtown Mall to the Rotunda.",
+      "owners": [
+        "qfennessy"
+      ],
+      "opt_in": "https://github.com/qfennessy/opencharlottesville/issues/24#issuecomment-8195758023",
+      "reads_at": false,
+      "arrivals": [
+        {
+          "name": "Amtrak station",
+          "kind": "station",
+          "lat": 38.0317,
+          "lon": -78.49173,
+          "heading": 208,
+          "link": "https://opencharlottesville.org/walk/#-701.0,-1781.0,208",
+          "trains": [
+            "open-dc"
+          ]
+        }
+      ]
     }
   ]
 }

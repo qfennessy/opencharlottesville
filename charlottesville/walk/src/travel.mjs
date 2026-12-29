@@ -1,18 +1,31 @@
 // Travel to other cities' walks: the departures board at the Amtrak station, the list it opens, the way back for a
 // visitor who came from another city, and a link to this spot that the other projects can read (docs/city-links.md).
 // The station is a City record. The board is illustration: no such board stands there, and it shows no train times.
-// The cities come from charlottesville/cities.json when the site is built, so the page asks no other site for anything.
+// The cities come from the shared list, https://github.com/mjspeck/open-city-travel, which holds only cities whose owners
+// said yes. charlottesville/cities.json is our copy, built into the page, so the page asks no other site for anything.
+// A train goes only to a city that our entry says a real passenger train can reach. Any other city is a flight.
 //
-// Interface: createTravel(ctx) -> {wire(), open(), arrived(from), mode(), at}
+// Interface: createTravel(ctx) -> {wire(), open(), arrived(from), mode(), at, show(list)}
 import doc from "../../cities.json";
 import {writeAt} from "./geo.mjs";
 
 export const BOARD = {x: -727, y: -1821, faces: 38}; // feet, and the way it faces, in degrees from north
 const WIDE = 9, TALL = 4.6, FOOT = 3.4; // ft: the panel, and its height above the ground
 const $ = s => document.querySelector(s);
+const US = "charlottesville";
+
+/** The other cities in a shared list: {key, city, project, by, arrive, link}. An unknown format gives none. */
+export function others(list) {
+  if (list.version !== 1) return [];
+  const trains = new Set(list.cities.find(c => c.key === US)?.arrivals.flatMap(a => a.trains || []));
+  return list.cities.filter(c => c.key !== US).map(c => {
+    const by = trains.has(c.key) ? "train" : "plane", spot = c.arrivals.find(a => a.kind === (by === "train" ? "station" : "airport")) || c.arrivals[0];
+    return {key: c.key, city: c.city, project: c.name, by, arrive: spot.name, link: spot.link + (c.reads_at ? "&from=" + US : "")};
+  }).filter(c => c.link.startsWith("https://"));
+}
 
 /** The face of the board: a heading, the first cities, and what a tap does. */
-function face(THREE) {
+function face(THREE, cities) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
   c.width = 1024;
   c.height = Math.round(1024 * TALL / WIDE);
@@ -22,7 +35,7 @@ function face(THREE) {
   g.font = `800 92px ${FONT}`;
   g.fillText("Departures", 54, 122);
   g.fillStyle = "#fdf3df";
-  doc.cities.slice(0, 2).forEach((city, k) => {
+  cities.slice(0, 2).forEach((city, k) => {
     g.font = `700 76px ${FONT}`;
     g.fillText(city.city, 54, 250 + k * 104, 916);
   });
@@ -37,7 +50,7 @@ function face(THREE) {
 
 export function createTravel(ctx) {
   const {THREE, data} = ctx, box = $("#travel");
-  let board = null;
+  let board = null, cities = others(doc);
 
   function build() {
     const group = new THREE.Group(), post = new THREE.MeshLambertMaterial({color: "#2c3a3d"});
@@ -48,7 +61,7 @@ export function createTravel(ctx) {
       group.add(m);
     };
     // The box faces +z. The posts go 2 ft into the ground, which slopes.
-    const front = new THREE.MeshBasicMaterial({map: face(THREE)});
+    const front = new THREE.MeshBasicMaterial({map: face(THREE, cities.filter(c => c.by === "train"))});
     add(WIDE, TALL, 0.4, 0, FOOT + TALL / 2, 0, [post, post, post, post, front, post]);
     for (const s of [-1, 1]) add(0.35, FOOT + 2, 0.35, s * (WIDE / 2 - 0.8), FOOT / 2 - 1, 0, post);
     group.name = "departures board";
@@ -59,7 +72,7 @@ export function createTravel(ctx) {
   }
   // Geometry mode draws records only, and the board is not part of another year.
   function mode() {
-    const on = ctx.state.mode === "illustrated" && !ctx.get("time")?.past();
+    const on = cities.some(c => c.by === "train") && ctx.state.mode === "illustrated" && !ctx.get("time")?.past();
     if (on && !board) board = build();
     if (!board) return;
     if (on) ctx.world.add(board);
@@ -74,23 +87,36 @@ export function createTravel(ctx) {
 
   /** A visitor came from another city's walk: offer the way back. Only a city on our own list gets a link. */
   function arrived(from) {
-    const city = doc.cities.find(c => c.key === from), back = $("#backTo");
+    const city = cities.find(c => c.key === from), back = $("#backTo");
     back.hidden = !city;
     if (!city) return;
     $("#backLink").href = city.link;
     $("#backLink").textContent = "← Back to " + city.city;
   }
 
-  function wire() {
-    $("#cities").replaceChildren(...doc.cities.map(city => {
+  function fill() {
+    $("#noCities").hidden = cities.length > 0;
+    $("#cities").replaceChildren(...cities.map(city => {
       const li = document.createElement("li"), a = document.createElement("a"), b = document.createElement("b"), s = document.createElement("span");
       a.href = city.link;
       b.textContent = city.city;
-      s.textContent = `${city.project}. You arrive at ${city.arrive}.`;
+      s.textContent = `${city.project}. By ${city.by}, to ${city.arrive}.`;
       a.append(b, s);
       li.append(a);
       return li;
     }));
+  }
+  /** Take another list, for the check in tools/check.mjs. */
+  function show(list) {
+    if (board) ctx.world.remove(board);
+    board = null;
+    cities = others(list);
+    fill();
+    mode();
+  }
+
+  function wire() {
+    fill();
     $("#openTravel").addEventListener("click", () => {
       $("#views").open = false;
       open();
@@ -110,5 +136,5 @@ export function createTravel(ctx) {
     });
   }
 
-  return {wire, open, arrived, mode, at: () => (board && board.parent ? BOARD : null)};
+  return {wire, open, arrived, mode, show, at: () => (board && board.parent ? BOARD : null)};
 }

@@ -163,6 +163,14 @@ for (const place of places) {
       if (await page.evaluate(() => document.querySelector("#cityMap").open)) problems.push("the city map stayed open");
     }
     if (place === "amtrak-station") {
+      // The shared list may hold no other city yet. Then no board stands here, and the list says so.
+      const none = await page.evaluate(() => (cvilleWalk.modules.travel.show({version: 1, cities: []}), [cvilleWalk.modules.travel.at(), document.querySelector("#noCities").hidden, document.querySelectorAll("#cities a").length]));
+      if (none[0] || none[1] || none[2]) problems.push("an empty list of cities is shown wrongly");
+      // Two made-up cities: one that a train reaches and one that it does not.
+      const city = (key, kind, reads_at) => ({key, city: key, name: "Open " + key, url: `https://${key}.example/`, reads_at, arrivals: [{name: key + " " + kind, kind, link: `https://${key}.example/#at=1,2,3`}]});
+      await page.evaluate(list => cvilleWalk.modules.travel.show(list), {version: 1, cities: [{key: "charlottesville", arrivals: [{kind: "station", trains: ["railtown"]}]}, city("railtown", "station", true), city("skytown", "airport", false)]});
+      const offered = await page.evaluate(() => [...document.querySelectorAll("#cities a")].map(a => a.href + " " + a.querySelector("span").textContent));
+      if (!/^https:\/\/railtown\.example\/#at=1,2,3&from=charlottesville .*By train/.test(offered[0]) || !/^https:\/\/skytown\.example\/#at=1,2,3 .*By plane/.test(offered[1])) problems.push("trains, planes or links are wrong: " + offered);
       // The departures board: a tap opens the list of cities, and Geometry mode, which shows records only, has no board.
       const board = await page.evaluate(() => cvilleWalk.modules.travel.at());
       if (!!board !== (options.mode !== "geometry")) problems.push("the departures board is wrong for this mode");
@@ -189,12 +197,12 @@ for (const place of places) {
         await page.waitForTimeout(500);
         return page.evaluate(() => ({...cvilleWalk.modules.movement.position(), h: Math.round(cvilleWalk.modules.movement.position().yaw * 180 / Math.PI), back: document.querySelector("#backTo").hidden ? null : document.querySelector("#backLink").href, said: document.querySelector("#notice").textContent}));
       };
-      const near = await go("#at=38.03186,-78.48023,297&from=open-dc"), other = await go("#at=38.03186,-78.48023,90&from=//example.com"), far = await go("#at=38.8977,-77.0365,10");
+      const near = await go("#at=38.03186,-78.48023,297&from=railtown"), other = await go("#at=38.03186,-78.48023,90&from=//example.com"), far = await go("#at=38.8977,-77.0365,10");
       const turned = await go("#at=38.03186,-78.48023,297"), ahead = Math.cos(Math.atan2(turned.dx, turned.dy) - turned.yaw), back = await go("#at=38.03186,-78.48023,117");
       if (ahead < 0 || Math.cos(Math.atan2(back.dx, back.dy) - back.yaw) < 0) problems.push("Walk goes backwards after a link from another city");
       if (!/Downtown Mall/.test((await go("#at=-38,145,0")).said)) problems.push("a link to the other side of the world is not handled");
       if (Math.hypot(near.x - 2608, near.y + 1722) > 50 || near.h !== 297) problems.push("a link from another city landed at " + [near.x, near.y, near.h].map(Math.round));
-      if (!/^https:\/\/gregmiller00/.test(near.back || "") || other.back) problems.push("the way back is wrong: " + [near.back, other.back]);
+      if (!/^https:\/\/railtown\.example/.test(near.back || "") || other.back) problems.push("the way back is wrong: " + [near.back, other.back]);
       if (Math.hypot(far.x - 2618, far.y + 2260) > 50 || !/outside the city/.test(far.said)) problems.push("a link to a spot outside the city is not explained");
     }
     if (place === "belmont") {
