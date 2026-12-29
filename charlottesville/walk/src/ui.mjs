@@ -542,7 +542,7 @@ export function createUI(ctx) {
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
-      "Bus routes and stops, rail lines: City of Charlottesville", "Storm drains: City of Charlottesville (CC BY 4.0)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
+      "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `City of Charlottesville layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
       (city ? `<span class="notice">${m.city.notice}</span>` : `<span>City of Charlottesville layers ${m.city ? "off" : "not in this build"}</span>`) +

@@ -6,3 +6,4 @@ rasterio
 pyarrow
 laspy
 lazrs
+pillow

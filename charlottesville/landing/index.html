@@ -28,7 +28,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Illustrated 3D view along the brick Downtown Mall in Charlottesville">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23176d78'/%3E%3Cpath d='M5 26V15h22v11zM9 14a7 7 0 0 1 14 0z' fill='%23fdf3df'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23176d78'/%3E%3Cpath d='M7 12a9 9 0 0 1 18 0z' fill='%23f6c65b'/%3E%3Cpath d='M4 13h24v4H4zM6 18h4v7H6zM14 18h4v7h-4zM22 18h4v7h-4zM3 25h26v4H3z' fill='%23fff6e2'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="landing.css">
@@ -99,7 +99,7 @@
       <p>Turn on the City’s 2023 survey to see how steep each curb ramp was, and which stretches of sidewalk were marked for work. It is a snapshot, not a promise that a route is accessible.</p>
       <a href="walk/?survey=1#court-square">See the sidewalks at Court Square</a>
     </div>
-    <p class="also">You can also cross town with a tap on the city map, search for an address, ride a bike, or change the light. Press Years to see which of today’s buildings stood in 1920, or to colour the city by age.</p>
+    <p class="also">You can also cross town with a tap on the city map, search for an address, ride a bike, or change the light. Press Years to see which of today’s buildings stood in 1920, or to colour the city by age. On the city map, press 1907 map and drag the line to compare then with now.</p>
     <p class="hint">The first two pictures include illustrated facades, trees and people.</p>
   </section>
 
@@ -118,11 +118,13 @@
           <tr><th scope="row">Sidewalk outlines</th><td>{{SIDEWALKS}}</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a></td><td>CC BY 4.0</td></tr>
           <tr><th scope="row">Sidewalk survey</th><td>{{RAMPS}} curb ramps, {{SIDEWALK_POINTS}} marked points</td><td>City of Charlottesville <a href="https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161">curb ramps</a> and <a href="https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/164">sidewalk points</a>, June to August 2023. Later repairs are not in it.</td><td>None stated</td></tr>
           <tr><th scope="row">Storm drains</th><td>{{STORM_DRAINS}}</td><td>City of Charlottesville Open Data, <a href="https://opendata.charlottesville.org/datasets/567f74c9385f430db02196dd73d3c15e_86">Storm Structure Point</a></td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Map of 1907</th><td>19 sheets</td><td><a href="https://www.loc.gov/item/sanborn08995_005/">Library of Congress</a>, Geography and Map Division, Sanborn Maps Collection</td><td>Public domain</td></tr>
           <tr><th scope="row">Street segments</th><td>{{STREETS}}</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a>, copied {{OSM_DATE}}</td><td>ODbL</td></tr>
           <tr><th scope="row">Tree crowns</th><td>{{CROWNS}}</td><td>Estimated from satellite images: <a href="https://registry.opendata.aws/dataforgood-fb-forests/">Meta and World Resources Institute, Canopy Height Maps v2</a>, 2026, imagery © 2016 Vantor. Checked against the City’s 2025 land cover.</td><td>CC BY 4.0</td></tr>
           <tr><th scope="row">Trees mapped one by one</th><td>{{OSM_TREES}}</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a></td><td>ODbL</td></tr>
           <tr><th scope="row">Bus routes and stops</th><td>{{ROUTES}} routes, {{STOPS}} stops</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>. A map, not live positions.</td><td>Stops CC BY 4.0. None stated for routes.</td></tr>
           <tr><th scope="row">Shape of the ground</th><td>Whole city</td><td><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></td><td>Public domain</td></tr>
+          <tr><th scope="row">Other cities to visit</th><td>Those whose owners joined</td><td><a href="https://github.com/mjspeck/open-city-travel">Open City Travel</a>, a list shared by city projects</td><td>CC0</td></tr>
           <tr><th scope="row">Names on signs</th><td>Shops, libraries and landmarks</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a></td><td>ODbL</td></tr>
         </tbody>
       </table>
