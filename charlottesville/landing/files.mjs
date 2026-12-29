@@ -31,7 +31,7 @@ const DATA = [
   ["walk/addresses.json", "Street addresses with a point for each", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
     "Address, east and north in tenths of a foot from the origin, parcel"],
   ["walk/canopy.json", "Tree crowns estimated from satellite images", "Meta and World Resources Institute, Canopy Height Maps v2, imagery © 2016 Vantor", "https://registry.opendata.aws/dataforgood-fb-forests/", CC, "CC BY 4.0",
-    "rows: east, north, tree height above the ground, crown width, unused, distance to the nearest building (60 ft at most), all in tenths of a foot. Positions are from the origin"],
+    "rows: east, north, tree height above the ground, crown width, OpenStreetMap tree ID, distance to the nearest building (60 ft at most). Lengths are in tenths of a foot, and positions are from the origin. The ID is a plain number that matches OBJECTID in city/trees.json, or 0 for none"],
   ["walk/sidewalk-survey.json", "Curb ramps and marked sidewalk points, surveyed June to August 2023", "City of Charlottesville", "https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer/161", null, "None stated. Ask the City before you reuse it.",
     "Each row starts with east and north in tenths of a foot from the origin. The other numbers point into values, in the order of the field lists"],
   ["city/storm-drains.json", "Storm drains in use", CITY, "https://opendata.charlottesville.org/datasets/567f74c9385f430db02196dd73d3c15e_86", CC, "CC BY 4.0",
