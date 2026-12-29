@@ -35,6 +35,8 @@ node tools/check.mjs downtown-mall the-lawn
 
 This opens the built site in Google Chrome, checks the landing page and the places you name, and saves pictures in `shots/`. After a change to how the walk looks, `node tools/pictures.mjs` retakes the landing page's pictures.
 
+GitHub runs these checks by itself on every pull request and after every merge. Open the Checks tab of a pull request to see them. A failed check keeps its pictures for a week.
+
 ## Deploy
 
 `vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments.
