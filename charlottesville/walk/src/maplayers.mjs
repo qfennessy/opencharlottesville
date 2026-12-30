@@ -2,8 +2,8 @@
 // and data/maplayers/index.json holds their names, colours, notes, sources and licences, so this file knows none
 // of them by name. All of it is record: nothing here is drawn from a guess. A layer loads when it is chosen.
 //
-// Interface: createMapLayers(ctx) -> {show(name or ""), current(), loaded(), paint(o, {px, ...view}), at(x, y, reach)}
-//   LAYERS is the index, built into the walk. paint draws in feet, y up. at() is the record at a point, as a sentence, or "".
+// Interface: createMapLayers(ctx) -> {show(name or ""), current(), loaded(), paint(o, {px, ...view}), at(x, y, reach, px)}
+//   LAYERS is the index, built into the walk. paint draws in feet, y up, and px is the feet in one dot of the screen. at() is the record at a point, as a sentence, or "".
 //   view is what a picture in squares needs (pyramid.mjs).
 //   Emits "maplayer" when the layer on show changes or its records arrive, and "maplayer-more" when more of a picture has.
 import {createPyramid} from "./pyramid.mjs";
@@ -36,6 +36,8 @@ export function lineDistance(p, x, y) {
   }
   return best;
 }
+/** Half the width of a dot on the screen. */
+const dotSize = (about, key) => Math.max((Array.isArray(about.dot) ? about.dot[key] : about.dot) || 5, 4);
 const sentence = (say, facts) => say.replace(/\{(\d)\}/g, (_, n) => facts[n] ?? "").trim();
 
 /** The rows of a layer file, ready to draw: one path for each line of the key, and the shapes a tap looks through. */
@@ -117,10 +119,10 @@ export function createMapLayers(ctx) {
         o.globalAlpha = 0.85;
         o.fill(d.paths[n]);
       } else if (current.kind === "lines") {
-        o.lineWidth = Math.max(3 * px, 7);
+        o.lineWidth = Math.max((current.wide?.[n] || 3) * px, 7);
         o.stroke(d.paths[n]);
       } else {
-        const r = Math.max(current.dot || 5, 4) * px, p = new Path2D();
+        const r = dotSize(current, n) * px, p = new Path2D();
         for (const s of d.shapes) if (s.key === n) p.moveTo(s.x + r, s.y), p.arc(s.x, s.y, r, 0, 2 * Math.PI);
         o.strokeStyle = "#fff";
         o.lineWidth = 3 * px;
@@ -131,7 +133,7 @@ export function createMapLayers(ctx) {
     o.restore();
   }
 
-  function at(x, y, reach) {
+  function at(x, y, reach, px = 0) {
     const d = current && held.get(current.name);
     if (!d?.shapes) return "";
     // A square answers only for its own ground: next to it nothing was measured.
@@ -139,10 +141,11 @@ export function createMapLayers(ctx) {
       const s = d.shapes.find(c => Math.abs(c.x - x) <= current.cell / 2 && Math.abs(c.y - y) <= current.cell / 2);
       return s ? sentence(current.say, s.facts) : "";
     }
-    let best = null, near = reach;
+    let best = null, near = Infinity;
     for (const s of d.shapes) {
       const far = s.lines ? (current.kind === "areas" ? (inside(s.lines, x, y) ? 0 : Infinity) : Math.min(...s.lines.map(p => lineDistance(p, x, y)))) : Math.hypot(s.x - x, s.y - y);
-      if (far < near) [best, near] = [s, far];
+      // A dot answers over all of itself, with its white edge, however large it is.
+      if (far < near && far < (current.kind === "dots" ? Math.max(reach, (dotSize(current, s.key) + 1.5) * px) : reach)) [best, near] = [s, far];
     }
     return best ? sentence(current.say || "{0}", best.facts) : current.none || "";
   }

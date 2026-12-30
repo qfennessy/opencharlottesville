@@ -214,6 +214,496 @@
    "licence": "CC BY 4.0",
    "file": "heat-pm.json",
    "count": 3707
+  },
+  {
+   "name": "rain-gardens",
+   "group": "Shade, heat and water",
+   "title": "Rain gardens and green roofs",
+   "kind": "dots",
+   "unit": "places",
+   "dot": 6,
+   "date": "",
+   "key": [
+    [
+     "#2e8b57",
+     "Rain garden or planted ditch"
+    ],
+    [
+     "#9acd32",
+     "Green roof"
+    ],
+    [
+     "#b07d3c",
+     "Ground that lets rain through"
+    ],
+    [
+     "#2f7fc1",
+     "Pond, wetland or stream"
+    ],
+    [
+     "#6b4fa0",
+     "Tank that saves rain"
+    ]
+   ],
+   "say": "{0}: {1}",
+   "note": "Built to slow and clean rain before it reaches the streams. City, private and University places. No dates are given.",
+   "source": "City of Charlottesville, Green Infrastructure (Storm/Public, Storm/Private and Storm/UVA)",
+   "url": "https://opendata.charlottesville.org/datasets/a7c5f2727bd74261bacbb47ed8fdae27_69",
+   "licence": "CC BY 4.0",
+   "file": "rain-gardens.json",
+   "count": 140
+  },
+  {
+   "name": "gardens",
+   "group": "Public places",
+   "title": "Community gardens and markets",
+   "kind": "dots",
+   "unit": "places",
+   "dot": 7,
+   "date": "",
+   "key": [
+    [
+     "#c0392b",
+     "Farmers market"
+    ],
+    [
+     "#2e8b57",
+     "Garden on public land"
+    ],
+    [
+     "#9acd32",
+     "Garden on private land"
+    ]
+   ],
+   "say": "{0}, {1}",
+   "note": "Names are as the City recorded them, and some schools have new names since. The list gives no dates, so a garden may have closed. On private land, ask before you go in.",
+   "source": "City of Charlottesville, Green Infrastructure (City Garden Point and City Market Point)",
+   "url": "https://opendata.charlottesville.org/datasets/d7baa02f101a422a8e9372fd5526702c_64",
+   "licence": "CC BY 4.0",
+   "file": "gardens.json",
+   "count": 25
+  },
+  {
+   "name": "civic",
+   "group": "Public places",
+   "title": "Fire stations and voting places",
+   "kind": "dots",
+   "unit": "places",
+   "dot": 8,
+   "date": "2026",
+   "key": [
+    [
+     "#c0392b",
+     "Fire station"
+    ],
+    [
+     "#1c5fa8",
+     "Voting place"
+    ]
+   ],
+   "say": "{0}",
+   "note": "Voting places can change. Check yours with the City's registrar before you vote.",
+   "source": "City of Charlottesville, Voting Place Points and Fire Department Station Locations",
+   "url": "https://opendata.charlottesville.org/datasets/edaeb963c9464edeb14fea9c7f0135e3_11",
+   "licence": "CC BY 4.0",
+   "file": "civic.json",
+   "count": 12
+  },
+  {
+   "name": "uva-land",
+   "group": "Land",
+   "title": "Land owned by UVA",
+   "kind": "areas",
+   "unit": "parcels",
+   "date": "",
+   "key": [
+    [
+     "#e57200",
+     "Owned by the University"
+    ]
+   ],
+   "say": "{0}",
+   "note": "Parcels inside the city only. Most of the University's Grounds are in Albemarle County.",
+   "source": "City of Charlottesville, UVA Owned Property (in the City)",
+   "url": "https://opendata.charlottesville.org/datasets/64543bdb77cc4d9ab8584241015db517_101",
+   "licence": "CC BY 4.0",
+   "file": "uva-land.json",
+   "count": 124
+  },
+  {
+   "name": "storm-pipes",
+   "group": "Under the street",
+   "title": "Storm pipes",
+   "kind": "lines",
+   "unit": "pipes and channels",
+   "wide": [
+    2,
+    3,
+    4.5,
+    1.5
+   ],
+   "date": "",
+   "key": [
+    [
+     "#6aa9d8",
+     "Under 18 inches"
+    ],
+    [
+     "#2f7fc1",
+     "18 to 35 inches"
+    ],
+    [
+     "#123f73",
+     "36 inches or more"
+    ],
+    [
+     "#8a8f94",
+     "Box, channel or size not recorded"
+    ]
+   ],
+   "say": "{0}{1}{2}",
+   "note": "They carry rain from the street drains to the streams, not sewage. Pipes no longer in use are left out, and so are the depths. Do not dig by this map: call 811.",
+   "source": "City of Charlottesville, Storm Pipe Line",
+   "url": "https://opendata.charlottesville.org/datasets/2b5d9f0d10364eee8102a3595af4bc1c_87",
+   "licence": "CC BY 4.0",
+   "file": "storm-pipes.json",
+   "count": 9059
+  },
+  {
+   "name": "meters-2017",
+   "group": "Getting around",
+   "title": "Parking meters, 2017 trial",
+   "kind": "dots",
+   "unit": "meters",
+   "dot": 6,
+   "date": "2017",
+   "key": [
+    [
+     "#8e44ad",
+     "Parking meter"
+    ]
+   ],
+   "say": "{0}, {1}",
+   "note": "The City tried paid street parking near the Downtown Mall in 2017 and then stopped. This is where the meters stood, not where you pay today.",
+   "source": "City of Charlottesville, Parking Meter (Pilot Locations)",
+   "url": "https://opendata.charlottesville.org/maps/720401c5ccd440f194b7100f2ea7e7d5_13",
+   "licence": "CC BY 4.0",
+   "file": "meters-2017.json",
+   "count": 41
+  },
+  {
+   "name": "bike-lanes",
+   "group": "Getting around",
+   "title": "Bike lanes",
+   "kind": "lines",
+   "unit": "stretches",
+   "wide": [
+    4,
+    3,
+    3
+   ],
+   "date": "2025-07-17",
+   "key": [
+    [
+     "#0b6b3a",
+     "Lane kept apart from cars"
+    ],
+    [
+     "#3aa655",
+     "Painted lane"
+    ],
+    [
+     "#7a5bbf",
+     "Path shared with walkers"
+    ]
+   ],
+   "say": "{0}",
+   "note": "As the City last edited it in July 2025. Shared paths are only the few in this list: see City trails for the rest.",
+   "source": "City of Charlottesville, BikeData",
+   "url": "https://opendata.charlottesville.org/datasets/156b4c38333743e6ba5dce6b142e3075_0",
+   "licence": "No licence stated",
+   "file": "bike-lanes.json",
+   "count": 414
+  },
+  {
+   "name": "trails",
+   "group": "Getting around",
+   "title": "City trails",
+   "kind": "lines",
+   "unit": "stretches",
+   "wide": [
+    3.5,
+    2.5
+   ],
+   "date": "",
+   "key": [
+    [
+     "#7a5bbf",
+     "Shared path"
+    ],
+    [
+     "#a0672d",
+     "Soft trail"
+    ]
+   ],
+   "say": "{0}",
+   "note": "Trails the City lists as in use. Planned ones are left out. Some cross private land by permission, so stay on the trail. Nothing here says how steep, wide or smooth a trail is.",
+   "source": "City of Charlottesville, City Trails",
+   "url": "https://gisweb.charlottesville.org/arcgis/rest/services/OpenData_1/MapServer/18",
+   "licence": "No licence stated",
+   "file": "trails.json",
+   "count": 331
+  },
+  {
+   "name": "bike-racks",
+   "group": "Getting around",
+   "title": "Bike racks",
+   "kind": "dots",
+   "unit": "racks",
+   "dot": 5,
+   "date": "",
+   "key": [
+    [
+     "#0f7c8a",
+     "Bike rack"
+    ]
+   ],
+   "say": "{0}",
+   "note": "The list has no date. Some racks may have been moved or taken away.",
+   "source": "City of Charlottesville, Bicycle Rack Points",
+   "url": "https://gisweb.charlottesville.org/arcgis/rest/services/OpenData_1/MapServer/3",
+   "licence": "No licence stated",
+   "file": "bike-racks.json",
+   "count": 167
+  },
+  {
+   "name": "crosswalks",
+   "group": "Getting around",
+   "title": "Crosswalk slopes",
+   "kind": "dots",
+   "unit": "crosswalks",
+   "dot": [
+    4,
+    5,
+    7
+   ],
+   "date": "",
+   "key": [
+    [
+     "#5aa469",
+     "Under 5 percent"
+    ],
+    [
+     "#e8a33d",
+     "5 to 12 percent"
+    ],
+    [
+     "#b03a2e",
+     "Over 12 percent"
+    ]
+   ],
+   "say": "Crosswalk, {0} slope along the way you walk",
+   "note": "From the City's survey of crossings. It gives the slope and nothing else, so it does not tell you that a crossing is safe or easy to use.",
+   "source": "City of Charlottesville, ADA crosswalk points",
+   "url": "https://gisweb.charlottesville.org/arcgis/rest/services/OpenData_1/MapServer/106",
+   "licence": "No licence stated",
+   "file": "crosswalks.json",
+   "count": 1971
+  },
+  {
+   "name": "obstructions",
+   "group": "Getting around",
+   "title": "Sidewalk obstructions",
+   "kind": "dots",
+   "unit": "places",
+   "dot": 4,
+   "date": "",
+   "key": [
+    [
+     "#7d5a3c",
+     "On the ground"
+    ],
+    [
+     "#3f8f4f",
+     "Plants"
+    ],
+    [
+     "#a43b76",
+     "Standing or hanging"
+    ]
+   ],
+   "say": "Sidewalk obstruction: {0}",
+   "note": "From the City's survey of sidewalks. The City gives only one of three words for each: ground, vegetation or vertical. Some may be fixed by now, and a sidewalk with no dot may still have a problem.",
+   "source": "City of Charlottesville, Pedestrian ADA Obstruction Points",
+   "url": "https://opendata.charlottesville.org/datasets/8b38fe8eb03e4975bd5b87b852a17c3e_108",
+   "licence": "No licence stated",
+   "file": "obstructions.json",
+   "count": 6383
+  },
+  {
+   "name": "hydrants",
+   "group": "Under the street",
+   "title": "Fire hydrants",
+   "kind": "dots",
+   "unit": "hydrants",
+   "dot": 4,
+   "date": "2021",
+   "key": [
+    [
+     "#d4a017",
+     "Fire hydrant"
+    ]
+   ],
+   "say": "Fire hydrant{0}{1}",
+   "note": "Those the City inspected from December 2020 to August 2021. The year is the one on the hydrant.",
+   "source": "City of Charlottesville, Hydrant Inspection Survey Points",
+   "url": "https://gisweb.charlottesville.org/arcgis/rest/services/OpenData_1/MapServer/85",
+   "licence": "No licence stated",
+   "file": "hydrants.json",
+   "count": 1141
+  },
+  {
+   "name": "zoning",
+   "group": "Land",
+   "title": "Zoning",
+   "kind": "areas",
+   "unit": "areas",
+   "date": "2026",
+   "key": [
+    [
+     "#f0e3ba",
+     "R-A: Residential A"
+    ],
+    [
+     "#ffe33b",
+     "R-B: Residential B"
+    ],
+    [
+     "#e6ba0d",
+     "R-C: Residential C"
+    ],
+    [
+     "#cfe08a",
+     "RN-A: Residential Core Neighborhood A"
+    ],
+    [
+     "#fa8a1f",
+     "RX: Residential Mixed Use"
+    ],
+    [
+     "#b03a20",
+     "CX: Corridor Mixed Use"
+    ],
+    [
+     "#bd4299",
+     "NX: Node Mixed Use"
+    ],
+    [
+     "#630036",
+     "DX: Downtown Mixed Use"
+    ],
+    [
+     "#4275a3",
+     "IX: Industrial Flex"
+    ],
+    [
+     "#7ac494",
+     "CV: Civic"
+    ],
+    [
+     "#308a70",
+     "CM: Campus"
+    ]
+   ],
+   "say": "{0}",
+   "note": "What the City's rules of 2023 allow on the land. Tap the map for the exact district. Not an official zoning determination.",
+   "source": "City of Charlottesville, Current Zoning",
+   "url": "https://opendata.charlottesville.org/datasets/e61949a3c04142628003b436634f3c1c_202",
+   "licence": "No licence stated",
+   "file": "zoning.json",
+   "count": 1629
+  },
+  {
+   "name": "city-land",
+   "group": "Land",
+   "title": "Land owned by the City",
+   "kind": "areas",
+   "unit": "parcels",
+   "date": "2025",
+   "key": [
+    [
+     "#1a6f78",
+     "Owned by the City"
+    ]
+   ],
+   "say": "{0}",
+   "note": "Parks, schools, offices, streets not yet built and more. Being on City land does not mean a place is open to visitors.",
+   "source": "City of Charlottesville, City Owned Property",
+   "url": "https://opendata.charlottesville.org/datasets/337763b13f4742bb927b3b3be61a7ffb_100",
+   "licence": "No licence stated",
+   "file": "city-land.json",
+   "count": 206
+  },
+  {
+   "name": "bus-times",
+   "group": "Getting around",
+   "title": "Bus times by stop",
+   "kind": "dots",
+   "unit": "stops",
+   "dot": 5,
+   "date": "2026-10-23",
+   "key": [
+    [
+     "#0b5cad",
+     "Bus stop"
+    ]
+   ],
+   "say": "{0}\n{1}",
+   "note": "First and last bus, and the usual wait between them, from the timetable of October 23, 2026. It has no Sunday buses. It is not live, and holidays are not in it. Check with Charlottesville Area Transit before you travel. The timetable ends on October 23, 2027.",
+   "source": "Charlottesville Area Transit timetable",
+   "url": "https://charlottesville.gov/470/Transit",
+   "licence": "No licence stated",
+   "file": "bus-times.json",
+   "count": 315
+  },
+  {
+   "name": "ridership-2019",
+   "group": "Getting around",
+   "title": "Bus boardings by stop, 2019",
+   "kind": "dots",
+   "unit": "stops",
+   "dot": [
+    4,
+    6,
+    9,
+    13
+   ],
+   "date": "2019",
+   "key": [
+    [
+     "#f7b267",
+     "Under 1,000"
+    ],
+    [
+     "#f4845f",
+     "1,000 to 9,999"
+    ],
+    [
+     "#c8445a",
+     "10,000 to 49,999"
+    ],
+    [
+     "#6d1f5c",
+     "50,000 or more"
+    ]
+   ],
+   "say": "{0}: {1} boardings in 2019",
+   "note": "The last full year before the pandemic. 1.66 million of 1.76 million boardings name their stop. The rest are left out. Stops and routes have changed since.",
+   "source": "City of Charlottesville, Transit 2019",
+   "url": "https://opendata.charlottesville.org/maps/e9a9eacb47b54f00b4a63ba6a3cf26b3_28",
+   "licence": "CC BY 4.0",
+   "file": "ridership-2019.json",
+   "count": 335
   }
  ]
 }

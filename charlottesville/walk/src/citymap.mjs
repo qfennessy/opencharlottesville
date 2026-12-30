@@ -407,7 +407,7 @@ export function createCityMap(ctx, {find, go}) {
   }
   /** What the layer on show records where the map was tapped. */
   function sayRecord(px, py) {
-    $("#cityRecord").textContent = ctx.get("maplayers").at(...toFeet(px, py), FINGER / 2 / k);
+    $("#cityRecord").textContent = ctx.get("maplayers").at(...toFeet(px, py), FINGER / 2 / k, 1 / k);
   }
   function pickAt(clientX, clientY) {
     const b = canvas.getBoundingClientRect(), px = clientX - b.left, py = clientY - b.top;

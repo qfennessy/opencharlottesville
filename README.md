@@ -92,6 +92,6 @@ The grid is EPSG:2284 (US survey feet) minus (11486000, 3901000), stored as inte
 
 The code keeps the [MIT licence](LICENSE) of Open Cambridge. Data and assets keep their own terms, listed in [SOURCES.md](SOURCES.md). Two to know about:
 
-- City of Charlottesville open data is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit. The exceptions are the bus routes and the 2023 sidewalk survey, for which the City states no licence.
+- City of Charlottesville open data is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit. The exceptions are the bus routes, the 2023 sidewalk survey and the city map layers marked "No licence stated", for which the City states no licence.
 - The State's outlines, parcels and addresses along Route 29 (VGIN) are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - The AI-generated [sound clips](audio/sfx/SOURCES.md) come with a non-commercial condition.
