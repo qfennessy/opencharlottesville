@@ -52,6 +52,8 @@ const DATA = [
     "Middle lines and outlines in tenths of a foot from the origin"],
   ["layers/bus-routes.json", "Charlottesville Area Transit routes and stops", CITY, "https://opendata.charlottesville.org", null, "Stops CC BY 4.0. None stated for routes. Ask the City before you reuse them.",
     "Positions in feet from the origin, not tenths"],
+  ["layers/terrain-fine.json", "Height of the ground on a 25 ft grid, inside the city", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
+    "What to add to the surface of terrain.json at the posts between its own, in tenths of a foot. col and row count 25 ft posts from its north-west corner. A row on the 50 ft grid holds only the posts between"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
     "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first. In each row, every value after the first is the difference from the one before it. Far from the walk, only every 400 ft is measured"],
 ];

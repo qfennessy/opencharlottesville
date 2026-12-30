@@ -16,7 +16,7 @@ import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, fa
 
 const THREE = createRequire(new URL("../viewer/package.json", import.meta.url))("three");
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
-const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json")).surface;
+const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json")).surface;
 const heights = new Map(read("data/walk/heights.json").rows.map(([row, ft]) => [row, {ft}]));
 const levels = new Map(read("data/walk/levels.json").rows.map(([row, , parts]) => [row, {parts}]));
 const raw = {};

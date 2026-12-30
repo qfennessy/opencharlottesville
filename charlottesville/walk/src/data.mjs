@@ -58,7 +58,7 @@ export function createData(ctx) {
   data.load = async () => {
     data.manifest = await getJSON("data/walk/manifest.json");
     const layers = Object.fromEntries(data.manifest.layers.map(r => [r.key, r]));
-    data.terrain = terrain(await getJSON(layers.terrain.path));
+    data.terrain = terrain(...await Promise.all([getJSON(layers.terrain.path), getJSON("data/layers/terrain-fine.json")]));
     data.viewerTerrain = viewerTerrain(data.terrain, () => new ctx.THREE.Vector3());
     return data;
   };
