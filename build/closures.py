@@ -64,8 +64,9 @@ def rows(layer, where, key, words, today):
         a["LOCATION"] = " ".join((a["LOCATION"] or "").split())
         first, last = day(a["DATE_START"]), day(a["DATE_COMPLETE"])
         text = f"{words(a)}{': ' + a['LOCATION'] if a['LOCATION'] else ''}. {said(first)} to {said(last)}"
-        # One permit is often drawn as several pieces.
-        out.setdefault((text, str(first), str(last)), []).extend(rings)
+        # One permit is often drawn as several pieces, and some pieces are in the table twice: drawn twice, they would cancel out.
+        pieces = out.setdefault((text, str(first), str(last)), [])
+        pieces.extend(r for r in rings if r not in pieces)
     return [[key, r, *k] for k, r in sorted(out.items(), key=lambda i: i[0][1:])]
 
 
