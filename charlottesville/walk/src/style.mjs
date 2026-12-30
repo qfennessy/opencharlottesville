@@ -133,6 +133,7 @@ const ILLUSTRATED = {
     "doors, side entries, stoops, porches, porticoes, lanterns, foundations and bay windows",
     "shopfronts, shop doors, window displays, awnings, sign boards and their lamps (only on a retail, mixed-use or office assessor record)",
     "sign lettering: typeface and colours (the names are recorded in OpenStreetMap)",
+    "the fronts of the Paramount and Jefferson theaters: colours, windows, stonework, doors, signs and lights, drawn after photographs (their main heights are measured)",
     "height of a structure with none recorded, drawn from its parcel's assessor storeys",
     "a small outbuilding with no height or storeys, drawn as a one-storey garage or shed",
     // --- green.mjs (trees): what of a tree is drawn rather than recorded ---

@@ -121,7 +121,12 @@ for (const place of places) {
       if (omni.length < 2 || Math.max(...omni) - Math.min(...omni) < 40) problems.push("the Omni hotel has roof heights " + omni);
       // Storm drains: some are drawn on the Mall, and a tap on one that is in view opens its record.
       // They are built a little in each frame, so a slow computer draws them late. Then a passer-by can stand in front of one, so keep trying for a while.
-      if (options.mode !== "geometry") await page.waitForFunction(() => cvilleWalk.modules.drains.placed().length, null, {timeout: 60000 * SLOW}).catch(() => problems.push("no storm drain was drawn"));
+      if (options.mode !== "geometry") {
+        // With no graphics card a frame can take seconds, and the drains get a few thousandths of one. So stop drawing and build in large slices, as under the opening cover.
+        await page.evaluate(() => (cvilleWalk.covered = 1));
+        await page.waitForFunction(() => cvilleWalk.modules.drains.placed().length, null, {timeout: 60000 * SLOW}).catch(() => problems.push("no storm drain was drawn"));
+        await page.evaluate(() => (cvilleWalk.covered = 0));
+      }
       const drained = await page.evaluate(async tries => {
         const {modules, ctx, pick} = cvilleWalk, geometry = ctx.state.mode === "geometry", cam = ctx.camera, v = cam.position.clone(), opened = new Set();
         for (let k = 0; k < tries; k++) {

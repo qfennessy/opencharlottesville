@@ -539,6 +539,7 @@ export function createUI(ctx) {
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
     const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses and assessor facts: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses along Route 29: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels and corrected heights: USGS 3DEP lidar, 2015 and 2024", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
+      "Fronts of the Paramount and Jefferson theaters: heights from USGS 3DEP lidar, 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0) and Artaxerxes (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---

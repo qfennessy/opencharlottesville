@@ -87,7 +87,7 @@ export function* reliefSteps(THREE, plans, opts) {
     }
     p.walls.forEach((w, wi) => {
       // A facet of a curved run keeps its painted windows (shell.mjs); no relief bays there.
-      if (!w.body || w.facet) return;
+      if (!w.body || w.facet || p.drawn?.has(wi)) return; // a front drawn by hand: facades.mjs
       const mx = (w.x0 + w.x1) / 2, my = (w.y0 + w.y1) / 2;
       const dist = Math.hypot(mx - eye[0], my - eye[1]);
       const ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
@@ -534,19 +534,33 @@ export function* reliefSteps(THREE, plans, opts) {
     });
   }
   yield;
+  return yield* assemble(THREE, {blocks, glass, labels, mats, sky: opts.sky, name: "front relief",
+    illustration: "window bays, doors, stoops, porches, bay windows, belts, shopfronts, awnings, sign boards and cornice brackets"});
+}
+
+/**
+ * Boxes, panes of glass and sign letters as one Group of instanced meshes: a generator, shared with the fronts
+ * drawn by hand (facades.mjs). A box is [X, Y, H, nx, ny, w, h, d, colour, room, pane, lean]: its centre, the way
+ * it faces, its size, and a lean of [rise a foot along, rise a foot out, turn in its own plane]. `lit` holds boxes
+ * that shine at dusk, drawn with the `lantern` material.
+ */
+export function* assemble(THREE, {blocks, glass, labels, lit = [], lantern = null, mats, sky, name, illustration}) {
+  const colors = new Map();
+  const color = c => (colors.has(c) ? colors.get(c) : (colors.set(c, new THREE.Color(c)), colors.get(c)));
   const group = new THREE.Group();
-  group.name = "front relief";
-  group.userData.illustration = "window bays, doors, stoops, porches, bay windows, belts, shopfronts, awnings, sign boards and cornice brackets";
+  group.name = name;
+  group.userData.illustration = illustration;
   const m = new THREE.Matrix4();
-  for (const [items, isGlass] of [[blocks, false], [glass, true]]) {
+  for (const [items, isGlass] of [[blocks, false], [glass, true], [lantern ? lit : [], false]]) {
     if (!items.length) continue;
-    const geo = isGlass ? new THREE.PlaneGeometry() : new THREE.BoxGeometry();
-    const mesh = new THREE.InstancedMesh(geo, isGlass ? mats.glassFor(opts.sky) : mats.solid, items.length);
+    const geo = isGlass ? new THREE.PlaneGeometry() : new THREE.BoxGeometry(), shines = items === lit;
+    const mesh = new THREE.InstancedMesh(geo, isGlass ? mats.glassFor(sky) : shines ? lantern : mats.solid, items.length);
     for (let i = 0; i < items.length; i++) {
       const [X, Y, H, nx, ny, w, h, d, c, , , k] = items[i];
-      m.set(-ny * w, 0, nx * d, X, k ? k[0] * w : 0, h, k ? k[1] * d : 0, H, -nx * w, 0, -ny * d, -Y, 0, 0, 0, 1);
+      const cos = k?.[2] ? Math.cos(k[2]) : 1, sin = k?.[2] ? Math.sin(k[2]) : 0;
+      m.set(-ny * w * cos, ny * h * sin, nx * d, X, k ? k[0] * w + w * sin : 0, h * cos, k ? k[1] * d : 0, H, -nx * w * cos, nx * h * sin, -ny * d, -Y, 0, 0, 0, 1);
       mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, isGlass ? color(c).clone().lerp(color("#eaf1f2"), 0.67) : color(c));
+      if (!shines) mesh.setColorAt(i, isGlass ? color(c).clone().lerp(color("#eaf1f2"), 0.67) : color(c));
       if (i && i % 4096 === 0) yield;
     }
     if (isGlass) {
@@ -555,11 +569,11 @@ export function* reliefSteps(THREE, plans, opts) {
       geo.setAttribute("pane", pane);
     }
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.castShadow = !isGlass;
-    mesh.receiveShadow = true;
+    mesh.castShadow = !isGlass && !shines;
+    mesh.receiveShadow = !shines;
     mesh.computeBoundingSphere();
     mesh.name = isGlass ? "front glazing" : "front trim";
-    mesh.userData = {illustration: isGlass ? "window glass and rooms" : "window bays, doors, stoops, porches, bay windows, belts, shopfronts, awnings, sign boards and cornice brackets"};
+    mesh.userData = {illustration: isGlass ? "window glass and rooms" : illustration};
     mesh.raycast = () => {};
     group.add(mesh);
   }
