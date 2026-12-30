@@ -195,9 +195,10 @@ export function createMovement(ctx) {
       away = !!deck;
       return (level = low);
     }
-    const back = away && hits.find(h => h.d === deck), way = !foot ? s : level === null && pos && nav() ? nav().sample(pos) : null;
+    const back = away && hits.find(h => h.d === deck), first = level === null && pos && nav();
     away = false;
-    if (way && (way.dx || way.dy)) level = decks.level(s.x, s.y, way.dx, way.dy) ?? low;
+    if (!foot && (s.dx || s.dy)) level = decks.level(s.x, s.y, s.dx, s.dy) ?? low;
+    else if (first) level = decks.stand(s.x, s.y); // put down off the street line, such as on a bridge's sidewalk: the level of the nearest street
     else if (back) level = back.z;
     else {
       const near = level ?? low;
@@ -209,7 +210,8 @@ export function createMovement(ctx) {
   /** Whether the walker can get from here to a point on a street without going through a bridge or off one. */
   function reaches(to) {
     const decks = ctx.get("decks");
-    if (!decks || level === null) return true;
+    if (!decks) return true;
+    if (level === null) footing(at()); // put here since the last frame
     const steps = Math.ceil(Math.hypot(to.x - foot[0], to.y - foot[1]) / 4), surface = ctx.data.terrain.surface;
     let from = foot, height = level;
     for (let k = 1; k <= steps; k++) {

@@ -117,17 +117,22 @@ for (const place of places) {
       if (Math.abs(up[0]) > 0.5 || up[1] < 12 || up[2] !== null) problems.push("Rugby Road does not cross the railway on its bridge: " + up);
       // Below the bridge and off the street, a step must not carry the walker up through the deck.
       const below = await page.evaluate(async () => {
-        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.name === "Rugby Road" && !d.join), k = Math.round((d.over[0] + d.over[1]) / 2), [x, y] = d.point(k, d.left + 40), at = [ctx.state.x, ctx.state.y, ctx.state.heading];
-        const wait = () => new Promise(r => setTimeout(r, 200)), feet = () => ctx.camera.position.y - 5.5 - ctx.data.terrain.surface(ctx.camera.position.x, -ctx.camera.position.z);
-        modules.movement.goTo(x, y, Math.atan2(d.dir[k][1], -d.dir[k][0]) * 180 / Math.PI);
+        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.name === "Rugby Road" && !d.join), k = Math.round((d.over[0] + d.over[1]) / 2), [x, y] = d.point(k, d.left + 40), h = Math.atan2(d.dir[k][0], d.dir[k][1]) * 180 / Math.PI;
+        const wait = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), feet = () => ctx.camera.position.y - 5.5 - ctx.data.terrain.surface(ctx.camera.position.x, -ctx.camera.position.z);
+        // A link to the far edge of the bridge's sidewalk opens up on the bridge.
+        modules.movement.goTo(...d.point(k, 1.5 - d.right).slice(0, 2), h);
         await wait();
-        for (let i = 0; i < 6; i++) modules.movement.stepBy(8), await wait();
+        const side = feet();
+        modules.movement.goTo(x, y, h + 90);
+        for (let i = 0; i < 6; i++) modules.movement.stepBy(8); // all before the next frame, as on a slow computer
+        await wait();
         const ft = feet();
-        modules.movement.goTo(...at);
+        modules.movement.goTo(...d.point(k, 0).slice(0, 2), h);
         await wait();
-        return ft;
+        return [ft, side];
       });
-      if (Math.abs(below) > 1) problems.push("a step under Rugby Road's bridge went up " + below.toFixed(1) + " ft");
+      if (Math.abs(below[0]) > 1) problems.push("a step under Rugby Road's bridge went up " + below[0].toFixed(1) + " ft");
+      if (below[1] < 12) problems.push("a link to the sidewalk of Rugby Road's bridge opens below it");
       await page.evaluate(() => cvilleWalk.modules.movement.lookAhead());
       await page.waitForFunction(() => cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 250});
       // Cars and people can stand in front, so a few spots on the road ahead are tapped.
