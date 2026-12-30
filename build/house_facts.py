@@ -7,7 +7,7 @@ parcel in the file of its GPIN divided by 64. A card asks for one file when it o
   lot:   the lot in square feet
   value: [first year, hundreds of dollars for each year, ...], null for a year with no record
   split: the newest value as [land, buildings], in hundreds of dollars
-  sales: [date or null, dollars, parcels sold together at that price], newest first
+  sales: [date or null, dollars or null, parcels sold together at that price], newest first
   units: how many separately owned units share the outline, such as condominiums. Then nothing else is given, so no
          unit's rooms, value or sale can pass for the building's.
 The tables hold no owner's name, and the deed book numbers are not downloaded.
@@ -67,16 +67,16 @@ for k, v in years.items():
     if last < newest:
         continue  # a parcel no longer assessed
     facts[k]["value"] = [first] + [round(v[y]["TotalValue"] / 100) if y in v else None for y in range(first, last + 1)]
-    facts[k]["split"] = [round((v[last][f] or 0) / 100) for f in ("LandValue", "ImprovementValue")]
+    facts[k]["split"] = [None if v[last][f] is None else round(v[last][f] / 100) for f in ("LandValue", "ImprovementValue")]
 
 day = lambda ms: datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).date().isoformat()  # noqa: E731
-sales = {(a["ParcelNumber"], a["SaleDate"], a["SaleAmount"] or 0) for a in load("sales")}
-together = collections.Counter((d, v) for _, d, v in sales if v >= 1000)
+sales = {(a["ParcelNumber"], a["SaleDate"], a["SaleAmount"]) for a in load("sales")}
+together = collections.Counter((d, v) for _, d, v in sales if v and v >= 1000)
 latest = max(d for _, d, _ in sales if d)
-for p, d, v in sorted(sales, key=lambda r: (r[1] is None, -(r[1] or 0), -r[2])):
+for p, d, v in sorted(sales, key=lambda r: (r[1] is None, -(r[1] or 0), -(r[2] or 0))):
     if p in one:
         # 1900 stands for a date nobody recorded.
-        facts[one[p]].setdefault("sales", []).append([day(d) if d and d > -2.2e12 else None, round(v), together.get((d, v), 1)])
+        facts[one[p]].setdefault("sales", []).append([day(d) if d and d > -2.2e12 else None, None if v is None else round(v), together.get((d, v), 1)])
 
 OUT.mkdir(parents=True, exist_ok=True)
 for f in OUT.glob("*.json"):
