@@ -68,6 +68,14 @@ def rings(g, near=3, least=100):
     return out
 
 
+@layer(name="photo-2018", group="From the air", title="Air photo, 2018", kind="squares", folder="photo-2018/", date="2018", key=[],
+       note="Taken for the City. Buildings, streets and trees may have changed since.",
+       source=f"{CITY}, 2018 color air photo", url="https://www.arcgis.com/home/item.html?id=6ae68d227e7e4c6686ae74c3f88f6179", licence=BY)
+def photo(about):
+    """build/air_photo.py made the squares."""
+    assert (OUT / about["folder"] / "index.json").exists()
+
+
 # ---------- shade, water and heat ----------
 
 @layer(name="trees", group="Shade, heat and water", title="Tree cover, 2025", kind="picture", date="2025", key=[["#1f7a3d", "Trees"], ["#8a8f94", "Marked as cloud"]],
@@ -164,6 +172,6 @@ if __name__ == "__main__":
             about.update(file=name + ".json", count=len(rows))
             (OUT / about["file"]).write_text(json.dumps(dict(rows=rows), separators=(",", ":"), ensure_ascii=False))
         index.append(about)
-        file = OUT / (about.get("file") or about["picture"]["file"])
+        file = OUT / (about.get("file") or about.get("folder") or about["picture"]["file"])
         print(name, about.get("count", ""), file.stat().st_size, "bytes")
     path.write_text(json.dumps(dict(schema=1, layers=index), indent=1, ensure_ascii=False) + "\n")
