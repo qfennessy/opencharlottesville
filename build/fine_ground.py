@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import rasterio, shapely
 from scipy import ndimage as ndi
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import Polygon
 
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2]) / "layers"
 ORIGIN = (11486000, 3901000)
@@ -41,16 +41,6 @@ flat[::2, 1::2] = (z[:, :-1] + z[:, 1:]) / 2
 flat[1::2, ::2] = (z[:-1] + z[1:]) / 2
 flat[1::2, 1::2] = (z[1:, :-1] + z[:-1, 1:]) / 2
 off = np.where(shapely.contains_xy(city, gx, gy), np.rint(real - flat), 0).astype(int)
-# The walk has no bridge decks: a street on a bridge follows the ground, so a sharper cut under it would be a deeper dip.
-# Within 120 ft of a mapped bridge the ground stays as it was.
-bridges = []
-for layer in ("osm/streets", "osm/paths", "city/bridges"):
-    for f in json.loads((OUT.parent / f"{layer}.json").read_text())["features"]:
-        if layer == "city/bridges" or f.get("tags", {}).get("bridge", "no") != "no":
-            flat_list = lambda q: [q] if q and not isinstance(q[0], list) else [r for p in q for r in flat_list(p)]  # noqa: E731
-            bridges += [LineString(np.reshape(r, (-1, 2)) / 10) for r in flat_list(f["g"]) if len(r) >= 4]
-off[shapely.contains_xy(shapely.union_all([b.buffer(120) for b in bridges]), gx, gy)] = 0
-print(len(bridges), "bridge outlines and lines")
 off[::2, ::2] = 0  # those posts are in terrain.json
 print("posts", int((off != 0).sum()), "largest", np.abs(off).max() / 10, "ft; mean", round(np.abs(off[off != 0]).mean() / 10, 2), "ft")
 rows = [r[1::2] if k % 2 == 0 else r for k, r in enumerate(off.tolist())]  # a row on the 50 ft grid holds only the posts between

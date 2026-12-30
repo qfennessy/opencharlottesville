@@ -539,7 +539,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses along Route 29: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels and corrected heights: USGS 3DEP lidar, 2015 and 2024", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses along Route 29: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights and the decks of bridges: USGS 3DEP lidar, 2015 and 2024", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
       "Fronts of the Paramount and Jefferson theaters: heights from USGS 3DEP lidar, 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0) and Artaxerxes (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
@@ -579,8 +579,10 @@ export function createUI(ctx) {
       `<i style="background:${st.building.slab};border:2px solid ${st.building.slabEdge}"></i>structure with no height mapped: ` +
       `a pale low marker with a dark outline in Geometry. Its height is unknown.</span></li>`];
     if (state.city && data.manifest.city)
-      rows.push(`<li><b>Bridges</b><span><i style="background:${st.name === "geometry" ? "#0d4f6b88" : "#8d8a84"};border:2px solid #0d4f6b"></i>` +
-        `City bridge outline, drawn on the ground with a dark blue edge. The deck height is not mapped.</span></li>`);
+      rows.push(`<li><b>Bridges</b><span>${st.name === "geometry" ? '<i style="background:#b9a7d0"></i>' : ""}a bridge that OpenStreetMap maps, at the height the USGS lidar of 2015 and 2024 measured. ` +
+        (st.name === "geometry" ? "A bridge that was not measured stays on the ground. " : "Where it was not measured, a straight line between its ends. Its thickness, sides, rails, piers and paint are illustration. ") +
+        `<i style="background:${st.name === "geometry" ? "#0d4f6b88" : "#8d8a84"};border:2px solid #0d4f6b"></i>` +
+        `A City bridge outline with no such height is drawn on the ground with a dark blue edge.</span></li>`);
     if (st.name === "illustrated")
       rows.push(`<li><b>Street section *</b><span>Near you: asphalt on OpenStreetMap street centerlines widened to the width measured on the City road outline or a class ` +
         `default, City sidewalk and driveway outlines raised as paving, and stone kerbs where a City sidewalk edge ` +

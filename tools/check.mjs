@@ -104,6 +104,45 @@ for (const place of places) {
       const pieces = () => Object.values(cvilleWalk.modules.life.stats().plan.shopStreets || {}).reduce((a, n) => a + n, 0) > 60;
       if (!await page.waitForFunction(pieces, null, {timeout: 20000 * SLOW}).then(() => true, () => false)) problems.push("the shopping street has no furniture");
     }
+    if (place === "the-corner" && options.mode !== "geometry") {
+      // Rugby Road crosses the railway on its bridge: the walker is up on it, and down by the track when going along the track.
+      const up = await page.evaluate(async () => {
+        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.name === "Rugby Road" && !d.join), k = Math.round((d.over[0] + d.over[1]) / 2), [x, y, z] = d.point(k, 0), out = [];
+        const h = Math.atan2(d.dir[k][0], d.dir[k][1]) * 180 / Math.PI, bridge = modules.decks;
+        modules.movement.goTo(x, y, h);
+        for (let i = 0; i < 200 && Math.abs(ctx.camera.position.y - z - 5.5) > 0.5; i++) await new Promise(r => setTimeout(r, 50));
+        out.push(ctx.camera.position.y - z - 5.5, z - ctx.data.terrain.surface(x, y), bridge.level(x, y, d.dir[k][1], -d.dir[k][0]));
+        return out;
+      });
+      if (Math.abs(up[0]) > 0.5 || up[1] < 12 || up[2] !== null) problems.push("Rugby Road does not cross the railway on its bridge: " + up);
+      // Below the bridge and off the street, a step must not carry the walker up through the deck.
+      const below = await page.evaluate(async () => {
+        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.name === "Rugby Road" && !d.join), k = Math.round((d.over[0] + d.over[1]) / 2), [x, y] = d.point(k, d.left + 40), h = Math.atan2(d.dir[k][0], d.dir[k][1]) * 180 / Math.PI;
+        const wait = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), feet = () => ctx.camera.position.y - 5.5 - ctx.data.terrain.surface(ctx.camera.position.x, -ctx.camera.position.z);
+        // A link to the far edge of the bridge's sidewalk opens up on the bridge.
+        modules.movement.goTo(...d.point(k, 1.5 - d.right).slice(0, 2), h);
+        await wait();
+        const side = feet();
+        modules.movement.goTo(x, y, h + 90);
+        for (let i = 0; i < 6; i++) modules.movement.stepBy(8); // all before the next frame, as on a slow computer
+        await wait();
+        const ft = feet();
+        modules.movement.goTo(...d.point(k, 0).slice(0, 2), h);
+        await wait();
+        return [ft, side];
+      });
+      if (Math.abs(below[0]) > 1) problems.push("a step under Rugby Road's bridge went up " + below[0].toFixed(1) + " ft");
+      if (below[1] < 12) problems.push("a link to the sidewalk of Rugby Road's bridge opens below it");
+      await page.evaluate(() => cvilleWalk.modules.movement.lookAhead());
+      await page.waitForFunction(() => cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 250});
+      // Cars and people can stand in front, so a few spots on the road ahead are tapped.
+      const card = await page.evaluate(() => [[0.5, 0.9], [0.45, 0.8], [0.55, 0.8], [0.5, 0.7], [0.4, 0.9], [0.6, 0.9]].some(([u, v]) => {
+        cvilleWalk.pick(innerWidth * u, innerHeight * v);
+        return /^Rugby Road, bridge/.test(document.querySelector("#info h2")?.textContent || "") && /lidar/.test(document.querySelector("#info").innerText);
+      }));
+      if (!card) problems.push("a tap on the bridge does not open its record");
+      await page.screenshot({path: join(options.out, `bridge-${options.size}.jpg`), type: "jpeg", quality: 80});
+    }
     if (place === "downtown-mall") {
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");

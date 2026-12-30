@@ -181,6 +181,48 @@ export function createMovement(ctx) {
     }
   }
 
+  // The height of what the walker stands on: the deck of a bridge (decks.mjs) on the street that crosses, the ground on the
+  // one below. Off the street line it is the level nearest to the one before, so roaming never changes level.
+  let level = null, eye = null, deck = null, away = false; // `deck` is the bridge underfoot, `away` while Geometry leaves it out
+  const fresh = () => (level = eye = deck = null, away = false);
+  ctx.on("jump", fresh);
+  ctx.on("layers", fresh);
+  function footing(s) {
+    const low = ctx.data.terrain.surface(s.x, s.y), decks = ctx.get("decks"), hits = decks ? decks.at(s.x, s.y) : [];
+    if (!hits.length) {
+      // A bridge that Geometry does not draw is still the one the walker is on when Illustrated brings it back.
+      if (deck && !ctx.data.decks.at(s.x, s.y).some(h => h.d === deck)) deck = null;
+      away = !!deck;
+      return (level = low);
+    }
+    const back = away && hits.find(h => h.d === deck), first = level === null && pos && nav();
+    away = false;
+    if (!foot && (s.dx || s.dy)) level = decks.level(s.x, s.y, s.dx, s.dy) ?? low;
+    else if (first) level = decks.stand(s.x, s.y); // put down off the street line, such as on a bridge's sidewalk: the level of the nearest street
+    else if (back) level = back.z;
+    else {
+      const near = level ?? low;
+      level = [low, ...hits.map(h => h.z)].reduce((p, z) => (Math.abs(z - near) < Math.abs(p - near) ? z : p));
+    }
+    deck = level === low ? null : hits.find(h => h.z === level)?.d ?? null;
+    return level;
+  }
+  /** Whether the walker can get from here to a point on a street without going through a bridge or off one. */
+  function reaches(to) {
+    const decks = ctx.get("decks");
+    if (!decks) return true;
+    if (level === null) footing(at()); // put here since the last frame
+    const steps = Math.ceil(Math.hypot(to.x - foot[0], to.y - foot[1]) / 4), surface = ctx.data.terrain.surface;
+    let from = foot, height = level;
+    for (let k = 1; k <= steps; k++) {
+      const p = [foot[0] + ((to.x - foot[0]) * k) / steps, foot[1] + ((to.y - foot[1]) * k) / steps];
+      if (!decks.may(from, p, height)) return false;
+      height = [surface(...p), ...decks.at(...p).map(h => h.z)].reduce((a, z) => (Math.abs(z - height) < Math.abs(a - height) ? z : a));
+      from = p;
+    }
+    return Math.abs((decks.level(to.x, to.y, to.dx, to.dy) ?? surface(to.x, to.y)) - height) < 3;
+  }
+
   // ---------- jumps ----------
 
   function look(h, t = 0) {
@@ -365,6 +407,11 @@ export function createMovement(ctx) {
     if (!pos) return;
     const prev = at(), was = n.sample(pos);
     if (foot) {
+      if (!reaches(was)) {
+        setWalking(false);
+        notice("The nearest street is on another level, at a bridge. Walk on with W A S D, or tap the map to go to a street.");
+        return;
+      }
       const r = rejoin(wallsAt(...foot), foot, n.sample(pos), feet);
       if (r.blocked) {
         setWalking(false);
@@ -451,6 +498,8 @@ export function createMovement(ctx) {
         const g = gap(p);
         if (g < CAR_GAP && g < g0) continue;
       }
+      const decks = ctx.get("decks");
+      if (decks && level !== null && !decks.may(from, p, level)) continue;
       if (crowd(w, ...p) <= c0) {
         next = p;
         break;
@@ -690,7 +739,10 @@ export function createMovement(ctx) {
     shownYaw += wrap(yaw - shownYaw) * k;
     shownTilt += (tilt - shownTilt) * k;
     if (Math.abs(wrap(yaw - shownYaw)) < 1e-4 && Math.abs(tilt - shownTilt) < 1e-4) ease = 0;
-    const s = at(), ground = ctx.data.terrain.surface(s.x, s.y);
+    const s = at(), under = footing(s);
+    // Where a street comes up to a bridge in a step, the eye climbs it instead of jumping.
+    eye = eye === null || Math.abs(under - eye) < 0.8 ? under : eye + (under - eye) * (1 - Math.exp(-dt * 7));
+    const ground = eye;
     if (roof) {
       // Behind and above the walker, looking down at a point 15 ft over the walker's ground
       // (viewer/walk.js); never lower than 30 ft over a hill behind.
@@ -709,7 +761,8 @@ export function createMovement(ctx) {
       const want = kept && major && (s.dx || s.dy) ? KEEP : 0;
       keep = keep === null ? want : keep + (want - keep) * (1 - Math.exp(-dt * 1.5));
       const ex = s.x + (s.dy || 0) * keep, ey = s.y - (s.dx || 0) * keep;
-      camera.position.set(ex, ctx.data.terrain.surface(ex, ey) + (riding ? BIKE_EYE_HEIGHT : EYE_FT), -ey);
+      const side = ctx.get("decks") && ctx.get("decks").at(ex, ey).length ? eye : eye + ctx.data.terrain.surface(ex, ey) - ctx.data.terrain.surface(s.x, s.y);
+      camera.position.set(ex, side + (riding ? BIKE_EYE_HEIGHT : EYE_FT), -ey);
       camera.rotation.y = -shownYaw;
       camera.rotation.x = shownTilt;
     }

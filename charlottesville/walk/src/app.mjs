@@ -24,6 +24,7 @@ import {createMovement} from "./movement.mjs";
 import {createLife} from "./life.mjs";
 import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
+import {createDecks} from "./decks.mjs";
 import {createDrains} from "./drains.mjs";
 import {createTravel} from "./travel.mjs";
 import {createSurvey} from "./survey.mjs";
@@ -264,6 +265,7 @@ async function start() {
   modules.pace = createPace(ctx);
   // --- end light builder ---
   modules.ground = createGround(ctx);
+  modules.decks = createDecks(ctx);
   modules.buildings = createBuildings(ctx);
   modules.green = createGreen(ctx);
   modules.life = createLife(ctx);

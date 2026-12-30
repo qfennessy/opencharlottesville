@@ -26,6 +26,8 @@ const DATA = [
     "rows: building, height in feet above its ground, source"],
   ["walk/levels.json", "Roof levels of large buildings", "USGS 3D Elevation Program lidar, 2015 and 2024", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
     "Roof heights in feet above sea level (NAVD88). Outlines in tenths of a foot from the origin"],
+  ["walk/decks.json", "Bridges, with the height of each deck", "Places from OpenStreetMap contributors. Heights from USGS lidar of 2015 and 2024. Widths from City of Charlottesville bridge outlines", "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0 for places, public domain for heights, CC BY 4.0 for City outlines",
+    "p: the middle line, east and north in tenths of a foot from the origin, every 10 ft. z: the deck above sea level (NAVD88), in tenths of a foot. An empty year means that no survey measured it, and it is a straight line. over: the first and last point of the bridge itself. join marks a side street drawn up to a bridge, and piers are illustration"],
   ["walk/fronts.json", "Assessor facts used to draw buildings: use, storeys, year built, walls and roof. Along Route 29, the address and the OpenStreetMap building type", CITY + "; along Route 29, " + VGIN + " and " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN addresses, ODbL 1.0 for OpenStreetMap names and types",
     "No positions. structures joins a building in the tiles to its parcel"],
   ["walk/parcel-facts.json", "Zoning, neighborhood, school zone, historic district, 2021 flood area, tree cover, rooftop solar and permits by parcel", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",

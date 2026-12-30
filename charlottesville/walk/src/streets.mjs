@@ -864,7 +864,8 @@ export function streetSection(layers, trees = []) {
   // so each piece is worked out the first time a block asks for it.
   let grid;
   const walkGrid = () => (city ? (grid ??= edgeGrid(walks)) : null);
-  const roadLines = streets.flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)})));
+  // A street on a bridge (`deck`, set by data.mjs) is drawn by decks.mjs, over the ground.
+  const roadLines = streets.filter(f => !f.deck).flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)})));
   const roads = roadLines.flatMap(r => widen(r.line, r.w));
   // [integration r4] City trees (tenths of a foot) by 30 ft cell, for the fitted carriageway to stand clear of.
   let treeCells;
@@ -908,7 +909,7 @@ export function streetSection(layers, trees = []) {
     : sidewalkLines.flatMap(f => lines(f.g).flatMap(l => widen(l, 5).map(() => surfaceKind(f.tags.surface === "asphalt" || BRICK.test(f.tags.surface || "") ? f.tags.surface : null))));
   const footpaths = [], pathKinds = [];
   for (const f of get("osm:paths")) {
-    if (f.kind !== "line" || f.tags.highway === "steps") continue;
+    if (f.kind !== "line" || f.tags.highway === "steps" || f.deck) continue;
     const kind = surfaceKind(f.tags.surface, 3);
     for (const l of lines(f.g)) for (const q of widen(l, 5)) footpaths.push(q), pathKinds.push(kind);
   }
@@ -998,7 +999,7 @@ export function streetSection(layers, trees = []) {
   lazy(out, "markings", () => painted().polys);
   lazy(out, "markingPaint", () => painted().paint);
   lazy(out, "paintPads", () => painted().pads);
-  lazy(out, "lanes", () => lanePaint(get("osm:streets"), get("city:asphalt-paint"), get("osm:crossings")));
+  lazy(out, "lanes", () => lanePaint(get("osm:streets").filter(f => !f.deck), get("city:asphalt-paint"), get("osm:crossings")));
   lazy(out, "stopBars", () => painted().stopBars); // [ground r4] count of illustrated stop bars
   // [integration r4] The painted full-width crossings ({x, y, ux, uy, half, wide} in tenths of a foot, `ux, uy`
   // along the crossing), so street furniture can keep its posts out of them.

@@ -34,6 +34,7 @@ export function paintTile(ctx, size, i, j, items, parcels, style) {
   for (const pass of style.passes) {
     let feats = pass.layer === "massgis:parcels" ? parcels || [] : byLayer.get(pass.layer) || [];
     if (pass.filter) feats = feats.filter(pass.filter);
+    feats = feats.filter(f => !f.deck || (style.name === "geometry" && !f.deck.year)); // on a bridge (decks.mjs)
     if (!feats.length) continue;
     ctx.fillStyle = ctx.strokeStyle = pass.color;
     ctx.lineWidth = Math.max((pass.width || 1) * 10, px);

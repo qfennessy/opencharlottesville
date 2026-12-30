@@ -12,6 +12,7 @@
 // Interface: createGround(ctx) -> {tile(t), frame(dt), mode(), streets(), stats()}
 import {Batch, curb} from "../../../viewer/ground.js";
 import {drapeGroundSteps} from "../../../viewer/terrain.js";
+import {slabAxis} from "../../../viewer/paving-stone.mjs";
 import {createSurfaces, KIND} from "./surfaces.mjs";
 import {drapeTile} from "./drape.mjs";
 import {paintTile} from "./paint.mjs";
@@ -73,6 +74,24 @@ export function skirt(ring, w) {
     quads.push([[r[2 * i], r[2 * i + 1], r[2 * j], r[2 * j + 1], out[2 * j], out[2 * j + 1], out[2 * i], out[2 * i + 1]]]);
   }
   return {quads, outer: [...out, out[0], out[1]]};
+}
+
+function boundsOf(ring) {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < ring.length; k += 2) {
+    b[0] = Math.min(b[0], ring[k]); b[2] = Math.max(b[2], ring[k]);
+    b[1] = Math.min(b[1], ring[k + 1]); b[3] = Math.max(b[3], ring[k + 1]);
+  }
+  return b;
+}
+function inConvex(q, x, y) {
+  let sign = 0;
+  for (let k = 0; k < q.length; k += 2) {
+    const j = (k + 2) % q.length, s = Math.sign((q[j] - q[k]) * (y - q[k + 1]) - (q[j + 1] - q[k + 1]) * (x - q[k]));
+    if (s && sign && s !== sign) return false;
+    sign = s || sign;
+  }
+  return true;
 }
 
 const boxes = new WeakMap();
@@ -142,7 +161,11 @@ export function createGround(ctx) {
     tex.anisotropy = maxAniso;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     const group = new THREE.Group();
-    const height = illustrated ? (x, y) => data.terrain.height(x, y) - SINK : data.terrain.height;
+    // The block's pieces split a square of ground the other way in places, so on the side of a steep cut this ground, seen
+    // under them, would come through the lawn. It lies lower there, by as much as the two ways of splitting differ.
+    const h = data.terrain.height, q = data.terrain.step;
+    const fold = (x, y) => Math.max(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => Math.abs(h(x, y) + h(x + a * q, y + b * q) - h(x + a * q, y) - h(x, y + b * q)) / 2));
+    const height = illustrated ? (x, y) => h(x, y) - SINK - Math.min(2, fold(x, y)) : h;
     const ground = groundMesh(THREE, t.i, t.j, height, data.terrain.step, tex, st);
     ground.userData.painted = drawn;
     ground.userData.parcels = t.data.p;
@@ -222,12 +245,50 @@ export function createGround(ctx) {
     const white = new THREE.Color(0xffffff), tactile = new THREE.Color(0xc0705a);
     const paints = [new THREE.Color(0xeee9d9), new THREE.Color(0xf2c23e)];
     let n = 0;
-    const lay = function* (items, batch, h, color = white, kinds = null, kind = 0) {
+    const toTriangles = (ring, holes = []) => {
+      const flat = r => {
+        const q = [];
+        for (let k = 0; k < r.length; k += 2) q.push({x: r[k], y: r[k + 1]});
+        return q;
+      };
+      const pts = flat(ring), hs = holes.map(flat), all = [...pts, ...hs.flat()];
+      return triangulate(pts, hs).map(([i, j, k]) => [all[i].x, all[i].y, all[j].x, all[j].y, all[k].x, all[k].y]);
+    };
+    // Where a bridge meets the ground its own deck is drawn (decks.mjs), so the pieces mapped there are cut out.
+    const spans = ctx.get("decks").cuts(x, y, r + 160), knife = {};
+    for (const k of ["touch", "walks", "paint"]) knife[k] = spans && {index: yield* cutterIndex(spans[k]), quads: spans[k].map(q => [q[0], boundsOf(q[0])])};
+    const inKnife = (px, py) => !!spans && knife.walks.quads.some(([q, c]) => px >= c[0] && px <= c[2] && py >= c[1] && py <= c[3] && inConvex(q, px, py));
+    // A line without the stretches that lie on a bridge, as shorter lines.
+    const offBridge = line => {
+      if (!spans || !reached(line, knife.walks)) return [line];
+      const out = [];
+      let run = [];
+      const end = () => (run.length > 2 && out.push(run), (run = []));
+      for (let k = 0; k < line.length; k += 2) {
+        const parts = k ? Math.ceil(Math.hypot(line[k] - line[k - 2], line[k + 1] - line[k - 1]) / 30) : 1;
+        for (let p = k ? 1 : parts; p <= parts; p++) {
+          const at = k ? [0, 1].map(c => Math.round(line[k - 2 + c] + ((line[k + c] - line[k - 2 + c]) * p) / parts)) : [line[0], line[1]];
+          if (inKnife(...at)) end();
+          else run.push(...at);
+        }
+      }
+      end();
+      return out;
+    };
+    const reached = (ring, cut) => {
+      const b = boundsOf(ring);
+      return cut.quads.some(([, c]) => c[0] < b[2] && c[2] > b[0] && c[1] < b[3] && c[3] > b[1]);
+    };
+    const lay = function* (items, batch, h, color = white, kinds = null, kind = 0, cut = knife.touch) {
       const list = [];
       near(items, x, y, r, (p, i) => list.push(i));
       for (const i of list) {
         batch.kind = kinds ? kinds[i] : kind;
-        batch.plane(items[i], h, typeof color === "function" ? color(i) : color);
+        const tone = typeof color === "function" ? color(i) : color, by = typeof cut === "function" ? cut(i) : cut;
+        if (by && reached(items[i][0], by)) {
+          const axis = batch.alignSlabs ? slabAxis(items[i][0]) : undefined;
+          for (const {poly} of yield* offRoadSteps([items[i]], by.index, 500, 4000, toTriangles)) batch.plane(poly, h, tone, axis);
+        } else batch.plane(items[i], h, tone);
         if (++n % 300 === 0 || ctx.get("pace").due()) yield; // light builder: yield when the slice is spent
       }
     };
@@ -259,7 +320,7 @@ export function createGround(ctx) {
     const roads = s.fitRoads ? s.fitRoads(x, y, r) : s.roads;
     const pads = nearOf(s.paintPads || []);
     yield;
-    const cutters = yield* cutterIndex([...roads, ...pads, ...wetTris, ...poolTris]);
+    const cutters = yield* cutterIndex([...roads, ...pads, ...wetTris, ...poolTris, ...(spans ? spans.touch : [])]);
     // A slightly lower continuous lawn closes the gaps between the mapped pieces and the yards. It is
     // laid in 100 ft squares cut back from the carriageway and the water: the terrain drape samples
     // the lawn and the road at different points, and over a crowned or sloping street the lawn would
@@ -328,15 +389,6 @@ export function createGround(ctx) {
     // Parcel and park outlines that overrun the fitted carriageway are cut back to it, so no lawn
     // sits on a travel lane (the outlines are records; the cut follows the illustrated road edge).
     // With its holes, so a park with a hole in it (the Fells) is cut back from the roads it crosses too.
-    const toTriangles = (ring, holes = []) => {
-      const flat = r => {
-        const q = [];
-        for (let k = 0; k < r.length; k += 2) q.push({x: r[k], y: r[k + 1]});
-        return q;
-      };
-      const pts = flat(ring), hs = holes.map(flat), all = [...pts, ...hs.flat()];
-      return triangulate(pts, hs).map(([i, j, k]) => [all[i].x, all[i].y, all[j].x, all[j].y, all[k].x, all[k].y]);
-    };
     const trim = function* (items) {
       const src = nearOf(items);
       yield;
@@ -361,14 +413,15 @@ export function createGround(ctx) {
     // Infields and other mapped sand as tan earth; hard courts as asphalt (illustration of mapped outlines).
     yield* lay(s.sand || [], walk, 0.355, white, null, KIND.infield);
     yield* lay(s.courts || [], walk, 0.365, white, null, KIND.asphalt);
-    yield* lay(s.footpaths, walk, 0.365, white, s.pathKinds);
+    yield* lay(s.footpaths, walk, 0.365, white, s.pathKinds, 0, knife.walks);
     // Paved walkways outside the street sidewalks (City outlines, a record).
-    yield* lay(s.walkways, walk, 0.38, white, null, KIND.concrete);
-    yield* lay(s.walks, walk, 0.39, white, s.walkKinds);
+    yield* lay(s.walkways, walk, 0.38, white, null, KIND.concrete, knife.walks);
+    yield* lay(s.walks, walk, 0.39, white, s.walkKinds, 0, knife.walks);
     // The walk carried across driveway aprons, and detectable warning panels at mapped crossings.
     yield* lay(s.aprons || [], walk, 0.39, white, null, KIND.concrete);
     // [ground r4] Driveway flares: the apron's kerb-side strip slopes from the dropped kerb up to the walk.
     near(s.apronSlopes || [], x, y, r, poly => {
+      if (inKnife(poly[0][0], poly[0][1])) return;
       const ring = poly[0], d = poly.d, h = k => DROP + (0.39 - DROP) * (d[k] / 30);
       walk.kind = KIND.concrete;
       const base = [];
@@ -382,8 +435,8 @@ export function createGround(ctx) {
         walk.quad([ax, ay, ha], [bx, by, hb], [bx, by, 0.39], [ax, ay, 0.39], white);
       }
     });
-    yield* lay(s.bands || [], walk, 0.4, white, null, KIND.brick);
-    yield* lay(s.ramps || [], walk, 0.405, tactile, null, KIND.brick);
+    yield* lay(s.bands || [], walk, 0.4, white, null, KIND.brick, knife.walks);
+    yield* lay(s.ramps || [], walk, 0.405, tactile, null, KIND.brick, knife.walks);
     // Separate survey polygons leave hairline gaps; a recessed dark bedding strip keeps the lawn from
     // shining through, as viewer/ground.js does. The outlines themselves are not moved.
     const bed = new THREE.Color(0x796f61);
@@ -393,7 +446,7 @@ export function createGround(ctx) {
         const j = (i + 2) % ring.length;
         const a0 = ring[i] / 10, b0 = ring[i + 1] / 10, c0 = ring[j] / 10, d0 = ring[j + 1] / 10;
         const len = Math.hypot(c0 - a0, d0 - b0);
-        if (len < 0.3) continue;
+        if (len < 0.3 || inKnife((ring[i] + ring[j]) / 2, (ring[i + 1] + ring[j + 1]) / 2)) continue;
         const u = (0.069 * (b0 - d0)) / len, v = (0.069 * (c0 - a0)) / len;
         solid.quad([a0 - u, b0 - v, 0.354], [c0 - u, d0 - v, 0.354], [c0 + u, d0 + v, 0.354], [a0 + u, b0 + v, 0.354], bed);
       }
@@ -462,15 +515,17 @@ export function createGround(ctx) {
     // [ground r4] Paint 0.07 ft up: road and paint are draped on the terrain lattice with different
     // triangles, which disagree by a few millimetres on a slope; at 0.025 ft the asphalt cut notches
     // into the paint (the jog in the Medford Square centre line).
-    yield* lay(s.markings, solid, 0.07, tint ? i => paints[tint[i]] : paints[0]);
+    // The City drew its paint from the air, so what lies on a bridge is the bridge's own. The lanes of OpenStreetMap, last, may pass below.
+    const ownPaint = s.markings.length - s.laneMarks;
+    yield* lay(s.markings, solid, 0.07, tint ? i => paints[tint[i]] : paints[0], null, 0, i => (i < ownPaint ? knife.paint : knife.touch));
     solid.paint = false;
     const kerbs = [];
-    near(s.curbs, x, y, r, l => kerbs.push(l));
+    near(s.curbs, x, y, r, l => kerbs.push(...offBridge(l)));
     for (let i = 0; i < kerbs.length; i++) {
       curb(solid, kerbs[i]);
       if (i % 64 === 63 || ctx.get("pace").due()) yield; // light builder
     }
-    near(s.apronKerbs || [], x, y, r, l => lowKerb(solid, l, DROP + 0.04)); // [ground r4] a real drop
+    near(s.apronKerbs || [], x, y, r, l => offBridge(l).forEach(o => lowKerb(solid, o, DROP + 0.04))); // [ground r4] a real drop
     for (const l of aprons) curb(solid, l);
     const g = new THREE.Group();
     g.name = "street section";
@@ -561,6 +616,7 @@ export function createGround(ctx) {
 
   return {
     tile,
+    surfaces: () => surfaces().mats,
     frame,
     mode: drop,
     streets: drop,
