@@ -121,7 +121,7 @@ HEAT = ["#fee3b8", "#fdc07a", "#f89343", "#e4601f", "#b93a0f", "#7a1f08"]
 
 
 def heat(which, title, when, low, step):
-    @layer(name="heat-" + which, group="Shade, heat and water", title=title, kind="cells", unit="squares", cell=100, date="2021-08-24", reach=150,
+    @layer(name="heat-" + which, group="Shade, heat and water", title=title, kind="cells", unit="squares", cell=100, date="2021-08-24",
            key=[[c, f"{low + k * step - step:g} to {low + k * step:g}°F" if 0 < k < 5 else f"Under {low}°F" if not k else f"Over {low + 4 * step:g}°F"] for k, c in enumerate(HEAT)],
            say="{0}°F on the street, " + when,
            note="Volunteers drove for an hour with sensors. A square is the average of the readings in it. Part of the difference is time: the first streets were measured up to an hour before the last.",

@@ -124,7 +124,12 @@ export function createMapLayers(ctx) {
   function at(x, y, reach) {
     const d = current && held.get(current.name);
     if (!d || d.im) return "";
-    let best = null, near = Math.max(reach, current.reach || 0);
+    // A square answers only for its own ground: next to it nothing was measured.
+    if (current.kind === "cells") {
+      const s = d.shapes.find(c => Math.abs(c.x - x) <= current.cell / 2 && Math.abs(c.y - y) <= current.cell / 2);
+      return s ? sentence(current.say, s.facts) : "";
+    }
+    let best = null, near = reach;
     for (const s of d.shapes) {
       const far = s.lines ? (current.kind === "areas" ? (inside(s.lines, x, y) ? 0 : Infinity) : Math.min(...s.lines.map(p => lineDistance(p, x, y)))) : Math.hypot(s.x - x, s.y - y);
       if (far < near) [best, near] = [s, far];

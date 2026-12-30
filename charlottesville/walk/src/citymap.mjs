@@ -592,8 +592,10 @@ export function createCityMap(ctx, {find, go}) {
   }
   pickLayer.addEventListener("change", () => {
     layerKey.open = !ctx.phone();
-    layersHere().show(pickLayer.value).catch(err => {
+    const asked = pickLayer.value;
+    layersHere().show(asked).catch(err => {
       console.warn("the map layer did not load", err);
+      if (pickLayer.value !== asked) return; // another layer has been chosen since
       pickLayer.value = "";
       layersHere().show("");
       say.textContent = "That layer could not load. Try again.";
