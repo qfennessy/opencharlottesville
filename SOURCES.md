@@ -33,6 +33,7 @@
 | Extra building heights | Overture Maps | ODbL for OpenStreetMap-derived rows |
 | Terrain (every 50 ft, and every 25 ft inside the city), and building heights where the City has none | USGS 3DEP, 2024 lidar | Public domain |
 | Heights of bridge decks | USGS 3DEP, 2015 lidar, and 2024 lidar on half of the Belmont Bridge. The place of each bridge is from OpenStreetMap, and its width is from the City's bridge outline or the kind of street | Public domain, ODbL, CC BY 4.0 |
+| Heights of the railway over streets and on its banks, and the ground at the streets below it and at tracks in a cut | USGS 3DEP, 2015 lidar. The place of the track is the City's rail line. A crossing counts as a bridge where the surveyed ground falls away under the track. The bridge over Moores Creek is not in the survey we hold, so it is a straight line | Public domain, CC BY 4.0 |
 | Roof levels of large buildings, and heights where the City's is missing or far off | USGS 3DEP, 2015 lidar (VA_ChesapeakeBaySouth_2015, from the open copy on Amazon S3), and 2024 lidar where downloaded | Public domain |
 | Tree crowns | Meta and World Resources Institute, Canopy Height Maps v2, 2026, imagery (c) 2016 Vantor | CC BY 4.0 |
 | Other cities to visit (`charlottesville/cities.json`) | [Open City Travel](https://github.com/mjspeck/open-city-travel), a list that each city's owner joins for themselves | CC0 1.0 |

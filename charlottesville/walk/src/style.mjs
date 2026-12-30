@@ -68,7 +68,7 @@ const GEOMETRY = {
     {layer: "osm:streets", kind: "line", color: "#c8571a", width: 2.2, source: "OSM"},
     {layer: "osm:crossings-line", kind: "line", color: "#a83c0c", width: 1.4, source: "OSM"},
     {layer: "mbta:bus", kind: "line", color: "#a479c2", width: 1.6, source: "MBTA"},
-    {layer: "mbta:rail", kind: "line", color: "#6d2f94", width: 3.5, source: "MBTA"},
+    {layer: "mbta:rail-low", kind: "line", color: "#6d2f94", width: 3.5, source: "MBTA"},
     {layer: "mbta:stops", kind: "dot", color: "#6d2f94", radius: 2.5, source: "MBTA"},
     {layer: "city:storm-drains", kind: "dot", color: "#123a8c", radius: 1.3, source: "City"},
     {layer: "osm:crossings", kind: "dot", color: "#a83c0c", radius: 2, source: "OSM"},
@@ -126,7 +126,7 @@ const ILLUSTRATED = {
     roof: "#77706a", edge: "#5e5750", slab: "#8f8a80", slabRoof: "#a19b90", slabEdge: "#4b4336",
   },
   illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures", "street widths",
-    "the thickness, sides, rails, piers and paint of bridges, and the height of a bridge that was not measured", "kerb lines and height", "paint line width", "parking bays beside the mapped aisles along Route 29", "the departures boards at the Amtrak station and the airport",
+    "the thickness, sides, rails, piers and paint of bridges, the steel, stone walls and banks of the railway, and the height of a bridge that was not measured", "kerb lines and height", "paint line width", "parking bays beside the mapped aisles along Route 29", "the departures boards at the Amtrak station and the airport",
     // [gauntlet buildings] fronts drawn from the assessor record
     "roof forms and covers (fitted inside the recorded height)", "eaves, rakes and cornices", "paint colours, and wall finishes where the assessor records none",
     "window bays and rhythm, glass, its reflections and rooms",
