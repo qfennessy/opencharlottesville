@@ -18,7 +18,7 @@ const SLOW = Number(process.env.SLOW) || 1;
 
 const {server, origin} = await serve();
 const browser = await chromium.launch({...(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: "chrome"}),
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]});
+  args: process.env.GPU ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]}); // GPU=1: much faster on a Mac, and not what GitHub does
 await mkdir(options.out, {recursive: true});
 let failed = 0;
 async function open() {
@@ -145,15 +145,42 @@ for (const place of places) {
       // The railway crosses University Avenue on its bridge, and the walker stays on the street below it.
       const rail = await page.evaluate(async () => {
         const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.kind === "rail" && d.name === "University Avenue"), k = Math.round((d.spans[0][0] + d.spans[0][1]) / 2), [x, y] = d.point(k, 0), low = ctx.data.terrain.surface;
-        const s = ctx.data.nav.sample(ctx.data.nav.nearest(x, y, {maxDist: 60})), out = [modules.decks.rail(x, y) - low(x, y)];
-        for (const ft of [0, -60]) {
-          modules.movement.goTo(x + s.dx * ft, y + s.dy * ft, Math.atan2(s.dx, s.dy) * 180 / Math.PI);
-          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-          out.push(ctx.camera.position.y - 5.5 - low(ctx.camera.position.x, -ctx.camera.position.z));
+        const s = ctx.data.nav.sample(ctx.data.nav.nearest(x, y, {maxDist: 60})), mv = modules.movement, cam = ctx.camera.position, frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const out = {high: modules.decks.rail(x, y) - low(x, y), off: 0, gone: 0, shut: 0, banks: 0, open: 0};
+        // In from one side and out at the other, a step at a time, along the street line.
+        mv.goTo(x - s.dx * 60, y - s.dy * 60, Math.atan2(s.dx, s.dy) * 180 / Math.PI);
+        await frame();
+        const from = [cam.x, -cam.z];
+        for (let i = 0; i < 15; i++) {
+          mv.stepBy(8);
+          if (i % 3 !== 2) continue;
+          // The eye climbs a slope over a few frames, so give it time before measuring.
+          let off = Infinity;
+          for (let n = 0; n < 60 && off > 0.5; n++) {
+            await frame();
+            off = Math.abs(cam.y - 5.5 - low(cam.x, -cam.z));
+          }
+          out.off = Math.max(out.off, off);
         }
+        out.gone = Math.hypot(cam.x - from[0], -cam.z - from[1]);
+        // The same way on foot, to the side of the street line: nothing stops the walker, who stays on the ground.
+        const at = ft => [x + s.dx * ft - s.dy * 8, y + s.dy * ft + s.dx * 8];
+        for (let ft = -60; ft < 60; ft += 2) if (!modules.decks.may(at(ft), at(ft + 2), low(...at(ft)))) out.shut++;
+        // A bank stops a walker who comes up to it from the side.
+        for (const r of ctx.data.decks.list.filter(d => d.kind === "rail")) for (let k = 0; k < r.n - 1; k++) for (const side of [1, -1]) {
+          const p = o => r.point(k, side * (8.5 + o)).slice(0, 2);
+          if (modules.decks.underBank(...p(3)) < 4) continue;
+          out.banks++;
+          let stopped = false;
+          for (let o = 61; o > 3 && !stopped; o -= 2) stopped = !modules.decks.may(p(o), p(o - 2), low(...p(o)));
+          if (!stopped) out.open++;
+        }
+        mv.goTo(x - s.dx * 60, y - s.dy * 60, Math.atan2(s.dx, s.dy) * 180 / Math.PI); // back to face the bridge
         return out;
       });
-      if (rail[0] < 13 || Math.abs(rail[1]) > 1 || Math.abs(rail[2]) > 1) problems.push("the railway does not pass over University Avenue: " + rail);
+      if (rail.high < 13 || rail.off > 1) problems.push("the railway does not pass over the walker on University Avenue: " + JSON.stringify(rail));
+      if (rail.gone < 100 || rail.shut) problems.push("the way under the railway on University Avenue is shut: " + JSON.stringify(rail));
+      if (rail.banks < 20 || rail.open) problems.push("a walker can go into the bank of the railway: " + JSON.stringify(rail));
       await page.waitForFunction(() => cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 250});
       const over = await page.evaluate(() => [0.3, 0.35, 0.25, 0.4, 0.2, 0.45].some(v => [0.5, 0.4, 0.6, 0.3, 0.7].some(u => {
         cvilleWalk.pick(innerWidth * u, innerHeight * v);

@@ -9,7 +9,7 @@
 //
 // Interface:
 //   deckIndex(doc, ground) -> {list, at(x, y), on(x, y, dx, dy, foot), level(...), rail(x, y)}   no browser needed (tools/floors.mjs)
-//   createDecks(ctx) -> {tile(t), level(x, y, dx, dy), stand(x, y), rail(x, y), keep(x, y), at(x, y), may(from, to, height), cuts(x, y, r)}
+//   createDecks(ctx) -> {tile(t), level(x, y, dx, dy), stand(x, y), rail(x, y), underBank(x, y), keep(x, y), at(x, y), may(from, to, height), cuts(x, y, r)}
 import {TILE_FT} from "./geo.mjs";
 import {roadWidth} from "./style.mjs";
 
@@ -19,7 +19,7 @@ const RAISED = 2.5;      // ft over the ground from which a deck has a rail, and
 const TOUCH = 1.5;       // ft: a deck lower than this takes the place of the ground under it
 const HEADROOM = 7;      // ft a walker needs to pass below
 const WALK_UP = 0.39;    // the raise of a sidewalk in ground.mjs
-const DEPTH = {street: 4, path: 1, rail: 3}, BANK = 1.5; // a bank falls 1 ft in 1.5
+const DEPTH = {street: 4, path: 1, rail: 3}, BANK = 1.5, BANK_FT = 60; // a bank falls 1 ft in 1.5, and is at most 60 ft wide
 const RAIL = 3.6, BARRIER = 2.7;
 const HIGHWAY = /^(motorway|trunk)/;
 
@@ -52,8 +52,9 @@ export function deckIndex(doc, ground) {
       const x0 = Math.min(p[2 * k], p[2 * k + 2]) - wide, x1 = Math.max(p[2 * k], p[2 * k + 2]) + wide;
       const y0 = Math.min(p[2 * k + 1], p[2 * k + 3]) - wide, y1 = Math.max(p[2 * k + 1], p[2 * k + 3]) + wide;
       d.box = [Math.min(d.box[0], x0), Math.min(d.box[1], y0), Math.max(d.box[2], x1), Math.max(d.box[3], y1)];
-      for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
-        for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j++) {
+      const by = r.kind === "rail" ? BANK_FT : 0; // so that its bank is found too
+      for (let i = Math.floor((x0 - by) / CELL); i <= Math.floor((x1 + by) / CELL); i++)
+        for (let j = Math.floor((y0 - by) / CELL); j <= Math.floor((y1 + by) / CELL); j++) {
           const key = i + "_" + j;
           if (!cells.has(key)) cells.set(key, []);
           cells.get(key).push(d, k);
@@ -125,6 +126,7 @@ export function createDecks(ctx) {
   const rail = (x, y) => data.decks?.rail(x, y) ?? ground(x, y);
   /** False for a post or a parked car that would hang in the air beside a bridge, stand on a highway bridge, or come up through one. */
   function keep(x, y, tall = 30) {
+    if (underBank(x, y) > 1) return false;
     const hits = at(x, y, 28).filter(h => h.air > RAISED);
     if (!hits.length) return true;
     const d = streetDeck(x, y);
@@ -139,6 +141,7 @@ export function createDecks(ctx) {
   }
   /** Whether a walker whose feet are at `height` can step from one point to another: not off a deck, nor into the side of one. */
   function may(from, to, height) {
+    if (underBank(...to) > 1.5 && underBank(...from) <= 1.5 && Math.abs(ground(...to) - height) < 3) return false;
     const a = at(...from), b = at(...to);
     if (!a.length && !b.length) return true;
     const levels = [ground(...to), ...b.map(h => h.z)], next = levels.reduce((p, z) => (Math.abs(z - height) < Math.abs(p - height) ? z : p));
@@ -362,10 +365,21 @@ export function createDecks(ctx) {
       const [x, y] = d.point(k, s * (edge + o)), g = ground(x, y), h = z - o / BANK, wall = g < h && inStreet(d, x, y);
       if (wall && last) break;
       last = [x, y, Math.min(h, g + 0.02), g];
-      if (wall || g >= h || o > 60) break;
+      if (wall || g >= h || o >= BANK_FT) break;
     }
     known.set(key, last);
     return last;
+  }
+  /** Feet of a railway's bank over the drawn ground at a point beside its bed, or 0. */
+  function underBank(x, y) {
+    let most = 0;
+    if (ctx.state.mode !== "geometry") for (const h of at(x, y, BANK_FT)) {
+      const {d} = h, s = Math.sign(h.off), out = Math.abs(h.off) - (s > 0 ? d.left : d.right), k = Math.floor(h.k);
+      if (d.kind !== "rail" || out <= 0 || (d.open[k] && d.open[k + 1])) continue;
+      const edge = d.point(h.k, h.off - s * out), foot = toe(d, Math.round(h.k), s), wide = Math.hypot(foot[0] - edge[0], foot[1] - edge[1]);
+      if (out < wide) most = Math.max(most, edge[2] - out / BANK - ground(x, y));
+    }
+    return most;
   }
   /** One piece of a track above the ground: a steel bridge between stone walls where it is open below, else a bank of earth. */
   function track(body, sides, grass, d, k, at) {
@@ -447,5 +461,5 @@ export function createDecks(ctx) {
   }
 
   ctx.on("layers", () => (pieces = null));
-  return {tile, at, level, stand, rail, keep, may, cuts};
+  return {tile, at, level, stand, rail, underBank, keep, may, cuts};
 }
