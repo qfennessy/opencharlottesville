@@ -240,8 +240,8 @@ for (const place of places) {
       }
       await page.screenshot({path: join(options.out, `map-layer-${options.size}.jpg`), type: "jpeg", quality: 80});
       await page.locator("#cityLayer").selectOption("");
-      await page.waitForTimeout(150);
-      const left = await changed();
+      let left = Infinity; // a slow computer takes a while to draw the plain map again
+      for (let i = 0; i < 20 * SLOW && left > 20; i++) await page.waitForTimeout(150), left = await changed();
       if (left > 20 || await page.locator("#cityLayerKey").isVisible()) problems.push(`a map layer stays on: ${left} dots still differ`);
       for (let i = 0; i < 9 && (await view()).k > kept.k * 1.05; i++) await page.locator("#cityOut").click();
       const [px, py] = await page.evaluate(() => cvilleWalk.modules.ui.cityMap().view().toScreen(-396, 6690)); // Rugby Road, far from the Mall
