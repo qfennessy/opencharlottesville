@@ -146,6 +146,19 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     cur.frame = frame;
   }
 
+  // The brick behind a front drawn by hand (facades.mjs), on the wall where that front begins.
+  function drawnFront({facade: f, first}) {
+    if (!first) return;
+    const paint = cur.col;
+    for (const [finish, tone, out, outline] of f.fields) {
+      cur.col = new THREE.Color(tone);
+      const at = ([x, y]) => [f.x0 - f.ny * x + f.nx * out, f.y0 + f.nx * x + f.ny * out, f.pavement + y];
+      for (const t of THREE.ShapeUtils.triangulateShape(outline.map(([x, y]) => new THREE.Vector2(x, y)), []))
+        tri(get("plain:" + finish), t.map(i => at(outline[i])), t.map(i => [outline[i][0] / 8.1, outline[i][1] / 10.5]));
+    }
+    cur.col = paint;
+  }
+
   for (const p of plans) {
     k++;
     const L = p.look;
@@ -166,6 +179,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const accent = new THREE.Color(L.accent);
     const site = [cur.cx, cur.cy];
     p.walls.forEach((w, wi) => {
+      if (p.drawn?.has(wi)) return drawnFront(p.drawn.get(wi));
       const feet = (u, z) => [u / 8, (z - p.base) / 8];
       // Each wall comes down to its own ground (fronts.mjs wallRows).
       const shop = shopWalls.has(wi), {foot, rows} = wallRows(p, w);
@@ -345,7 +359,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         const capCol = masonry ? new THREE.Color("#d8cfbf") : trimCol.clone();
         for (const [wi, w] of p.walls.entries()) {
           if (!w.body && w.len < 2) continue;
-          if (w.ring !== p.rings.indexOf(ring) || shopWalls.has(wi)) continue;
+          if (w.ring !== p.rings.indexOf(ring) || shopWalls.has(wi) || p.drawn?.has(wi)) continue;
           const ext = w.facet ? 0.05 : deep;
           cur.col = capCol;
           prism(cb, w, -ext, w.len + ext, z0, z1, deep, w.facet || !heavy ? "ftb" : "ftbse");

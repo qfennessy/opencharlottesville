@@ -457,7 +457,7 @@ function nightMaterial(m) {
 }
 
 let lanternMat = null;
-function lanternMaterial(THREE) {
+export function lanternMaterial(THREE) {
   if (lanternMat) return lanternMat;
   lanternMat = new THREE.MeshBasicMaterial({color: 0xffd48a});
   lanternMat.userData.shared = true;

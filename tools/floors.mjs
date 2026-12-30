@@ -4,6 +4,7 @@
 // of brick or stone must not have tall blank wall under its lowest windows.
 import {readFileSync, readdirSync} from "node:fs";
 import {terrain} from "../charlottesville/walk/src/geo.mjs";
+import {drawnWalls, FACADES} from "../charlottesville/walk/src/facades.mjs";
 import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
 import {streetSection} from "../charlottesville/walk/src/streets.mjs";
 import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
@@ -20,7 +21,7 @@ const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(re
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 let buildings = 0, shops = 0, plain = 0, blank = 0;
-const bad = new Map();
+const bad = new Map(), found = new Map(); // fronts drawn by hand -> [walls they cover, whether one is the wall where the front begins]
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
@@ -28,6 +29,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index);
       if (!p || p.shed) continue;
       buildings++;
+      for (const {facade, first} of drawnWalls(p).values()) found.set(facade, [(found.get(facade)?.[0] || 0) + 1, found.get(facade)?.[1] || first]);
       p.front = frontWall(p, index);
       const shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(k => p.walls[k].len >= 8) : [];
       p.walls.forEach((w, k) => {
@@ -77,4 +79,9 @@ for (const [city, beyond] of halves.values())
   }
 for (const e of broken.slice(0, 20)) console.log("FAIL", e.name, "is broken at the city line, at", e.x / 10 + "," + e.y / 10);
 console.log(broken.length ? `FAIL ${broken.length} streets do not join` : "ok   every street that crosses the city line joins its other half");
-process.exit(bad.size || broken.length ? 1 : 0);
+
+// A front drawn by hand needs the walls it was measured on. New outlines could move them.
+const lost = FACADES.filter(f => !found.get(f)?.[1]);
+for (const f of lost) console.log("FAIL", f.name, "finds no wall to stand on");
+if (!lost.length) console.log(`ok   ${FACADES.length} fronts drawn by hand stand on their walls`);
+process.exit(bad.size || broken.length || lost.length ? 1 : 0);

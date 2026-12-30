@@ -26,6 +26,8 @@ import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
 import {ROTUNDA, notched, rotunda} from "./landmarks.mjs";
+import {drawnWalls, facadeGroup} from "./facades.mjs";
+import {lanternMaterial} from "./life-props.mjs";
 import {art} from "../../../viewer/architecture.js";
 
 const FRONTS = "data/walk/fronts.json";
@@ -107,6 +109,16 @@ export function createBuildings(ctx) {
     relief.at = [x, y];
     relief.dirty = false;
   }
+  // Fronts drawn by hand (facades.mjs) stand in every loaded tile, near or far. One is hidden before its building's
+  // year, and while the building rises in that year.
+  const drawn = new Set();
+  function showDrawn() {
+    const time = ctx.get("time");
+    for (const g of drawn) {
+      const row = g.userData.row;
+      g.visible = !(time?.on() && (time.gone(row) || time.moving() && fronts && time.year() - fronts.built(row) < 2));
+    }
+  }
   ctx.on("year", () => { // time.mjs
     dropRelief();
     relief.dirty = true;
@@ -160,6 +172,7 @@ export function createBuildings(ctx) {
 
   function frame() {
     showPicked();
+    showDrawn();
     if (ctx.style().name !== "illustrated" || !walls) return;
     // While the year moves (time.mjs), or buildings are coloured by age, the painted windows stand in for the relief.
     const time = ctx.get("time");
@@ -210,7 +223,7 @@ export function createBuildings(ctx) {
     const rows = t.data.b.flatMap(b => roofParts(b[1] === ROTUNDA ? notched(b) : b, data.levels));
     const style = ctx.style();
     const ground = data.terrain.surface;
-    const group = new THREE.Group();
+    const group = new THREE.Group(), fronted = [];
     let planned = [];
     let rest = rows;
     if (style.name === "illustrated" && fronts) {
@@ -225,9 +238,10 @@ export function createBuildings(ctx) {
           continue;
         }
         p.front = frontWall(p, index);
+        p.drawn = drawnWalls(p);
         // Shopfronts go on whole street walls; a facet of a curved run keeps its painted windows.
         // A service station or car wash (assessor Style, fronts.mjs TRADES) gets one too.
-        p.shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(wi => !p.walls[wi].facet && p.walls[wi].len >= 8) : [];
+        p.shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(wi => !p.walls[wi].facet && !p.drawn.has(wi) && p.walls[wi].len >= 8) : [];
         let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
         for (const poly of b[5])
           for (let k = 0; k < poly[0].length; k += 2) {
@@ -250,6 +264,9 @@ export function createBuildings(ctx) {
             `"${p.trade.style}" as illustration` + (p.tradeSeg ? `; where OpenStreetMap records no business ` +
             `name its board reads "${p.trade.word}", the trade from that Style, not a business name.` : ".");
         }
+        const front = [...p.drawn.values()][0]?.facade;
+        if (front) p.record.illustration += ` The front on Main Street is drawn by hand after photographs. Its main heights are ` +
+          "measured (2024 USGS lidar); its colours, windows, stonework, doors, signs and lights are illustration.";
         planned.push(p);
       }
       // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board.
@@ -269,6 +286,13 @@ export function createBuildings(ctx) {
         if (round) group.add(rotunda(THREE, round.record, ground, true));
         const shell = shellMeshes(THREE, planned, walls, t.key);
         group.add(shell);
+        for (const f of new Set(planned.flatMap(p => [...p.drawn.values()].filter(d => d.first).map(d => d.facade)))) {
+          const front = facadeGroup(THREE, f, {mats: walls, sky: windowSky(), phone: ctx.phone(), lantern: lanternMaterial(THREE)});
+          group.add(front);
+          fronted.push(front);
+          drawn.add(front);
+        }
+        showDrawn();
       }
       plansByTile.set(t.key, planned);
       relief.dirty = true;
@@ -289,6 +313,10 @@ export function createBuildings(ctx) {
     group.userData.dispose = () => {
       byTile.delete(t.key);
       plansByTile.delete(t.key);
+      for (const f of fronted) {
+        drawn.delete(f);
+        f.traverse(o => o.onDispose && o.onDispose());
+      }
     };
     return group;
   }

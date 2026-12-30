@@ -6,7 +6,7 @@ import {resolve} from "node:path";
 import {HEIGHT_FT, ROTUNDA} from "../walk/src/landmarks.mjs";
 import {unproject} from "../walk/src/vehicles.mjs";
 
-const EDITED = "2026-12-29"; // the last change to the words on these pages, for the site map
+const EDITED = "2026-12-30"; // the last change to the words on these pages, for the site map
 const NEAR = 500; // ft: a place page describes what is this close
 const REPO = "https://github.com/qfennessy/opencharlottesville";
 const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opendatacommons.org/licenses/odbl/1-0/", PUBLIC = "https://www.usa.gov/government-works";
