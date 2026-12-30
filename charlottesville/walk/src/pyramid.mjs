@@ -40,7 +40,7 @@ export function createPyramid(root, changed) {
   }
 
   function paint(o, {cx, cy, k, w, h, dpr = 1}) {
-    if (!index) return;
+    if (!index) return void load().catch(err => console.warn("a map picture did not load", err)); // a failed list is asked for again
     const box = [cx - w / 2 / k, cy - h / 2 / k, cx + w / 2 / k, cy + h / 2 / k];
     let best = index.levels.length - 1;
     while (best && index.levels[best].feet * k * dpr > 1.3) best--;

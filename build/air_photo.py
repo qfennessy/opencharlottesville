@@ -41,6 +41,7 @@ def fetch(at):
             if data[:2] != b"\xff\xd8":
                 raise OSError("not a picture")
             path.write_bytes(data)
+            return path
         except OSError as e:
             err = e
             time.sleep(3 * (k + 1))
