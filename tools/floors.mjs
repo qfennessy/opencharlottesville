@@ -14,6 +14,8 @@ import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
 import {streetSection} from "../charlottesville/walk/src/streets.mjs";
 import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
+import {deckIndex} from "../charlottesville/walk/src/decks.mjs";
+
 const THREE = createRequire(new URL("../viewer/package.json", import.meta.url))("three");
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json")).surface;
@@ -138,4 +140,29 @@ for (const o of pieces) {
 for (const o of blocked.slice(0, 20)) console.log("FAIL", o.kind, "is in the way or off the sidewalk on", o.e.name, "at", Math.round(o.x) + "," + Math.round(o.y));
 const eating = pieces.filter(o => o.kind === "cafe" || o.kind === "table").length, few = pieces.length < 150 || eating < 15;
 console.log(blocked.length || few ? `FAIL ${blocked.length} of ${pieces.length} pieces of street furniture are in the way or off the sidewalk` : `ok   ${pieces.length} pieces of furniture on the Corner and West Main (${eating} tables) leave the sidewalk open`);
-process.exit(bad.size || broken.length || lost.length || blocked.length || few ? 1 : 0);
+
+// A bridge meets the ground at both ends, is no steeper than a street, and leaves room for what passes below it.
+const decks3d = deckIndex(read("data/walk/decks.json"), ground), wrong = [];
+const rails = read("data/layers/service-shapes.json").shapes.map(s => s.line);
+for (const d of decks3d.list) {
+  const at = k => [d.p[2 * k], d.p[2 * k + 1]], steep = Math.max(...d.z.slice(1).map((z, k) => Math.abs(z - d.z[k]))) / 10;
+  for (const k of d.join ? [d.n - 1] : [0, d.n - 1]) if (Math.abs(d.air[k]) > 0.5) wrong.push([d, "ends " + d.air[k].toFixed(1) + " ft off the ground", at(k)]);
+  if (steep > (d.kind === "path" ? 0.17 : 0.14)) wrong.push([d, "has a slope of " + Math.round(steep * 100) + "%", at(0)]);
+}
+let over = 0;
+for (const line of rails)
+  for (let k = 1; k < line.length; k++) {
+    const [ax, ay] = line[k - 1], [bx, by] = line[k], steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 10);
+    for (let s = 0; s < steps; s++) for (const h of decks3d.at(ax + (bx - ax) * s / steps, ay + (by - ay) * s / steps)) {
+      if (h.d.kind !== "street" || h.k < h.d.over[0] || h.k > h.d.over[1]) continue;
+      over++;
+      if (h.air < 9) wrong.push([h.d, "is only " + h.air.toFixed(1) + " ft over the track", at2(h.d, h.k)]);
+    }
+  }
+function at2(d, k) {
+  return d.point(k, 0).slice(0, 2);
+}
+if (decks3d.list.length < 60 || over < 50) wrong.push([{name: "The list of bridges"}, `is short: ${decks3d.list.length}, and ${over} points over a track`, [0, 0]]);
+for (const [d, what, at] of wrong.slice(0, 20)) console.log("FAIL", d.name || d.ways[0] || "a side street", what, "at", at.map(Math.round).join(","));
+console.log(wrong.length ? `FAIL ${wrong.length} faults in the bridges` : `ok   ${decks3d.list.length} bridges and the side streets that join them meet the ground and clear the railway`);
+process.exit(bad.size || broken.length || lost.length || blocked.length || few || wrong.length ? 1 : 0);

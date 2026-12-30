@@ -133,6 +133,7 @@ export function drapeTile(i, j, items, parcels, style, ground, triangulate, toRG
   style.passes.forEach((pass, order) => {
     let feats = pass.layer === "massgis:parcels" ? parcels || [] : byLayer.get(pass.layer) || [];
     if (pass.filter) feats = feats.filter(pass.filter);
+    feats = feats.filter(f => !f.deck || (style.name === "geometry" && !f.deck.year)); // on a bridge (decks.mjs)
     if (!feats.length) return;
     const rgba = toRGBA(pass.color);
     const lift = 0.04 + order * 0.004 + (pass.raise || 0);

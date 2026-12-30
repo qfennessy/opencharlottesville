@@ -104,6 +104,27 @@ for (const place of places) {
       const pieces = () => Object.values(cvilleWalk.modules.life.stats().plan.shopStreets || {}).reduce((a, n) => a + n, 0) > 60;
       if (!await page.waitForFunction(pieces, null, {timeout: 20000 * SLOW}).then(() => true, () => false)) problems.push("the shopping street has no furniture");
     }
+    if (place === "the-corner" && options.mode !== "geometry") {
+      // Rugby Road crosses the railway on its bridge: the walker is up on it, and down by the track when going along the track.
+      const up = await page.evaluate(async () => {
+        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.name === "Rugby Road" && !d.join), k = Math.round((d.over[0] + d.over[1]) / 2), [x, y, z] = d.point(k, 0), out = [];
+        const h = Math.atan2(d.dir[k][0], d.dir[k][1]) * 180 / Math.PI, bridge = modules.decks;
+        modules.movement.goTo(x, y, h);
+        for (let i = 0; i < 200 && Math.abs(ctx.camera.position.y - z - 5.5) > 0.5; i++) await new Promise(r => setTimeout(r, 50));
+        out.push(ctx.camera.position.y - z - 5.5, z - ctx.data.terrain.surface(x, y), bridge.level(x, y, d.dir[k][1], -d.dir[k][0]));
+        return out;
+      });
+      if (Math.abs(up[0]) > 0.5 || up[1] < 12 || up[2] !== null) problems.push("Rugby Road does not cross the railway on its bridge: " + up);
+      await page.evaluate(() => cvilleWalk.modules.movement.lookAhead());
+      await page.waitForFunction(() => cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 250});
+      // Cars and people can stand in front, so a few spots on the road ahead are tapped.
+      const card = await page.evaluate(() => [[0.5, 0.9], [0.45, 0.8], [0.55, 0.8], [0.5, 0.7], [0.4, 0.9], [0.6, 0.9]].some(([u, v]) => {
+        cvilleWalk.pick(innerWidth * u, innerHeight * v);
+        return /^Rugby Road, bridge/.test(document.querySelector("#info h2")?.textContent || "") && /lidar/.test(document.querySelector("#info").innerText);
+      }));
+      if (!card) problems.push("a tap on the bridge does not open its record");
+      await page.screenshot({path: join(options.out, `bridge-${options.size}.jpg`), type: "jpeg", quality: 80});
+    }
     if (place === "downtown-mall") {
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");

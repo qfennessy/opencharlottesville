@@ -110,6 +110,9 @@ let lit = false, fgTries = 0, fgMade = 0, hiddenNow = 0, laneSeen = 0;
 export function createLife(ctx) {
   const {THREE, data} = ctx;
   const ground = (x, y) => data.terrain.surface(x, y);
+  // Bridges (decks.mjs): what moves is on a deck when it goes the deck's way, and what stands belongs to the nearest street.
+  const tread = (x, y, h) => ctx.get("decks").level(x, y, Math.sin(h), Math.cos(h)) ?? ground(x, y);
+  const stand = (x, y) => ctx.get("decks").stand(x, y), kept = (o, tall) => ctx.get("decks").keep(o.x, o.y, tall);
   // A car's turn and lean on the road: heading h (radians from north) with its nose and side tipped to
   // the ground under its ends and sides, so a car on a hill sits on all four wheels. Writes into q.
   const slopeF = new THREE.Vector3(), slopeR = new THREE.Vector3(), slopeU = new THREE.Vector3(), slopeB = new THREE.Matrix4();
@@ -118,8 +121,8 @@ export function createLife(ctx) {
   const onSlope = (q, x, y, h, half = 5, side = 2.6) => {
     const s = Math.sin(h), c = Math.cos(h);
     const tip = v => Math.max(-0.125, Math.min(0.125, v));
-    const rise = tip((ground(x + s * half, y + c * half) - ground(x - s * half, y - c * half)) / (2 * half)) * 2 * half;
-    const lean = tip((ground(x + c * side, y - s * side) - ground(x - c * side, y + s * side)) / (2 * side)) * 2 * side;
+    const rise = tip((tread(x + s * half, y + c * half, h) - tread(x - s * half, y - c * half, h)) / (2 * half)) * 2 * half;
+    const lean = tip((tread(x + c * side, y - s * side, h) - tread(x - c * side, y + s * side, h)) / (2 * side)) * 2 * side;
     slopeF.set(s, rise / (2 * half), -c).normalize();
     slopeR.set(c, lean / (2 * side), s);
     slopeU.crossVectors(slopeR, slopeF).normalize();
@@ -259,6 +262,7 @@ export function createLife(ctx) {
         busLaneCleared++;
         continue;
       }
+      if (!kept(p, 0)) continue; // no car parks on a bridge
       const k = Math.floor(p.x / 200) + "," + Math.floor(p.y / 200);
       if (!cells.has(k)) cells.set(k, []);
       cells.get(k).push(p);
@@ -408,6 +412,7 @@ export function createLife(ctx) {
   // wall, the lamp arm comes out of the facade and the wires end in mid-air. Buildings build before street
   // life in each tile, so the records there are loaded; a lamp with no records near is kept.
   function standing(l) {
+    if (!(l.kept ??= kept(l))) return false;
     if (l.inside === undefined) {
       const b = ctx.get("buildings"), recs = b && b.near ? b.near(l.x, l.y, 12) : [];
       if (!recs.length) return true;
@@ -468,7 +473,7 @@ export function createLife(ctx) {
         if (at >= 0) sets.splice(at, 1);
         continue;
       }
-      c.m = signalMeshes(THREE, s, ground, ctx.phone());
+      c.m = signalMeshes(THREE, s, stand, ctx.phone());
       c.tile.add(c.m.group);
       if (at >= 0) sets[at] = c.m;
       else sets.push(c.m);
@@ -485,20 +490,20 @@ export function createLife(ctx) {
       const c = {s0, key: s.key, tile: group, tileKey: t.key, n: 0, m: {group: new THREE.Group(), set() {}}};
       signalChecks.push(c);
       if (!s.approaches.length) continue;
-      c.m = signalMeshes(THREE, s, ground, phone);
+      c.m = signalMeshes(THREE, s, stand, phone);
       group.add(c.m.group);
       sets.push(c.m);
     }
     if (sets.length) signalSets.set(t.key, sets);
     const lampList = lampsIn(t.i, t.j);
     plan.counts.lamps += lampList.length;
-    const lamps = lampMeshes(THREE, lampList, ground, phone, (x0, y0, x1, y1) => plan.lamper.box(x0, y0, x1, y1).filter(standing));
+    const lamps = lampMeshes(THREE, lampList, stand, phone, (x0, y0, x1, y1) => plan.lamper.box(x0, y0, x1, y1).filter(standing));
     if (lamps) group.add(lamps);
-    const names = nameMeshes(THREE, plan.namesByTile.get(t.key) || [], ground);
+    const names = nameMeshes(THREE, (plan.namesByTile.get(t.key) || []).filter(o => kept(o, 12)), stand);
     if (names) group.add(names);
-    const stops = stopMeshes(THREE, plan.stopsByTile.get(t.key) || [], ground);
+    const stops = stopMeshes(THREE, plan.stopsByTile.get(t.key) || [], stand);
     if (stops) group.add(stops);
-    const fittings = fittingMeshes(THREE, plan.fittingsByTile.get(t.key) || [], ground, phone);
+    const fittings = fittingMeshes(THREE, (plan.fittingsByTile.get(t.key) || []).filter(o => kept(o, 8)), stand, phone);
     if (fittings) group.add(fittings);
     hider.register("tile " + t.key, fittings);
     const track = trackMeshes(THREE, trackRuns(t.i, t.j), ground, phone);
@@ -573,7 +578,7 @@ export function createLife(ctx) {
       }
       plan.counts.kerbside += items.length;
       for (const it of extra) (plan.counts.shopStreets ||= {})[it.kind] = (plan.counts.shopStreets[it.kind] || 0) + 1;
-      const groups = [fittingMeshes(THREE, items, ground, ctx.phone(), LIFE_ILLUSTRATIONS.kerbside), fittingMeshes(THREE, extra, ground, ctx.phone(), LIFE_ILLUSTRATIONS.shops)].filter(Boolean);
+      const groups = [fittingMeshes(THREE, items.filter(o => kept(o, 8)), stand, ctx.phone(), LIFE_ILLUSTRATIONS.kerbside), fittingMeshes(THREE, extra.filter(o => kept(o, 8)), stand, ctx.phone(), LIFE_ILLUSTRATIONS.shops)].filter(Boolean);
       f.group = groups.length ? new THREE.Group() : null;
       if (f.group) f.group.add(...groups);
       if (f.group) {
@@ -1363,14 +1368,14 @@ export function createLife(ctx) {
       const dc = Math.hypot(p.x - x, p.y - y);
       detail(c, dc);
       c.travelled += c.v * dt;
-      if (c.model) c.model.pose(p.x, p.y, c.shown, ground(p.x, p.y) + ROAD_Z, c.travelled, onSlope(c.model.tilt, p.x, p.y, c.shown));
+      if (c.model) c.model.pose(p.x, p.y, c.shown, tread(p.x, p.y, c.shown) + ROAD_Z, c.travelled, onSlope(c.model.tilt, p.x, p.y, c.shown));
       // viewer/vehicles.js turns a bicycle's wheels, cranks and the rider's legs backwards as its phase
       // grows (the foot at the bottom of the stroke moves toward the front wheel), so a bike counts down.
       else if (c.npc) {
         const steer = wrap(p.heading - c.shown); // easing round a corner: the bars turn into it, the rider leans
-        c.npc.place(p.x, p.y, c.shown, ground(p.x, p.y) + ROAD_Z)
+        c.npc.place(p.x, p.y, c.shown, tread(p.x, p.y, c.shown) + ROAD_Z)
           .update(dt, {speed: c.v, steer: clamp(-steer * 2, -0.4, 0.4), lean: clamp(steer * 0.8, -0.25, 0.25), look: ctx.camera.position});
-      } else poseActor(c.actor, {x: p.x, y: p.y, heading: c.shown, elevation: ground(p.x, p.y) + ROAD_Z}, c.bike ? -c.wheel : c.wheel);
+      } else poseActor(c.actor, {x: p.x, y: p.y, heading: c.shown, elevation: tread(p.x, p.y, c.shown) + ROAD_Z}, c.bike ? -c.wheel : c.wheel);
       // A car the walker is about to stand inside (the walker walks the street line) is not drawn through
       // the camera: hidden within BODY_CLEAR ft of its body, shown again a foot further off. Beside it, or
       // in front of or behind it in a queue, it stays in view.
@@ -1504,7 +1509,7 @@ export function createLife(ctx) {
       // The skeleton poses on the GPU; far people on a phone update at a lower rate.
       a.lag = (a.lag || 0) + dt;
       if (d < 160 || !ctx.phone() || a.lag > 0.12) {
-        a.npc.place(p.x, p.y, a.shown, ground(p.x, p.y) + WALK_Z).update(a.lag, {speed: a.v, look: ctx.camera.position});
+        a.npc.place(p.x, p.y, a.shown, tread(p.x, p.y, p.heading) + WALK_Z).update(a.lag, {speed: a.v, look: ctx.camera.position});
         a.lag = 0;
       }
       if (d > (ctx.phone() ? 330 : 440)) drop(people, i);
@@ -1589,7 +1594,7 @@ export function createLife(ctx) {
     o.rear = a.rear;
     const hx = Math.sin(a.heading), hy = Math.cos(a.heading);
     const x = a.rear.x - hx * BUS_REAR_AXLE + hy * offset, y = a.rear.y - hy * BUS_REAR_AXLE - hx * offset;
-    mesh.position.set(x, ground(x, y) + lift, -y);
+    mesh.position.set(x, tread(x, y, a.heading) + lift, -y);
     mesh.rotation.y = -a.heading + Math.PI;
     // The wheels roll with the distance driven, at most a wheel turn a frame so a jump along the
     // route does not spin them; drawn only near the camera.
@@ -1870,23 +1875,23 @@ export function createLife(ctx) {
     for (const c of cars) {
       if (!c.at || n >= 120) continue;
       q.setFromAxisAngle(up, -c.shown);
-      b.setMatrixAt(n++, m.compose(p.set(c.at.x, ground(c.at.x, c.at.y) + ROAD_Z + 0.03, -c.at.y), q, sc.set(c.bike ? 2.2 : 7.6, 1, c.len + 2.5)));
+      b.setMatrixAt(n++, m.compose(p.set(c.at.x, tread(c.at.x, c.at.y, c.at.heading) + ROAD_Z + 0.03, -c.at.y), q, sc.set(c.bike ? 2.2 : 7.6, 1, c.len + 2.5)));
     }
     for (const o of buses) {
       if (!o.at || n >= 120) continue;
       q.setFromAxisAngle(up, -o.at[2]);
-      b.setMatrixAt(n++, m.compose(p.set(o.at[0], ground(o.at[0], o.at[1]) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
+      b.setMatrixAt(n++, m.compose(p.set(o.at[0], (o.at.length > 2 ? tread(...o.at) : ground(o.at[0], o.at[1])) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
     }
     for (const o of liveNow.values()) {
       if (o.kind !== "bus" || !o.at || n >= 120) continue;
       q.setFromAxisAngle(up, -o.at[2]);
-      b.setMatrixAt(n++, m.compose(p.set(o.at[0], ground(o.at[0], o.at[1]) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
+      b.setMatrixAt(n++, m.compose(p.set(o.at[0], (o.at.length > 2 ? tread(...o.at) : ground(o.at[0], o.at[1])) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
     }
     // [integration r2] Soft contact under each person's feet, on the sidewalk they walk on.
     for (const a of people) {
       if (!a.at || n >= 160) continue;
       q.setFromAxisAngle(up, -(a.shown || 0));
-      b.setMatrixAt(n++, m.compose(p.set(a.at.x, ground(a.at.x, a.at.y) + WALK_Z + 0.02, -a.at.y), q, sc.set(2.1, 1, 2.1)));
+      b.setMatrixAt(n++, m.compose(p.set(a.at.x, tread(a.at.x, a.at.y, a.at.heading) + WALK_Z + 0.02, -a.at.y), q, sc.set(2.1, 1, 2.1)));
     }
     b.count = n;
     b.instanceMatrix.needsUpdate = true;

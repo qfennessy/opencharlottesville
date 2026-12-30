@@ -13,6 +13,7 @@
 import {shapeOf, sizeOf} from "./drains.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
+import {deckIndex} from "./decks.mjs";
 import {streetSection} from "./streets.mjs";
 
 const ROOT = "";
@@ -47,11 +48,19 @@ export function viewerTerrain(t, normal) {
   };
 }
 
+/** The deck that a mapped bridge outline belongs to, or undefined. */
+function under(decks, g) {
+  const ring = Array.isArray(g[0]) ? g[0] : g;
+  let x = 0, y = 0;
+  for (let k = 0; k < ring.length; k += 2) (x += ring[k]), (y += ring[k + 1]);
+  return decks.at(x / ring.length / 5, y / ring.length / 5)[0]?.d;
+}
+
 export function createData(ctx) {
   const packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
-    layers: {}, items: new Map(), heights: null, levels: null, trees: [], drains: [], stations: [], transit: {}, boundary: null,
+    layers: {}, items: new Map(), heights: null, levels: null, decks: null, trees: [], drains: [], stations: [], transit: {}, boundary: null,
     streets: null, nav: null, tiles: new Map(),
   };
 
@@ -67,8 +76,13 @@ export function createData(ctx) {
     const m = data.manifest;
     const items = new Map(), raw = {};
     let boundary = null, stations = [], heights = null, levels = null, trees = [], drains = [];
+    // The bridges come first: what lies on one is marked with its deck, so the ground does not draw it in the cut below.
+    const deckDoc = await getJSON("data/walk/decks.json"), decks = deckIndex(deckDoc, data.terrain.surface), deckOf = new Map(decks.list.flatMap(d => d.ways.map(id => [id, d])));
+    decks.sources = deckDoc.sources;
+    for (const d of decks.list) d.tags = {};
     const tasks = m.osm.layers.map(async ref => {
       const d = await getJSON(ref.path);
+      if (ref.key === "streets" || ref.key === "paths") for (const f of d.features) if (deckOf.has(f.id)) (f.deck = deckOf.get(f.id)).tags = f.tags;
       if (ref.key === "boundary") return void (boundary = d.features.flatMap(f => f.g));
       raw["osm:" + ref.key] = d.features;
       const lines = d.features.filter(f => f.kind === "line" && (ref.key === "water" || ref.key === "crossings"));
@@ -93,6 +107,7 @@ export function createData(ctx) {
     if (city && m.city) {
       tasks.push(...m.city.layers.map(async ref => {
         const features = (await getJSON(ref.path)).features;
+        if (ref.key === "bridges") for (const f of features) f.deck = under(decks, f.g);
         raw["city:" + ref.key] = features;
         bucket(features, items, "city:" + ref.key);
       }));
@@ -114,7 +129,7 @@ export function createData(ctx) {
       }));
     }
     await Promise.all(tasks);
-    Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, trees, drains});
+    Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, decks, trees, drains});
     data.streets = streetSection(raw, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
     return data;

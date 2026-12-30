@@ -51,6 +51,8 @@ export function createGreen(ctx) {
   function index() {
     table = treeTable(data.trees || []);
     lidar = canopy ? joinCanopy(table, canopy, (canopyDoc && canopyDoc.city_clear) || []) : 0;
+    // A crown over a raised bridge stands beside or below it: it would come up through the deck.
+    if (data.decks) table = table.filter(t => !data.decks.at(t.x, t.y, 3).some(h => h.air > 2)).map((t, i) => Object.assign(t, {i}));
     grid = gridOf(table);
     const lawns = (data.streets && data.streets.lawns) || [];
     boxes = lawns.map(p => {
