@@ -26,7 +26,7 @@ import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
 import {ROTUNDA, notched, rotunda} from "./landmarks.mjs";
-import {drawnWalls, facadeGroup} from "./facades.mjs";
+import {drawnWalls, facadeGroup, LETTERED} from "./facades.mjs";
 import {lanternMaterial} from "./life-props.mjs";
 import {art} from "../../../viewer/architecture.js";
 
@@ -269,14 +269,16 @@ export function createBuildings(ctx) {
         if (info?.astray) p.record.illustration += ` The City records one use, "${info.useDesc}", for the whole parcel. Another building there has it, so this one is drawn without it.`;
         const front = [...p.drawn.values()][0]?.facade;
         if (front) p.record.illustration += ` The front on Main Street is drawn by hand after photographs. Its main heights are ` +
-          "measured (2024 USGS lidar); its colours, windows, stonework, doors, signs and lights are illustration.";
+          `measured (${front.survey || 2024} USGS lidar); its colours, windows, stonework, doors, signs and lights are illustration.`;
         planned.push(p);
       }
       // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board. A shop with none
       // gets the name recorded for its building.
-      matchSigns(planned, signs, (x, y) => tileKey(...tileOf(x, y)) === t.key);
-      for (const p of planned)
-        if (!p.signs.size && /^City/.test(p.record.struct) && buildingName(p)) {
+      matchSigns(planned, signs.filter(s => !LETTERED.has(s[4])), (x, y) => tileKey(...tileOf(x, y)) === t.key);
+      for (const p of planned) {
+        const front = [...p.drawn.values()][0]?.facade; // its names are part of the drawing
+        if (front) p.record.signs = signs.filter(s => front.signs.includes(s[4])).map(s => s[2]);
+        else if (!p.signs.size && /^City/.test(p.record.struct) && buildingName(p)) {
           p.signs.set(tradeSegment(p, true), {name: p.info.name, tag: ""});
           p.record.signs = [p.info.name];
           p.record.illustration += ` Its sign shows the name recorded for this building by the City or OpenStreetMap (${p.info.name}). It may be out of date.`;
@@ -287,6 +289,7 @@ export function createBuildings(ctx) {
             "OpenStreetMap (Map data (c) OpenStreetMap contributors, ODbL) on the shop front nearest each " +
             "point; typeface and colours are illustration.";
         }
+      }
       if (planned.length) {
         const round = planned.find(p => p.record.struct === ROTUNDA);
         if (round) group.add(rotunda(THREE, round.record, ground, true));
