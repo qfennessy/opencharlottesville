@@ -18,7 +18,7 @@ const SLOW = Number(process.env.SLOW) || 1;
 
 const {server, origin} = await serve();
 const browser = await chromium.launch({...(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: "chrome"}),
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]});
+  args: process.env.GPU ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]}); // GPU=1: much faster on a Mac, and not what GitHub does
 await mkdir(options.out, {recursive: true});
 let failed = 0;
 async function open() {
@@ -103,12 +103,29 @@ for (const place of places) {
     const bar = await page.evaluate(() => {
       const el = document.querySelector("#vicinity b"), box = document.querySelector("#placeBar").getBoundingClientRect(), next = document.querySelector("#nextPlace"), mv = cvilleWalk.modules.movement, street = mv.street();
       const above = Math.max(...[...document.querySelectorAll("header .card, #views>summary")].map(e => e.getBoundingClientRect()).filter(r => r.height && r.height < 60).map(r => r.bottom));
-      return {street, near: mv.away() > 60, text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth || next.scrollWidth > next.clientWidth, over: box.top < above, out: box.left < 0 || box.right > innerWidth};
+      const p = mv.position(), [here, ft] = cvilleWalk.ctx.data.manifest.places.map(q => [q.name, Math.hypot(q.point[0] / 10 - p.x, q.point[1] / 10 - p.y)]).sort((a, b) => a[1] - b[1])[0];
+      return {street, here: ft < 1500 ? here : "", near: mv.away() > 60, text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth || next.scrollWidth > next.clientWidth, over: box.top < above, out: box.left < 0 || box.right > innerWidth};
     });
-    // A phone shortens some words, such as "Street" to "St". The name can be the place's own, such as West Main Street.
+    // A phone shortens some words, such as "Street" to "St". A street with the place's own name, such as West Main Street, shows as the place.
     const short = {Street: "St", Avenue: "Ave", Road: "Rd", Square: "Sq", Parkway: "Pkwy", Boulevard: "Blvd", Drive: "Dr", Lane: "Ln", Place: "Pl", Terrace: "Ter", Court: "Ct", Northwest: "NW", Northeast: "NE", Southwest: "SW", Southeast: "SE"};
     const wanted = width < 791 ? bar.street.split(" ").map(w => short[w] || w).join(" ") : bar.street;
-    if (bar.street && ![(bar.near ? "Near " : "") + wanted, bar.street].includes(bar.text)) problems.push(`the place bar says "${bar.text}", not "${wanted}"`);
+    if (bar.street && bar.text !== (bar.street === bar.here ? bar.street : (bar.near ? "Near " : "") + wanted)) problems.push(`the place bar says "${bar.text}", not "${wanted}"`);
+    if (place === "the-corner") {
+      // Away from the street the bar says "Near".
+      const off = await page.evaluate(async () => {
+        const {modules: {movement: mv}} = cvilleWalk, a = mv.position(), h = a.yaw + Math.PI / 2;
+        for (const ft of [70, 80, 90, 100, 120, -70, -80, -90, -100, -120]) {
+          mv.goTo(a.x + Math.sin(h) * ft, a.y + Math.cos(h) * ft, a.yaw * 180 / Math.PI);
+          await new Promise(r => setTimeout(r, 1000));
+          if (mv.away() > 60 && mv.street()) return document.querySelector("#vicinity b")?.textContent || "";
+        }
+        return null;
+      });
+      if (!/^Near ./.test(off || "")) problems.push(`the place bar says "${off}" away from the street, not "Near"`);
+      await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
+      await page.reload();
+      await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
+    }
     if (bar.cut || bar.over || bar.out) problems.push("the place bar is cut off or covered: " + bar.text);
     if (/^(the-corner|west-main)$/.test(place) && options.mode !== "geometry") {
       // Benches, planters and the rest are built a tile at a time once the trees and the shop names are in.
