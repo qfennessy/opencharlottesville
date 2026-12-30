@@ -46,9 +46,9 @@ export function createDistance(ctx) {
   let land = null, skyline = null, boxes = null, loading = null, dirty = true, shown = 0;
 
   function buildLand() {
-    // Phones take every other post. Inside the walk range the mesh is discarded, so the coarser
+    // Phones take half the posts. Inside the walk range the mesh is discarded, so the coarser
     // triangles only ever show past the ground tiles.
-    const t = data.terrain, step = t.step * (ctx.phone() ? 4 : 2);
+    const t = data.terrain, step = ctx.phone() ? 200 : 100;
     const cols = Math.floor((t.bounds.east - t.west) / step) + 1, rows = Math.floor((t.north - t.bounds.south) / step) + 1;
     const pos = new Float32Array(cols * rows * 3), col = new Float32Array(cols * rows * 3);
     const low = new THREE.Color(0x8c9278), high = new THREE.Color(0x6f805c), c = new THREE.Color();

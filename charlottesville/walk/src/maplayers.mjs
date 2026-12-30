@@ -2,9 +2,11 @@
 // and data/maplayers/index.json holds their names, colours, notes, sources and licences, so this file knows none
 // of them by name. All of it is record: nothing here is drawn from a guess. A layer loads when it is chosen.
 //
-// Interface: createMapLayers(ctx) -> {show(name or ""), current(), loaded(), paint(o, {px}), at(x, y, reach)}
+// Interface: createMapLayers(ctx) -> {show(name or ""), current(), loaded(), paint(o, {px, ...view}), at(x, y, reach)}
 //   LAYERS is the index, built into the walk. paint draws in feet, y up. at() is the record at a point, as a sentence, or "".
-//   Emits "maplayer" when the layer on show changes or its records arrive.
+//   view is what a picture in squares needs (pyramid.mjs).
+//   Emits "maplayer" when the layer on show changes or its records arrive, and "maplayer-more" when more of a picture has.
+import {createPyramid} from "./pyramid.mjs";
 import index from "../../../data/maplayers/index.json";
 
 export const LAYERS = index.layers;
@@ -62,7 +64,14 @@ export function createMapLayers(ctx) {
   let current = null;
   const held = new Map(); // name -> what is drawn, once it is here
 
+  let told = 0;
+  const more = () => (told ||= setTimeout(() => ((told = 0), ctx.emit("maplayer-more")), 60));
   async function load(about) {
+    if (about.kind === "squares") {
+      const map = createPyramid(ROOT + about.folder, more);
+      await map.load();
+      return {map};
+    }
     if (about.kind !== "picture") {
       const r = await fetch(ROOT + about.file);
       if (!r.ok) throw new Error(about.file + " " + r.status);
@@ -84,9 +93,10 @@ export function createMapLayers(ctx) {
     if (current === about) ctx.emit("maplayer");
   }
 
-  function paint(o, {px}) {
+  function paint(o, {px, ...view}) {
     const d = current && held.get(current.name);
     if (!d) return;
+    if (d.map) return d.map.paint(o, view);
     o.save();
     if (d.im) {
       const {west, north, cell, width, height} = current.picture;
@@ -123,7 +133,7 @@ export function createMapLayers(ctx) {
 
   function at(x, y, reach) {
     const d = current && held.get(current.name);
-    if (!d || d.im) return "";
+    if (!d?.shapes) return "";
     // A square answers only for its own ground: next to it nothing was measured.
     if (current.kind === "cells") {
       const s = d.shapes.find(c => Math.abs(c.x - x) <= current.cell / 2 && Math.abs(c.y - y) <= current.cell / 2);

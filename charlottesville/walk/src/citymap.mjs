@@ -168,7 +168,7 @@ export function createCityMap(ctx, {find, go}) {
     stroke(layers.streets, k > 0.09 ? "#ffffff" : "#c4bfae", street);
     stroke(layers.major, "#f8dfa0", major);
     stroke(layers.rail, "#7d8790", Math.max(1.4 * px, 5));
-    ctx.get("maplayers").paint(o, {px});
+    ctx.get("maplayers").paint(o, {px, cx, cy, k, w, h, dpr});
     o.setLineDash([9 * px, 6 * px]);
     stroke(layers.line, "#c4521f", 2 * px);
     o.setLineDash([]);
@@ -605,6 +605,7 @@ export function createCityMap(ctx, {find, go}) {
     sayLayer();
     redraw();
   });
+  ctx.on("maplayer-more", redraw);
 
   // ---------- search ----------
 

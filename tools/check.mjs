@@ -5,7 +5,7 @@
 // fails on a page error, a missing file, a request to another site, or a card without its City facts.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
-import {mkdir} from "node:fs/promises";
+import {mkdir, readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {chromium} from "playwright-core";
 import {serve} from "./serve.mjs";
@@ -227,12 +227,14 @@ for (const place of places) {
       await changed();
       const layers = await page.evaluate(() => [...document.querySelector("#cityLayer").options].map(o => o.value).filter(Boolean));
       if (layers.length < 6) problems.push("the city map lists only " + layers.length + " layers");
+      const colours = Object.fromEntries(JSON.parse(await readFile(new URL("../data/maplayers/index.json", import.meta.url), "utf8")).layers.map(l => [l.name, l.key.length]));
       for (const l of layers) {
         await page.locator("#cityLayer").selectOption(l);
         await page.waitForFunction(() => cvilleWalk.modules.maplayers.loaded(), null, {timeout: 15000 * SLOW}).catch(() => problems.push(`the map layer ${l} does not load`));
-        await page.waitForTimeout(150);
+        // Pictures in squares come a few at a time.
+        for (let i = 0; i < 40 * SLOW && (await page.waitForTimeout(150), await changed()) < 20; i++);
         if (await changed() < 20) problems.push(`the map layer ${l} draws nothing`);
-        if (!await page.locator("#cityLayerKey a").count() || await page.locator("#cityLayerKey li").count() < 1) problems.push(`the map layer ${l} has no key or source`);
+        if (!await page.locator("#cityLayerKey a").count() || await page.locator("#cityLayerKey li").count() !== colours[l]) problems.push(`the map layer ${l} has no key or source`);
       }
       await page.screenshot({path: join(options.out, `map-layer-${options.size}.jpg`), type: "jpeg", quality: 80});
       await page.locator("#cityLayer").selectOption("");

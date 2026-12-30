@@ -52,6 +52,8 @@ const DATA = [
     "Middle lines and outlines in tenths of a foot from the origin"],
   ["layers/bus-routes.json", "Charlottesville Area Transit routes and stops", CITY, "https://opendata.charlottesville.org", null, "Stops CC BY 4.0. None stated for routes. Ask the City before you reuse them.",
     "Positions in feet from the origin, not tenths"],
+  ["layers/terrain-fine.json", "Height of the ground on a 25 ft grid, inside the city", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
+    "What to add to the surface of terrain.json at the posts between its own, in tenths of a foot. col and row count 25 ft posts from its north-west corner. A row on the 50 ft grid holds only the posts between"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
     "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first. In each row, every value after the first is the difference from the one before it. Far from the walk, only every 400 ft is measured"],
 ];
@@ -167,8 +169,8 @@ ${body}
     const s = statSync(resolve(root, "data", p));
     return s.isDirectory() ? readdirSync(resolve(root, "data", p)).reduce((t, f) => t + statSync(resolve(root, "data", p, f)).size, 0) : s.size;
   };
-  const layers = json("maplayers/index.json").layers.map(l => ["maplayers/" + (l.file || l.picture.file), `${l.title}, a layer of the city map. ${l.note}`, l.source, l.url, l.licence === "CC BY 4.0" ? CC : l.licence_url || null, l.licence,
-    l.picture ? "A picture. west and north are feet from the origin to its top left corner, and each pixel is " + l.picture.cell + " ft" : "Whole feet from the origin. Names, colours and the meaning of each row are in maplayers/index.json"]);
+  const layers = json("maplayers/index.json").layers.map(l => ["maplayers/" + (l.file || (l.folder ? l.folder + "index.json" : l.picture.file)), `${l.title}, a layer of the city map. ${l.note}`, l.source, l.url, l.licence === "CC BY 4.0" ? CC : l.licence_url || null, l.licence,
+    l.folder ? "Feet from the origin. The list names square WebP pictures in five sizes, in the same folder" : l.picture ? "A picture. west and north are feet from the origin to its top left corner, and each pixel is " + l.picture.cell + " ft" : "Whole feet from the origin. Names, colours and the meaning of each row are in maplayers/index.json"]);
   layers.unshift(["maplayers/index.json", "The layers of the city map: names, colours, notes, sources and what the numbers in each layer's file mean", "Open Charlottesville. Each layer names its own source", REPO, null, "Each layer names its own", "No positions of its own. A row starts with the number of its line in key, and its last facts fill {0}, {1} in say"]);
   const files = [...DATA, ...layers].map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units, bytes: bytes(path),
     ...(path.endsWith("/") ? {note: "The url is the list of tiles. Each tile's file is relative to walk/data/walk/."} : {})}));

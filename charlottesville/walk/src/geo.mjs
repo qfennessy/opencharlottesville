@@ -7,16 +7,32 @@ export const TILE_FT = 1000;
 export const EYE_FT = 5.5;
 export const SLAB_FT = 1.5;
 
-/** A terrain sampler over data/medford/layers/terrain.json. Heights in feet NAVD88. */
-export function terrain(json) {
-  const g = json.grid;
-  const rows = json.values.length, cols = json.values[0].length;
-  const v = new Float32Array(rows * cols);
+/**
+ * A terrain sampler over data/layers/terrain.json. Heights in feet NAVD88. `fine` (terrain-fine.json, build/fine_ground.py)
+ * adds the posts halfway between, inside the city. Elsewhere those lie on the coarse surface, so there is one grid and no seam.
+ */
+export function terrain(json, fine = null) {
+  let g = json.grid, rows = json.values.length, cols = json.values[0].length, v = new Float32Array(rows * cols);
   // With "differences" each value after the first of a row is the step from the one before it (build/county.py).
   json.values.forEach((row, r) => {
     let sum = 0;
     row.forEach((x, c) => (v[r * cols + c] = (sum = json.differences ? sum + x : x) / 10));
   });
+  if (fine) {
+    const z = v, wide = cols, R = rows * 2 - 1, C = cols * 2 - 1;
+    v = new Float32Array(R * C);
+    for (let r = 0; r < R; r++)
+      for (let c = 0; c < C; c++) {
+        // The middle of a cell is on the edge that splits it, from its south-west to its north-east post.
+        const a = r >> 1, b = c >> 1, odd = c & 1;
+        v[r * C + c] = r & 1 ? (z[(a + 1) * wide + b] + z[a * wide + b + odd]) / 2 : (z[a * wide + b] + z[a * wide + b + odd]) / 2;
+      }
+    fine.values.forEach((row, k) => {
+      const r = fine.row + k, skip = r & 1 ? 1 : 2, first = fine.col + skip - 1;
+      row.forEach((off, n) => (v[r * C + first + n * skip] += off / 10));
+    });
+    [rows, cols, g] = [R, C, {...g, step: fine.step}];
+  }
   const at = (c, r) => v[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
   /** Ground height at a point in local feet, bilinear between grid posts, clamped at the edge. */
   function height(x, y) {
