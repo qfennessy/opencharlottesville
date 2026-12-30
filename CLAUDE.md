@@ -21,7 +21,7 @@ Rebuilding `data/` is in the README. `build_data.py` takes about 75 seconds, `ro
 
 ## Deploy
 
-Vercel builds from `vercel.json`. **Merging to `main` updates the public site.** A pull request gets a preview that needs a Vercel login. Project `opencharlottesville`, team `sag-hes`. The domain is registered at Cloudflare, and its records must stay **DNS only** (grey cloud): with the proxy on, the site failed with error 525.
+Vercel builds from `vercel.json`. **Merging to `main` updates the public site.** GitHub refuses a direct push to `main`, and a merge needs all eight jobs of `check.yml` to pass and every review comment closed. When a job there is renamed, added or removed, change the rule too (Settings, Rules, "Protect main"), or no pull request can merge. A pull request gets a preview that needs a Vercel login. Project `opencharlottesville`, team `sag-hes`. The domain is registered at Cloudflare, and its records must stay **DNS only** (grey cloud): with the proxy on, the site failed with error 525.
 
 ## Where things are
 
@@ -58,6 +58,8 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 - Route 29 and the airport: 5,295 buildings, 4,050 parcels and 4,228 addresses in Albemarle County, from the State's layers (VGIN, CC0), with places at Stonefield, Rio Hill and the airport terminal. The runway, taxiways and aprons are OpenStreetMap records (`osm:aeroway`), so both modes draw them. No taxiway has a mapped width, and runway markings are not drawn, because no record gives them. A second departures board there lists the cities reached by plane. The State gives no use, year or height, so cards there show none.
 
+- Colours of the illustrated view: `TUNE` and `FILM` in `light.mjs` (sun, sky, tree crowns, overall strength), the road, brick and lawn shaders in `surfaces.mjs`, and the paint lists in `fronts.mjs` and `cars.mjs`. `FAR` in `ground.mjs` paints the ground beyond the street block, so change it with the road or lawn. After a colour change, retake the landing page's pictures.
+
 ## Known gaps
 
 - Along Route 29, 1,224 buildings have no height (692 are under 800 sq ft; of the rest, three in four are north of Rio Hill), and one rebuilt since the 2015 lidar may have the old one's. There are no sidewalk outlines, bus stops or storm drains. The class of a building (shop, house) is a guess from OpenStreetMap and its size, for drawing only. Parking beside a mapped aisle is illustration.
@@ -74,7 +76,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 ## Next, in order
 
-The owner's next step is stronger colours. After that:
+The owner's next step is more street detail on the main streets (lamps, mailboxes, hydrants, brighter shop windows, bigger signs), beginning with the Downtown Mall. It is illustration, so label it. After that:
 
 1. The rest of the City's 2023 accessibility survey: obstructions (162) and crosswalk slope (160), from https://gisweb.charlottesville.org/arcgis/rest/services/Public/OpenData_1_UpdateAll/MapServer. No licence is stated, so the owner decides first. Ask the City what the sidewalk classes Small, Medium, Large and Replace mean, what unit the sizes are in, and whether ramp width was checked at 3 ft or 4 ft (the field name and its label disagree, so the walk leaves it out).
 2. Bike racks (171), bike lanes (173) and City trails (177) from the same service. Check the licence first.

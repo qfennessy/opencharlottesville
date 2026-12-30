@@ -39,20 +39,20 @@ function roadFinish(shader) {
       float nearFt=1.-smoothstep(.06,.46,pixel);
       vec2 shade=texture2D(aoMap,vAoMapUv).rg;
       float gutter=clamp((shade.r-shade.g)*1.45,0.,1.);
-      vec3 binder=mix(vec3(.082,.09,.102),vec3(.196,.18,.166),clamp(age.b*1.32+mottle.b*.38-.35,0.,1.));
+      vec3 binder=mix(vec3(.168,.174,.186),vec3(.292,.28,.266),clamp(age.b*1.32+mottle.b*.38-.35,0.,1.));
       binder*=1.+.74*(grit.r-.46)+.21*(grit.g-.5)+.32*(mottle.r-.46);
       // Sealed cracks: wide, soft tar bands at the larger scale, fine fissures close by.
       float seam=smoothstep(.15,.81,mottle.a)*smoothstep(.16,.69,age.b);
       float tar=smoothstep(.22,.7,crack.a)*(1.-smoothstep(.5,2.4,pixel));
-      binder=mix(binder,vec3(.033,.032,.03)*(.68+grit.r),max(seam*nearFt*.85,tar*.62));
+      binder=mix(binder,vec3(.075,.074,.073)*(.68+grit.r),max(seam*nearFt*.6,tar*.42));
       // Close by: a second, finer set of the tile's tar-filled fissures (turned and rescaled so the
       // two sets never line up), dark hairline cracks about 2 in wide where the surface is older.
       float fine=texture2D(pvBed,mat2(.8,-.6,.6,.8)*pointFt*.0215+.37).a;
       float hair=smoothstep(.16,.62,fine)*smoothstep(.12,.4,age.b+mottle.g*.4)*(1.-smoothstep(.05,.24,pixel));
-      binder=mix(binder,vec3(.024,.023,.021)*(.8+grit.r*.5),hair*.85);
+      binder=mix(binder,vec3(.07,.068,.066)*(.8+grit.r*.5),hair*.6);
       binder*=1.+.22*(grit.r-.46)*nearFt;
-      binder=mix(binder,vec3(.195,.136,.083)*(.68+grit.r),gutter*mottle.b*.58);
-      binder*=1.-.46*gutter*gutter;
+      binder=mix(binder,vec3(.26,.2,.135)*(.68+grit.r),gutter*mottle.b*.58);
+      binder*=1.-.36*gutter*gutter;
       // Far away the grain averages to the same tone the far ground is painted in.
       diffuseColor.rgb=mix(diffuseColor.rgb,pvDebris(binder,pointFt,gutter,pixel),1.-smoothstep(195.,510.,length(vViewPosition)));
       diffuseColor.rgb*=1.-.42*(1.-shade.r);
@@ -85,10 +85,10 @@ function walkFinish(shader) {
         vec3 earth=mix(vec3(.061,.032,.017),vec3(.18,.108,.052),dust.b);
         c=pvDebris(earth*(.24+grit.r+grit.g*.64),p,1.,pixel);
       }else if(pvKind>2.5){
-        vec3 asphalt=mix(vec3(.083,.084,.085),vec3(.196,.179,.157),dust.b);
+        vec3 asphalt=mix(vec3(.16,.162,.166),vec3(.285,.268,.246),dust.b);
         c=asphalt*(.42+grit.r+grit.g*.24)*(1.-.56*dust.a);
       }else if(pvKind>1.5){
-        c=pvClay(p,vMapUv*5.);
+        c=pvClay(p,vMapUv*5.)*vec3(1.42,1.36,1.3);
       }else{
         c=pvConcrete(p,vMapUv);
       }
@@ -163,7 +163,9 @@ export function createSurfaces(THREE, {pixels = 1024, anisotropy = 4} = {}) {
   };
   const pave = chain(standard(base.pave.mat.map, false), "pave", roadFinish, matte(...MATTE.road));
   const walk = chain(standard(sidewalk(THREE, {size: 256, anisotropy}), true), "walk", walkFinish, matte(...MATTE.walk));
-  const grass = chain(base.grass.mat.clone(), "grass", grassFinish);
+  // The shared mown turf, a fifth brighter and a little yellower.
+  const sunnyTurf = shader => { shader.fragmentShader = shader.fragmentShader.replace("diffuseColor.rgb=turf(parkPosition,diffuseColor.rgb);", "diffuseColor.rgb=turf(parkPosition,diffuseColor.rgb)*vec3(1.2,1.14,1.05);"); };
+  const grass = chain(base.grass.mat.clone(), "grass", grassFinish, sunnyTurf);
   grass.aoMap = field;
   // [ground r4] Granite kerb joints kept faint: the shared stone draws a dark joint every 6.85 ft, which
   // on a sloping Medford street reads as a staircase of level blocks. The kerb geometry follows the grade.

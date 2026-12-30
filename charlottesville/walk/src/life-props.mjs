@@ -445,7 +445,7 @@ function poolMaterial(THREE) {
     }
   const tex = new THREE.DataTexture(data, n, n);
   tex.needsUpdate = true;
-  poolMat = new THREE.MeshBasicMaterial({map: tex, color: 0xa27b45, transparent: true, blending: THREE.AdditiveBlending,
+  poolMat = new THREE.MeshBasicMaterial({map: tex, color: 0x6b5232, transparent: true, blending: THREE.AdditiveBlending,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4});
   poolMat.userData.shared = true;
   return nightMaterial(poolMat);
