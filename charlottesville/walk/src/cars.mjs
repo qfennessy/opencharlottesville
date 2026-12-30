@@ -19,8 +19,8 @@ export const FT_PER_M = 3937 / 1200;
 export const SOURCES = ["evsedan24", "suv90", "fastback24"].map(n => "tour/traffic/" + n + ".glb");
 const TIRE_M = [0.40449, 0.36975, 0.40449];
 /** Paint chosen to read as ordinary street traffic; repeated by seed. */
-export const PAINT = [0x697f90, 0x113843, 0x354e41, 0x2a3644, 0xa52221, 0x656a72, 0xd8dbd7, 0x1b1d21,
-  0x832e31, 0xeeeae1, 0x305877, 0x8a999d, 0xb6a486];
+export const PAINT = [0x6f97b8, 0x0f5a78, 0x2f6b4c, 0x27466f, 0xc22420, 0x7a828c, 0xe4e7e4, 0x24272c,
+  0x9c2b30, 0xf4f0e6, 0x2468a4, 0xa9b8bd, 0xd0b27a];
 /** Paint reflection strength (tour/traffic.mjs uses 1.84). */
 export const PAINT_REFLECTION = 0.65;
 /** Tread sits this far above the road surface, as on the Memorial Drive ride. */

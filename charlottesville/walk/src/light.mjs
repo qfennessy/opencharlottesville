@@ -22,12 +22,11 @@ import {reflectSky} from "../../../viewer/window-sky.js";
 import {streetContact} from "../../../viewer/street-contact.mjs";
 
 // The Cambridge walk's display curve (viewer/walk.html #filmCurve): a gentle toe and shoulder, applied
-// by the browser to the canvas only, never to the map or interface. Cambridge's matrix lifts
-// saturation; Medford's wall and lawn textures are stronger, so here the matrix takes a tenth of the
-// colour out and warms it slightly, which sits brick, paint and grass in one muted grade.
+// by the browser to the canvas only, never to the map or interface. The matrix lifts the colour by an
+// eighth and warms it slightly. Medford's took a tenth out, and the city looked grey.
 const FILM = `<svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">
 <defs><filter id="walkFilm" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="linearRGB">
-<feColorMatrix type="matrix" values="0.9351 0.0726 0.0073 0 0 0.02126 0.97152 0.00722 0 0 0.0207 0.0697 0.8845 0 0 0 0 0 1 0"/>
+<feColorMatrix type="matrix" values="1.1164 -0.0875 -0.0088 0 0 -0.0255 1.0342 -0.0087 0 0 -0.0249 -0.0837 1.0836 0 0 0 0 0 1 0"/>
 <feComponentTransfer>${["R", "G", "B"].map(c => `<feFunc${c} type="table" tableValues="0 0.0529 0.1188 0.18858 0.2596 0.33053 0.40058 0.46924 0.53621 0.6013 0.66439 0.72543 0.7844 0.8413 0.89617 0.94905 1"/>`).join("")}</feComponentTransfer>
 </filter></defs></svg>`;
 
@@ -85,9 +84,9 @@ function lightMenu(current, choose) {
 // cool and warm replace the spring mood's near-neutral wall multipliers (viewer/architecture.js
 // setMood): shade leans slate blue and sits clearly below the sunlit side. depth deepens the wall foot
 // and eave shade so shop fronts sit on the pavement. high and humidity set the street dome's zenith
-// and milkiness.
-export const TUNE = {offset: [-97, 150, 268], strength: 3.1, fill: 1.2, haze: 0xdfe3e0,
-  cool: [0.74, 0.84, 1.02], warm: [1.12, 1.04, 0.9], high: 0x4f90cc, humidity: 0.32, depth: 1.4};
+// and milkiness. leaf lifts the tree crowns, which the shared card draws nearly black in shade.
+export const TUNE = {offset: [-97, 150, 268], strength: 3.2, fill: 1.45, haze: 0xdce6ec,
+  cool: [0.8, 0.88, 1.02], warm: [1.13, 1.05, 0.92], high: 0x3c86d4, humidity: 0.25, depth: 1.25, leaf: 1.5};
 
 // The street dome's cirrus veil (viewer/river-daylight.mjs) streaks the whole sky. On this page it is
 // kept to the sun's side of the sky, where it reads as glare, and the blue comes back elsewhere.
@@ -148,7 +147,11 @@ export function createLight(ctx) {
   };
   function tint(group) {
     lighting.tintTrees(group);
-    if (tune) for (const mesh of group.children) mesh.material.userData?.crownSun?.fromArray(tune.offset).normalize();
+    if (tune) for (const mesh of group.children) {
+      if (!mesh.material.userData?.crownSun) continue;
+      mesh.material.userData.crownSun.fromArray(tune.offset).normalize();
+      mesh.material.color.multiplyScalar(tune.leaf);
+    }
   }
   const menu = lightMenu(() => look, name => {
     look = name;

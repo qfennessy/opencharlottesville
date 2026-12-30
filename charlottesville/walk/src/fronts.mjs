@@ -97,13 +97,13 @@ export function orientedBox(pts, area) {
 
 // ---------- the look, chosen from the assessor record (illustration) ----------
 
-const PAINT = ["#f1eee1", "#bbcbc9", "#c4bcad", "#8d9c93", "#b5bbc1", "#d5cfb8", "#9eacb6", "#ece7d8", "#d9c6b7",
-  "#a6aba3", "#d6d9d5", "#768d9c", "#f0d59f", "#637a85", "#8e9b89", "#b9b9ab", "#8094ac", "#e4dccb", "#c9cfc4",
-  "#a65e4e", "#6f7f5e", "#c99a55", "#4f6577", "#8a5d6b", "#e6c879", "#5d6b58", "#b4473d", "#3f5566", "#d7b49a"];
+const PAINT = ["#f7f3e4", "#b3d3d0", "#d2c3a6", "#83a893", "#a9c0d4", "#e3d8ac", "#8fb0c8", "#f3ecd8", "#e8c8b0",
+  "#a3b59c", "#dfe5df", "#6590ae", "#f6d68e", "#4f8093", "#86a67c", "#c6c39f", "#7298c4", "#efe2c6", "#c6d8bd",
+  "#bd5f49", "#6f8f52", "#dba148", "#446e92", "#9c5a72", "#efcd6b", "#5a7a50", "#c4463a", "#36607f", "#e5b48e"];
 const TRIM = ["#efe8d6", "#ede6db", "#fbf8f0", "#e7e4dc", "#f4efe2", "#2f3a33", "#e9dfc5", "#4a3f36"];
 const ACCENT = ["#3f5054", "#4f5a44", "#704738", "#354b57", "#745d50", "#454744", "#7a3b32", "#2f3f4f"];
 const BRICK = ["#ffffff", "#f3e6dc", "#e8ddd8", "#fbeee2"];
-const STUCCO = ["#d9d2c3", "#cfc6b4", "#e2ddd2", "#bdb6a8", "#c9c2b0"];
+const STUCCO = ["#e6dac0", "#dccba8", "#ece4d2", "#cdbfa2", "#d8caa6"];
 const ROOFS = [[0.58, 0.58, 0.6], [0.5, 0.47, 0.45], [0.42, 0.44, 0.48], [0.62, 0.56, 0.5], [0.36, 0.37, 0.4]];
 
 const lum = c => {
@@ -568,8 +568,8 @@ export function bays(w) {
 // ---------- commercial frontage: a row of storefront buildings (illustration) ----------
 
 const SEG_BRICK = ["#ffffff", "#e9d3c6", "#d7b9a8", "#f6e5d6", "#cfae9b", "#fff2e6"];
-const SEG_PAINT = ["#e6dcc6", "#d2c6ae", "#c9d1c6", "#e8e0cf", "#b9c3c6", "#ddc9a9", "#cbbfae", "#efe7d6"];
-const SEG_ACCENT = ["#23392f", "#5b1f22", "#1f2f45", "#2c2b29", "#4a3a26", "#33473d", "#6b4a1f", "#3b2a3a", "#1d4746"];
+const SEG_PAINT = ["#f0e2c0", "#e0c89a", "#bcd6c0", "#f3e8cf", "#aecbd6", "#ecc894", "#e0b79c", "#f8efda"];
+const SEG_ACCENT = ["#1f5a40", "#8a2326", "#1f4377", "#2f2e2c", "#6b4a26", "#2f6650", "#a0651c", "#513a5c", "#14676a"];
 const SEG_TRIM = ["#e9e1cf", "#d8cfbf", "#c9c0b0", "#efe9dc"];
 
 /**
