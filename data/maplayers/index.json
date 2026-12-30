@@ -645,6 +645,38 @@
    "count": 206
   },
   {
+   "name": "closures",
+   "group": "Getting around",
+   "title": "Street closures and City works",
+   "kind": "areas",
+   "unit": "places",
+   "dated": true,
+   "live": "closures.json",
+   "marks": 6,
+   "date": "",
+   "key": [
+    [
+     "#c0392b",
+     "Closed now"
+    ],
+    [
+     "#e59a2f",
+     "Closing soon"
+    ],
+    [
+     "#2f6db5",
+     "City project"
+    ]
+   ],
+   "say": "{0}",
+   "note": "Closures the City has approved, and City projects whose dates are not over. Part of a street may still be open. A permit can start late or end early, so trust the signs on the street. Many City projects have no up to date record, and then they do not show.",
+   "source": "City of Charlottesville, Street & Sidewalk Closure Permit Area and City Construction Project Area (CIP)",
+   "url": "https://opendata.charlottesville.org/datasets/235fff80557148948990b5ca41858270_38",
+   "licence": "CC BY 4.0",
+   "file": "closures.json",
+   "count": 5
+  },
+  {
    "name": "bus-times",
    "group": "Getting around",
    "title": "Bus times by stop",

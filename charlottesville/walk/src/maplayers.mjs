@@ -2,8 +2,9 @@
 // and data/maplayers/index.json holds their names, colours, notes, sources and licences, so this file knows none
 // of them by name. All of it is record: nothing here is drawn from a guess. A layer loads when it is chosen.
 //
-// Interface: createMapLayers(ctx) -> {show(name or ""), current(), loaded(), paint(o, {px, ...view}), at(x, y, reach)}
+// Interface: createMapLayers(ctx) -> {show(name or ""), current(), loaded(), read(), paint(o, {px, ...view}), at(x, y, reach)}
 //   LAYERS is the index, built into the walk. paint draws in feet, y up. at() is the record at a point, as a sentence, or "".
+//   read() is the day the records were read from the City, for a layer that says.
 //   view is what a picture in squares needs (pyramid.mjs).
 //   Emits "maplayer" when the layer on show changes or its records arrive, and "maplayer-more" when more of a picture has.
 import {createPyramid} from "./pyramid.mjs";
@@ -11,6 +12,26 @@ import index from "../../../data/maplayers/index.json";
 
 export const LAYERS = index.layers;
 const ROOT = "data/maplayers/";
+// A layer with "live" is read again from the City every day by .github/workflows/closures.yml. vercel.json serves
+// that copy from this same site. A walk on somebody's own computer has only the copy in data/.
+const LIVE = "data/live/", OWN = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/;
+/** Today in Charlottesville, as 2026-12-30. */
+const today = () => new Intl.DateTimeFormat("en-CA", {timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date());
+
+async function live(about) {
+  if (!about.live || OWN.test(location.hostname)) return null;
+  try {
+    const r = await fetch(LIVE + about.live), d = r.ok ? await r.json() : null;
+    return d && /^\d{4}-\d\d-\d\d$/.test(d.read) && Array.isArray(d.rows) ? d : null;
+  } catch {
+    return null;
+  }
+}
+/** A dated row ends with its first and last day. One that is over goes, and one that has not begun takes the next colour. */
+function onNow(doc, now = today()) {
+  const rows = doc.rows.filter(r => r.at(-1) >= now).map(r => (r[0] === 0 && r.at(-2) > now ? [1, ...r.slice(1)] : r));
+  return {...doc, rows};
+}
 
 /** A row's line [x, y, dx, dy, ...] as points in feet. */
 function points(line) {
@@ -55,9 +76,25 @@ function ready(about, doc) {
       for (let k = 2; k < p.length; k += 2) path.lineTo(p[k], p[k + 1]);
       if (about.kind === "areas") path.closePath();
     }
-    shapes.push({key, lines, facts: row.slice(2)});
+    const s = {key, lines, facts: row.slice(2)};
+    if (about.marks) {
+      const all = lines.flat(), xs = all.filter((_, k) => k % 2 === 0), ys = all.filter((_, k) => k % 2);
+      s.x = (Math.min(...xs) + Math.max(...xs)) / 2;
+      s.y = (Math.min(...ys) + Math.max(...ys)) / 2;
+    }
+    shapes.push(s);
   }
-  return {paths, shapes};
+  return {paths, shapes, read: doc.read};
+}
+
+/** The dots of one line of the key, each with a white edge. */
+function spots(o, d, n, r, px) {
+  const p = new Path2D();
+  for (const s of d.shapes) if (s.key === n) p.moveTo(s.x + r, s.y), p.arc(s.x, s.y, r, 0, 2 * Math.PI);
+  o.strokeStyle = "#fff";
+  o.lineWidth = 3 * px;
+  o.stroke(p);
+  o.fill(p);
 }
 
 export function createMapLayers(ctx) {
@@ -73,9 +110,12 @@ export function createMapLayers(ctx) {
       return {map};
     }
     if (about.kind !== "picture") {
+      const now = await live(about);
+      if (now) return ready(about, about.dated ? onNow(now) : now);
       const r = await fetch(ROOT + about.file);
       if (!r.ok) throw new Error(about.file + " " + r.status);
-      return ready(about, await r.json());
+      const doc = await r.json();
+      return ready(about, about.dated ? onNow(doc) : doc);
     }
     const im = new Image();
     im.src = ROOT + about.picture.file;
@@ -113,6 +153,7 @@ export function createMapLayers(ctx) {
         o.fill(d.paths[n], "evenodd");
         o.globalAlpha = 1;
         o.stroke(d.paths[n]); // so a small one still shows from far off
+        if (current.marks) spots(o, d, n, current.marks * px, px);
       } else if (current.kind === "cells") {
         o.globalAlpha = 0.85;
         o.fill(d.paths[n]);
@@ -120,12 +161,7 @@ export function createMapLayers(ctx) {
         o.lineWidth = Math.max((current.wide?.[n] || 3) * px, 7);
         o.stroke(d.paths[n]);
       } else {
-        const r = Math.max((Array.isArray(current.dot) ? current.dot[n] : current.dot) || 5, 4) * px, p = new Path2D();
-        for (const s of d.shapes) if (s.key === n) p.moveTo(s.x + r, s.y), p.arc(s.x, s.y, r, 0, 2 * Math.PI);
-        o.strokeStyle = "#fff";
-        o.lineWidth = 3 * px;
-        o.stroke(p);
-        o.fill(p);
+        spots(o, d, n, Math.max((Array.isArray(current.dot) ? current.dot[n] : current.dot) || 5, 4) * px, px);
       }
     });
     o.restore();
@@ -141,11 +177,11 @@ export function createMapLayers(ctx) {
     }
     let best = null, near = reach;
     for (const s of d.shapes) {
-      const far = s.lines ? (current.kind === "areas" ? (inside(s.lines, x, y) ? 0 : Infinity) : Math.min(...s.lines.map(p => lineDistance(p, x, y)))) : Math.hypot(s.x - x, s.y - y);
+      const far = s.lines ? (current.kind === "areas" ? (inside(s.lines, x, y) ? 0 : current.marks ? Math.hypot(s.x - x, s.y - y) : Infinity) : Math.min(...s.lines.map(p => lineDistance(p, x, y)))) : Math.hypot(s.x - x, s.y - y);
       if (far < near) [best, near] = [s, far];
     }
     return best ? sentence(current.say || "{0}", best.facts) : current.none || "";
   }
 
-  return {show, paint, at, current: () => current, loaded: () => !!current && held.has(current.name)};
+  return {show, paint, at, current: () => current, loaded: () => !!current && held.has(current.name), read: () => (current && held.get(current.name)?.read) || ""};
 }

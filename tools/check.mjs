@@ -234,8 +234,10 @@ for (const place of places) {
         await page.locator("#cityLayer").selectOption(l);
         await page.waitForFunction(() => cvilleWalk.modules.maplayers.loaded(), null, {timeout: 15000 * SLOW}).catch(() => problems.push(`the map layer ${l} does not load`));
         // Pictures in squares come a few at a time.
-        for (let i = 0; i < 40 * SLOW && (await page.waitForTimeout(150), await changed()) < 20; i++);
-        if (await changed() < 20) problems.push(`the map layer ${l} draws nothing`);
+        // A layer of closures may be empty on a quiet day.
+        const blank = await page.evaluate(() => !!cvilleWalk.modules.maplayers.current().dated);
+        for (let i = 0; !blank && i < 40 * SLOW && (await page.waitForTimeout(150), await changed()) < 20; i++);
+        if (!blank && await changed() < 20) problems.push(`the map layer ${l} draws nothing`);
         if (!await page.locator("#cityLayerKey a").count() || await page.locator("#cityLayerKey li").count() !== colours[l]) problems.push(`the map layer ${l} has no key or source`);
       }
       await page.screenshot({path: join(options.out, `map-layer-${options.size}.jpg`), type: "jpeg", quality: 80});
