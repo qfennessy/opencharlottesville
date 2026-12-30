@@ -125,6 +125,8 @@ console.log(broken.length ? `FAIL ${broken.length} streets do not join` : "ok   
 // A front drawn by hand needs the walls it was measured on. New outlines could move them.
 const lost = FACADES.filter(f => !found.get(f)?.[1]);
 for (const f of lost) console.log("FAIL", f.name, "finds no wall to stand on");
+const places = new Set(read("data/walk/signs.json").signs.map(s => s[4]));
+for (const f of FACADES) for (const id of f.signs) if (!places.has(id)) lost.push(f), console.log("FAIL", f.name, "names", id, "which is not in the list of signs");
 if (!lost.length) console.log(`ok   ${FACADES.length} fronts drawn by hand stand on their walls`);
 
 // The furniture of the Corner and West Main stands on the sidewalk and leaves the path that people walk down open.
