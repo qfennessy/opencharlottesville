@@ -4,5 +4,9 @@
   "installCommand": "npm ci --prefix viewer",
   "buildCommand": "node charlottesville/walk/bundle.mjs",
   "outputDirectory": "dist",
-  "trailingSlash": true
+  "trailingSlash": true,
+  "rewrites": [
+    {"source": "/walk/data/live/closures.json", "destination": "https://raw.githubusercontent.com/qfennessy/opencharlottesville/city-now/closures.json"}
+  ],
+  "git": {"deploymentEnabled": {"city-now": false}}
 }

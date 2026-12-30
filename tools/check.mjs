@@ -227,6 +227,9 @@ for (const place of places) {
         return n;
       });
       await changed();
+      // Made-up closures, so the check does not depend on the day: one is on, one is ahead and one is over. The real list can be empty.
+      const lot = (x, y) => [[x, y, 900, 0, 0, 900, -900, 0]], closures = [[0, lot(0, 0), "on", "2020-01-01", "2999-01-01"], [0, lot(2000, 0), "ahead", "2998-01-01", "2999-01-01"], [0, lot(4000, 0), "over", "2020-01-01", "2020-02-01"]];
+      await page.route("**/data/maplayers/closures.json", r => r.fulfill({json: {read: "2026-12-30", rows: closures}}));
       const layers = await page.evaluate(() => [...document.querySelector("#cityLayer").options].map(o => o.value).filter(Boolean));
       if (layers.length < 6) problems.push("the city map lists only " + layers.length + " layers");
       const colours = Object.fromEntries(JSON.parse(await readFile(new URL("../data/maplayers/index.json", import.meta.url), "utf8")).layers.map(l => [l.name, l.key.length]));
@@ -236,6 +239,10 @@ for (const place of places) {
         // Pictures in squares come a few at a time.
         for (let i = 0; i < 40 * SLOW && (await page.waitForTimeout(150), await changed()) < 20; i++);
         if (await changed() < 20) problems.push(`the map layer ${l} draws nothing`);
+        if (l === "closures") {
+          const said = await page.evaluate(() => [450, 2450, 4450].map(x => cvilleWalk.modules.maplayers.at(x, 450, 10)).join());
+          if (said !== "on,ahead,") problems.push("the closures on the map are " + said);
+        }
         if (!await page.locator("#cityLayerKey a").count() || await page.locator("#cityLayerKey li").count() !== colours[l]) problems.push(`the map layer ${l} has no key or source`);
       }
       await page.screenshot({path: join(options.out, `map-layer-${options.size}.jpg`), type: "jpeg", quality: 80});

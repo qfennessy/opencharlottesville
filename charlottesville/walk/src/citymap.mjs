@@ -588,7 +588,7 @@ export function createCityMap(ctx, {find, go}) {
     $("#cityRecord").textContent = "";
     if (!l) return void (layerKey.innerHTML = "");
     layerKey.innerHTML = `<summary>${esc(l.title)}</summary><ul>${l.key.map(([colour, text]) => `<li><i style="background:${colour}"></i>${esc(text)}</li>`).join("")}</ul>` +
-      `<p>${esc(l.note)}</p><p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.source)}</a>. ${esc(l.licence)}.</p>`;
+      `<p>${esc(l.note)}${layersHere().read() ? ` Read from the City on ${new Date(layersHere().read() + "T12:00Z").toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric"})}.` : ""}</p><p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.source)}</a>. ${esc(l.licence)}.</p>`;
   }
   pickLayer.addEventListener("change", () => {
     layerKey.open = !ctx.phone();

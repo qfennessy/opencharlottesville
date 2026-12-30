@@ -10,6 +10,7 @@ A layer file holds {rows}, and each row starts with the number of its line in th
   lines: [key, [line, ...], fact ...]
   dots:  [key, x, y, fact ...]          "dot" is their size on the screen, or one size for each line of the key
   cells: [key, x, y, fact ...]          squares of index "cell" feet, by their middle
+"marks" puts a dot of that size on each area, for areas too small to see from afar. "dated" rows end with a first and a last day.
 A fact fills the {0}, {1} ... of the layer's "say" text. "unit" is what the home page calls the rows. Never read an owner, a contact or a member of staff here.
 """
 import json, struct, sys
@@ -390,6 +391,16 @@ def city_land(about):
         if r:
             out.append([0, r, f"City land{', ' + place if place else ''}, {g.area / 43560:.2f} acres"])
     return out
+
+
+@layer(name="closures", group="Getting around", title="Street closures and City works", kind="areas", unit="places", dated=True, live="closures.json", marks=6, date="",
+       key=[["#c0392b", "Closed now"], ["#e59a2f", "Closing soon"], ["#2f6db5", "City project"]],
+       say="{0}", note="Closures the City has approved, and City projects whose dates are not over. Part of a street may still be open. A permit can start late or end early, so trust the signs on the street. Many City projects have no up to date record, and then they do not show.",
+       source=f"{CITY}, Street & Sidewalk Closure Permit Area and City Construction Project Area (CIP)", url="https://opendata.charlottesville.org/datasets/235fff80557148948990b5ca41858270_38", licence=BY)
+def closures(about):
+    """build/closures.py writes the file, here and every day on GitHub."""
+    d = json.loads((OUT / "closures.json").read_text())
+    about.update(file="closures.json", count=len(d["rows"]))
 
 
 SIGNS = {"FSQ": "Fashion Square", "UVA": "UVA", "CHS": "Charlottesville High School", "MARTHA JEFF": "Martha Jefferson Hospital", "PVCC": "PVCC", "5TH ST STATION": "5th St Station",
