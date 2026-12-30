@@ -1,14 +1,18 @@
 // Checks the ground floor of every building in the city against the drawn ground, without a browser:
 //   node tools/floors.mjs
 // A shopfront must stand on the ground in front of it, the slope must not cover a drawn window, and a street wall
-// of brick or stone must not have tall blank wall under its lowest windows.
+// of brick or stone must not have tall blank wall under its lowest windows. It also builds the shapes of the shops and
+// parking garages, to find holes in their walls and missing rails or roll-up doors.
 import {readFileSync, readdirSync} from "node:fs";
+import {createRequire} from "node:module";
 import {terrain} from "../charlottesville/walk/src/geo.mjs";
 import {drawnWalls, FACADES} from "../charlottesville/walk/src/facades.mjs";
+import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
 import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
 import {streetSection} from "../charlottesville/walk/src/streets.mjs";
-import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
+import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
+const THREE = createRequire(new URL("../viewer/package.json", import.meta.url))("three");
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json")).surface;
 const heights = new Map(read("data/walk/heights.json").rows.map(([row, ft]) => [row, {ft}]));
@@ -20,9 +24,35 @@ const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(re
 
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
-let buildings = 0, shops = 0, plain = 0, blank = 0;
+let decks = 0, doors = 0, buildings = 0, shops = 0, plain = 0, blank = 0;
 const bad = new Map(), found = new Map(); // fronts drawn by hand -> [walls they cover, whether one is the wall where the front begins]
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
+// The shapes themselves: every shop wall is whole from its floor to its eave, and rails and roll-up doors stand out from theirs.
+const PLAIN = {masked: () => null, plain: () => null};
+function drawn(b, p) {
+  const parts = shellMeshes(THREE, [p], PLAIN).children.map(m => m.geometry.attributes.position.array);
+  const area = (w, out, lo = -Infinity) => { // square feet of wall drawn `out` feet from the face
+    let sum = 0;
+    for (const a of parts) for (let i = 0; i < a.length; i += 9) {
+      const at = [0, 3, 6].map(k => [a[i + k], -a[i + k + 2], a[i + k + 1]]).map(([x, y, z]) => [(x - w.x0) * -w.ny + (y - w.y0) * w.nx, (x - w.x0) * w.nx + (y - w.y0) * w.ny, z]);
+      if (at.some(([u, d, z]) => Math.abs(d - out) > 0.01 || u < -0.1 || u > w.len + 0.1 || z < lo - 0.01)) continue;
+      const [[u0, , z0], [u1, , z1], [u2, , z2]] = at;
+      sum += Math.abs((u1 - u0) * (z2 - z0) - (u2 - u0) * (z1 - z0)) / 2;
+    }
+    return sum;
+  };
+  if (p.decks && p.walls.some(w => w.len > 5 && area(w, 0.55) < w.len * 2.5 * p.levels)) sunk(b, "a parking garage wall without rails, feet long", 1);
+  let rolls = 0, made = 0;
+  for (const k of p.shopWalls) {
+    const w = p.walls[k], segs = frontSegments(p, w, k);
+    const want = segs.reduce((s, g) => s + (g.u1 - g.u0) * (p.eave - g.floor), 0), got = area(w, 0, Math.min(...segs.map(g => g.floor)));
+    if (got < want * 0.95) sunk(b, "a hole in a shop wall: share missing", 1 - got / want);
+    if (!p.trade?.doors) continue;
+    for (const g of segs) for (let j = 0, s = shopBays(p, g); j < s.m; j++) if (s.rolls(j)) rolls++;
+    made += area(w, 0.2);
+  }
+  if (made < rolls * 30) sunk(b, "roll-up doors missing", rolls);
+}
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
     for (const b of tile.b.flatMap(b => roofParts(b, levels))) {
@@ -31,6 +61,13 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       buildings++;
       for (const {facade, first} of drawnWalls(p).values()) found.set(facade, [(found.get(facade)?.[0] || 0) + 1, found.get(facade)?.[1] || first]);
       p.front = frontWall(p, index);
+      p.shopWalls = (COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index) : []).filter(k => p.walls[k].len >= 8 && !p.walls[k].facet && !drawnWalls(p).has(k));
+      if (p.decks || p.shopWalls.length) drawn(b, p);
+      if (p.decks) {
+        decks++;
+        continue; // open decks have no windows to cover
+      }
+      if (p.trade?.doors) doors++;
       const shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(k => p.walls[k].len >= 8) : [];
       p.walls.forEach((w, k) => {
         if (!w.body || w.facet || w.inner) return;
@@ -62,8 +99,9 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
         }
       });
     }
-console.log(`${buildings} buildings, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
-for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft from the ground at", at.join(","));
+if (decks < 8 || doors < 30) bad.set("business kinds", {what: `only ${decks} parking garages and ${doors} repair garages or fire stations were found; feet missing`, ft: 0, at: []});
+console.log(`${buildings} buildings, ${decks} parking garages, ${doors} with roll-up doors, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
+for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + (/missing|long/.test(what) ? "" : " ft from the ground") + " at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
 
 // Two streets join only where their ends are the same point. Where the halves of one street end an inch apart at the city line, a walker is stopped.

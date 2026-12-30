@@ -2,7 +2,7 @@
 // foundation course, gables, pitched, hipped and flat roofs with eaves, and cornices. One mesh per
 // material; each mesh carries kind "structures" with starts and records, so the inspector picks a
 // structure from any of them. THREE is passed in, so Node tests can build it without a browser.
-import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
+import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, deckWall, shopBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
 
@@ -91,8 +91,11 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       // Shopfronts seen from afar, in this building's shop colour.
       const m = Math.max(1, Math.round(len / 13)), s13 = len / m;
       cur.frame = new THREE.Color(sg.accent);
-      if (sg.shut) wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, p.floor, p.floor, line, line, (u, z) => [u / 8.1, (z - p.floor) / p.storey]);
-      else wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, sg.floor, sg.floor, shopTop, shopTop, (u, z) => [(u - sg.u0) / s13, (z - sg.floor) / (shopTop - sg.floor)]);
+      const B = p.trade?.doors ? shopBays(p, sg) : null;
+      if (sg.shut || B) wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, sg.floor, sg.floor, line, line, (u, z) => [u / 8.1, (z - p.floor) / p.storey]);
+      if (B) {
+        for (let j = 0; j < B.m; j++) if (B.rolls(j)) rollDoor(w, B.a0 + B.s * j + 0.8, B.a0 + B.s * (j + 1) - 0.8, sg.floor, B.doorTop);
+      } else if (!sg.shut) wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, sg.floor, sg.floor, shopTop, shopTop, (u, z) => [(u - sg.u0) / s13, (z - sg.floor) / (shopTop - sg.floor)]);
       cur.frame = new THREE.Color(sg.trim);
       const shape = sg.shape;
       const {n, slot} = segBays(sg);
@@ -146,6 +149,56 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     cur.frame = frame;
   }
 
+  // A roll-up door in panels, with a row of small windows, in a frame.
+  function rollDoor(w, u0, u1, z, h) {
+    const p = plans[k], tb = get("trim"), paint = cur.col, n = Math.max(3, Math.round(h / 2.1)), ph = h / n;
+    cur.col = new THREE.Color("#4a4744");
+    prism(tb, w, u0 - 0.35, u1 + 0.35, z, z + h + 0.35, 0.08, "ftse");
+    for (let i = 0; i < n; i++) {
+      cur.col = new THREE.Color(p.trade.doors);
+      prism(tb, w, u0, u1, z + ph * i + 0.05, z + ph * (i + 1) - 0.05, 0.2, "ftb");
+      if (i !== Math.min(n - 1, 2)) continue;
+      cur.col = new THREE.Color("#2a3640");
+      const c = Math.max(2, Math.round((u1 - u0) / 2.6)), cw = (u1 - u0) / c;
+      for (let q = 0; q < c; q++) prism(tb, w, u0 + cw * q + 0.35, u0 + cw * (q + 1) - 0.35, z + ph * i + 0.4, z + ph * (i + 1) - 0.4, 0.24, "f");
+    }
+    cur.col = paint;
+  }
+
+  // A wall of a parking garage: open decks in shadow behind concrete rails, with columns, and a way in for cars.
+  function decks(p, w, wi) {
+    const {decks, way} = deckWall(p, w, wi), tb = get("trim"), paint = cur.col, foot = decks[0].z, top = Math.max(w.z0, w.z1);
+    const pale = new THREE.Color(["#cfc8ba", "#c6c1b6", "#d3cab8"][p.look.seed % 3]);
+    cur.col = new THREE.Color("#5b5953");
+    wallQuad(get("plain:stucco"), w, 0, w.len, p.base, p.base, foot, foot, (u, z) => [u / 8, (z - p.base) / 8]);
+    cur.col = new THREE.Color("#5c5852");
+    wallQuad(get("plain:stucco"), w, 0, w.len, foot, foot, top, top, (u, z) => [u / 8, (z - p.base) / 8]);
+    cur.col = pale;
+    decks.forEach(({z, h}, i) => {
+      const lo = i ? z - 0.9 : z - 0.3, hi = z + Math.min(3.4, h * 0.4);
+      if (i || !way) prism(tb, w, 0, w.len, lo, hi, 0.55, "ftbse");
+      else {
+        prism(tb, w, 0, way[0], lo, hi, 0.55, "ftbse");
+        prism(tb, w, way[1], w.len, lo, hi, 0.55, "ftbse");
+      }
+    });
+    prism(tb, w, 0, w.len, top - 2.2, top + 0.6, 0.55, "ftbse");
+    cur.col = pale.clone().multiplyScalar(0.92);
+    const n = Math.max(1, Math.round(w.len / 22));
+    if (w.len > 5) for (let i = 0; i <= n; i++) {
+      const u = 0.8 + (w.len - 1.6) * i / n;
+      if (!way || u < way[0] - 0.7 || u > way[1] + 0.7) prism(tb, w, u - 0.8, u + 0.8, foot - 0.3, top, 0.4, "fse");
+      else prism(tb, w, u - 0.8, u + 0.8, foot + decks[0].h - 0.9, top, 0.4, "fse");
+    }
+    // A lamp on the ceiling of each bay, so the openings do not read as dark glass.
+    cur.col = new THREE.Color("#fff3cf");
+    if (w.len > 12) for (const {z, h} of decks) for (let i = 0; i < n; i++) {
+      const u = 0.8 + (w.len - 1.6) * (i + 0.5) / n;
+      prism(tb, w, u - 2, u + 2, z + h - 1.75, z + h - 1.5, 0.05, "f");
+    }
+    cur.col = paint;
+  }
+
   // The brick behind a front drawn by hand (facades.mjs), on the wall where that front begins.
   function drawnFront({facade: f, first}) {
     if (!first) return;
@@ -180,6 +233,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const site = [cur.cx, cur.cy];
     p.walls.forEach((w, wi) => {
       if (p.drawn?.has(wi)) return drawnFront(p.drawn.get(wi));
+      if (p.decks) return decks(p, w, wi);
       const feet = (u, z) => [u / 8, (z - p.base) / 8];
       // Each wall comes down to its own ground (fronts.mjs wallRows).
       const shop = shopWalls.has(wi), {foot, rows} = wallRows(p, w);

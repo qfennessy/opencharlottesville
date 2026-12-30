@@ -12,12 +12,10 @@ import {detailBay, belt} from "../../../viewer/details.js";
 import {storefront} from "../../../viewer/shop.js";
 import {deepBay, depthLimits} from "../../../viewer/depth.js";
 import {HOME, SHOP, OFFICE, instanceRooms} from "../../../viewer/rooms.js";
-import {wallRows, coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, groundAlong, signRoom, boardText, SEG_INSET} from "./fronts.mjs";
+import {wallRows, coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, groundAlong, signRoom, boardText, deckWall, shopBays, shopH, signH, SEG_INSET} from "./fronts.mjs";
 import {letteringMesh} from "./lettering.mjs";
 
 const RAIL = "#2f3134";
-// The height of the sign board over a shopfront H ft tall.
-const signH = H => Math.min(2.5, Math.max(1.25, H * 0.17));
 // Sign boards: a dark painted board with a light letter colour, or the reverse.
 const BOARDS = [["#1f2a24", "#e8d9a8"], ["#2a1e1c", "#efe6d2"], ["#1c2433", "#e9e1cc"], ["#2b2b2b", "#d9b65c"],
   ["#3a2a1a", "#f0e2bc"], ["#efe6d2", "#2a2420"], ["#6b1f24", "#f3ead6"], ["#24403a", "#f1e7c9"]];
@@ -114,6 +112,18 @@ export function* reliefSteps(THREE, plans, opts) {
       const style = {kind: L.kind === "stucco" ? "stucco" : L.kind, style: L.bayStyle || L.style, year: L.year,
         trim: L.trim, accent: L.accent, front, levels: p.levels};
       if (shopWalls.has(wi)) return shopRow();
+      if (p.decks) {
+        // Parking decks are in the shell. Near the walker the way in gets a sign with the word of the record.
+        const {decks, way} = deckWall(p, w, wi);
+        if (!way || !near) return;
+        const H = Math.min(decks[0].h - 1.2, 9.5), u = (way[0] + way[1]) / 2;
+        cu = u;
+        bz = decks[0].z;
+        box(0, H + 1, 0.9, 12, 1.9, 0.25, "#24403a");
+        box(0, H - 0.3, 0.9, 20, 0.35, 0.3, "#d9b23a");
+        labels.push({X: w.x0 + ex * u + w.nx * 1.05, Y: w.y0 + ey * u + w.ny * 1.05, H: bz + H + 1, nx: w.nx, ny: w.ny, w: 11, h: 1.5, text: "PARKING", fg: "#f3ead6", face: 1});
+        return;
+      }
       // Water table and corner boards on wood; a stone base course on masonry.
       const {foot, rows} = wallRows(p, w);
       cu = w.len / 2;
@@ -202,7 +212,7 @@ export function* reliefSteps(THREE, plans, opts) {
           const skind = sg.finish === "brick" || sg.finish === "tan" ? "brick" : "stucco";
           const sign = named.get(wi + ":" + si);
           bz = sg.floor;
-          const H = Math.min(15.6, Math.max(8, sg.shopTop - sg.floor - 0.4));
+          const H = shopH(sg);
           room = null;
           // The stone under a shopfront, down to the lower end of its own pavement.
           cu = mid;
@@ -210,12 +220,7 @@ export function* reliefSteps(THREE, plans, opts) {
           if (under > 0 && under < 12) box(0, -(under + 0.8) / 2, 0.1, len, under + 0.8, 0.2, "#aaa294");
           // A shop door in its own entry bay at one end of the segment where there is room, with the
           // display windows across the rest; a narrow shop keeps the storefront's own recessed door.
-          const DW = 4.8, entry = len - 1.4 - DW >= 7.4, atLeft = (sg.seed >>> 13) % 2 === 0;
-          let a0 = sg.u0 + 0.7, a1 = sg.u1 - 0.7, eu = 0;
-          if (entry) {
-            if (atLeft) { eu = a0 + DW / 2; a0 += DW; } else { eu = a1 - DW / 2; a1 -= DW; }
-          }
-          const m = Math.max(1, Math.round((a1 - a0) / 13)), s = (a1 - a0) / m;
+          const {DW, entry, atLeft, a0, eu, m, s, rolls} = shopBays(p, sg);
           const fasH = signH(H), fy = H - 0.5 - fasH / 2;
           if (s >= 7.2 && !sg.shut) {
             const [roomKind, show] = shopDisplay(sign, sg.seed, p.cls, p.trade);
@@ -223,6 +228,7 @@ export function* reliefSteps(THREE, plans, opts) {
             const warm = p.trade?.awning === "warm";
             const shopRoom = roomKind === SHOP ? 1 + 0.08 * show : roomKind;
             for (let j = 0; j < m; j++) {
+              if (rolls(j)) continue; // a roll-up door: shell.mjs
               cu = a0 + s * (j + 0.5);
               room = [s - 0.1, H, (sg.seed % 997) + j * 7.3, shopRoom];
               storefront({width: s - 0.04, height: H, year: L.year || 1925, kind: skind, accent: sg.accent,
