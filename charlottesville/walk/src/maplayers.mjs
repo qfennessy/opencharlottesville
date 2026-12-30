@@ -117,10 +117,10 @@ export function createMapLayers(ctx) {
         o.globalAlpha = 0.85;
         o.fill(d.paths[n]);
       } else if (current.kind === "lines") {
-        o.lineWidth = Math.max(3 * px, 7);
+        o.lineWidth = Math.max((current.wide?.[n] || 3) * px, 7);
         o.stroke(d.paths[n]);
       } else {
-        const r = Math.max(current.dot || 5, 4) * px, p = new Path2D();
+        const r = Math.max((Array.isArray(current.dot) ? current.dot[n] : current.dot) || 5, 4) * px, p = new Path2D();
         for (const s of d.shapes) if (s.key === n) p.moveTo(s.x + r, s.y), p.arc(s.x, s.y, r, 0, 2 * Math.PI);
         o.strokeStyle = "#fff";
         o.lineWidth = 3 * px;

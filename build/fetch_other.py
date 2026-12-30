@@ -1,6 +1,6 @@
 """Download everything that is not a City map layer: python3 build/fetch_other.py <raw> [name ...]
 
-Names: saved, dem, canopy, landcover, heat, overture, osm, lidar, downtown. With none given, the first six run (about 420 MB).
+Names: saved, dem, canopy, landcover, heat, ridership, timetable, overture, osm, lidar, downtown. With none given, the first eight run (about 420 MB).
 saved unpacks what build/saved keeps: the OpenStreetMap extract of 2026-12-28 and two lidar tiles.
 osm downloads a new extract in its place. The public servers block addresses that ask too often.
 lidar downloads the remaining tiles. USGS serves one at a time, about 20 minutes for each 120 MB tile.
@@ -99,6 +99,23 @@ def heat():
                 (RAW / "heat2021" / Path(n).name).write_bytes(z.read(n))
 
 
+def ridership():
+    """Boardings by bus stop in 2019. The City's table has a row for each fare, so its service does the sums and no single trip is downloaded."""
+    url = "https://gisweb.charlottesville.org/arcgis/rest/services/OpenData_2/MapServer/28/query"
+    total = json.dumps([dict(statisticType="sum", onStatisticField="Count", outStatisticFieldName="n")])
+
+    def ask(by):
+        q = dict(where="1=1", outStatistics=total, groupByFieldsForStatistics=by, orderByFields="n DESC", f="json")
+        with urllib.request.urlopen(url, urllib.parse.urlencode(q).encode(), timeout=180) as r:
+            return [f["attributes"] for f in json.load(r)["features"]]
+    (RAW / "ridership2019.json").write_text(json.dumps(dict(stops=ask("Stop"), places=ask("Stop,Latitude,Longitude"))))
+
+
+def timetable():
+    """The timetable of Charlottesville Area Transit, as the City publishes it for trip planners."""
+    save("https://apps.charlottesville.gov/publicfiles/GTFS.zip", RAW / "gtfs.zip")
+
+
 def canopy():
     import pyproj, rasterio
     from rasterio.transform import from_origin
@@ -167,7 +184,7 @@ def downtown():
     save(LAZ + "USGS_LPC_VA_Central_D24_17SQC210120.laz", RAW / "laz24/USGS_LPC_VA_Central_D24_17SQC210120.laz", tries=10, timeout=3600)
 
 
-JOBS = {"saved": (saved, None), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "landcover": (landcover, "landcover2025.tif"),
+JOBS = {"timetable": (timetable, "gtfs.zip"), "ridership": (ridership, "ridership2019.json"), "saved": (saved, None), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "landcover": (landcover, "landcover2025.tif"),
         "heat": (heat, "heat2021/pm_trav.dbf"), "overture": (overture, "ov.parquet"), "lidar": (lidar, None),
         "downtown": (downtown, "laz24/USGS_LPC_VA_Central_D24_17SQC210120.laz")}
 if __name__ == "__main__":
