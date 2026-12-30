@@ -25,6 +25,7 @@ export const LIFE_ILLUSTRATIONS = {
   fittings: "hydrants, litter bins and bus stop benches",
   track: "rail track along the City-mapped rail lines",
   kerbside: "kerbside bins, benches, bike racks, newspaper boxes, mailboxes, parking meters and sign posts on shop, office and civic frontage",
+  shops: "lamp posts, planters, benches, bins, bike racks, meters, mailboxes, tables and folding boards on the Corner and West Main Street (tables and boards stand near shops and places to eat named in OpenStreetMap)",
   mall: "lamp posts, planters, benches, bins, bike racks, cafe tables and folding boards on the Downtown Mall (cafe tables stand near places to eat named in OpenStreetMap)",
 };
 
@@ -516,7 +517,7 @@ const PARK_CLASSES = new Set(["secondary", "tertiary", "unclassified", "resident
 /** The kerb on one side of a street (feet from the centreline along the unit normal nx, ny): where the City
  * maps sidewalks, the first sidewalk point out from the centreline, since the drawn road surface reaches
  * that kerb; else the street's illustrated half width. */
-function kerbOffset(walks, e, x, y, nx, ny) {
+export function kerbOffset(walks, e, x, y, nx, ny) {
   if (!walks) return e.width / 2;
   let off = Math.max(5, e.width * 0.22);
   for (; off <= e.width / 2 + 16; off += 2) if (walks.hit(x + nx * off, y + ny * off, 0)) break;
@@ -528,9 +529,10 @@ function kerbOffset(walks, e, x, y, nx, ny) {
 /**
  * Street lamps [{x, y, u, v, kind, edge}] (u, v the unit vector from the pole toward the street), planned
  * one street at a time on demand: edge(e) for one way, box(x0, y0, x1, y1) for the lamps standing in a box.
- * Main streets get davit lamps on both sides, staggered; side streets wooden utility poles on one side.
+ * Main streets get davit lamps on both sides, staggered; side streets wooden utility poles on one side; streets
+ * that `posts(e)` picks get short lantern posts on both sides.
  */
-export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: walkClear = () => true} = {}) {
+export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: walkClear = () => true, posts = () => false} = {}) {
   const clear = clearance(avoid);
   const p = {x: 0, y: 0, dx: 1, dy: 0};
   const junctionClear = (e, n) => {
@@ -552,25 +554,25 @@ export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: 
     return false;
   };
   const lampsAlong = (e, major, lamps) => {
-    const spacing = major ? 82 : 110;
+    const post = posts(e), spacing = post ? 46 : major ? 82 : 110;
     const ends = (e, n) => Math.min(junctionClear(e, n), walks ? 12 : Infinity);
     const s0 = ends(e, e.a), s1 = e.len - ends(e, e.b);
     if (s1 <= s0) return;
     // A main street lights both sides; a side street one side.
-    const sides = major ? [1, -1] : [hash(e.id, 7) < 0.5 ? 1 : -1];
+    const sides = major || post ? [1, -1] : [hash(e.id, 7) < 0.5 ? 1 : -1];
     for (const side of sides) {
       for (let s = s0; s <= s1; s += 9) {
         along(e, s, p);
         const nx = p.dy * side, ny = -p.dx * side; // to the right of the line when side = 1
         if (sideTaken(p.x + nx * e.width / 2, p.y + ny * e.width / 2, -nx, -ny, spacing)) continue;
         const kerb = kerbOff(e, p.x, p.y, nx, ny);
-        const off = kerb + (major ? 2.2 : 2.6);
+        const off = kerb + (post ? 1.6 : major ? 2.2 : 2.6);
         const x = p.x + nx * off, y = p.y + ny * off;
         if (clear(x, y) || (drives && drives.hit(x, y, 2)) || !walkClear(x, y)) continue;
         // Off every other carriageway, unless the City maps a sidewalk right there.
         if (walks ? !walks.hit(x, y, 0.3) && onRoad(g, x, y, -1) : onRoad(g, x, y, -1)) continue;
         if (sideTaken(x, y, -nx, -ny, spacing)) continue;
-        const lamp = {x, y, u: -nx, v: -ny, kind: major ? "davit" : "utility", edge: e.id};
+        const lamp = {x, y, u: -nx, v: -ny, kind: post ? "post" : major ? "davit" : "utility", edge: e.id};
         lamps.push(lamp);
         const key = Math.floor(x / 100) + "," + Math.floor(y / 100);
         if (!lampGrid.has(key)) lampGrid.set(key, []);

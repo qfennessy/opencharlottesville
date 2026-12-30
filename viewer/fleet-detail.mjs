@@ -73,18 +73,6 @@ function workshop(articulated = false) {
     if (axis === "z") g.rotateX(Math.PI / 2);
     add(g, x, y, z, c);
   }
-  function roundel(x, y, z, s, axis = "x") {
-    const end = axis === "z",
-      dx = end ? 0 : s,
-      dz = end ? s : 0;
-    disc(x, y, z, 0.61, 0.035, recess, axis, 32);
-    disc(x + 0.021 * dx, y, z + 0.021 * dz, 0.55, 0.02, white, axis, 32);
-    for (const [dy, w, h] of [
-      [0.22, 0.81, 0.17],
-      [-0.1, 0.18, 0.54],
-    ])
-      box(x + 0.04 * dx, y + dy, z + 0.04 * dz, end ? w : 0.025, h, end ? 0.025 : w, recess);
-  }
   function finish() {
     const g = new T.BufferGeometry();
     for (const [key, list] of [
@@ -134,7 +122,6 @@ function workshop(articulated = false) {
     box,
     disc,
     rod,
-    roundel,
     finish,
     split,
     atJoint: (value) => {
@@ -144,7 +131,7 @@ function workshop(articulated = false) {
 }
 
 export function busGeometry() {
-  const { box, disc, rod, roundel, finish } = workshop();
+  const { box, disc, rod, finish } = workshop();
   // Rounded coachwork over a dark inset chassis. Break the skirts around the tires.
   box(0, 2.05, 0, 7.1, 2.5, 38.9, rubber, 0.32);
   box(0, 6.22, 0, 8.44, 6.28, 39.66, white, 0.48, 0.71);
@@ -245,7 +232,6 @@ export function busGeometry() {
         side(z, 1.02, 3.98, 0.13, gold, 0.12);
       }
     }
-    roundel(s * 4.27, 2.22, 8.35, s);
     // Mirror stalk, housing and silvered back.
     rod([s * 3.9, 8.54, 19.36], [s * 5.04, 8.17, 19.85], 0.087, rubber);
     rod([s * 5.04, 8.17, 19.85], [s * 5.04, 7.29, 19.85], 0.075, rubber);
@@ -291,11 +277,9 @@ export function busGeometry() {
     box(t * 1.64, 2.67, 19.953, 1.6, 0.45, 0.033, 0x34393b);
     for (let i = 0; i < 3; i++) box(t * 1.64, 2.53 + i * 0.139, 19.979, 1.55, 0.034, 0.029, metal);
   }
-  roundel(0, 2.82, 19.95, 1, "z");
   box(0, 4.88, -19.81, 6.24, 5.69, 0.16, white);
   for (let i = 0; i < 11; i++) box(0, 2.48 + i * 0.195, -19.92, 5.64, 0.103, 0.09, shadow);
   box(0, 7.76, -19.9, 3.7, 1.24, 0.06, recess);
-  roundel(0, 5.52, -19.93, -1, "z");
   for (const side of both) {
     box(side * 2.56, 6.41, -19.951, 0.72, 1.56, 0.069, shadow);
     for (let k = 0; k < 5; k++) box(side * 2.56, 5.83 + k * 0.27, -19.991, 0.65, 0.086, 0.047, metal);
@@ -324,7 +308,7 @@ export function busSign(route, vehicle) {
 // Reference families follow the fleet dimensions in walk-trains.js.
 // Only the live layer supplies individual numbers.
 export function railGeometry(spec, variant = "car", route = "Green-D", articulated = false) {
-  const { box, disc, rod, roundel, finish, split, atJoint } = workshop(articulated);
+  const { box, disc, rod, finish, split, atJoint } = workshop(articulated);
   const engine = variant === "loco",
     tram = !!spec.pantograph,
     coach = !!spec.lead && !engine;
@@ -494,7 +478,6 @@ export function railGeometry(spec, variant = "car", route = "Green-D", articulat
         for (let i = 0; i < 10; i++) side(z, 8.23 + i * 0.46, 7.47, 0.11, shadow, 0.054);
         side(z, 6.67, 7.54, 0.033, metal, 0.03);
       }
-      roundel(s * (w - 0.03), 7.6, cap - 5, s);
       continue;
     }
     const positions = vintage
@@ -568,7 +551,6 @@ export function railGeometry(spec, variant = "car", route = "Green-D", articulat
       rod([s * 1.67, h + 3.21, 1], [s * 1.67, h + 5.88, -3.34], 0.089, rubber);
       atJoint(false);
     }
-    roundel(s * (w - 0.025), tram ? 3.22 : coach ? 8.93 : 5.29, coach ? 0 : half * 0.5, s);
   }
   if (tram) {
     atJoint(true);

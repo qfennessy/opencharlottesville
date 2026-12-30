@@ -67,7 +67,7 @@ function blob(THREE, [x, y, z], [rx, ry, rz], hex, seg = 10) {
 /**
  * Lamp models with the pole at the origin, the arm reaching along local +x toward the street.
  * "davit": a grey steel pole with a rising arm and an LED cobra head, as on Medford's main streets.
- * "post": a short black post with a lantern, on the Downtown Mall (mall.mjs).
+ * "post": a short black post with a lantern, on the Downtown Mall (mall.mjs) and the Corner.
  * "utility": a creosoted wooden pole with a crossarm, insulators and a cobra-head lamp on a short arm.
  * Returns {geometry, head: [x, y, z] of the lamp lens, wire: heights of the wire attachments}.
  */
@@ -717,14 +717,14 @@ export function fittingMeshes(THREE, items, ground, phone = false, what = LIFE_I
 }
 
 // Pieces furniture.js does not draw: parking meters, newspaper boxes, sign posts and mailboxes along a street,
-// and the planters, cafe tables and boards of the Downtown Mall (mall.mjs).
-const OWN = new Set(["meter", "newsbox", "sign", "mailbox", "planter", "cafe", "board"]);
+// and the planters, cafe tables and boards of the Downtown Mall (mall.mjs), the Corner and West Main Street (shopstreets.mjs).
+const OWN = new Set(["meter", "newsbox", "sign", "mailbox", "planter", "cafe", "table", "board"]);
 const FLOWERS = [0xd8332f, 0xf2b81c, 0xe8609a, 0xf6f1e6, 0x8a4fb5, 0xf07c28];
 const UMBRELLAS = [0x1f6a48, 0xa62a2c, 0xf0e6cc, 0x24508a, 0xd98a1f, 0x187a80];
 const BOXES = [0xb3262a, 0x1f5fa8, 0x2f7d4a, 0xe0b52b, 0xe8e6df, 0x3b3f44];
 
 /** A pot of flowers: which plants and colours is chosen by the seed. */
-function planter(THREE, X, z, Z, seed, phone) {
+function planter(THREE, X, z, Z, seed, phone, scale = 1) {
   const parts = [], spin = seed % 7, a = FLOWERS[seed % 6], b = FLOWERS[(seed >> 3) % 6];
   parts.push(rod(THREE, [X, z, Z], [X, z + 1.75, Z], 1.05, 1.5, seed % 3 ? 0x4a4d4c : 0xa8563a, 10));
   parts.push(rod(THREE, [X, z + 1.6, Z], [X, z + 1.85, Z], 1.62, 1.62, seed % 3 ? 0x5b5f5e : 0xb9654a, 10));
@@ -734,6 +734,7 @@ function planter(THREE, X, z, Z, seed, phone) {
     const t = spin + (k * Math.PI * 2) / n, r = [1.35, 0.72, 1.1][k % 3], h = [2.25, 3.2, 2.72][k % 3];
     parts.push(blob(THREE, [X + Math.cos(t) * r, z + h, Z + Math.sin(t) * r], [0.34, 0.28, 0.34], k % 2 ? a : b, 5));
   }
+  if (scale !== 1) for (const g of parts) g.translate(-X, -z, -Z).scale(scale, scale, scale).translate(X, z, Z);
   return parts;
 }
 
@@ -751,6 +752,21 @@ function cafeTable(THREE, X, z, Z, ry, it, phone) {
     put(1.95, 0, 1.5, [1.35, 0.1, 1.35], seat);
     put(2.62, 0, 2.35, [0.09, 1.1, 1.3], seat);
     if (!phone) for (const [r, d] of [[1.4, 0.58], [1.4, -0.58], [2.58, 0.58], [2.58, -0.58]]) put(r, d, 0.75, [0.13, 1.5, 0.13], steel);
+  }
+  return parts;
+}
+
+/** A small round table against a shop front, with a chair on each side along the wall. */
+function smallTable(THREE, X, z, Z, ry, it, phone) {
+  const parts = [], steel = 0x2b2f31, seat = [0x2f3335, 0x8c5a34, 0x2f5f56][it.cafe % 3], t = ry + Math.PI / 2;
+  parts.push(rod(THREE, [X, z, Z], [X, z + 0.1, Z], 0.6, 0.55, steel, 8), rod(THREE, [X, z + 0.1, Z], [X, z + 2.35, Z], 0.08, 0.08, steel, 6));
+  parts.push(rod(THREE, [X, z + 2.35, Z], [X, z + 2.45, Z], 1, 1, 0xd9d2c2, 12));
+  for (const d of [1, -1]) {
+    const c = Math.cos(t) * d, s = Math.sin(t) * d;
+    const put = (r, side, h, size, color) => parts.push(block(THREE, [X + c * r - s * side, z + h, Z - (s * r + c * side)], size, color, t));
+    put(1.75, 0, 1.5, [1.3, 0.1, 1.3], seat);
+    put(2.4, 0, 2.35, [0.09, 1.1, 1.25], seat);
+    if (!phone) for (const [r, o] of [[1.2, 0.55], [1.2, -0.55], [2.35, 0.55], [2.35, -0.55]]) put(r, o, 0.75, [0.12, 1.5, 0.12], steel);
   }
   return parts;
 }
@@ -793,7 +809,8 @@ function kerbsideMesh(THREE, items, ground, phone = false) {
       parts.push(rod(THREE, [a, z + 3.3, b], [c, z + 3.3, d], 0.875, 0.875, blue, 12));
       const [e, f] = at(0.78, 0);
       parts.push(block(THREE, [e, z + 3.45, f], [0.24, 0.42, 1.25], 0x2f66ba, ry));
-    } else if (it.kind === "planter") parts.push(...planter(THREE, X, z, Z, it.seed, phone));
+    } else if (it.kind === "planter") parts.push(...planter(THREE, X, z, Z, it.seed, phone, it.scale));
+    else if (it.kind === "table") parts.push(...smallTable(THREE, X, z, Z, ry, it, phone));
     else if (it.kind === "cafe") parts.push(...cafeTable(THREE, X, z, Z, ry, it, phone));
     else if (it.kind === "board") {
       // A folding board with a chalk drawing and no words: what is on the menu is not recorded.

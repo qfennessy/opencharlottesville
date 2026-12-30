@@ -149,6 +149,7 @@ const ILLUSTRATED = {
     "the shape of each storm drain, and its last few feet to the curb (its place and size are City records)",
     "hydrants, litter bins and bus stop benches",
     "kerbside bins, benches, bike racks, newspaper boxes, mailboxes, parking meters and sign posts on shop, office and civic frontage",
+    "lamp posts, planters, benches, bins, bike racks, meters, mailboxes, tables and folding boards on the Corner and West Main Street (tables and boards stand near shops and places to eat named in OpenStreetMap)",
     "lamp posts, planters, benches, bins, bike racks, cafe tables and folding boards on the Downtown Mall (cafe tables stand near places to eat named in OpenStreetMap)",
     "rail track along City-mapped rail lines",
     // --- end street life ---
