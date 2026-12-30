@@ -2,8 +2,8 @@
 // and data/maplayers/index.json holds their names, colours, notes, sources and licences, so this file knows none
 // of them by name. All of it is record: nothing here is drawn from a guess. A layer loads when it is chosen.
 //
-// Interface: createMapLayers(ctx) -> {show(name or ""), current(), loaded(), read(), paint(o, {px, ...view}), at(x, y, reach)}
-//   LAYERS is the index, built into the walk. paint draws in feet, y up. at() is the record at a point, as a sentence, or "".
+// Interface: createMapLayers(ctx) -> {show(name or ""), current(), loaded(), read(), paint(o, {px, ...view}), at(x, y, reach, px)}
+//   LAYERS is the index, built into the walk. paint draws in feet, y up, and px is the feet in one dot of the screen. at() is the record at a point, as a sentence, or "".
 //   read() is the day the records were read from the City, for a layer that says.
 //   view is what a picture in squares needs (pyramid.mjs).
 //   Emits "maplayer" when the layer on show changes or its records arrive, and "maplayer-more" when more of a picture has.
@@ -15,8 +15,9 @@ const ROOT = "data/maplayers/";
 // A layer with "live" is read again from the City every day by .github/workflows/closures.yml. vercel.json serves
 // that copy from this same site. A walk on somebody's own computer has only the copy in data/.
 const LIVE = "data/live/", OWN = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/;
+const DAY = new Intl.DateTimeFormat("en-CA", {timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"});
 /** Today in Charlottesville, as 2026-12-30. */
-const today = () => new Intl.DateTimeFormat("en-CA", {timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date());
+const today = () => DAY.format(new Date());
 
 async function live(about) {
   if (!about.live || OWN.test(location.hostname)) return null;
@@ -28,9 +29,10 @@ async function live(about) {
   }
 }
 /** A dated row ends with its first and last day. One that is over goes, and one that has not begun takes the next colour. */
-function onNow(doc, now = today()) {
+function onNow(about, doc) {
+  const now = today();
   const rows = doc.rows.filter(r => r.at(-1) >= now).map(r => (r[0] === 0 && r.at(-2) > now ? [1, ...r.slice(1)] : r));
-  return {...doc, rows};
+  return {...ready(about, {...doc, rows}), doc, day: now};
 }
 
 /** A row's line [x, y, dx, dy, ...] as points in feet. */
@@ -57,6 +59,8 @@ export function lineDistance(p, x, y) {
   }
   return best;
 }
+/** Half the width of a dot on the screen. */
+const dotSize = (about, key) => Math.max((Array.isArray(about.dot) ? about.dot[key] : about.dot) || 5, 4);
 const sentence = (say, facts) => say.replace(/\{(\d)\}/g, (_, n) => facts[n] ?? "").trim();
 
 /** The rows of a layer file, ready to draw: one path for each line of the key, and the shapes a tap looks through. */
@@ -110,12 +114,13 @@ export function createMapLayers(ctx) {
       return {map};
     }
     if (about.kind !== "picture") {
-      const now = await live(about);
-      if (now) return ready(about, about.dated ? onNow(now) : now);
-      const r = await fetch(ROOT + about.file);
-      if (!r.ok) throw new Error(about.file + " " + r.status);
-      const doc = await r.json();
-      return ready(about, about.dated ? onNow(doc) : doc);
+      let doc = await live(about);
+      if (!doc) {
+        const r = await fetch(ROOT + about.file);
+        if (!r.ok) throw new Error(about.file + " " + r.status);
+        doc = await r.json();
+      }
+      return about.dated ? onNow(about, doc) : ready(about, doc);
     }
     const im = new Image();
     im.src = ROOT + about.picture.file;
@@ -133,8 +138,21 @@ export function createMapLayers(ctx) {
     if (current === about) ctx.emit("maplayer");
   }
 
+  /** What is drawn now. A walk left open overnight sorts a dated layer again by the new day, and asks for the new list. */
+  function here() {
+    const about = current, d = about && held.get(about.name);
+    if (!d?.day || d.day === today()) return d;
+    const sorted = onNow(about, d.doc);
+    held.set(about.name, sorted);
+    live(about).then(doc => {
+      if (doc) held.set(about.name, onNow(about, doc));
+      if (current === about) ctx.emit("maplayer");
+    });
+    return sorted;
+  }
+
   function paint(o, {px, ...view}) {
-    const d = current && held.get(current.name);
+    const d = here();
     if (!d) return;
     if (d.map) return d.map.paint(o, view);
     o.save();
@@ -161,24 +179,25 @@ export function createMapLayers(ctx) {
         o.lineWidth = Math.max((current.wide?.[n] || 3) * px, 7);
         o.stroke(d.paths[n]);
       } else {
-        spots(o, d, n, Math.max((Array.isArray(current.dot) ? current.dot[n] : current.dot) || 5, 4) * px, px);
+        spots(o, d, n, dotSize(current, n) * px, px);
       }
     });
     o.restore();
   }
 
-  function at(x, y, reach) {
-    const d = current && held.get(current.name);
+  function at(x, y, reach, px = 0) {
+    const d = here();
     if (!d?.shapes) return "";
     // A square answers only for its own ground: next to it nothing was measured.
     if (current.kind === "cells") {
       const s = d.shapes.find(c => Math.abs(c.x - x) <= current.cell / 2 && Math.abs(c.y - y) <= current.cell / 2);
       return s ? sentence(current.say, s.facts) : "";
     }
-    let best = null, near = reach;
+    let best = null, near = Infinity;
     for (const s of d.shapes) {
       const far = s.lines ? (current.kind === "areas" ? (inside(s.lines, x, y) ? 0 : current.marks ? Math.hypot(s.x - x, s.y - y) : Infinity) : Math.min(...s.lines.map(p => lineDistance(p, x, y)))) : Math.hypot(s.x - x, s.y - y);
-      if (far < near) [best, near] = [s, far];
+      // A dot answers over all of itself, with its white edge, however large it is.
+      if (far < near && far < (current.kind === "dots" ? Math.max(reach, (dotSize(current, s.key) + 1.5) * px) : reach)) [best, near] = [s, far];
     }
     return best ? sentence(current.say || "{0}", best.facts) : current.none || "";
   }

@@ -57,6 +57,8 @@ def ring(points):
 def rows(layer, where, key, words, today):
     out = {}
     d = ask(layer, where=f"({where}) AND DATE_COMPLETE >= DATE '{today - datetime.timedelta(1)}'", outFields=FIELDS, outSR=2284, returnGeometry="true", geometryPrecision=1)
+    if d.get("exceededTransferLimit"):
+        raise SystemExit("The City's service cut its answer short, so nothing was written")
     for f in d["features"]:
         a, rings = f["attributes"], [r for r in map(ring, f.get("geometry", {}).get("rings", [])) if len(r) >= 6]
         if not rings or not a["DATE_START"] or day(a["DATE_COMPLETE"]) < today:

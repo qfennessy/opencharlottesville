@@ -197,8 +197,9 @@ def rain(about):
     for n in ("green-public", "green-private", "green-uva"):
         new = {f["attributes"]["Webmap"] for f in load(n)} - {*GREEN, None}
         assert not new, new
-    return [r for n in ("green-public", "green-private", "green-uva")
+    rows = [r for n in ("green-public", "green-private", "green-uva")
             for r in dots(n, lambda a: GREEN[a["Webmap"]][0] if a["Webmap"] else None, lambda a: tidy(a["Entry"]), lambda a: GREEN[a["Webmap"]][1])]
+    return [list(r) for r in dict.fromkeys(map(tuple, rows))]  # the lists overlap
 
 
 @layer(name="gardens", group="Public places", title="Community gardens and markets", kind="dots", unit="places", dot=7, date="",

@@ -227,6 +227,9 @@ for (const place of places) {
         return n;
       });
       await changed();
+      // Made-up closures, so the check does not depend on the day: one is on, one is ahead and one is over. The real list can be empty.
+      const lot = (x, y) => [[x, y, 900, 0, 0, 900, -900, 0]], closures = [[0, lot(0, 0), "on", "2020-01-01", "2999-01-01"], [0, lot(2000, 0), "ahead", "2998-01-01", "2999-01-01"], [0, lot(4000, 0), "over", "2020-01-01", "2020-02-01"]];
+      await page.route("**/data/maplayers/closures.json", r => r.fulfill({json: {read: "2026-12-30", rows: closures}}));
       const layers = await page.evaluate(() => [...document.querySelector("#cityLayer").options].map(o => o.value).filter(Boolean));
       if (layers.length < 6) problems.push("the city map lists only " + layers.length + " layers");
       const colours = Object.fromEntries(JSON.parse(await readFile(new URL("../data/maplayers/index.json", import.meta.url), "utf8")).layers.map(l => [l.name, l.key.length]));
@@ -234,16 +237,18 @@ for (const place of places) {
         await page.locator("#cityLayer").selectOption(l);
         await page.waitForFunction(() => cvilleWalk.modules.maplayers.loaded(), null, {timeout: 15000 * SLOW}).catch(() => problems.push(`the map layer ${l} does not load`));
         // Pictures in squares come a few at a time.
-        // A layer of closures may be empty on a quiet day.
-        const blank = await page.evaluate(() => !!cvilleWalk.modules.maplayers.current().dated);
-        for (let i = 0; !blank && i < 40 * SLOW && (await page.waitForTimeout(150), await changed()) < 20; i++);
-        if (!blank && await changed() < 20) problems.push(`the map layer ${l} draws nothing`);
+        for (let i = 0; i < 40 * SLOW && (await page.waitForTimeout(150), await changed()) < 20; i++);
+        if (await changed() < 20) problems.push(`the map layer ${l} draws nothing`);
+        if (l === "closures") {
+          const said = await page.evaluate(() => [450, 2450, 4450].map(x => cvilleWalk.modules.maplayers.at(x, 450, 10)).join());
+          if (said !== "on,ahead,") problems.push("the closures on the map are " + said);
+        }
         if (!await page.locator("#cityLayerKey a").count() || await page.locator("#cityLayerKey li").count() !== colours[l]) problems.push(`the map layer ${l} has no key or source`);
       }
       await page.screenshot({path: join(options.out, `map-layer-${options.size}.jpg`), type: "jpeg", quality: 80});
       await page.locator("#cityLayer").selectOption("");
-      await page.waitForTimeout(150);
-      const left = await changed();
+      let left = Infinity; // a slow computer takes a while to draw the plain map again
+      for (let i = 0; i < 20 * SLOW && left > 20; i++) await page.waitForTimeout(150), left = await changed();
       if (left > 20 || await page.locator("#cityLayerKey").isVisible()) problems.push(`a map layer stays on: ${left} dots still differ`);
       for (let i = 0; i < 9 && (await view()).k > kept.k * 1.05; i++) await page.locator("#cityOut").click();
       const [px, py] = await page.evaluate(() => cvilleWalk.modules.ui.cityMap().view().toScreen(-396, 6690)); // Rugby Road, far from the Mall
