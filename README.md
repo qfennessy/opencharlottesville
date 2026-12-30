@@ -74,7 +74,7 @@ Known gaps in this first version:
 3. `python3 build/fetch_other.py raw` unpacks the saved OpenStreetMap extract and lidar, and downloads terrain, tree canopy, land cover and Overture heights.
 4. `python3 build/build_data.py raw data`
 5. `python3 build/roof_levels.py raw data` measures roofs in the USGS laser surveys. It downloads about 500 MB the first time. Run `python3 build/fetch_other.py raw downtown` before it for the newer survey of downtown, about 15 minutes.
-6. `python3 build/parcel_facts.py raw data`
+6. `python3 build/parcel_facts.py raw data`, then `python3 build/house_facts.py raw data` (rooms, City value by year and past sales)
 7. `python3 build/sidewalk_survey.py raw data`
 8. `python3 build/storm_drains.py raw data`
 9. `python3 build/old_map.py raw data` (the map of 1907, about 45 seconds after the download)

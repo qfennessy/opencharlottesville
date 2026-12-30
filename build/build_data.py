@@ -3,7 +3,8 @@
     python3 build/build_data.py <sources dir> <output dir>
 
 Everything is written on one grid: Virginia State Plane South, NAD83, US survey feet (EPSG 2284) less
-ORIGIN, integers in tenths of a foot. No owner name, owner address, sale or value field is read.
+ORIGIN, integers in tenths of a foot. No owner name or owner address field is read.
+Sales and values are in build/house_facts.py.
 """
 import collections, json, math, re, sys, os
 from pathlib import Path
