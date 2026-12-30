@@ -272,22 +272,21 @@ export function createBuildings(ctx) {
           "measured (2024 USGS lidar); its colours, windows, stonework, doors, signs and lights are illustration.";
         planned.push(p);
       }
-      // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board.
-      if (signs.length) {
-        matchSigns(planned, signs, (x, y) => tileKey(...tileOf(x, y)) === t.key);
-        for (const p of planned)
-          if (!p.signs.size && /^City/.test(p.record.struct) && buildingName(p)) {
-            p.signs.set(tradeSegment(p, true), {name: p.info.name, tag: ""});
-            p.record.signs = [p.info.name];
-            p.record.illustration += ` Its sign shows the name recorded for this building by the City or OpenStreetMap (${p.info.name}). It may be out of date.`;
-          } else if (p.signs.size) {
-            const names = [...new Set([...p.signs.values()].map(v => v.name))];
-            p.record.signs = names;
-            p.record.illustration += ` Sign lettering (${names.join(", ")}) shows business names recorded in ` +
-              "OpenStreetMap (Map data (c) OpenStreetMap contributors, ODbL) on the shop front nearest each " +
-              "point; typeface and colours are illustration.";
-          }
-      }
+      // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board. A shop with none
+      // gets the name recorded for its building.
+      matchSigns(planned, signs, (x, y) => tileKey(...tileOf(x, y)) === t.key);
+      for (const p of planned)
+        if (!p.signs.size && /^City/.test(p.record.struct) && buildingName(p)) {
+          p.signs.set(tradeSegment(p, true), {name: p.info.name, tag: ""});
+          p.record.signs = [p.info.name];
+          p.record.illustration += ` Its sign shows the name recorded for this building by the City or OpenStreetMap (${p.info.name}). It may be out of date.`;
+        } else if (p.signs.size) {
+          const names = [...new Set([...p.signs.values()].map(v => v.name))];
+          p.record.signs = names;
+          p.record.illustration += ` Sign lettering (${names.join(", ")}) shows business names recorded in ` +
+            "OpenStreetMap (Map data (c) OpenStreetMap contributors, ODbL) on the shop front nearest each " +
+            "point; typeface and colours are illustration.";
+        }
       if (planned.length) {
         const round = planned.find(p => p.record.struct === ROTUNDA);
         if (round) group.add(rotunda(THREE, round.record, ground, true));

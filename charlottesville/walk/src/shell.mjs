@@ -92,9 +92,10 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       const m = Math.max(1, Math.round(len / 13)), s13 = len / m;
       cur.frame = new THREE.Color(sg.accent);
       const B = p.trade?.doors ? shopBays(p, sg) : null;
-      if (sg.shut || B) wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, Math.min(p.floor, sg.floor), Math.min(p.floor, sg.floor), line, line, (u, z) => [u / 8.1, (z - p.floor) / p.storey]);
-      if (B) for (let j = 0; j < B.m; j++) if (B.rolls(j)) rollDoor(w, B.a0 + B.s * j + 0.8, B.a0 + B.s * (j + 1) - 0.8, sg.floor, B.doorTop);
-      else wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, sg.floor, sg.floor, shopTop, shopTop, (u, z) => [(u - sg.u0) / s13, (z - sg.floor) / (shopTop - sg.floor)]);
+      if (sg.shut || B) wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, sg.floor, sg.floor, line, line, (u, z) => [u / 8.1, (z - p.floor) / p.storey]);
+      if (B) {
+        for (let j = 0; j < B.m; j++) if (B.rolls(j)) rollDoor(w, B.a0 + B.s * j + 0.8, B.a0 + B.s * (j + 1) - 0.8, sg.floor, B.doorTop);
+      } else if (!sg.shut) wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, sg.floor, sg.floor, shopTop, shopTop, (u, z) => [(u - sg.u0) / s13, (z - sg.floor) / (shopTop - sg.floor)]);
       cur.frame = new THREE.Color(sg.trim);
       const shape = sg.shape;
       const {n, slot} = segBays(sg);
