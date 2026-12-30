@@ -740,12 +740,12 @@ export function createUI(ctx) {
     if (p.value) {
       const years = p.value.slice(1).map((v, i) => [p.value[0] + i, v === null ? null : v * 100]), [year, now] = years.at(-1);
       value = `<details class="fold"><summary>City value, ${year}: ${dollars(now)}</summary>${valueLine(years)}` +
-        `<dl>${row("Land", dollars(p.split[0] * 100))}${row("Buildings", dollars(p.split[1] * 100))}</dl>` +
-        `<details><summary>Every year</summary><table class="years"><tbody>${years.toReversed().map(([y, v]) => `<tr><th scope="row">${y}</th><td>${v === null ? "No record" : dollars(v)}</td></tr>`).join("")}</tbody></table></details>` +
+        `<dl>${row("Land", p.split[0] === null ? "Not recorded" : dollars(p.split[0] * 100))}${row("Buildings", p.split[1] === null ? "Not recorded" : dollars(p.split[1] * 100))}</dl>` +
+        `<details><summary>Every year</summary><table class="years"><tbody>${years.slice().reverse().map(([y, v]) => `<tr><th scope="row">${y}</th><td>${v === null ? "No record" : dollars(v)}</td></tr>`).join("")}</tbody></table></details>` +
         `<p class="small">The City's value for tax, to the nearest $100. It is not a price, and not adjusted for inflation.</p></details>`;
     }
     const sales = p.sales ? `<details class="fold"><summary>Past sales (${p.sales.length})</summary><ul>${p.sales.map(([day, amount, together]) =>
-      `<li>${day ? dayOf(day) : "Date not recorded"}: ${amount ? dollars(amount) : "$0 recorded"}${together > 1 ? `, recorded for ${together} parcels on the same day` : ""}</li>`).join("")}</ul>` +
+      `<li>${day ? dayOf(day) : "Date not recorded"}: ${amount ? dollars(amount) : amount === 0 ? "$0 recorded" : "Amount not recorded"}${together > 1 ? `, recorded for ${together} parcels on the same day` : ""}</li>`).join("")}</ul>` +
       `<p class="small">City records to ${dayOf(d.sales_to)}. A sale at $0 or a low price may be a gift or a transfer. A price recorded for several parcels may be for all of them together.</p></details>` : "";
     return home + value + sales;
   }
