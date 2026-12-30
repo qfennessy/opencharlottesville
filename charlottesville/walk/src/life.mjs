@@ -24,6 +24,7 @@ import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {EATS, mallEdges, mallPlan} from "./mall.mjs";
+import {pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "./shopstreets.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
 import {TRACK, createHider, fittingMeshes, stationSigns, label, lampMeshes, nameMeshes, setNight, signalMeshes, stopMeshes, trackMeshes, vehicleLights, vertexLambert} from "./life-props.mjs";
 
@@ -232,7 +233,7 @@ export function createLife(ctx) {
     const f = furniturePlan(g, {avoid, drives, signals, walks, clear, lamps: false});
     // Lamps are planned a tile at a time, when the tile is built.
     // A lamp may stand beside a bus stop pole, just not on it.
-    const lamper = lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives, walks, clear});
+    const lamper = lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives, walks, clear, posts: e => shopStreet(e) === "corner"});
     const key = (x, y) => tileKey(...tileOf(x, y));
     // Signal centres near each node, so a car can find the intersection it is approaching.
     const signalOf = new Map();
@@ -343,7 +344,10 @@ export function createLife(ctx) {
     const kerbAvoid = [...avoid.map(([x, y, r]) => [x, y, Math.min(r, 16)]), ...fittings.map(o => [o.x, o.y, 7]),
       ...placed.map(o => [o.x, o.y, 10]),
       ...signals.flatMap(sg => sg.approaches.map(a => [a.post[0], a.post[1], 9]))];
+    // The furniture of the shopping streets stands on narrow sidewalks, so it may come nearer to the walk's line.
+    const clearShops = (x, y) => (!data.nav || !data.nav.nearest(x, y, {maxDist: 1.8})) && !inCrossing(x, y);
     return {
+      clearShops,
       g, signals, signalOf, stops, walks, drives, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
@@ -539,7 +543,15 @@ export function createLife(ctx) {
         continue;
       }
       const shopRecs = recs.filter(r => r.front && (r.front.cls === "shop" || r.front.cls === "office" || r.front.cls === "civic") && r.front.main !== false);
+      const trunks = ctx.get("green")?.trunks?.([t.i * 1000 - 500, t.j * 1000 - 500, (t.i + 1) * 1000 + 500, (t.j + 1) * 1000 + 500]), names = buildings.signs?.();
       const sides = frontage(plan.g, shopRecs.flatMap(r => r.rings.map(poly => poly[0].map(v => v / 10))));
+      // The Corner and West Main are furnished along both sides, whatever stands behind the sidewalk.
+      const dressed = [], m = {};
+      plan.g.index.near(cx, cy, 720, e => {
+        along(e, e.len / 2, m);
+        if (tileKey(...tileOf(m.x, m.y)) === t.key && shopStreet(e)) dressed.push({e, side: 1}, {e, side: -1});
+      });
+      if (dressed.length && !(trunks && names)) continue; // the trees and the names of the shops are still loading
       for (const [k, v] of sides) {
         if (!plan.shops.has(k)) plan.shops.set(k, {e: v.e, side: v.side, spans: []});
         plan.shops.get(k).spans.push(...v.spans);
@@ -547,15 +559,23 @@ export function createLife(ctx) {
       f.slots = [];
       // Kerbside pieces keep clear of the lamps in and beside this tile too.
       const lampsNear = plan.lamper.box(t.i * 1000 - 40, t.j * 1000 - 40, (t.i + 1) * 1000 + 40, (t.j + 1) * 1000 + 40);
-      const items = kerbsidePlan(plan.g, [...sides.values()], {avoid: [...plan.kerbAvoid, ...lampsNear.map(o => [o.x, o.y, 3.5])], drives: plan.drives, walks: plan.walks,
+      const items = kerbsidePlan(plan.g, [...sides.values()].filter(v => !shopStreet(v.e)), {avoid: [...plan.kerbAvoid, ...lampsNear.map(o => [o.x, o.y, 3.5])], drives: plan.drives, walks: plan.walks,
         clear: plan.clear, taken: plan.taken, added: f.slots});
-      for (const it of items) {
+      const nearTile = (x, y) => Math.abs(x - cx) < 1000 && Math.abs(y - cy) < 1000;
+      const extra = !dressed.length ? [] : shopStreetPlan(plan.g, dressed, {names: names.map(s => [s[0] / 10, s[1] / 10, s[2], s[3]]), walks: plan.walks, drives: plan.drives, clear: plan.clearShops, taken: plan.taken, added: f.slots,
+        inside: (x, y) => !standing({x, y}),
+        avoid: [...plan.kerbAvoid.filter(([x, y]) => nearTile(x, y)).map(([x, y, r]) => [x, y, Math.min(r, 8)]), ...plan.lamper.box(t.i * 1000 - 500, t.j * 1000 - 500, (t.i + 1) * 1000 + 500, (t.j + 1) * 1000 + 500).map(o => [o.x, o.y, 4]),
+          ...trunks.map(o => [o.x, o.y, 3.5]), ...(data.drains || []).filter(d => nearTile(d.x, d.y)).map(d => [d.x, d.y, 3])]});
+      for (const it of [...items, ...extra]) {
         if (it.kind === "bench") it.detail = [Math.cos(it.axis) * 6, Math.sin(it.axis) * 6];
         else if (it.kind === "bin") it.detail = it.seed % 3 !== 0;
         else if (it.kind === "rack") it.detail = it.seed % 2 === 0;
       }
       plan.counts.kerbside += items.length;
-      f.group = fittingMeshes(THREE, items, ground, ctx.phone(), LIFE_ILLUSTRATIONS.kerbside);
+      for (const it of extra) (plan.counts.shopStreets ||= {})[it.kind] = (plan.counts.shopStreets[it.kind] || 0) + 1;
+      const groups = [fittingMeshes(THREE, items, ground, ctx.phone(), LIFE_ILLUSTRATIONS.kerbside), fittingMeshes(THREE, extra, ground, ctx.phone(), LIFE_ILLUSTRATIONS.shops)].filter(Boolean);
+      f.group = groups.length ? new THREE.Group() : null;
+      if (f.group) f.group.add(...groups);
       if (f.group) {
         f.group.name = "kerbside furniture " + t.key;
         near.add(f.group);
@@ -870,7 +890,10 @@ export function createLife(ctx) {
     if (plan.sidewalk.has(key)) return plan.sidewalk.get(key);
     const p = {}, mid = Math.min(e.len, (k + 0.5) * STRETCH);
     let found = null;
-    for (const extra of HERE) {
+    // On the Corner and West Main people keep to the clear path between the furniture and the shop fronts.
+    const w = shopStreet(e) && sidewalkAt(plan.walks, e, mid, side);
+    if (w) found = w.kerb + pathAt(w.depth) - e.width / 2;
+    else for (const extra of HERE) {
       if (e.width / 2 + extra < 9) continue;
       let good = 0;
       for (const d of [-5, 0, 5]) {

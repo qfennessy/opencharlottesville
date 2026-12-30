@@ -99,6 +99,11 @@ for (const place of places) {
     await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+    if (/^(the-corner|west-main)$/.test(place) && options.mode !== "geometry") {
+      // Benches, planters and the rest are built a tile at a time once the trees and the shop names are in.
+      const pieces = () => Object.values(cvilleWalk.modules.life.stats().plan.shopStreets || {}).reduce((a, n) => a + n, 0) > 60;
+      if (!await page.waitForFunction(pieces, null, {timeout: 20000 * SLOW}).then(() => true, () => false)) problems.push("the shopping street has no furniture");
+    }
     if (place === "downtown-mall") {
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
