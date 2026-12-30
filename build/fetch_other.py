@@ -1,6 +1,6 @@
 """Download everything that is not a City map layer: python3 build/fetch_other.py <raw> [name ...]
 
-Names: saved, dem, canopy, landcover, overture, osm, lidar, downtown. With none given, the first five run (about 420 MB).
+Names: saved, dem, canopy, landcover, heat, overture, osm, lidar, downtown. With none given, the first six run (about 420 MB).
 saved unpacks what build/saved keeps: the OpenStreetMap extract of 2026-12-28 and two lidar tiles.
 osm downloads a new extract in its place. The public servers block addresses that ask too often.
 lidar downloads the remaining tiles. USGS serves one at a time, about 20 minutes for each 120 MB tile.
@@ -87,6 +87,18 @@ def landcover():
     save("https://www.arcgis.com/sharing/rest/content/items/231d1261b0214afca903e37a2799d3b7/data", RAW / "landcover2025.tif")
 
 
+def heat():
+    """The street readings of Heat Watch Charlottesville. The City publishes the same readings (CC BY 4.0), but its service answers "Layer not found"."""
+    import io, zipfile
+    with urllib.request.urlopen("https://api.osf.io/v2/nodes/p5qgk/files/osfstorage/", timeout=60) as r:
+        file = next(f for f in json.load(r)["data"] if f["attributes"]["name"].startswith("traverses"))
+    (RAW / "heat2021").mkdir(exist_ok=True)
+    with urllib.request.urlopen(file["links"]["download"], timeout=300) as r, zipfile.ZipFile(io.BytesIO(r.read())) as z:
+        for n in z.namelist():
+            if n.endswith((".shp", ".dbf")):
+                (RAW / "heat2021" / Path(n).name).write_bytes(z.read(n))
+
+
 def canopy():
     import pyproj, rasterio
     from rasterio.transform import from_origin
@@ -156,7 +168,7 @@ def downtown():
 
 
 JOBS = {"saved": (saved, None), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "landcover": (landcover, "landcover2025.tif"),
-        "overture": (overture, "ov.parquet"), "lidar": (lidar, None),
+        "heat": (heat, "heat2021/pm_trav.dbf"), "overture": (overture, "ov.parquet"), "lidar": (lidar, None),
         "downtown": (downtown, "laz24/USGS_LPC_VA_Central_D24_17SQC210120.laz")}
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)

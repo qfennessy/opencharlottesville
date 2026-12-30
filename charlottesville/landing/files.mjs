@@ -167,7 +167,10 @@ ${body}
     const s = statSync(resolve(root, "data", p));
     return s.isDirectory() ? readdirSync(resolve(root, "data", p)).reduce((t, f) => t + statSync(resolve(root, "data", p, f)).size, 0) : s.size;
   };
-  const files = DATA.map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units, bytes: bytes(path),
+  const layers = json("maplayers/index.json").layers.map(l => ["maplayers/" + (l.file || l.picture.file), `${l.title}, a layer of the city map. ${l.note}`, l.source, l.url, l.licence === "CC BY 4.0" ? CC : l.licence_url || null, l.licence,
+    l.picture ? "A picture. west and north are feet from the origin to its top left corner, and each pixel is " + l.picture.cell + " ft" : "Whole feet from the origin. Names, colours and the meaning of each row are in maplayers/index.json"]);
+  layers.unshift(["maplayers/index.json", "The layers of the city map: names, colours, notes, sources and what the numbers in each layer's file mean", "Open Charlottesville. Each layer names its own source", REPO, null, "Each layer names its own", "No positions of its own. A row starts with the number of its line in key, and its last facts fill {0}, {1} in say"]);
+  const files = [...DATA, ...layers].map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units, bytes: bytes(path),
     ...(path.endsWith("/") ? {note: "The url is the list of tiles. Each tile's file is relative to walk/data/walk/."} : {})}));
   write("data/index.json", JSON.stringify({title: "Open Charlottesville data files", home: site + "/", put_together: m.snapshot, code: REPO,
     coordinates: {crs: m.crs, name: "NAD83 / Virginia South, US survey feet", origin: m.origin, how: "Turn a position into feet from the origin, using the units given with each file. Then add the origin to get EPSG:2284 east and north."},

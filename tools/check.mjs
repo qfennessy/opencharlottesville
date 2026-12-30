@@ -210,6 +210,35 @@ for (const place of places) {
       if (Math.abs((await old()).line - keyed - 60) > 12) problems.push("dragging does not move the line between 1907 and today");
       await page.locator("#cityOld").click();
       if ((await old()).on || await page.locator("#citySplit").isVisible()) problems.push("the map of 1907 stays on");
+      // Every layer of the city map draws something, and shows its key and its source. The whole city is in view, since some are only by the river.
+      await page.evaluate(() => {
+        const map = cvilleWalk.modules.ui.cityMap();
+        map.look(map.view().fit, 1000, 1000);
+        dispatchEvent(new Event("resize")); // draws it sharp now, not when the hand rests
+      });
+      await page.waitForTimeout(500);
+      // Counts the dots of the picture that a layer changes. A few change by a shade each time the browser draws the same map.
+      const changed = () => page.evaluate(() => {
+        const c = document.querySelector("#cityCanvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, was = (window.plainMap ||= d);
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - was[i]) + Math.abs(d[i + 1] - was[i + 1]) + Math.abs(d[i + 2] - was[i + 2]) > 60) n++;
+        return n;
+      });
+      await changed();
+      const layers = await page.evaluate(() => [...document.querySelector("#cityLayer").options].map(o => o.value).filter(Boolean));
+      if (layers.length < 6) problems.push("the city map lists only " + layers.length + " layers");
+      for (const l of layers) {
+        await page.locator("#cityLayer").selectOption(l);
+        await page.waitForFunction(() => cvilleWalk.modules.maplayers.loaded(), null, {timeout: 15000 * SLOW}).catch(() => problems.push(`the map layer ${l} does not load`));
+        await page.waitForTimeout(150);
+        if (await changed() < 20) problems.push(`the map layer ${l} draws nothing`);
+        if (!await page.locator("#cityLayerKey a").count() || await page.locator("#cityLayerKey li").count() < 1) problems.push(`the map layer ${l} has no key or source`);
+      }
+      await page.screenshot({path: join(options.out, `map-layer-${options.size}.jpg`), type: "jpeg", quality: 80});
+      await page.locator("#cityLayer").selectOption("");
+      await page.waitForTimeout(150);
+      const left = await changed();
+      if (left > 20 || await page.locator("#cityLayerKey").isVisible()) problems.push(`a map layer stays on: ${left} dots still differ`);
       for (let i = 0; i < 9 && (await view()).k > kept.k * 1.05; i++) await page.locator("#cityOut").click();
       const [px, py] = await page.evaluate(() => cvilleWalk.modules.ui.cityMap().view().toScreen(-396, 6690)); // Rugby Road, far from the Mall
       await page.mouse.click(wide.x + px, wide.y + py);

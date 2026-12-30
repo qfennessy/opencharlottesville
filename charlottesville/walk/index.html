@@ -146,8 +146,12 @@
     <div class="cityNotes">
       <div id="cityYears" hidden></div>
       <p id="cityOldKey" hidden>1907: pink is brick, yellow is wood, blue is stone or cement. Labels are as printed.</p>
+      <details id="cityLayerKey" hidden></details>
     </div>
-    <button id="cityOld" type="button" aria-pressed="false">1907 map</button>
+    <div class="cityTools">
+      <button id="cityOld" type="button" aria-pressed="false">1907 map</button>
+      <select id="cityLayer" aria-label="Show a layer of City records on the map"><option value="">Show a layer</option></select>
+    </div>
     <div id="cityOldNote" role="alertdialog" aria-labelledby="cityOldTitle" aria-describedby="cityOldText" hidden>
       <h3 id="cityOldTitle">Before you look</h3>
       <p id="cityOldText">An insurance company drew this map in 1907, when the city was segregated by law. It marks churches, a hall and schools by race, in racist words of that time. We show it unchanged, because covering the words would hide what happened.</p>
@@ -156,7 +160,7 @@
     <p class="cityCredit"><span id="cityOldCredit" hidden><a href="https://www.loc.gov/item/sanborn08995_005/" target="_blank" rel="noopener">1907: Library of Congress</a> · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · City of Charlottesville open data</p>
   </div>
   <div class="cityBar">
-    <p id="cityPick" role="status">Tap a street or a place.</p>
+    <div class="citySaid" role="status"><p id="cityPick">Tap a street or a place.</p><p id="cityRecord"></p></div>
     <button id="cityGo" type="button" class="pine" hidden>Go here</button>
   </div>
 </dialog>

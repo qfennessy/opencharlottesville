@@ -26,6 +26,7 @@ export function buildLanding(root, dist) {
     ADDRESSES: n(json("walk/addresses.json").addresses.length), OSM_TREES: n(json("city/trees.json").trees.length), STORM_DRAINS: n(json("city/storm-drains.json").rows.length),
     SIDEWALKS: n(layer("city", "sidewalks")), STREETS: n(layer("osm", "streets")),
     RAMPS: n(survey.ramps.length), SIDEWALK_POINTS: n(survey.points.length),
+    MAP_LAYERS: json("maplayers/index.json").layers.map(l => `<tr><th scope="row">${esc(l.title)}</th><td>${l.count ? n(l.count) + " " + esc(l.unit) : "Whole city"}</td><td><a href="${esc(l.url)}">${esc(l.source)}</a>. On the city map.</td><td>${esc(l.licence)}</td></tr>`).join("\n          "),
     ROUTES: n(routes.routes.length), STOPS: n(routes.stops.length),
   };
   // The home page, and the few lines of the walk's page that search engines and link previews read.

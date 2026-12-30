@@ -78,8 +78,9 @@ Known gaps in this first version:
 7. `python3 build/sidewalk_survey.py raw data`
 8. `python3 build/storm_drains.py raw data`
 9. `python3 build/old_map.py raw data` (the map of 1907, about 45 seconds after the download)
-10. `python3 build/fetch_county.py raw`, then `python3 build/county.py raw data` for the area along Route 29 (about 30 seconds after the download). Run it last: it adds to what the steps above made, and can be run again.
-11. `python3 build/views.py`
+10. `python3 build/map_layers.py raw data` (the layers of the city map, about 8 seconds)
+11. `python3 build/fetch_county.py raw`, then `python3 build/county.py raw data` for the area along Route 29 (about 30 seconds after the download). Run it last: it adds to what the steps above made, and can be run again.
+12. `python3 build/views.py`
 
 `python3 build/rotunda_scan.py raw` is separate. It prints the Rotunda sizes held in `charlottesville/walk/src/landmarks.mjs`, and downloads about 750 MB the first time.
 

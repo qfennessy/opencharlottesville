@@ -2,16 +2,19 @@
 // then Go here. Everything on it is a record: City and OpenStreetMap parks, water, buildings and rail, the
 // mapped streets, the city line and the named places. The building outlines load the first time it opens
 // (data/walk/outlines.json, written by bundle.mjs from the walk tiles). The map of 1907 (oldmap.mjs) can lie over
-// the left part of it, up to a line that a finger, the mouse or the arrow keys move.
+// the left part of it, up to a line that a finger, the mouse or the arrow keys move. One layer of City records
+// at a time (maplayers.mjs) can be laid over it, and a tap then also says what that record is there.
 //
-// Interface: createCityMap(ctx, {find, go}) -> {open(), isOpen(), pickAt(clientX, clientY), view(), old()}
+// Interface: createCityMap(ctx, {find, go}) -> {open(), isOpen(), pickAt(clientX, clientY), look(k, x, y), view(), old()}
 //   find(text) -> Promise<[{kind, name, x, y}]> (search.mjs); go(item) moves the walker, item.kind as there.
 import {AIR_FT, isRunway, isTaxiway} from "./style.mjs";
+import {LAYERS} from "./maplayers.mjs";
 
 const OUTLINES = "data/walk/outlines.json";
 const $ = s => document.querySelector(s);
 const FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
 const FINGER = 22; // px round a tap in which a named place, or a named street, wins over a nearer unnamed one
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const REACH_FT = 400; // a tap farther than this (and than a finger) from any street goes nowhere
 const MAX_K = 1.6; // px per foot, zoomed right in
 
@@ -165,6 +168,7 @@ export function createCityMap(ctx, {find, go}) {
     stroke(layers.streets, k > 0.09 ? "#ffffff" : "#c4bfae", street);
     stroke(layers.major, "#f8dfa0", major);
     stroke(layers.rail, "#7d8790", Math.max(1.4 * px, 5));
+    ctx.get("maplayers").paint(o, {px});
     o.setLineDash([9 * px, 6 * px]);
     stroke(layers.line, "#c4521f", 2 * px);
     o.setLineDash([]);
@@ -398,10 +402,19 @@ export function createCityMap(ctx, {find, go}) {
     chosen = item;
     say.textContent = item ? item.name || "A street with no recorded name" : note || "Tap a street or a place.";
     goButton.hidden = !item;
+    $("#cityRecord").textContent = "";
     queue();
+  }
+  /** What the layer on show records where the map was tapped. */
+  function sayRecord(px, py) {
+    $("#cityRecord").textContent = ctx.get("maplayers").at(...toFeet(px, py), FINGER / 2 / k);
   }
   function pickAt(clientX, clientY) {
     const b = canvas.getBoundingClientRect(), px = clientX - b.left, py = clientY - b.top;
+    choosePoint(px, py);
+    sayRecord(px, py);
+  }
+  function choosePoint(px, py) {
     let best = null, bd = FINGER;
     for (const p of ctx.data.manifest.places) {
       const [x, y] = toScreen(p.point[0] / 10, p.point[1] / 10), d = Math.hypot(x - px, y - py);
@@ -556,6 +569,43 @@ export function createCityMap(ctx, {find, go}) {
     queue();
   });
 
+  // ---------- a layer of records ----------
+
+  const pickLayer = $("#cityLayer"), layerKey = $("#cityLayerKey");
+  const layersHere = () => ctx.get("maplayers");
+  for (const l of LAYERS) {
+    let group = [...pickLayer.children].find(g => g.label === l.group && g.localName === "optgroup");
+    if (!group) {
+      group = document.createElement("optgroup");
+      group.label = l.group;
+      pickLayer.append(group);
+    }
+    group.append(new Option(l.title, l.name));
+  }
+  function sayLayer() {
+    const l = layersHere().current();
+    layerKey.hidden = !l;
+    $("#cityRecord").textContent = "";
+    if (!l) return void (layerKey.innerHTML = "");
+    layerKey.innerHTML = `<summary>${esc(l.title)}</summary><ul>${l.key.map(([colour, text]) => `<li><i style="background:${colour}"></i>${esc(text)}</li>`).join("")}</ul>` +
+      `<p>${esc(l.note)}</p><p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.source)}</a>. ${esc(l.licence)}.</p>`;
+  }
+  pickLayer.addEventListener("change", () => {
+    layerKey.open = !ctx.phone();
+    const asked = pickLayer.value;
+    layersHere().show(asked).catch(err => {
+      console.warn("the map layer did not load", err);
+      if (pickLayer.value !== asked) return; // another layer has been chosen since
+      pickLayer.value = "";
+      layersHere().show("");
+      say.textContent = "That layer could not load. Try again.";
+    });
+  });
+  ctx.on("maplayer", () => {
+    sayLayer();
+    redraw();
+  });
+
   // ---------- search ----------
 
   let found = [], active = 0, ask = 0;
@@ -643,5 +693,10 @@ export function createCityMap(ctx, {find, go}) {
     loadOutlines();
     canvas.focus({preventScroll: true});
   }
-  return {open, isOpen: () => box.open, pickAt, view: () => ({k, cx, cy, fit, toScreen, chosen, buildings: !!outlines}), old: () => ({on: old().on(), line: lineAt()})};
+  /** Put (x, y) feet in the middle, at `scale` px a foot. */
+  function look(scale, x, y) {
+    [k, cx, cy] = [scale, x, y];
+    moved();
+  }
+  return {open, isOpen: () => box.open, pickAt, look, view: () => ({k, cx, cy, fit, toScreen, chosen, buildings: !!outlines}), old: () => ({on: old().on(), line: lineAt()})};
 }
