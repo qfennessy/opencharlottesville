@@ -148,7 +148,22 @@ body[data-mode=geometry] #lightBar{display:none}
 #cityYears,#cityOldKey{padding:7px 11px;border-radius:11px;background:#fcf4e5eb;box-shadow:var(--shade);font-size:13px;font-weight:650}
 #cityOldKey{font-weight:400}
 #cityYears .ageKey{margin:5px 0 1px;font-weight:400}
-#cityOld{position:absolute;left:10px;bottom:28px;min-height:44px;padding:10px 16px;border-radius:12px;background:var(--paper);box-shadow:var(--shade);font-weight:650}
+.cityTools{position:absolute;left:10px;bottom:28px;display:flex;gap:8px;max-width:calc(100% - 20px)}
+#cityOld,#cityLayer{min-height:44px;border-radius:12px;background:var(--paper);box-shadow:var(--shade);font-weight:650}
+#cityOld{padding:10px 16px;white-space:nowrap}
+#cityLayer{min-width:0;max-width:260px;padding:8px 12px;border:0;color:inherit;font-size:16px;cursor:pointer}
+#cityLayer:focus-visible{outline:3px solid var(--warm);outline-offset:2px}
+#cityLayerKey{max-height:min(46dvh,340px);overflow:auto;padding:7px 11px;border-radius:11px;background:#fcf4e5f2;box-shadow:var(--shade);font-size:13px;line-height:1.4;pointer-events:auto}
+#cityLayerKey{width:min(250px,100%)}
+#cityLayerKey summary{min-height:28px;padding:2px 0;justify-content:flex-start;font-size:13.5px;font-weight:650}
+#cityLayerKey summary:before{content:"▸";margin-right:5px}#cityLayerKey[open] summary:before{content:"▾"}
+#cityLayerKey ul{margin:5px 0 0;padding:0;list-style:none}
+#cityLayerKey li{display:flex;align-items:center;gap:8px;padding:1px 0}
+#cityLayerKey i{flex:none;width:15px;height:15px;border:1px solid #0003;border-radius:4px}
+#cityLayerKey p{margin-top:6px;color:var(--quiet)}
+#cityLayerKey a{display:inline;padding:0;white-space:normal;color:var(--pine)}
+#cityRecord{color:var(--quiet);font-size:14.5px}
+#cityRecord:empty{display:none}
 #cityOld[aria-pressed=true]{background:var(--pine);color:#fff}
 /* The line between the years: only its handle takes the pointer, so the map under it still drags. */
 #citySplit{position:absolute;left:0;top:calc(62% - 24px);width:100%;height:48px;margin:0;padding:0;background:none;-webkit-appearance:none;appearance:none;pointer-events:none}
@@ -193,7 +208,7 @@ body[data-mode=geometry] #lightBar{display:none}
   .cityTop{gap:8px;padding:7px 6px 7px 12px}
   .cityTop h2{font-size:16px}
   .cityBar{padding-inline:14px}
-  #cityOld{bottom:44px}
+  .cityTools{bottom:44px}
 }
 /* walk bar */
 #nav{position:fixed;left:50%;bottom:calc(var(--foot,24px) + 16px);transform:translateX(-50%);display:grid;justify-items:center;z-index:4}

@@ -37,6 +37,8 @@ LAYERS = {
     # The 2023 sidewalk survey (build/sidewalk_survey.py). Creator and Editor hold staff names: never request them.
     "ramps": (NEW + "161", "OBJECTID,CreationDate,Replace,Inaccessible,DetWarn,FlushTransition,RunningSlope,CrossSlope,Landing4x4,CounterSlope,Ponding,TripHazardsPresent", True),
     "sidewalkpoints": (NEW + "164", "OBJECTID,CreationDate,Condition,Width,Length,TreesAffectingSidewalk", True),
+    # Layers of the city map (build/map_layers.py)
+    "wetlands": (ONE + "54", "OBJECTID,Acres", True),
 }
 
 

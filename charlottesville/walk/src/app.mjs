@@ -28,6 +28,7 @@ import {createDrains} from "./drains.mjs";
 import {createTravel} from "./travel.mjs";
 import {createSurvey} from "./survey.mjs";
 import {createOldMap} from "./oldmap.mjs";
+import {createMapLayers} from "./maplayers.mjs";
 import {createTime} from "./time.mjs";
 
 const $ = s => document.querySelector(s);
@@ -274,6 +275,7 @@ async function start() {
   modules.survey = createSurvey(ctx);
   modules.time = createTime(ctx);
   modules.oldmap = createOldMap(ctx);
+  modules.maplayers = createMapLayers(ctx);
   // --- light builder: the distance beyond the loaded range (distance.mjs) ---
   modules.distance = createDistance(ctx);
   // --- end light builder ---

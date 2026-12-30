@@ -1,0 +1,209 @@
+{
+ "schema": 1,
+ "layers": [
+  {
+   "name": "trees",
+   "group": "Shade, heat and water",
+   "title": "Tree cover, 2025",
+   "kind": "picture",
+   "date": "2025",
+   "key": [
+    [
+     "#1f7a3d",
+     "Trees"
+    ],
+    [
+     "#8a8f94",
+     "Marked as cloud"
+    ]
+   ],
+   "note": "Seen from the air. A computer sorted the picture into trees, grass and hard ground, so small mistakes are likely. It stops at the city line. Some roofs are marked as cloud.",
+   "source": "City of Charlottesville, Land Cover Classification 2025",
+   "url": "https://www.arcgis.com/home/item.html?id=231d1261b0214afca903e37a2799d3b7",
+   "licence": "CC BY 4.0",
+   "picture": {
+    "file": "trees.png",
+    "west": -9928,
+    "north": 12360,
+    "cell": 8,
+    "width": 2783,
+    "height": 2763
+   }
+  },
+  {
+   "name": "flood",
+   "group": "Shade, heat and water",
+   "title": "Flood areas, 2021",
+   "kind": "areas",
+   "unit": "areas",
+   "date": "2021",
+   "key": [
+    [
+     "#1c5fa8",
+     "1 in 100 chance each year"
+    ],
+    [
+     "#7fb2e5",
+     "1 in 500 chance each year"
+    ]
+   ],
+   "say": "{0}",
+   "note": "From the federal flood maps, with the City's changes of 2021. Not an official flood determination.",
+   "source": "City of Charlottesville, Floodplain Areas, 2021 LOMR",
+   "url": "https://opendata.charlottesville.org",
+   "licence": "CC BY 4.0",
+   "file": "flood.json",
+   "count": 407
+  },
+  {
+   "name": "wetlands",
+   "group": "Shade, heat and water",
+   "title": "Wetlands",
+   "kind": "areas",
+   "unit": "wetlands",
+   "date": "",
+   "key": [
+    [
+     "#5b3f9e",
+     "Wetland"
+    ]
+   ],
+   "say": "Wetland, {0} acres",
+   "note": "The City lists 32, most of them smaller than a house lot. No survey date is given.",
+   "source": "City of Charlottesville, Wetland Area",
+   "url": "https://opendata.charlottesville.org",
+   "licence": "CC BY 4.0",
+   "file": "wetlands.json",
+   "count": 31
+  },
+  {
+   "name": "heat-am",
+   "group": "Shade, heat and water",
+   "title": "Heat, 6 a.m., 2021",
+   "kind": "cells",
+   "unit": "squares",
+   "cell": 100,
+   "date": "2021-08-24",
+   "reach": 150,
+   "key": [
+    [
+     "#fee3b8",
+     "Under 70°F"
+    ],
+    [
+     "#fdc07a",
+     "70 to 71°F"
+    ],
+    [
+     "#f89343",
+     "71 to 72°F"
+    ],
+    [
+     "#e4601f",
+     "72 to 73°F"
+    ],
+    [
+     "#b93a0f",
+     "73 to 74°F"
+    ],
+    [
+     "#7a1f08",
+     "Over 74°F"
+    ]
+   ],
+   "say": "{0}°F on the street, about 6 to 7 a.m., August 24, 2021",
+   "note": "Volunteers drove for an hour with sensors. A square is the average of the readings in it. Part of the difference is time: the first streets were measured up to an hour before the last.",
+   "source": "City of Charlottesville, Urban Heat Data 2021, from Heat Watch Charlottesville",
+   "url": "https://osf.io/p5qgk/",
+   "licence": "CC BY 4.0",
+   "file": "heat-am.json",
+   "count": 3725
+  },
+  {
+   "name": "heat-af",
+   "group": "Shade, heat and water",
+   "title": "Heat, 3 p.m., 2021",
+   "kind": "cells",
+   "unit": "squares",
+   "cell": 100,
+   "date": "2021-08-24",
+   "reach": 150,
+   "key": [
+    [
+     "#fee3b8",
+     "Under 92°F"
+    ],
+    [
+     "#fdc07a",
+     "92 to 93°F"
+    ],
+    [
+     "#f89343",
+     "93 to 94°F"
+    ],
+    [
+     "#e4601f",
+     "94 to 95°F"
+    ],
+    [
+     "#b93a0f",
+     "95 to 96°F"
+    ],
+    [
+     "#7a1f08",
+     "Over 96°F"
+    ]
+   ],
+   "say": "{0}°F on the street, about 3 to 4 p.m., August 24, 2021",
+   "note": "Volunteers drove for an hour with sensors. A square is the average of the readings in it. Part of the difference is time: the first streets were measured up to an hour before the last.",
+   "source": "City of Charlottesville, Urban Heat Data 2021, from Heat Watch Charlottesville",
+   "url": "https://osf.io/p5qgk/",
+   "licence": "CC BY 4.0",
+   "file": "heat-af.json",
+   "count": 3332
+  },
+  {
+   "name": "heat-pm",
+   "group": "Shade, heat and water",
+   "title": "Heat, 7 p.m., 2021",
+   "kind": "cells",
+   "unit": "squares",
+   "cell": 100,
+   "date": "2021-08-24",
+   "reach": 150,
+   "key": [
+    [
+     "#fee3b8",
+     "Under 84°F"
+    ],
+    [
+     "#fdc07a",
+     "84 to 85.5°F"
+    ],
+    [
+     "#f89343",
+     "85.5 to 87°F"
+    ],
+    [
+     "#e4601f",
+     "87 to 88.5°F"
+    ],
+    [
+     "#b93a0f",
+     "88.5 to 90°F"
+    ],
+    [
+     "#7a1f08",
+     "Over 90°F"
+    ]
+   ],
+   "say": "{0}°F on the street, about 7 to 8 p.m., August 24, 2021",
+   "note": "Volunteers drove for an hour with sensors. A square is the average of the readings in it. Part of the difference is time: the first streets were measured up to an hour before the last.",
+   "source": "City of Charlottesville, Urban Heat Data 2021, from Heat Watch Charlottesville",
+   "url": "https://osf.io/p5qgk/",
+   "licence": "CC BY 4.0",
+   "file": "heat-pm.json",
+   "count": 3707
+  }
+ ]
+}
