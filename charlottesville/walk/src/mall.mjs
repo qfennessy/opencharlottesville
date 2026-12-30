@@ -5,9 +5,11 @@
 //
 // The layout follows how the Mall is used. The middle stays open (OPEN_FT each side of the centre line) for
 // people and the walk itself, furniture stands in a line on each side, and a clear way is left along the shops.
-import {along, clearance, hash} from "./life-streets.mjs";
+import {along, clearance, hash, nearestEdge} from "./life-streets.mjs";
 
-const OPEN_FT = 11.5;  // from the centre line to the furniture
+const OPEN_FT = 11.5;  // from the centre line to the near side of the furniture
+const HALF_FT = {lamp: 0.65, planter: 1.65, bench: 1.1, bin: 1.1, rack: 0.7, board: 0.8}; // from a piece's middle to its near side
+const UMBRELLA_FT = 3.75;
 const SHOP_FT = 9;     // left clear along the shop fronts
 const STEP_FT = 17;    // one piece of furniture this often along a side
 const CAFE_FT = 27;    // the length of a cafe's tables along the Mall
@@ -38,7 +40,13 @@ export function mallPlan(g, {onMall, eats = [], avoid = [], clear = () => true})
     });
     return hit;
   };
-  for (const e of mallEdges(g, onMall)) {
+  const edges = new Set(mallEdges(g, onMall));
+  // Where the Mall bends, a piece may stand nearer the next stretch of its centre line than its own.
+  const open = (o, half) => {
+    const hit = nearestEdge(g, o.x, o.y, 40, e => edges.has(e));
+    return !hit || Math.hypot(hit.x - o.x, hit.y - o.y) >= OPEN_FT + half - 0.1;
+  };
+  for (const e of edges) {
     const s0 = g.nodes[e.a].edges.length > 2 ? 17 : 6, s1 = e.len - (g.nodes[e.b].edges.length > 2 ? 17 : 6);
     for (const side of [1, -1]) {
       // A spot `off` ft out from the centre line at s, or null where something else stands or cars cross.
@@ -57,7 +65,7 @@ export function mallPlan(g, {onMall, eats = [], avoid = [], clear = () => true})
       };
       const put = (kind, s, off, k, r) => {
         const o = at(s, off, r);
-        if (!o) return null;
+        if (!o || !open(o, HALF_FT[kind])) return null;
         const seed = Math.floor(hash(e.id, side, k, 41) * 1e6);
         if ([...lamps, ...items].some(q => Math.hypot(q.x - o.x, q.y - o.y) < (q.kind === "cafe" ? 4.6 : 4))) return null;
         if (kind === "lamp") lamps.push({...o, kind: "post", edge: e.id});
@@ -74,16 +82,16 @@ export function mallPlan(g, {onMall, eats = [], avoid = [], clear = () => true})
         }
         if (!best || best.out < 10 || best.d > 75) continue;
         const s = Math.max(s0 + CAFE_FT / 2, Math.min(s1 - CAFE_FT / 2, best.s)), room = half(s) - SHOP_FT;
-        if (s1 - s0 < CAFE_FT || room < OPEN_FT + 4 || taken.some(t => Math.abs(t - s) < CAFE_FT + 5)) continue;
+        if (s1 - s0 < CAFE_FT || room < OPEN_FT + 5 || taken.some(t => Math.abs(t - s) < CAFE_FT + 5)) continue;
         taken.push(s);
-        const mid = Math.min(OPEN_FT + 5, (OPEN_FT + room) / 2 + 1), id = Math.round(x + y);
+        const mid = Math.max(OPEN_FT + UMBRELLA_FT, Math.min(OPEN_FT + 5, (OPEN_FT + room) / 2 + 1)), id = Math.round(x + y);
         // One colour of umbrella to a cafe, a planter at each end and a board by the way in.
         for (const k of [-1, 0, 1]) {
           const o = at(s + k * 8, mid + (k ? 0 : 0.8), 3);
-          if (o) items.push({kind: "cafe", ...o, seed: Math.floor(hash(id, k) * 1e6), cafe: Math.floor(hash(id, 5) * 1e6)});
+          if (o && open(o, UMBRELLA_FT)) items.push({kind: "cafe", ...o, seed: Math.floor(hash(id, k) * 1e6), cafe: Math.floor(hash(id, 5) * 1e6)});
         }
         for (const d of [-1, 1]) put("planter", s + (d * CAFE_FT) / 2, mid - 1, id + d, 1.5);
-        put("board", s + CAFE_FT / 2 - 3.4, OPEN_FT + 0.4, id, 1);
+        put("board", s + CAFE_FT / 2 - 3.4, OPEN_FT + HALF_FT.board, id, 1);
       }
       // Lamps on the two sides are half a turn apart, so they do not stand in pairs.
       const n = Math.floor((s1 - s0) / STEP_FT), shift = side > 0 ? 0 : 2;
@@ -91,7 +99,7 @@ export function mallPlan(g, {onMall, eats = [], avoid = [], clear = () => true})
         const s = s0 + (s1 - s0 - n * STEP_FT) / 2 + k * STEP_FT, kind = ROW[(k + shift + e.id * 5) % ROW.length];
         const cafe = taken.some(t => Math.abs(t - s) < CAFE_FT / 2 + 3);
         if (cafe && kind !== "lamp" || half(s) < OPEN_FT + SHOP_FT) continue;
-        for (const d of [0, 4.5, -4.5]) if (put(kind, s + d, cafe ? OPEN_FT - 0.2 : OPEN_FT + 1, k, 1.5)) break;
+        for (const d of [0, 4.5, -4.5]) if (put(kind, s + d, OPEN_FT + HALF_FT[kind], k, 1.5)) break;
       }
     }
   }

@@ -2173,7 +2173,7 @@ export function createLife(ctx) {
     if (stations) ctx.world.remove(stations);
     stations = null;
     clearFronts();
-    plan = null;
+    plan = mallTiles = null;
     signalSets.clear();
     signalChecks.length = 0;
     clearDynamic();
