@@ -75,6 +75,8 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 - Bridges (issue #57): `build/bridge_decks.py` measures the deck of each bridge that OpenStreetMap maps from the lidar points on it, and `decks.mjs` draws it. A deck that was not measured is a straight line between its ends, and says so. Geometry mode draws only the measured ones. Which level a thing is on comes from its direction: on the deck when it goes the deck's way, else on the ground (`level`), and what stands still follows the nearest street (`stand`). On foot the walker keeps the level they are on (`footing` in `movement.mjs`). A new thing that moves or stands on a street must ask `decks`, not the terrain. `tools/floors.mjs` checks the ends, slopes and headroom, and the browser check crosses Rugby Road.
 
+- The bar at the top names the street the walker is on, with the place below it, and "Near" more than 60 ft from the middle of the street (`vicinity` in `ui.mjs`, taken from Open Belmont, so make later changes in both). The search box holds only what is typed. The bar hangs from the lowest row of buttons (`--head`). The browser check reads the name at every place.
+
 ## Known gaps
 
 - Along Route 29, 1,224 buildings have no height (692 are under 800 sq ft; of the rest, three in four are north of Rio Hill), and one rebuilt since the 2015 lidar may have the old one's. There are no sidewalk outlines, bus stops or storm drains. The class of a building (shop, house) is a guess from OpenStreetMap and its size, for drawing only. Parking beside a mapped aisle is illustration.

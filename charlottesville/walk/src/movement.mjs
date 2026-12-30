@@ -591,6 +591,10 @@ export function createMovement(ctx) {
     clearTurn,
     turn: () => pendingTurn,
     street: () => at().name || "",
+    away: () => { // ft from the middle of that street
+      const s = foot && pos && nav() ? nav().sample(pos) : null;
+      return s ? Math.hypot(foot[0] - s.x, foot[1] - s.y) : 0;
+    },
     position: () => ({...at(), yaw, onStreet: !foot}),
     inside: (x, y) => wallsAt(x, y).inside(x, y),
     setCapture(on) {
