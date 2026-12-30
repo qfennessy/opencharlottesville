@@ -6,7 +6,7 @@
 // Geometry mode draws only the measured decks, as a plain surface.
 //
 // Interface:
-//   deckIndex(doc, ground) -> {list, at(x, y), level(x, y, dx, dy), touches(box)}   no browser needed (tools/floors.mjs)
+//   deckIndex(doc, ground) -> {list, at(x, y), on(x, y, dx, dy, foot), level(...)}   no browser needed (tools/floors.mjs)
 //   createDecks(ctx) -> {tile(t), level(x, y, dx, dy), stand(x, y), keep(x, y), at(x, y), may(from, to, height), cuts(x, y, r)}
 import {TILE_FT} from "./geo.mjs";
 import {roadWidth} from "./style.mjs";
@@ -78,15 +78,19 @@ export function deckIndex(doc, ground) {
     return [...best.values()];
   }
 
-  /** Height of the deck that something at (x, y) going (dx, dy) is on, or null when it is on the ground. */
-  function level(x, y, dx, dy, hits = at(x, y)) {
+  /**
+   * The deck, as one of `hits`, that something at (x, y) going (dx, dy) is on, or null when it is on the ground. A lane that runs
+   * beside a bridge can lie under its edge, so a street counts only near the middle, and `foot` is for people on the sidewalk.
+   */
+  function on(x, y, dx, dy, foot = false, hits = at(x, y)) {
     const l = Math.hypot(dx, dy) || 1;
     let best = null;
-    for (const h of hits) if (Math.abs(h.ux * dx + h.uy * dy) / l > ALONG && (!best || Math.abs(h.off) < Math.abs(best.off) - 0.01 || (h.z > best.z && Math.abs(h.off) < Math.abs(best.off) + 0.01))) best = h;
-    return best && best.z;
+    for (const h of hits) if (Math.abs(h.ux * dx + h.uy * dy) / l > ALONG && (foot || h.d.kind === "path" || Math.abs(h.off) < h.d.road / 2 + 6) && (!best || Math.abs(h.off) < Math.abs(best.off) - 0.01 || (h.z > best.z && Math.abs(h.off) < Math.abs(best.off) + 0.01))) best = h;
+    return best;
   }
-  const touches = ([x0, y0, x1, y1]) => list.some(d => d.box[0] < x1 && d.box[2] > x0 && d.box[1] < y1 && d.box[3] > y0);
-  return {list, at, level, touches};
+  /** Height of that deck, or null. */
+  const level = (...going) => on(...going)?.z ?? null;
+  return {list, at, on, level};
 }
 
 const COLOR = {concrete: 0xb9b3a7, under: 0x8f8a80, steel: 0x5b6460, wood: 0x8d765c, plank: 0xa08a6d, white: 0xeee9d9, yellow: 0xf2c23e, road: 0x77797c, plain: 0xb9a7d0, line: 0xc8571a};
@@ -98,27 +102,31 @@ export function createDecks(ctx) {
   plain.userData.shared = true;
   const shown = d => ctx.state.mode !== "geometry" || !!d.year;
   const at = (x, y, more) => (data.decks ? data.decks.at(x, y, more).filter(h => shown(h.d)) : []);
-  const level = (x, y, dx, dy) => (data.decks ? data.decks.level(x, y, dx, dy, at(x, y)) : null);
-  const street = (x, y) => data.nav && data.nav.nearest(x, y, {maxDist: 90});
+  const level = (x, y, dx, dy, foot = false) => (data.decks ? data.decks.level(x, y, dx, dy, foot, at(x, y)) : null);
+  /** The deck that the street nearest to a point runs on there, or null. */
+  function streetDeck(x, y) {
+    const s = data.nav && data.nav.nearest(x, y, {maxDist: 90}), way = s && data.nav.sample(s);
+    return (way && data.decks.on(way.x, way.y, way.dx, way.dy, false, at(way.x, way.y))?.d) || null;
+  }
 
   // Something that stands still belongs to the nearest street: on the deck beside a street that crosses, else on the ground.
   function stand(x, y) {
     const hits = at(x, y);
     if (!hits.length) return ground(x, y);
-    const s = street(x, y), way = s && data.nav.sample(s);
-    return (way && data.decks.level(x, y, way.dx, way.dy, hits)) ?? ground(x, y);
+    const d = streetDeck(x, y);
+    return hits.find(h => h.d === d)?.z ?? ground(x, y);
   }
   /** False for a post or a parked car that would hang in the air beside a bridge, stand on a highway bridge, or come up through one. */
   function keep(x, y, tall = 30) {
     const hits = at(x, y, 28).filter(h => h.air > RAISED);
     if (!hits.length) return true;
-    const s = street(x, y), way = s && data.nav.sample(s);
+    const d = streetDeck(x, y);
     for (const h of hits) {
-      const on = h.off <= h.d.left && -h.off <= h.d.right;
-      if (way && Math.abs(h.ux * way.dx + h.uy * way.dy) > ALONG) {
+      const inside = h.off <= h.d.left && -h.off <= h.d.right;
+      if (h.d === d) {
         const side = h.d.walks[h.off > 0 ? 0 : 1];
-        if (!on || !side || Math.abs(h.off) < h.d.road / 2 || tall === 0) return false;
-      } else if (on && (!h.open || h.air < tall)) return false;
+        if (!inside || !side || Math.abs(h.off) < h.d.road / 2 || tall === 0) return false;
+      } else if (inside && (!h.open || h.air < tall)) return false;
     }
     return true;
   }

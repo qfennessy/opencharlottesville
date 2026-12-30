@@ -78,7 +78,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 ## Known gaps
 
 - Along Route 29, 1,224 buildings have no height (692 are under 800 sq ft; of the rest, three in four are north of Rio Hill), and one rebuilt since the 2015 lidar may have the old one's. There are no sidewalk outlines, bus stops or storm drains. The class of a building (shop, house) is a guess from OpenStreetMap and its size, for drawing only. Parking beside a mapped aisle is illustration.
-- Railway bridges over streets, such as the one over 14th Street, are not drawn: the tracks lie on the ground. About 20 footpath bridges are left out of `decks.json`, because their ends did not meet the ground, mostly on the University Grounds. `bridge_decks.py` prints them.
+- Railway bridges over streets, such as the one over 14th Street, are not drawn: the tracks lie on the ground. 16 footpath bridges are left out of `decks.json`, because their ends did not meet the ground, mostly on the University Grounds. `bridge_decks.py` prints them.
 - Two sides of a bridge share one height across, and a side street that joins a raised approach comes up in a straight line.
 - The City's own ground heights of 2022 cannot be read: its service answers with an error (checked 2026-12-30). The walk uses the USGS survey.
 - The files that load whole (terrain, trees, addresses, streets) are about 3.4 MB compressed. `county.py` writes the terrain and the trees as differences to keep them small, and measures the ground only every 400 ft where it is over 4,000 ft from the walk. Split them into tiles before the walk grows again.

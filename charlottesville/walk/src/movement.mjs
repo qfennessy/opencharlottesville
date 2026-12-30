@@ -183,16 +183,42 @@ export function createMovement(ctx) {
 
   // The height of what the walker stands on: the deck of a bridge (decks.mjs) on the street that crosses, the ground on the
   // one below. Off the street line it is the level nearest to the one before, so roaming never changes level.
-  let level = null, eye = null;
-  ctx.on("jump", () => (level = eye = null));
-  ctx.on("layers", () => (level = eye = null));
+  let level = null, eye = null, deck = null, away = false; // `deck` is the bridge underfoot, `away` while Geometry leaves it out
+  const fresh = () => (level = eye = deck = null, away = false);
+  ctx.on("jump", fresh);
+  ctx.on("layers", fresh);
   function footing(s) {
     const low = ctx.data.terrain.surface(s.x, s.y), decks = ctx.get("decks"), hits = decks ? decks.at(s.x, s.y) : [];
-    if (!hits.length) return (level = low);
-    const way = !foot ? s : level === null && pos && nav() ? nav().sample(pos) : null;
-    if (way && (way.dx || way.dy)) return (level = decks.level(s.x, s.y, way.dx, way.dy) ?? low);
-    const near = level ?? low;
-    return (level = [low, ...hits.map(h => h.z)].reduce((p, z) => (Math.abs(z - near) < Math.abs(p - near) ? z : p)));
+    if (!hits.length) {
+      // A bridge that Geometry does not draw is still the one the walker is on when Illustrated brings it back.
+      if (deck && !ctx.data.decks.at(s.x, s.y).some(h => h.d === deck)) deck = null;
+      away = !!deck;
+      return (level = low);
+    }
+    const back = away && hits.find(h => h.d === deck), way = !foot ? s : level === null && pos && nav() ? nav().sample(pos) : null;
+    away = false;
+    if (way && (way.dx || way.dy)) level = decks.level(s.x, s.y, way.dx, way.dy) ?? low;
+    else if (back) level = back.z;
+    else {
+      const near = level ?? low;
+      level = [low, ...hits.map(h => h.z)].reduce((p, z) => (Math.abs(z - near) < Math.abs(p - near) ? z : p));
+    }
+    deck = level === low ? null : hits.find(h => h.z === level)?.d ?? null;
+    return level;
+  }
+  /** Whether the walker can get from here to a point on a street without going through a bridge or off one. */
+  function reaches(to) {
+    const decks = ctx.get("decks");
+    if (!decks || level === null) return true;
+    const steps = Math.ceil(Math.hypot(to.x - foot[0], to.y - foot[1]) / 4), surface = ctx.data.terrain.surface;
+    let from = foot, height = level;
+    for (let k = 1; k <= steps; k++) {
+      const p = [foot[0] + ((to.x - foot[0]) * k) / steps, foot[1] + ((to.y - foot[1]) * k) / steps];
+      if (!decks.may(from, p, height)) return false;
+      height = [surface(...p), ...decks.at(...p).map(h => h.z)].reduce((a, z) => (Math.abs(z - height) < Math.abs(a - height) ? z : a));
+      from = p;
+    }
+    return Math.abs((decks.level(to.x, to.y, to.dx, to.dy) ?? surface(to.x, to.y)) - height) < 3;
   }
 
   // ---------- jumps ----------
@@ -379,6 +405,11 @@ export function createMovement(ctx) {
     if (!pos) return;
     const prev = at(), was = n.sample(pos);
     if (foot) {
+      if (!reaches(was)) {
+        setWalking(false);
+        notice("The nearest street is on another level, at a bridge. Walk on with W A S D, or tap the map to go to a street.");
+        return;
+      }
       const r = rejoin(wallsAt(...foot), foot, n.sample(pos), feet);
       if (r.blocked) {
         setWalking(false);

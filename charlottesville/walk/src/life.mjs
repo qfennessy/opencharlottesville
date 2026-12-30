@@ -111,7 +111,7 @@ export function createLife(ctx) {
   const {THREE, data} = ctx;
   const ground = (x, y) => data.terrain.surface(x, y);
   // Bridges (decks.mjs): what moves is on a deck when it goes the deck's way, and what stands belongs to the nearest street.
-  const tread = (x, y, h) => ctx.get("decks").level(x, y, Math.sin(h), Math.cos(h)) ?? ground(x, y);
+  const tread = (x, y, h, foot = false) => ctx.get("decks").level(x, y, Math.sin(h), Math.cos(h), foot) ?? ground(x, y);
   const stand = (x, y) => ctx.get("decks").stand(x, y), kept = (o, tall) => ctx.get("decks").keep(o.x, o.y, tall);
   // A car's turn and lean on the road: heading h (radians from north) with its nose and side tipped to
   // the ground under its ends and sides, so a car on a hill sits on all four wheels. Writes into q.
@@ -1509,7 +1509,7 @@ export function createLife(ctx) {
       // The skeleton poses on the GPU; far people on a phone update at a lower rate.
       a.lag = (a.lag || 0) + dt;
       if (d < 160 || !ctx.phone() || a.lag > 0.12) {
-        a.npc.place(p.x, p.y, a.shown, tread(p.x, p.y, p.heading) + WALK_Z).update(a.lag, {speed: a.v, look: ctx.camera.position});
+        a.npc.place(p.x, p.y, a.shown, tread(p.x, p.y, p.heading, true) + WALK_Z).update(a.lag, {speed: a.v, look: ctx.camera.position});
         a.lag = 0;
       }
       if (d > (ctx.phone() ? 330 : 440)) drop(people, i);
@@ -1880,18 +1880,18 @@ export function createLife(ctx) {
     for (const o of buses) {
       if (!o.at || n >= 120) continue;
       q.setFromAxisAngle(up, -o.at[2]);
-      b.setMatrixAt(n++, m.compose(p.set(o.at[0], (o.at.length > 2 ? tread(...o.at) : ground(o.at[0], o.at[1])) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
+      b.setMatrixAt(n++, m.compose(p.set(o.at[0], (o.at.length > 2 ? tread(o.at[0], o.at[1], o.at[2]) : ground(o.at[0], o.at[1])) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
     }
     for (const o of liveNow.values()) {
       if (o.kind !== "bus" || !o.at || n >= 120) continue;
       q.setFromAxisAngle(up, -o.at[2]);
-      b.setMatrixAt(n++, m.compose(p.set(o.at[0], (o.at.length > 2 ? tread(...o.at) : ground(o.at[0], o.at[1])) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
+      b.setMatrixAt(n++, m.compose(p.set(o.at[0], (o.at.length > 2 ? tread(o.at[0], o.at[1], o.at[2]) : ground(o.at[0], o.at[1])) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
     }
     // [integration r2] Soft contact under each person's feet, on the sidewalk they walk on.
     for (const a of people) {
       if (!a.at || n >= 160) continue;
       q.setFromAxisAngle(up, -(a.shown || 0));
-      b.setMatrixAt(n++, m.compose(p.set(a.at.x, tread(a.at.x, a.at.y, a.at.heading) + WALK_Z + 0.02, -a.at.y), q, sc.set(2.1, 1, 2.1)));
+      b.setMatrixAt(n++, m.compose(p.set(a.at.x, tread(a.at.x, a.at.y, a.at.heading, true) + WALK_Z + 0.02, -a.at.y), q, sc.set(2.1, 1, 2.1)));
     }
     b.count = n;
     b.instanceMatrix.needsUpdate = true;

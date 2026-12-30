@@ -162,6 +162,18 @@ for (const line of rails)
 function at2(d, k) {
   return d.point(k, 0).slice(0, 2);
 }
+// Along every street, in steps of 4 ft, the road never jumps: a lane under the edge of a bridge stays on the ground.
+for (const f of raw["osm:streets"]) if (f.kind === "line") for (const l of f.g) {
+  let last = null;
+  for (let i = 2; i < l.length; i += 2) {
+    const ax = l[i - 2] / 10, ay = l[i - 1] / 10, dx = l[i] / 10 - ax, dy = l[i + 1] / 10 - ay, steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4));
+    for (let s = 0; s <= steps; s++) {
+      const x = ax + dx * s / steps, y = ay + dy * s / steps, z = decks3d.level(x, y, dx, dy) ?? ground(x, y);
+      if (last !== null && Math.abs(z - last) > 3) wrong.push([{name: f.tags.name || f.id}, "jumps " + (z - last).toFixed(1) + " ft", [x, y]]);
+      last = z;
+    }
+  }
+}
 if (decks3d.list.length < 60 || over < 50) wrong.push([{name: "The list of bridges"}, `is short: ${decks3d.list.length}, and ${over} points over a track`, [0, 0]]);
 for (const [d, what, at] of wrong.slice(0, 20)) console.log("FAIL", d.name || d.ways[0] || "a side street", what, "at", at.map(Math.round).join(","));
 console.log(wrong.length ? `FAIL ${wrong.length} faults in the bridges` : `ok   ${decks3d.list.length} bridges and the side streets that join them meet the ground and clear the railway`);
