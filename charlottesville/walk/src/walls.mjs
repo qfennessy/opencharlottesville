@@ -263,7 +263,7 @@ export function createWallMaterials(THREE, renderer) {
   const roof = once("roof", () => eraMaterial(shared(shadeArchitecture(base.shingle.mat.clone()))));
   const flat = once("flat", () => eraMaterial(flatCover({}, true)));
   // Relief: solid boxes and glass panes that open onto rooms (viewer/rooms.js through window-sky.js).
-  const solid = once("solid", () => shared(shadeArchitecture(new THREE.MeshLambertMaterial({side: THREE.FrontSide}))));
+  const solid = once("solid", () => eraMaterial(shared(shadeArchitecture(new THREE.MeshLambertMaterial({side: THREE.FrontSide})))));
   let glass = null;
   function glassFor(sky) {
     if (glass) return glass;

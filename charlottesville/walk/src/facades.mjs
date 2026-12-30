@@ -18,8 +18,11 @@ import {HOME, SHOP, OFFICE} from "../../../viewer/rooms.js";
 const TONE = {
   stone: "#d8cfbf", pale: "#e9e1cf", shade: "#c0b6a4", column: "#b3a794", white: "#f2ede0", granite: "#4a4744",
   iron: "#2f3134", bronze: "#4a2c1c", dark: "#241f1d", red: "#6b1f24", orange: "#d9622b", board: "#f3ead6", bulb: "#ffedbd", soffit: "#c4a06a",
+  brass: "#c9b27a", ink: "#24403a", glass: "#2a3640",
+  // Laid over the brick picture, so lighter than the wall looks.
+  brick: "#ead9cf", brickBack: "#d8c4b8", brickOld: "#c9a79a",
 };
-const GLASS = "#2a3640", BULB = 0.24;
+const BULB = 0.24;
 
 /** The parts. Everything is placed by x along the front (viewer's left to right), y over the pavement and z out from the wall, in feet. */
 function kit(out, F, [ox, oy] = [F.x0, F.y0], [nx, ny] = [F.nx, F.ny], phone = false) {
@@ -38,7 +41,7 @@ function kit(out, F, [ox, oy] = [F.x0, F.y0], [nx, ny] = [F.nx, F.ny], phone = f
     },
     /** Glass that opens onto a room, as in every other window. */
     glass(x, y, z, w, h, room = HOME, seed = 1) {
-      out.glass.push([...at(x, z), F.pavement + y, nx, ny, w, h, 0.01, GLASS, [Math.max(w, 9), 11, seed * 7.31, room], [0, Math.max(4.6, h / 2), w, h], null]);
+      out.glass.push([...at(x, z), F.pavement + y, nx, ny, w, h, 0.01, TONE.glass, [Math.max(w, 9), 11, seed * 7.31, room], [0, Math.max(4.6, h / 2), w, h], null]);
     },
     /** The same parts on another face: turned to look along the wall, `side` -1 to the left and 1 to the right, about a point. */
     side: (x, z, side) => kit(out, F, at(x, z), [ex * side, ey * side], phone),
@@ -155,7 +158,7 @@ function kit(out, F, [ox, oy] = [F.x0, F.y0], [nx, ny] = [F.nx, F.ny], phone = f
       K.glass(x, h / 2, 0.1, w, h, room, seed);
       for (const s of [-1, 0, 1]) K.box(x + s * w / 2, h / 2, 0.16, s ? 0.3 : 0.36, h, 0.2, c);
       for (const y of [0.45, h - 0.15]) K.box(x, y, 0.16, w, y < 1 ? 0.9 : 0.3, 0.18, c);
-      for (const s of [-1, 1]) K.box(x + s * 0.42, 3.4, 0.3, 0.08, 1.3, 0.1, "#c9b27a");
+      for (const s of [-1, 1]) K.box(x + s * 0.42, 3.4, 0.3, 0.08, 1.3, 0.1, TONE.brass);
     },
     /** A poster case with plain panels: no event is named. */
     poster(x, y, z, w = 2.4, h = 3.6) {
@@ -175,9 +178,9 @@ const PARAMOUNT = {
   row: 5861, name: "The Paramount Theater", from: [2577.9, -2208.8], to: [2619.1, -2226.6], pavement: 462.6,
   // Brick behind the parts, as [finish, colour, out from the wall, outline]. The gable stands free over the roof behind it.
   fields: [
-    ["brick", "#ead9cf", 0, [[0, -3], [22.2, -3], [22.2, 43], [11.1, 48], [0, 43]]],
-    ["brick", "#d8c4b8", -1.4, [[0, 28], [22.2, 28], [22.2, 43], [11.1, 48], [0, 43]]],
-    ["brick", "#ead9cf", 0, [[22.2, -3], [44.9, -3], [44.9, 45.5], [22.2, 45.5]]],
+    ["brick", TONE.brick, 0, [[0, -3], [22.2, -3], [22.2, 43], [11.1, 48], [0, 43]]],
+    ["brick", TONE.brickBack, -1.4, [[0, 28], [22.2, 28], [22.2, 43], [11.1, 48], [0, 43]]],
+    ["brick", TONE.brick, 0, [[22.2, -3], [44.9, -3], [44.9, 45.5], [22.2, 45.5]]],
   ],
   draw(K) {
     const T = TONE;
@@ -304,8 +307,8 @@ const moved = (K, x, z) => {
 const JEFFERSON = {
   row: 5887, name: "The Jefferson Theater", from: [2342.5, -2187.1], to: [2307.4, -2173.5], pavement: 461.4,
   fields: [
-    ["brick", "#c9a79a", 0, [[0, -4], [37.6, -4], [37.6, 43], [0, 43]]],
-    ["brick", "#c9a79a", -1.2, [[0, 40], [37.6, 40], [37.6, 46], [0, 46]]],
+    ["brick", TONE.brickOld, 0, [[0, -4], [37.6, -4], [37.6, 43], [0, 43]]],
+    ["brick", TONE.brickOld, -1.2, [[0, 40], [37.6, 40], [37.6, 46], [0, 46]]],
   ],
   draw(K) {
     const T = TONE, W = 37.6, columns = [1.8, 13.1, 24.5, 35.8];
@@ -360,7 +363,7 @@ const JEFFERSON = {
     // The white band with the name, the cornice and the parapet.
     K.slab(-0.05, W + 0.05, 38, 38.8, 0, 2.6, T.pale);
     K.slab(-0.05, W + 0.05, 38.8, 41.2, 0, 2.3, T.white);
-    K.text(W / 2, 40, 2.36, 21, 1.9, "THE  JEFFERSON", "#24403a", 0);
+    K.text(W / 2, 40, 2.36, 21, 1.9, "THE  JEFFERSON", T.ink, 0);
     for (const x of [1.8, 35.8]) {
       K.disc(x, 40, 2.36, 0.85, 0.12, T.pale);
       K.disc(x, 40, 2.42, 0.6, 0.12, T.white);
@@ -393,7 +396,7 @@ export function drawnWalls(p) {
   return out;
 }
 
-export function facadeGroup(THREE, facade, {mats, sky, phone, lantern}) {
+export function facadeGroup(THREE, facade, {mats, sky, phone, lantern, year = 0}) {
   const out = {blocks: [], glass: [], labels: [], lit: []};
   const K = kit(out, facade, undefined, undefined, phone);
   K.at = (x, z) => moved(K, x, z);
@@ -403,5 +406,11 @@ export function facadeGroup(THREE, facade, {mats, sky, phone, lantern}) {
   let step;
   do step = run.next(); while (!step.done);
   step.value.userData.row = facade.row;
+  // The building's year, so stone, frames and signs take its colour when buildings are coloured by age (time.mjs).
+  // Glass stays dark, as in every other building.
+  for (const {geometry: g, material} of step.value.children) if (material === mats.solid) {
+    const n = g.attributes.position.count;
+    g.setAttribute("era", new THREE.BufferAttribute(new Float32Array(2 * n).map((_, i) => (i % 2 ? 0 : year || 1)), 2));
+  }
   return step.value;
 }

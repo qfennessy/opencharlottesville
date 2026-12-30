@@ -287,7 +287,7 @@ export function createBuildings(ctx) {
         const shell = shellMeshes(THREE, planned, walls, t.key);
         group.add(shell);
         for (const f of new Set(planned.flatMap(p => [...p.drawn.values()].filter(d => d.first).map(d => d.facade)))) {
-          const front = facadeGroup(THREE, f, {mats: walls, sky: windowSky(), phone: ctx.phone(), lantern: lanternMaterial(THREE)});
+          const front = facadeGroup(THREE, f, {mats: walls, sky: windowSky(), phone: ctx.phone(), lantern: lanternMaterial(THREE), year: fronts.built(f.row)});
           group.add(front);
           fronted.push(front);
           drawn.add(front);
