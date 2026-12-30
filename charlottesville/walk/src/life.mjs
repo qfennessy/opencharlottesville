@@ -23,6 +23,7 @@ import {loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
+import {EATS, mallEdges, mallPlan} from "./mall.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
 import {TRACK, createHider, fittingMeshes, stationSigns, label, lampMeshes, nameMeshes, setNight, signalMeshes, stopMeshes, trackMeshes, vehicleLights, vertexLambert} from "./life-props.mjs";
 
@@ -504,6 +505,7 @@ export function createLife(ctx) {
     signalSets.delete(key);
     hider.drop("tile " + key);
     dropFronts(key);
+    dropMall(key);
   });
   // Fittings the walker stands in are hidden until the walker moves on.
   const hider = createHider(THREE);
@@ -561,6 +563,66 @@ export function createLife(ctx) {
       }
       return; // one tile a call, nearest first: no frame builds more than one
     }
+  }
+
+  // ---------- the Downtown Mall ----------
+  // Planned once (mall.mjs), when the trees and the names of the shops are in, and built a tile at a time near
+  // the walker, like the furniture along the streets.
+  const mall = new Map(); // tile key -> group
+  let mallTiles = null;
+  function planMall() {
+    const onMall = data.streets && data.streets.onMall, buildings = ctx.get("buildings"), green = ctx.get("green");
+    const edges = onMall ? mallEdges(plan.g, onMall) : [];
+    if (!edges.length) return (mallTiles = new Map());
+    const signs = buildings && buildings.signs && buildings.signs();
+    const xs = edges.flatMap(e => [...e.pts].filter((v, k) => k % 2 === 0)), ys = edges.flatMap(e => [...e.pts].filter((v, k) => k % 2 === 1));
+    const box = [Math.min(...xs) - 80, Math.min(...ys) - 80, Math.max(...xs) + 80, Math.max(...ys) + 80];
+    const within = o => o.x > box[0] && o.x < box[2] && o.y > box[1] && o.y < box[3];
+    const trunks = green && green.trunks && green.trunks(box);
+    if (!signs || !trunks) return null;
+    const {lamps, items} = mallPlan(plan.g, {onMall, clear: plan.clear,
+      eats: signs.filter(s => EATS.test(s[3])).map(s => ({x: s[0] / 10, y: s[1] / 10})).filter(within).map(o => [o.x, o.y]),
+      avoid: [...trunks.map(t => [t.x, t.y, 5]), ...(data.drains || []).filter(within).map(d => [d.x, d.y, 4])]});
+    mallTiles = new Map();
+    const tileAt = o => {
+      const k = tileKey(...tileOf(o.x, o.y));
+      if (!mallTiles.has(k)) mallTiles.set(k, {lamps: [], items: []});
+      return mallTiles.get(k);
+    };
+    for (const l of lamps) tileAt(l).lamps.push(l);
+    for (const it of items) {
+      if (it.kind === "bench") it.detail = [Math.cos(it.axis) * 6, Math.sin(it.axis) * 6];
+      else if (it.kind === "bin") it.detail = false;
+      else if (it.kind === "rack") it.detail = it.seed % 2 === 0;
+      tileAt(it).items.push(it);
+    }
+    plan.counts.mall = {lamps: lamps.length, pieces: items.length};
+    return mallTiles;
+  }
+  function buildMall(x, y) {
+    if (!mallTiles && !planMall()) return;
+    for (const t of mallTiles.size ? tilesNear(x, y, ctx.phone() ? 700 : 1100) : []) {
+      const m = mallTiles.get(t.key);
+      if (!m || mall.has(t.key)) continue;
+      const g = new THREE.Group(), lamps = lampMeshes(THREE, m.lamps, ground, ctx.phone()), pieces = fittingMeshes(THREE, m.items, ground, ctx.phone(), LIFE_ILLUSTRATIONS.mall);
+      g.name = "Downtown Mall furniture " + t.key;
+      if (lamps) g.add(lamps);
+      if (pieces) {
+        g.add(pieces);
+        hider.register("mall " + t.key, pieces);
+      }
+      near.add(g);
+      mall.set(t.key, g);
+      return;
+    }
+  }
+  function dropMall(key) {
+    const g = mall.get(key);
+    if (!g) return;
+    hider.drop("mall " + key);
+    near.remove(g);
+    g.traverse(o => o.geometry && o.geometry.dispose());
+    mall.delete(key);
   }
 
   // ---------- parked cars near the camera ----------
@@ -1027,10 +1089,11 @@ export function createLife(ctx) {
     const roll = Math.random(), kind = roll < 0.1 ? "run" : roll < 0.12 ? "wheelchair" : "walk";
     const a = {e, dir, side, s: dir > 0 ? at.s : e.len - at.s, v: kind === "run" ? 9 : 4, phase: Math.random(), blend: null, trim: true, kind};
     // Each person keeps a line of their own across the sidewalk, so a block does not walk in single file.
-    a.j = e.cls === "pedestrian" ? Math.random() * 12 - 2 : (Math.random() - 0.5) * 2.6;
-    a.lane = o => a.side * Math.max(8, o.width / 2 + (sidewalkOn(o, a.side * a.dir) || 3.6) + a.j);
+    a.j = (Math.random() - 0.5) * 2.6;
+    // On the Mall people keep to the open middle, between its rows of furniture (mall.mjs).
+    a.lane = o => a.side * (o.cls === "pedestrian" ? 5.5 + a.j * 2.6 : Math.max(8, o.width / 2 + (sidewalkOn(o, a.side * a.dir) || 3.6) + a.j));
     a.accept = (o, n) => walkable(o) && sidewalkOn(o, a.side * (o.a === n ? 1 : -1)) !== 0;
-    a.off = laneHere(a) ?? a.lane(e);
+    a.off = (e.cls === "pedestrian" ? null : laneHere(a)) ?? a.lane(e);
     const p = place(a, {});
     // Not on top of someone else: people spread along the block rather than in a clump.
     for (const o of people) if (o.at && Math.hypot(o.at.x - p.x, o.at.y - p.y) < 16) return;
@@ -2043,6 +2106,7 @@ export function createLife(ctx) {
       frontsTimer = 0.25;
       const f0 = performance.now();
       buildFronts(x, y);
+      buildMall(x, y);
       worstBuild = Math.max(worstBuild, performance.now() - f0);
     }
     const phone = ctx.phone();
@@ -2092,6 +2156,7 @@ export function createLife(ctx) {
 
   function clearFronts() {
     for (const key of [...fronts.keys()]) dropFronts(key);
+    for (const key of [...mall.keys()]) dropMall(key);
   }
 
   function clearDynamic() {

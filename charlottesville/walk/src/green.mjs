@@ -686,6 +686,8 @@ export function createGreen(ctx) {
     settled: () => canopyDone && (ctx.state.mode !== "illustrated" || !table.length || (!!block && !job && !compiling)),
     stats: () => ({...stats, building: !!job, records: table.length, lidarRecords: lidar, canopyLoaded: !!canopy,
       missingTiles: canopyDoc ? (canopyDoc.missing || []).length : null, markers: marks ? marks.mesh.count : 0}),
+    /** Where trunks stand in a box [x0, y0, x1, y1] (feet), or null until the crowns are loaded. */
+    trunks: ([x0, y0, x1, y1]) => canopyDone ? table.filter(t => t.x > x0 && t.x < x1 && t.y > y0 && t.y < y1) : null,
     record,
     inspect,
   };

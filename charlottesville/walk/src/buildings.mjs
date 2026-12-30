@@ -307,6 +307,7 @@ export function createBuildings(ctx) {
       dropRelief();
     },
     ready: () => frontsReady,
+    signs: () => fronts ? signs : null,
     built: row => fronts ? fronts.built(row) : 0,
     years: () => fronts ? fronts.years() : [],
     plans: () => [...plansByTile.values()].flat(),
