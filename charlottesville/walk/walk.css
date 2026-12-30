@@ -107,7 +107,7 @@ body[data-mode=geometry] #lightBar{display:none}
 #info .values{display:block;width:100%;height:auto;margin-top:4px}#info .values path{fill:none;stroke:#1a6f78;stroke-width:2;stroke-linejoin:round}#info .values .base{stroke:var(--edge);stroke-width:1}
 #info .ends{display:flex;justify-content:space-between;margin:2px 0 6px}
 #info .years{width:100%;border-collapse:collapse;font-size:13px}#info .years th{text-align:left;font-weight:400}#info .years td{text-align:right;font-variant-numeric:tabular-nums}
-#info .fold summary:before{content:"▸";margin-right:4px}#info .fold[open] summary:before{content:"▾"}
+#info .fold summary:before{content:"▸";margin-right:4px}#info .fold[open] summary:before{content:"▾"}#info .fold[open] details:not([open]) summary:before{content:"▸"}
 
 /* where you are, and the next place on the tour */
 #placeBar{position:fixed;left:50%;transform:translateX(-50%);top:82px;z-index:4;font-size:14px}
