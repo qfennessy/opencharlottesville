@@ -8,7 +8,7 @@ import {createRequire} from "node:module";
 import {terrain} from "../charlottesville/walk/src/geo.mjs";
 import {drawnWalls, FACADES} from "../charlottesville/walk/src/facades.mjs";
 import {driveGraph, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
-import {pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlottesville/walk/src/shopstreets.mjs";
+import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlottesville/walk/src/shopstreets.mjs";
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
 import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
 import {streetSection} from "../charlottesville/walk/src/streets.mjs";
@@ -133,9 +133,9 @@ const HALF = {cafe: 3.75, table: 1, planter: 1.65, bench: 1.1, bin: 1.1, rack: 0
 for (const o of pieces) {
   const hit = nearestEdge(graph, o.x, o.y, 90, e => e === o.e), w = sidewalkAt(walks, o.e, hit.s, o.side);
   const off = Math.hypot(o.x - hit.x, o.y - hit.y) - w?.kerb;
-  if (!w || !walks.hit(o.x, o.y, 0) || Math.abs(off - pathAt(w.depth)) - HALF[o.kind] * (o.scale || 1) < 1.2) blocked.push(o);
+  if (!w || !onWalk(walks, o) || Math.abs(off - pathAt(w.depth)) - HALF[o.kind] * (o.scale || 1) < 1.2) blocked.push(o);
 }
-for (const o of blocked.slice(0, 20)) console.log("FAIL", o.kind, "is in the way on", o.e.name, "at", Math.round(o.x) + "," + Math.round(o.y));
+for (const o of blocked.slice(0, 20)) console.log("FAIL", o.kind, "is in the way or off the sidewalk on", o.e.name, "at", Math.round(o.x) + "," + Math.round(o.y));
 const eating = pieces.filter(o => o.kind === "cafe" || o.kind === "table").length, few = pieces.length < 150 || eating < 15;
-console.log(blocked.length || few ? `FAIL ${blocked.length} of ${pieces.length} pieces of street furniture are in the way` : `ok   ${pieces.length} pieces of furniture on the Corner and West Main (${eating} tables) leave the sidewalk open`);
+console.log(blocked.length || few ? `FAIL ${blocked.length} of ${pieces.length} pieces of street furniture are in the way or off the sidewalk` : `ok   ${pieces.length} pieces of furniture on the Corner and West Main (${eating} tables) leave the sidewalk open`);
 process.exit(bad.size || broken.length || lost.length || blocked.length || few ? 1 : 0);

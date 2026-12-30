@@ -15,7 +15,7 @@ node tools/cities.mjs --update                # copy the shared list of cities a
 node tools/floors.mjs                         # every shopfront and window in the city against the ground (1 second)
 ```
 
-Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. `tools/floors.mjs` also fails when the two halves of a street do not meet at the city line. Run it after `county.py` and after a change to `fronts.mjs`, `shell.mjs`, `relief.mjs` or the terrain. GitHub runs the build, `floors.mjs` and the browser check on six places for every pull request and after every merge (`.github/workflows/check.yml`). Its machine draws in software, so it is slower than a Mac. There are no other tests for the Charlottesville code.
+Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. `tools/floors.mjs` also fails when the two halves of a street do not meet at the city line. Run it after `county.py` and after a change to `fronts.mjs`, `shell.mjs`, `relief.mjs` or the terrain. GitHub runs the build, `floors.mjs` and the browser check on nine places for every pull request and after every merge (`.github/workflows/check.yml`). Its machine draws in software, so it is slower than a Mac. There are no other tests for the Charlottesville code.
 
 Rebuilding `data/` is in the README. `build_data.py` takes about 75 seconds, `roof_levels.py` about 15 after a one minute download, and `parcel_facts.py` about 10.
 

@@ -42,6 +42,18 @@ export function sidewalkAt(walks, e, s, side, inside = () => false) {
   return {kerb, depth};
 }
 
+// Feet from a piece's middle to its end along the street, and to its edge across it.
+const LONG = {cafe: 2.6, table: 2.4, planter: 1.4, bench: 3, bin: 1.1, rack: 3, meter: 0.3, newsbox: 0.8, mailbox: 0.9, board: 0.7};
+const DEEP = {cafe: 2.6, table: 0.9, planter: 1.4, bench: 1.1, bin: 1, rack: 0.6, meter: 0.2, newsbox: 0.7, mailbox: 0.8, board: 0.9};
+/** Whether the whole of a piece stands on the City's sidewalk: its middle, its ends and its corners. */
+export function onWalk(walks, o) {
+  const k = o.scale || 1, c = Math.cos(o.axis), s = Math.sin(o.axis);
+  return [[0, 0], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].every(([a, b]) => {
+    const l = a * LONG[o.kind] * k, d = b * DEEP[o.kind] * k;
+    return walks.hit(o.x + c * l - s * d, o.y + s * l + c * d, 0.3);
+  });
+}
+
 /** Feet from the kerb to the line people walk on a sidewalk this deep. */
 export const pathAt = depth => Math.min(PATH_FT, (3.2 + depth) / 2);
 
@@ -65,9 +77,10 @@ export function shopStreetPlan(g, sides, {walks, names = [], avoid = [], drives 
       if (!w) return null;
       const p = along(e, s), nx = p.dy * side, ny = -p.dx * side, d = w.kerb + (off < 0 ? w.depth + off : off);
       const x = p.x + nx * d, y = p.y + ny * d;
-      if (keep(x, y) || !clear(x, y) || (drives && drives.hit(x, y, 2)) || !walks.hit(x, y, 0) || inside(x, y)) return null;
+      if (keep(x, y) || !clear(x, y) || (drives && drives.hit(x, y, 2)) || inside(x, y)) return null;
       if (items.some(q => Math.hypot(q.x - x, q.y - y) < r + q.r)) return null;
       const o = {kind, x, y, axis: Math.atan2(p.dy * side, p.dx * side), u: nx, v: ny, seed: Math.floor(hash(e.id, side, k, 41) * 1e6), r, ...more};
+      if (!onWalk(walks, o)) return null;
       items.push(o);
       return o;
     };
