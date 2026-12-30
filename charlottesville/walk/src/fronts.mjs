@@ -26,6 +26,11 @@ export function hash(n) {
 export function frontsTable(json) {
   const byRow = new Map();
   for (const [row, parcel, main, share] of json.structures) byRow.set(row, [parcel, main, share]);
+  // The City records one use for a parcel. Where a parcel holds a parking garage and a row of shops, or a fire station
+  // and a gym, the use belongs to the building whose name says so, and the others are `astray`: no use is known for them. So is a building with a name that says something else.
+  const ONE = {"Parking Structure": /garage|parking/i, "Fire Station (Staffed)": /fire|rescue|station/i}, named = new Set();
+  const saysSo = p => !!ONE[json.uses[p[7]]]?.test(p[11]);
+  for (const p of json.parcels) if (saysSo(p)) named.add(p[0]);
   return {
     snapshot: json.snapshot,
     /** The year on record of a parcel's main building, or 0. A shed does not take the year of the house (time.mjs). */
@@ -39,7 +44,8 @@ export function frontsTable(json) {
       if (!s) return null;
       const [loc, use, style, stories, year, units, front, useDesc, address, walls, roof, name] = json.parcels[s[0]];
       return {loc, use, address: address || "", walls: walls || "", roof: roof || "", name: name || "", style: json.styles[style], stories, year, units, front: json.fronts[front],
-        useDesc: json.uses[useDesc], main: !!s[1], share: s[2]};
+        useDesc: json.uses[useDesc], main: !!s[1], share: s[2],
+        astray: !!ONE[json.uses[useDesc]] && (named.has(loc) || !!name) && !saysSo(json.parcels[s[0]])};
     },
   };
 }
@@ -139,6 +145,7 @@ export function periodStyle(style) {
  */
 export function classOf(info, area) {
   if (!info) return area < 450 ? "outbuilding" : "other";
+  if (info.astray) return area < 450 ? "outbuilding" : area < 12000 ? "shop" : "office";
   if (!info.main) return area < 900 ? "outbuilding" : info.front === "house" ? "house" : info.front;
   if (info.front === "house" && area < 300) return "outbuilding";
   return info.front;
@@ -230,7 +237,7 @@ export function plan(b, box, info, ground, index = null) {
   if (!shapes.length) return null;
   const main = shapes[0];
   const area = shapes.reduce((a, s) => a + s.area, 0);
-  const cls = classOf(info, area);
+  const decks = parkingDecks(info, area, box.height), cls = decks ? "industrial" : classOf(info, area);
   let top = box.top, drawnFrom = 0, shed = false;
   if (box.height === null) {
     // Height not recorded: only the largest structure on its parcel, with assessor storeys, is raised.
@@ -291,7 +298,7 @@ export function plan(b, box, info, ground, index = null) {
   const wallH = eave - floor - (roof.form === "flat" ? 1.6 : 0.4);
   let levels = info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 0;
   if (!levels || wallH / levels < 7.6 || wallH / levels > 14.5)
-    levels = Math.max(1, Math.round(wallH / (cls === "industrial" ? 14 : STOREY_FT)));
+    levels = Math.max(1, Math.round(wallH / (cls === "industrial" && !decks ? 14 : STOREY_FT)));
   if (wallH / levels > 14.5) levels = Math.ceil(wallH / 13);
   let storey = wallH / levels, groundH = storey;
   if (COMMERCIAL.has(cls)) {
@@ -347,7 +354,7 @@ export function plan(b, box, info, ground, index = null) {
   }
   return {row: b[0], cls, look, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
     ground: groundH, wallH, rings, walls, drawnFrom, shed, area, info,
-    trade: COMMERCIAL.has(cls) || cls === "industrial" ? tradeOf(info?.useDesc) : null, surface: ground};
+    decks: decks && levels > 1, trade: decks || info?.astray ? null : tradeOf(info?.useDesc, cls, area), surface: ground};
 }
 
 const SILL_FT = 2.5; // the foot of a window over its floor: ground this high against a wall covers no glass
@@ -686,7 +693,14 @@ export const TRADES = {
   "Convenience Market": {trade: "convenience store", word: "", show: 1},
   "Fast Food Restaurant": {trade: "restaurant", word: "", show: 3},
   "Market": {trade: "market", word: "", show: 1},
-  "Service Repair Garage": {trade: "service garage", word: "", show: -1, front: true},
+  "Service Repair Garage": {trade: "repair garage", word: "", show: -1, front: true, doors: "#d9d6cc"},
+  "Automotive Center": {trade: "repair garage", word: "", show: -1, front: true, doors: "#d9d6cc"},
+  "Fire Station (Staffed)": {trade: "fire station", word: "", show: -1, front: true, civic: true, doors: "#a02a22"},
+  "Mini-Mart Convenience Store": {trade: "convenience store", word: "", show: 1},
+  "Bar/Tavern": {trade: "bar", word: "", show: 3},
+  "Laundromat": {trade: "laundromat", word: "Laundromat", show: 0},
+  "Barber Shop": {trade: "barber shop", word: "Barber Shop", show: 4},
+  "Medical Office": {trade: "medical office", word: "", show: 4},
   "Bakery": {trade: "bakery", word: "Bakery", show: 6, awning: "warm"},
   "Restaurant": {trade: "restaurant", word: "", show: 3, awning: "warm"},
   "Fast Food Rest": {trade: "restaurant", word: "", show: 3},
@@ -706,24 +720,69 @@ export const TRADES = {
 /** Assessor abbreviations spelled out in a board word; the test checks every word against these. */
 export const ABBREV = {"Serv Sta": "Service Station", "Dry Cln": "Dry Cleaning"};
 
-/** The trade an assessor Style names, with the Style itself, or null. */
-export function tradeOf(style) {
+/** The trade an assessor use names, with the use itself, or null. A fire station is civic, and its sheds stay sheds. */
+export function tradeOf(style, cls, area = Infinity) {
   const t = TRADES[style || ""];
-  return t ? {...t, style} : null;
+  return t && (COMMERCIAL.has(cls) || cls === "industrial" || t.civic && cls === "civic" && area > 3000) ? {...t, style} : null;
+}
+
+// A name that says a building is a garage for parking, as in "Water Street Garage" and "Central Grounds Parking".
+const GARAGE = /\b(garage|parking|parking (deck|structure))$/i;
+
+/** Whether a building is drawn as open parking decks: the City's use or OpenStreetMap says so, or its name does. */
+export function parkingDecks(info, area, height) {
+  if (!info || info.astray || info.front === "house" || !(height > 16)) return false;
+  return /^Parking Structure$|building=parking$/.test(info.useDesc) ? area > 6000 : GARAGE.test(info.name) && area > 15000;
+}
+
+/** One wall of parking decks, for the shell and for the sign near the walker: {decks, way}. Each deck is {z, h}, and
+ * `way` is [u0, u1], the way in for cars on a long front wall, or null. */
+export function deckWall(p, w, wi) {
+  const {rows} = wallRows(p, w), decks = [...rows];
+  for (let k = 1; k < p.levels; k++) decks.push({z: p.floor + levelZ(p, k), h: storeyH(p, k)});
+  const mid = w.len * (p.look.seed % 2 ? 0.3 : 0.7);
+  return {decks, way: wi === p.front && w.len > 60 ? [mid - 11, mid + 11] : null};
+}
+
+/** The height of the sign board over a shopfront H ft tall, and the height of that shopfront. */
+export const signH = H => Math.min(2.5, Math.max(1.25, H * 0.17));
+export const shopH = sg => Math.min(15.6, Math.max(8, sg.shopTop - sg.floor - 0.4));
+
+/** The bays of one shopfront segment: a door for people at one end where there is room, and m bays of s feet from a0.
+ * In a repair garage or a fire station the bays are roll-up doors, but a wide garage keeps one for its office. */
+export function shopBays(p, sg) {
+  const DW = 4.8, entry = sg.u1 - sg.u0 - 1.4 - DW >= 7.4, atLeft = (sg.seed >>> 13) % 2 === 0;
+  let a0 = sg.u0 + 0.7, a1 = sg.u1 - 0.7, eu = 0;
+  if (entry) {
+    if (atLeft) { eu = a0 + DW / 2; a0 += DW; } else { eu = a1 - DW / 2; a1 -= DW; }
+  }
+  const m = Math.max(1, Math.round((a1 - a0) / 13)), s = (a1 - a0) / m;
+  const office = m > 1 && !p.trade?.civic ? (atLeft ? 0 : m - 1) : -1;
+  return {DW, entry, atLeft, a0, a1, eu, m, s, doorTop: Math.min(12, shopH(sg) - 0.8 - signH(shopH(sg))), rolls: j => !!p.trade?.doors && s >= 7.2 && !sg.shut && j !== office};
 }
 
 /**
  * The one shop-row segment of a plan that carries its trade word: the longest segment of the front wall
  * when that is a shop wall, otherwise of the longest shop wall. "wall:segment", or "" for none.
  */
-export function tradeSegment(p) {
-  if (!p.trade?.word || !p.shopWalls?.length) return "";
+export function tradeSegment(p, any = false) {
+  if (!(any || p.trade?.word) || !p.shopWalls?.length) return "";
   const wi = p.shopWalls.includes(p.front) ? p.front : p.shopWalls.reduce((a, b) => (p.walls[b].len > p.walls[a].len ? b : a));
   let best = -1, bl = 0;
   frontSegments(p, p.walls[wi], wi).forEach((sg, si) => {
     if (!sg.shut && sg.u1 - sg.u0 > bl) [best, bl] = [si, sg.u1 - sg.u0];
   });
   return best < 0 ? "" : wi + ":" + best;
+}
+
+// Words that say a recorded name is a building's or an institution's, not the business in it.
+const PLACE = /\b(buil\w*ing|house|home|hall|garage|parking|apartments?|condominiums?|plaza|place|cent(er|re)|studios|station|school|hotel|market|court|mill|plant|unit|university|uva|uva\W.*|manor|old|society|foundation|corrections|services|hospital|associates|main|avenue|north|south)\b|^\d+$/i;
+// Two plain words over an office can be a person's name, so one of them has to be a word of trade.
+const PAIR = /^[A-Z][a-z]+ [A-Z][a-z]+$/, TRADEWORD = /\b(insurance|jewelers|health|books?hop|barber\w*|motors|printing|brewing|realty|arts|concrete|hardware|imports|supply|solutions|graphics|yoga|maids|dental|farm|bank|auto\w*|design|pasta|pizza|cafe|coffee)\b/i;
+/** Whether the name recorded for a shop or office building, by the City or OpenStreetMap, goes on its sign, where OpenStreetMap maps no business in it. */
+export function buildingName(p) {
+  const name = p.info?.name;
+  return !!name && name.length < 44 && !p.info.address.startsWith(name) && COMMERCIAL.has(p.cls) && !PLACE.test(name) && (p.cls === "shop" || !PAIR.test(name) || TRADEWORD.test(name)) && !!tradeSegment(p, true);
 }
 
 /**

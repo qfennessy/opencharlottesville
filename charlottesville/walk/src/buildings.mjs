@@ -21,7 +21,7 @@
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
-import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, COMMERCIAL} from "./fronts.mjs";
+import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
@@ -256,14 +256,17 @@ export function createBuildings(ctx) {
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
           illustration: `Roof form (${p.roof.form}), ${info?.walls ? "wall colours" : "wall finish"}, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
-        // The storefront kind drawn from the assessor Style when it names a trade (fronts.mjs TRADES).
+        // The front drawn for the kind of business, when the recorded use names one (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {
           p.tradeSeg = tradeSegment(p);
           p.record.front.trade = p.trade.trade;
-          p.record.illustration += ` The front is drawn as a ${p.trade.trade} from the assessor Style ` +
+          p.record.illustration += ` The front is drawn as a ${p.trade.trade} from the use that the City records, ` +
             `"${p.trade.style}" as illustration` + (p.tradeSeg ? `; where OpenStreetMap records no business ` +
-            `name its board reads "${p.trade.word}", the trade from that Style, not a business name.` : ".");
+            `name its board reads "${p.trade.word}", the kind of business and not its name.` : ".");
         }
+        if (p.decks) p.record.illustration += " It is drawn with open parking decks, because its recorded use or name says that it is for parking." +
+          " Their number is " + (info.stories >= 1 && Math.floor(info.stories) === p.levels ? "recorded." : "a guess from its height.");
+        if (info?.astray) p.record.illustration += ` The City records one use, "${info.useDesc}", for the whole parcel. Another building there has it, so this one is drawn without it.`;
         const front = [...p.drawn.values()][0]?.facade;
         if (front) p.record.illustration += ` The front on Main Street is drawn by hand after photographs. Its main heights are ` +
           "measured (2024 USGS lidar); its colours, windows, stonework, doors, signs and lights are illustration.";
@@ -273,7 +276,11 @@ export function createBuildings(ctx) {
       if (signs.length) {
         matchSigns(planned, signs, (x, y) => tileKey(...tileOf(x, y)) === t.key);
         for (const p of planned)
-          if (p.signs.size) {
+          if (!p.signs.size && /^City/.test(p.record.struct) && buildingName(p)) {
+            p.signs.set(tradeSegment(p, true), {name: p.info.name, tag: ""});
+            p.record.signs = [p.info.name];
+            p.record.illustration += ` Its sign shows the name recorded for this building by the City or OpenStreetMap (${p.info.name}). It may be out of date.`;
+          } else if (p.signs.size) {
             const names = [...new Set([...p.signs.values()].map(v => v.name))];
             p.record.signs = names;
             p.record.illustration += ` Sign lettering (${names.join(", ")}) shows business names recorded in ` +

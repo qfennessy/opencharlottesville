@@ -741,9 +741,9 @@ export function createUI(ctx) {
       `<dl class="facts">` +
       row("Use", f && f.use ? esc(useOf(f.use)) : "") +
       row("Style", f && f.style ? esc(plain(f.style)) : "") +
-      // [gauntlet buildings] a storefront kind steered by the assessor Style (fronts.mjs TRADES)
+      // [gauntlet buildings] a front steered by the recorded use (fronts.mjs TRADES)
       row("Front", f && f.trade && ctx.style().name === "illustrated" ?
-        `<span class="illus">Drawn as a ${esc(f.trade)} from the assessor Style, as illustration.</span>` : "") +
+        `<span class="illus">Drawn as a ${esc(f.trade)} because the City records its use as ${esc(f.use)}. The drawing is illustration.</span>` : "") +
       row("Address", rec.name && rec.address ? esc(titleCase(rec.address)) : "") +
       row("Walls", rec.walls ? esc(plain(rec.walls)) : "") +
       row("Roof", rec.roofCover ? esc(plain(rec.roofCover)) : "") +

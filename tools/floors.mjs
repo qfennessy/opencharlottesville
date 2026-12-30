@@ -20,7 +20,7 @@ const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(re
 
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
-let buildings = 0, shops = 0, plain = 0, blank = 0;
+let decks = 0, doors = 0, buildings = 0, shops = 0, plain = 0, blank = 0;
 const bad = new Map(), found = new Map(); // fronts drawn by hand -> [walls they cover, whether one is the wall where the front begins]
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
@@ -31,6 +31,11 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       buildings++;
       for (const {facade, first} of drawnWalls(p).values()) found.set(facade, [(found.get(facade)?.[0] || 0) + 1, found.get(facade)?.[1] || first]);
       p.front = frontWall(p, index);
+      if (p.decks) {
+        decks++;
+        continue; // open decks have no windows to cover
+      }
+      if (p.trade?.doors) doors++;
       const shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(k => p.walls[k].len >= 8) : [];
       p.walls.forEach((w, k) => {
         if (!w.body || w.facet || w.inner) return;
@@ -62,7 +67,8 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
         }
       });
     }
-console.log(`${buildings} buildings, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
+if (decks < 8 || doors < 30) bad.set("business kinds", {what: `only ${decks} parking garages and ${doors} repair garages or fire stations were found; feet missing`, ft: 0, at: []});
+console.log(`${buildings} buildings, ${decks} parking garages, ${doors} with roll-up doors, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft from the ground at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
 
