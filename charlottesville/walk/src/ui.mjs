@@ -539,7 +539,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses and assessor facts: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses along Route 29: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels and corrected heights: USGS 3DEP lidar, 2015 and 2024", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses along Route 29: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels and corrected heights: USGS 3DEP lidar, 2015 and 2024", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
       "Fronts of the Paramount and Jefferson theaters: heights from USGS 3DEP lidar, 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0) and Artaxerxes (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
@@ -706,6 +706,49 @@ export function createUI(ctx) {
       (n ? `<details class="fold"><summary>Building permits (${n})</summary>${list(latest.map(x => `${esc(x[2])}: ${esc(x[0])}, ${esc(x[1].toLowerCase())}, ${esc(x[3])}`))}` +
         `<p class="small">${n > latest.length ? "The latest " + latest.length + " by application date. " : ""}City records to ${esc(d.permits_to)}. Cancelled permits are left out.</p></details>` : "");
   }
+  // Rooms, the City's value by year and past sales, in 64 small files (build/house_facts.py): a card reads one of them.
+  const homeFiles = new Map();
+  function homeFacts(loc) {
+    const n = Number(loc) % 64;
+    if (!homeFiles.has(n)) homeFiles.set(n, fetch(`data/walk/homes/${n}.json`).then(r => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+      .catch(err => (console.warn("The home records could not load: " + err.message), homeFiles.delete(n), null)));
+    return homeFiles.get(n);
+  }
+  const dollars = n => "$" + Math.round(n).toLocaleString("en-US");
+  const dayOf = s => new Date(s + "T12:00:00Z").toLocaleDateString("en-US", {year: "numeric", month: "short", day: "numeric", timeZone: "UTC"});
+  /** The value by year as a small line. The table under it holds every number. */
+  function valueLine(years) {
+    const known = years.filter(y => y[1] !== null), W = 260, H = 54, top = Math.max(...known.map(y => y[1])) || 1;
+    const first = known[0][0], last = known.at(-1)[0];
+    if (last - first < 2) return "";
+    const at = ([y, v]) => `${(4 + (W - 8) * (y - first) / (last - first)).toFixed(1)} ${(H - 4 - (H - 10) * v / top).toFixed(1)}`;
+    return `<svg class="values" viewBox="0 0 ${W} ${H}" role="img" aria-label="The City's value from ${first} to ${last}"><path class="base" d="M4 ${H - 4}H${W - 4}"/>` +
+      `<path d="M${known.map(at).join("L")}"/></svg><p class="small ends"><span>${first}: ${dollars(known[0][1])}</span><span>${last}: ${dollars(known.at(-1)[1])}</span></p>`;
+  }
+  function homeHTML(d, p) {
+    if (!p) return "";
+    if (p.units) return `<p class="small">The City keeps ${p.units} separate property records here, such as condominiums. Rooms, values and sales are not shown, because one unit's would pass for the whole building's.</p>`;
+    const row = (k, v) => v || v === 0 ? `<dt>${k}</dt><dd>${v}</dd>` : "";
+    const [beds, full, half, rooms, sqft, basement, heating, fires] = p.home || [];
+    const count = (n, one, many = one + "s") => n === null || n === undefined ? "" : `${n} ${n === 1 ? one : many}`;
+    const inside = row("Rooms", [count(beds, "bedroom"), count(full, "full bath"), half ? count(half, "half bath") : "", rooms ? `${rooms} rooms in all` : ""].filter(Boolean).join(", ")) +
+      row("Finished area", sqft ? sqft.toLocaleString("en-US") + " ft²" : "") + row("Basement", esc(basement || "")) + row("Heating", esc(heating || "")) + row("Fireplaces", fires || "") +
+      row("Homes", p.homes ? `${p.homes} on this parcel, so no rooms are shown` : "");
+    const home = inside || p.lot ? `<details class="fold"><summary>${inside ? "Home and lot" : "Lot"}</summary><dl>${inside}${row("Lot", p.lot ? p.lot.toLocaleString("en-US") + " ft²" : "")}</dl>` +
+      `<p class="small">City assessor's record for the parcel, not only this building. Read ${dayOf(d.read)}.</p></details>` : "";
+    let value = "";
+    if (p.value) {
+      const years = p.value.slice(1).map((v, i) => [p.value[0] + i, v === null ? null : v * 100]), [year, now] = years.at(-1);
+      value = `<details class="fold"><summary>City value, ${year}: ${dollars(now)}</summary>${valueLine(years)}` +
+        `<dl>${row("Land", p.split[0] === null ? "Not recorded" : dollars(p.split[0] * 100))}${row("Buildings", p.split[1] === null ? "Not recorded" : dollars(p.split[1] * 100))}</dl>` +
+        `<details><summary>Every year</summary><table class="years"><tbody>${years.slice().reverse().map(([y, v]) => `<tr><th scope="row">${y}</th><td>${v === null ? "No record" : dollars(v)}</td></tr>`).join("")}</tbody></table></details>` +
+        `<p class="small">The City's value for tax, to the nearest $100. It is not a price, and not adjusted for inflation.</p></details>`;
+    }
+    const sales = p.sales ? `<details class="fold"><summary>Past sales (${p.sales.length})</summary><ul>${p.sales.map(([day, amount, together]) =>
+      `<li>${day ? dayOf(day) : "Date not recorded"}: ${amount ? dollars(amount) : amount === 0 ? "$0 recorded" : "Amount not recorded"}${together > 1 ? `, recorded for ${together} parcels on the same day` : ""}</li>`).join("")}</ul>` +
+      `<p class="small">City records to ${dayOf(d.sales_to)}. A sale at $0 or a low price may be a gift or a transfer. A price recorded for several parcels may be for all of them together.</p></details>` : "";
+    return home + value + sales;
+  }
   // A building beyond the city line has a row after the city's own (build/county.py).
   const beyond = row => row > (data.manifest.city_rows?.buildings ?? Infinity);
   function showBuilding(rec) {
@@ -753,7 +796,7 @@ export function createUI(ctx) {
       row("Built", f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :
         ctx.get("time").on() ? "No year on record" : "") +
       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
-      `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl><div id="parcelFacts"></div>
+      `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl><div id="parcelFacts"></div><div id="homeFacts"></div>
       <details class="fold"><summary>Record details</summary><dl>
       ${rec.address ? `<dt>Site address (as recorded)</dt><dd>${esc(rec.address)}</dd>` : ""}
       <dt>Structure</dt><dd>${esc(rec.struct)}</dd>
@@ -767,6 +810,10 @@ export function createUI(ctx) {
     if (loc) parcelFacts().then(d => {
       const box = $("#parcelFacts");
       if (d && box && ctx.W.selected === rec) box.innerHTML = factsHTML(d, d.parcels[loc]);
+    });
+    if (loc && !county) homeFacts(loc).then(d => {
+      const box = $("#homeFacts");
+      if (d && box && ctx.W.selected === rec) box.innerHTML = homeHTML(d, d.parcels[loc]);
     });
     // The heading becomes the parcel's site address once the address list is in (it loads on first use).
     if (!rec.address && loc && search) search.addressOf(loc).then(name => {

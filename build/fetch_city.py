@@ -37,8 +37,33 @@ LAYERS = {
     # The 2023 sidewalk survey (build/sidewalk_survey.py). Creator and Editor hold staff names: never request them.
     "ramps": (NEW + "161", "OBJECTID,CreationDate,Replace,Inaccessible,DetWarn,FlushTransition,RunningSlope,CrossSlope,Landing4x4,CounterSlope,Ponding,TripHazardsPresent", True),
     "sidewalkpoints": (NEW + "164", "OBJECTID,CreationDate,Condition,Width,Length,TreesAffectingSidewalk", True),
+    # House cards (build/house_facts.py). These tables hold no owner's name.
+    "homes": (TWO + "17", "RecordID_Int,ParcelNumber,UseCode,Heating,Fireplace,YearBuilt,TotalRooms,Bedrooms,HalfBathrooms,FullBathrooms,BasementType,FinishedBasement,SquareFootageFinishedLiving", False),
+    "assessed": (TWO + "2", "RecordID_Int,ParcelNumber,LandValue,ImprovementValue,TotalValue,TaxYear", False),
+    "sales": (TWO + "3", "RecordID_Int,ParcelNumber,SaleDate,SaleAmount", False),
+    "lots": (TWO + "1", "OBJECTID,ParcelNumber,LOTSQFT", False),
     # Layers of the city map (build/map_layers.py)
     "wetlands": (ONE + "54", "OBJECTID,Acres", True),
+    # The garden layer's Description names people, so it is not asked for. Owner fields never are.
+    "markets": (ONE + "63", "OBJECTID,Entry,Address", True),
+    "gardens": (ONE + "64", "OBJECTID,Entry,Public_Private,Address", True),
+    "green-private": (ONE + "68", "OBJECTID,Webmap,Entry,Address", True),
+    "green-public": (ONE + "69", "OBJECTID,Webmap,Entry,Address", True),
+    "green-uva": (ONE + "70", "OBJECTID,Webmap,Entry", True),
+    "firestations": (ONE + "8", "OBJECTID,NAME", True),
+    "voting": (ONE + "11", "OBJECTID,TYPE,PRECINCT,FACILITY_N,Address", True),
+    "uva-land": (ONE + "101", "ESRI_OID,ADDRESS,Parcel_Acres,GPIN", True),
+    "meters": (TWO + "13", "MeterID,x,y,Block,Face,Spaces,Street", False),
+    "racks": (ONE + "3", "OBJECTID,TYPE,NOTES", True),
+    "trails": (ONE + "18", "OBJECTID,NAME,TYPE,STATUS", True),
+    "crosswalks": (ONE + "106", "OBJECTID,RunningSlope", True),
+    "obstructions": (ONE + "108", "OBJECTID,ObstructionType", True),
+    # Never the pressure, the condition, the comments or who inspected it.
+    "hydrants": (ONE + "85", "OBJECTID,HydrantYear,Manufacturer,ActionDate", True),
+    "bikelanes": ("https://services2.arcgis.com/ZyVP1uFGBJZ59KCA/arcgis/rest/services/BikeData_view/FeatureServer/0", "OBJECTID,InfrasType,RoadSegment,ProtectionStatus,Buffered_YN,GreenFill_YN,InstalledDate,EditDate", True),
+    "zoning": (ALL + "202", "OBJECTID,CurrentZoning,GPIN", True),
+    "city-land": (ONE + "100", "OBJECTID,GPIN", True),
+    "pipes": (ONE + "87", "OBJECTID,Type,Status,Size,Material", True),
 }
 
 
@@ -60,7 +85,7 @@ def fetch(name):
     path = os.path.join(OUT, name + ".json")
     if os.path.exists(path):
         return name + " kept"
-    url = BASE + layer + "/query"
+    url = (layer if layer.startswith("https:") else BASE + layer) + "/query"
     q = dict(outFields=fields, f="json", returnGeometry=str(geometry).lower(), outSR=2284)
     if geometry:
         q["geometryPrecision"] = 2
