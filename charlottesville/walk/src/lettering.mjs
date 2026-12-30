@@ -5,19 +5,52 @@
 // its board. Needs a DOM canvas; returns null without one.
 //
 // labels: [{X, Y, H, nx, ny, w, h, text, fg, face}] with X, Y, H the board face centre (plan feet,
-// height), (nx, ny) the outward wall normal, w x h the board in feet.
+// height), (nx, ny) the outward wall normal, w x h the board in feet; `wrap` sets the name over a few lines.
 
-const ROW = 64, WIDTH = 1024;
-const FACES = ["600 40px Georgia, 'Times New Roman', serif", "700 40px 'Helvetica Neue', Arial, sans-serif",
-  "italic 600 40px Georgia, serif", "800 38px 'Arial Narrow', Arial, sans-serif"];
+const ROW = 64, WIDTH = 1024, MOST = 64; // the atlas: up to 64 rows, short names side by side
+const FACES = ["600 50px Georgia, 'Times New Roman', serif", "700 48px 'Helvetica Neue', Arial, sans-serif",
+  "italic 600 50px Georgia, serif", "800 50px 'Arial Narrow', Arial, sans-serif"];
 
 export const LETTERING_NOTE = "sign lettering: business names recorded in OpenStreetMap (Map data (c) " +
   "OpenStreetMap contributors, ODbL), each on the shop front nearest its point, and house numbers from the " +
   "assessor site address; typeface and colours are illustration";
 
+/** A name over up to three lines of about the same length, for a sign on a bracket. */
+export function wrapped(text) {
+  const words = text.split(/\s+/);
+  let best = [text], width = text.length;
+  for (let i = 1; i < words.length; i++) {
+    const two = [words.slice(0, i), words.slice(i)];
+    for (const cut of [two, ...words.slice(i + 1).map((_, j) => [two[0], words.slice(i, i + j + 1), words.slice(i + j + 1)])]) {
+      const lines = cut.map(l => l.join(" ")), w = Math.max(...lines.map(l => l.length)) + (lines.length - 1) * 1.5;
+      if (w < width) best = lines, width = w;
+    }
+  }
+  return best;
+}
+
 export function letteringMesh(THREE, labels) {
   if (!labels.length || typeof document === "undefined") return null;
-  const rows = Math.min(labels.length, 64);
+  // A place in the atlas for each different label: a sign on a bracket has the same one on both faces.
+  const cells = new Map(), shelves = [];
+  let rows = 0;
+  const drawn = [];
+  for (const L of labels) {
+    const tall = L.wrap ? 2 : 1, h = ROW * tall, w = Math.min(WIDTH, Math.ceil(h * L.w / L.h));
+    const key = [L.text, L.fg, L.face, w, h].join("|");
+    let c = cells.get(key);
+    if (!c) {
+      let shelf = shelves.find(s => s.h === h && s.x + w <= WIDTH);
+      if (!shelf) {
+        if (rows + tall > MOST) continue;
+        shelves.push((shelf = {x: 0, y: rows * ROW, h}));
+        rows += tall;
+      }
+      cells.set(key, (c = {L, x: shelf.x, y: shelf.y, w, h}));
+      shelf.x += w;
+    }
+    drawn.push([L, c]);
+  }
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
   canvas.height = ROW * rows;
@@ -25,27 +58,26 @@ export function letteringMesh(THREE, labels) {
   if (!g) return null;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  const pos = [], uv = [], idx = [];
-  for (let i = 0; i < rows; i++) {
-    const L = labels[i];
-    const text = L.text.length > 34 ? L.text.slice(0, 33) + "…" : L.text;
-    // The row is as wide as the board's aspect allows; the font shrinks to fit the text in it.
-    const rowW = Math.min(WIDTH, Math.round(ROW * L.w / L.h));
+  for (const c of cells.values()) {
+    const {L, x, y, w, h} = c, lines = L.wrap ? wrapped(L.text) : [L.text.length > 34 ? L.text.slice(0, 33) + "…" : L.text];
     g.font = FACES[L.face % FACES.length];
-    const tw = g.measureText(text).width;
-    const scale = Math.min(1, (rowW * 0.9) / Math.max(1, tw));
-    g.save();
-    g.translate(rowW / 2, ROW * i + ROW / 2);
-    g.scale(scale, Math.min(1, scale * 1.35));
+    const tw = Math.max(1, ...lines.map(t => g.measureText(t).width)), scale = Math.min(L.wrap ? h / 58 / lines.length : 1, (w * 0.9) / tw);
     g.fillStyle = L.fg;
-    g.fillText(text, 0, 2);
-    g.restore();
+    lines.forEach((t, k) => {
+      g.save();
+      g.translate(x + w / 2, y + h / 2 + (k - (lines.length - 1) / 2) * 54 * scale);
+      g.scale(scale, L.wrap ? scale : Math.min(1, scale * 1.35));
+      g.fillText(t, 0, 2);
+      g.restore();
+    });
     // The quad spans the text's used width only, so a short name does not stretch.
-    const used = Math.min(rowW, tw * scale + 16), u0 = (rowW - used) / 2 / WIDTH, u1 = (rowW + used) / 2 / WIDTH;
-    const hw = (L.w * used / rowW) / 2, hh = L.h / 2;
-    const ex = -L.ny, ey = L.nx;
-    const v0 = 1 - (i + 1) * ROW / canvas.height, v1 = 1 - i * ROW / canvas.height;
-    const base = pos.length / 3;
+    c.used = Math.min(w, tw * scale + 12);
+  }
+  const pos = [], uv = [], idx = [];
+  for (const [L, c] of drawn) {
+    const u0 = (c.x + (c.w - c.used) / 2) / WIDTH, u1 = (c.x + (c.w + c.used) / 2) / WIDTH;
+    const v0 = 1 - (c.y + c.h) / canvas.height, v1 = 1 - c.y / canvas.height;
+    const hw = (L.w * c.used / c.w) / 2, hh = L.h / 2, ex = -L.ny, ey = L.nx, base = pos.length / 3;
     for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       pos.push(L.X + ex * hw * s, L.H + hh * t, -(L.Y + ey * hw * s));
       uv.push(s < 0 ? u0 : u1, t < 0 ? v0 : v1);
@@ -65,7 +97,7 @@ export function letteringMesh(THREE, labels) {
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3});
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = "sign lettering";
-  mesh.userData = {illustration: LETTERING_NOTE, names: labels.slice(0, rows).map(l => l.text)};
+  mesh.userData = {illustration: LETTERING_NOTE, names: [...new Set(drawn.map(([l]) => l.text))]};
   mesh.raycast = () => {};
   mesh.onDispose = () => {
     map.dispose();

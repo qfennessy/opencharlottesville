@@ -16,6 +16,8 @@ import {wallRows, coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, s
 import {letteringMesh} from "./lettering.mjs";
 
 const RAIL = "#2f3134";
+// The height of the sign board over a shopfront H ft tall.
+const signH = H => Math.min(2.5, Math.max(1.25, H * 0.17));
 // Sign boards: a dark painted board with a light letter colour, or the reverse.
 const BOARDS = [["#1f2a24", "#e8d9a8"], ["#2a1e1c", "#efe6d2"], ["#1c2433", "#e9e1cc"], ["#2b2b2b", "#d9b65c"],
   ["#3a2a1a", "#f0e2bc"], ["#efe6d2", "#2a2420"], ["#6b1f24", "#f3ead6"], ["#24403a", "#f1e7c9"]];
@@ -214,7 +216,7 @@ export function* reliefSteps(THREE, plans, opts) {
             if (atLeft) { eu = a0 + DW / 2; a0 += DW; } else { eu = a1 - DW / 2; a1 -= DW; }
           }
           const m = Math.max(1, Math.round((a1 - a0) / 13)), s = (a1 - a0) / m;
-          const fasH = Math.min(1.8, Math.max(1.1, H * 0.13)), fy = H - 0.5 - fasH / 2;
+          const fasH = signH(H), fy = H - 0.5 - fasH / 2;
           if (s >= 7.2 && !sg.shut) {
             const [roomKind, show] = shopDisplay(sign, sg.seed, p.cls, p.trade);
             const board = boardText(sign, p.trade, p.tradeSeg === wi + ":" + si);
@@ -251,12 +253,17 @@ export function* reliefSteps(THREE, plans, opts) {
               const u = mid, X = w.x0 + ex * u + w.nx * 0.6, Y = w.y0 + ey * u + w.ny * 0.6;
               labels.push({X, Y, H: bz + fy, nx: w.nx, ny: w.ny, w: bw - 0.4, h: fasH - 0.3, text: board.text, fg,
                 face: (sg.seed >>> 15) % 4});
-              // A blade sign on its bracket at the end of the segment, the same board colours.
-              if (near && H > 11) {
-                cu = sg.u0 + 1.2;
-                box(0, H - 3.4, 1.15, 0.14, 1.9, 1.9, sg.trim);
-                box(0, H - 3.4, 1.2, 0.2, 1.5, 1.5, bg);
-                box(0, H - 2.3, 0.55, 0.08, 0.08, 0.9, RAIL);
+              // A sign on a bracket at the end of the segment, over the sidewalk, with the same name on both faces.
+              if (near && H > 10) {
+                const y = Math.max(8.4, fy - 0.3), out = 2.35, u = sg.u0 + 1;
+                cu = u;
+                box(0, y, out, 0.16, 2.3, 3.1, sg.trim);
+                box(0, y, out, 0.24, 2.05, 2.85, bg);
+                box(0, y + 1.32, out - 0.75, 0.1, 0.1, 3.3, RAIL);
+                for (const z of [out - 1.1, out + 0.9]) box(0, y + 1.22, z, 0.05, 0.22, 0.05, RAIL);
+                for (const d of [-1, 1])
+                  labels.push({X: w.x0 + ex * (u + d * 0.15) + w.nx * out, Y: w.y0 + ey * (u + d * 0.15) + w.ny * out, H: bz + y,
+                    nx: ex * d, ny: ey * d, w: 2.7, h: 1.85, text: board.text, fg, face: (sg.seed >>> 15) % 4, wrap: true});
                 cu = mid;
               }
             } else {
@@ -321,8 +328,7 @@ export function* reliefSteps(THREE, plans, opts) {
       }
       // A striped cloth awning over one shopfront bay, sloping 2 ft down over 3.2 ft out, with a valance.
       function awning(width, H, [c0, c1], near) {
-        const fasH = Math.min(1.8, Math.max(1.1, H * 0.13)), top = H - 0.5 - fasH - 0.2;
-        const drop = Math.min(2, top - 7.9);
+        const top = H - 0.5 - signH(H) - 0.2, drop = Math.min(2, top - 7.5);
         if (drop < 0.8) return;
         const D = 3.2, k = -drop / D, aw = width - 1.4;
         const stripes = near ? Math.max(3, Math.round(aw / 0.9)) : 1, sw = aw / stripes;

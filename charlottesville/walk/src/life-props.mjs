@@ -67,6 +67,7 @@ function blob(THREE, [x, y, z], [rx, ry, rz], hex, seg = 10) {
 /**
  * Lamp models with the pole at the origin, the arm reaching along local +x toward the street.
  * "davit": a grey steel pole with a rising arm and an LED cobra head, as on Medford's main streets.
+ * "post": a short black post with a lantern, on the Downtown Mall (mall.mjs).
  * "utility": a creosoted wooden pole with a crossarm, insulators and a cobra-head lamp on a short arm.
  * Returns {geometry, head: [x, y, z] of the lamp lens, wire: heights of the wire attachments}.
  */
@@ -82,6 +83,22 @@ export function lampModel(THREE, kind, detail = true) {
     parts.push(blob(THREE, [8.25, 26.12, 0], [1.25, 0.1, 0.52], 0xfff3d2, s));
     if (detail) for (const h of [0.95, 12, 21]) parts.push(rod(THREE, [0, h, 0], [0, h + 0.18, 0], 0.42, 0.4, light, s));
     return {geometry: mergeGeometries(THREE, parts), head: [8.25, 26, 0], wire: null};
+  }
+  if (kind === "post") {
+    // A short black post with a glass lantern, for the Downtown Mall.
+    const iron = 0x23282a, glass = 0xfff0cc;
+    parts.push(rod(THREE, [0, 0, 0], [0, 0.5, 0], 0.62, 0.55, iron, s), rod(THREE, [0, 0.5, 0], [0, 2.3, 0], 0.42, 0.24, iron, s));
+    parts.push(rod(THREE, [0, 2.3, 0], [0, 10.4, 0], 0.19, 0.14, iron, s), rod(THREE, [0, 10.4, 0], [0, 10.75, 0], 0.2, 0.46, iron, s));
+    parts.push(rod(THREE, [0, 10.75, 0], [0, 12.2, 0], 0.42, 0.68, glass, s), rod(THREE, [0, 12.2, 0], [0, 12.85, 0], 0.84, 0.16, iron, s));
+    parts.push(blob(THREE, [0, 12.95, 0], [0.14, 0.22, 0.14], iron, 6));
+    if (detail) {
+      for (const h of [2.3, 9.9]) parts.push(rod(THREE, [0, h, 0], [0, h + 0.16, 0], 0.29, 0.29, iron, s));
+      for (let k = 0; k < 4; k++) {
+        const c = Math.cos(k * Math.PI / 2 + 0.785), z = Math.sin(k * Math.PI / 2 + 0.785);
+        parts.push(rod(THREE, [c * 0.43, 10.75, z * 0.43], [c * 0.69, 12.2, z * 0.69], 0.045, 0.045, iron, 4));
+      }
+    }
+    return {geometry: mergeGeometries(THREE, parts), head: [0, 11.8, 0], wire: null};
   }
   // Utility pole: weathered wood, crossarm across the street, three insulators, a cobra arm.
   const wood = 0x6e5a46, dark = 0x3c3a36, porcelain = 0xc9cfc8, grey = 0x8e9799;
@@ -154,7 +171,7 @@ export function lampMeshes(THREE, lamps, ground, phone = false, around = null) {
   const kindOf = l => (l.kind === "utility" && !next(l, 1) && !next(l, -1) ? "davit" : l.kind);
   const kinds = lamps.map(kindOf);
   const heads = [];
-  for (const kind of ["davit", "utility"]) {
+  for (const kind of ["davit", "post", "utility"]) {
     const list = lamps.filter((l, i) => kinds[i] === kind);
     if (!list.length) continue;
     const model = lampGeometry(THREE, kind, !phone);
@@ -163,13 +180,21 @@ export function lampMeshes(THREE, lamps, ground, phone = false, around = null) {
       const z = ground(l.x, l.y) + 0.25;
       q.setFromAxisAngle(up, Math.atan2(l.v, l.u));
       mesh.setMatrixAt(i, m.compose(p.set(l.x, z, -l.y), q, one));
-      heads.push([l.x + l.u * model.head[0], l.y + l.v * model.head[0], z + model.head[1]]);
+      heads.push([l.x + l.u * model.head[0], l.y + l.v * model.head[0], z + model.head[1], kind === "post" ? 15 : 30]);
     });
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.name = kind === "davit" ? "street lamps" : "utility poles";
+    mesh.name = kind === "utility" ? "utility poles" : "street lamps";
     mesh.computeBoundingSphere();
     group.add(mesh);
+    if (kind === "post") {
+      // The lantern's glass, lit from dusk.
+      const lit = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.72, 0.46, 1.42, 10), lanternMaterial(THREE), list.length);
+      list.forEach((l, i) => lit.setMatrixAt(i, m.makeTranslation(l.x, ground(l.x, l.y) + 11.725, -l.y)));
+      lit.name = "lit lanterns";
+      lit.computeBoundingSphere();
+      group.add(lit);
+    }
     if (kind !== "utility") continue;
     // Wires: the primary on the crossarm and the lower telecom cable, from each pole to the next.
     const pos = [];
@@ -211,8 +236,8 @@ export function lampMeshes(THREE, lamps, ground, phone = false, around = null) {
   group.add(glow);
   const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const pools = new THREE.InstancedMesh(disc, poolMaterial(THREE), heads.length);
-  const R = 30, scale = new THREE.Vector3(2 * R, 1, 2 * R), flat = new THREE.Quaternion();
-  heads.forEach(([x, y], i) => pools.setMatrixAt(i, m.compose(p.set(x, ground(x, y) + 0.5, -y), flat, scale)));
+  const scale = new THREE.Vector3(), flat = new THREE.Quaternion();
+  heads.forEach(([x, y, , R], i) => pools.setMatrixAt(i, m.compose(p.set(x, ground(x, y) + 0.5, -y), flat, scale.set(2 * R, 1, 2 * R))));
   pools.name = "lamp light pools";
   pools.computeBoundingSphere();
   pools.renderOrder = 2;
@@ -431,6 +456,14 @@ function nightMaterial(m) {
   return m;
 }
 
+let lanternMat = null;
+function lanternMaterial(THREE) {
+  if (lanternMat) return lanternMat;
+  lanternMat = new THREE.MeshBasicMaterial({color: 0xffd48a});
+  lanternMat.userData.shared = true;
+  return nightMaterial(lanternMat);
+}
+
 let poolMat = null;
 /** The light pool under a lamp: a warm additive disc on the ground, brightest under the head. */
 function poolMaterial(THREE) {
@@ -618,7 +651,7 @@ export function fittingMeshes(THREE, items, ground, phone = false, what = LIFE_I
   group.name = "street fittings";
   group.userData.centres = items.map(it => [it.x, it.y]);
   const own = items.filter(it => OWN.has(it.kind));
-  if (own.length) group.add(kerbsideMesh(THREE, own, ground));
+  if (own.length) group.add(kerbsideMesh(THREE, own, ground, phone));
   items = items.filter(it => !OWN.has(it.kind));
   if (!items.length) return label(group, what);
   const cells = new Map();
@@ -683,12 +716,47 @@ export function fittingMeshes(THREE, items, ground, phone = false, what = LIFE_I
   return label(group, what);
 }
 
-// Kerbside pieces furniture.js does not draw: parking meters, newspaper boxes and sign posts.
-const OWN = new Set(["meter", "newsbox", "sign"]);
+// Pieces furniture.js does not draw: parking meters, newspaper boxes, sign posts and mailboxes along a street,
+// and the planters, cafe tables and boards of the Downtown Mall (mall.mjs).
+const OWN = new Set(["meter", "newsbox", "sign", "mailbox", "planter", "cafe", "board"]);
+const FLOWERS = [0xd8332f, 0xf2b81c, 0xe8609a, 0xf6f1e6, 0x8a4fb5, 0xf07c28];
+const UMBRELLAS = [0x1f6a48, 0xa62a2c, 0xf0e6cc, 0x24508a, 0xd98a1f, 0x187a80];
 const BOXES = [0xb3262a, 0x1f5fa8, 0x2f7d4a, 0xe0b52b, 0xe8e6df, 0x3b3f44];
 
-/** One vertex-coloured mesh for the meters, newspaper boxes and sign posts of a tile. */
-function kerbsideMesh(THREE, items, ground) {
+/** A pot of flowers: which plants and colours is chosen by the seed. */
+function planter(THREE, X, z, Z, seed, phone) {
+  const parts = [], spin = seed % 7, a = FLOWERS[seed % 6], b = FLOWERS[(seed >> 3) % 6];
+  parts.push(rod(THREE, [X, z, Z], [X, z + 1.75, Z], 1.05, 1.5, seed % 3 ? 0x4a4d4c : 0xa8563a, 10));
+  parts.push(rod(THREE, [X, z + 1.6, Z], [X, z + 1.85, Z], 1.62, 1.62, seed % 3 ? 0x5b5f5e : 0xb9654a, 10));
+  parts.push(blob(THREE, [X, z + 2.1, Z], [1.4, 0.75, 1.4], 0x35552a, 8), blob(THREE, [X, z + 2.7, Z], [0.85, 0.75, 0.85], 0x476a35, 8));
+  const n = phone ? 6 : 15;
+  for (let k = 0; k < n; k++) {
+    const t = spin + (k * Math.PI * 2) / n, r = [1.35, 0.72, 1.1][k % 3], h = [2.25, 3.2, 2.72][k % 3];
+    parts.push(blob(THREE, [X + Math.cos(t) * r, z + h, Z + Math.sin(t) * r], [0.34, 0.28, 0.34], k % 2 ? a : b, 5));
+  }
+  return parts;
+}
+
+/** A cafe table under an umbrella with its chairs. */
+function cafeTable(THREE, X, z, Z, ry, it, phone) {
+  const parts = [], steel = 0x2b2f31, hex = UMBRELLAS[it.cafe % UMBRELLAS.length];
+  const trim = hex === 0xf0e6cc ? 0xa62a2c : 0xf3ead4;
+  parts.push(rod(THREE, [X, z, Z], [X, z + 0.12, Z], 0.75, 0.7, steel, 8), rod(THREE, [X, z + 0.1, Z], [X, z + 8.7, Z], 0.07, 0.06, 0xb9a27c, 6));
+  parts.push(rod(THREE, [X, z + 2.35, Z], [X, z + 2.46, Z], 1.25, 1.25, 0xd9d2c2, 12));
+  parts.push(rod(THREE, [X, z + 7.15, Z], [X, z + 8.6, Z], 3.7, 0.12, hex, 8), rod(THREE, [X, z + 6.75, Z], [X, z + 7.16, Z], 3.68, 3.7, trim, 8));
+  const seats = 2 + (it.seed % 3), seat = [0x2f3335, 0x8c5a34, 0x2f5f56][it.cafe % 3];
+  for (let k = 0; k < seats; k++) {
+    const t = ry + (k * Math.PI * 2) / seats + ((it.seed >> 4) % 10) * 0.03, c = Math.cos(t), s = Math.sin(t);
+    const put = (r, side, h, size, color) => parts.push(block(THREE, [X + c * r - s * side, z + h, Z - (s * r + c * side)], size, color, t));
+    put(1.95, 0, 1.5, [1.35, 0.1, 1.35], seat);
+    put(2.62, 0, 2.35, [0.09, 1.1, 1.3], seat);
+    if (!phone) for (const [r, d] of [[1.4, 0.58], [1.4, -0.58], [2.58, 0.58], [2.58, -0.58]]) put(r, d, 0.75, [0.13, 1.5, 0.13], steel);
+  }
+  return parts;
+}
+
+/** One vertex-coloured mesh for the meters, newspaper boxes, sign posts and other OWN pieces of a tile. */
+function kerbsideMesh(THREE, items, ground, phone = false) {
   const parts = [], ranges = [];
   let at = 0;
   for (const it of items) {
@@ -713,6 +781,33 @@ function kerbsideMesh(THREE, items, ground) {
       parts.push(block(THREE, [X, z + 7.2, Z], [1.05, 1.6, 0.05], 0xf4f3ee, ry));
       for (const d of [1, -1]) parts.push(block(THREE, [X + nx * d, z + 7.55, Z + nz * d], [0.8, 0.5, 0.02], 0xb3262a, ry));
     }
+    else if (it.kind === "mailbox") {
+      // A blue collection box on four legs with a round top. No lettering or badge.
+      const blue = 0x1d4f9e, along = [Math.sin(ry), Math.cos(ry)], at = (o, d) => [X + Math.cos(ry) * o + along[0] * d, Z - Math.sin(ry) * o + along[1] * d];
+      for (const o of [-0.7, 0.7]) for (const d of [-0.65, 0.65]) {
+        const [a, b] = at(o, d);
+        parts.push(block(THREE, [a, z + 0.25, b], [0.16, 0.5, 0.16], 0x173c78, ry));
+      }
+      parts.push(block(THREE, [X, z + 1.9, Z], [1.75, 2.8, 1.6], blue, ry));
+      const [a, b] = at(0, -0.8), [c, d] = at(0, 0.8);
+      parts.push(rod(THREE, [a, z + 3.3, b], [c, z + 3.3, d], 0.875, 0.875, blue, 12));
+      const [e, f] = at(0.78, 0);
+      parts.push(block(THREE, [e, z + 3.45, f], [0.24, 0.42, 1.25], 0x2f66ba, ry));
+    } else if (it.kind === "planter") parts.push(...planter(THREE, X, z, Z, it.seed, phone));
+    else if (it.kind === "cafe") parts.push(...cafeTable(THREE, X, z, Z, ry, it, phone));
+    else if (it.kind === "board") {
+      // A folding board with a chalk drawing and no words: what is on the menu is not recorded.
+      const side = [Math.sin(ry), Math.cos(ry)];
+      for (const d of [-1, 1]) {
+        const put = (h, w, tall, thick, hex) => {
+          const o = d * (0.62 - h * 0.17 + thick);
+          parts.push(block(THREE, [X + side[0] * o, z + h, Z + side[1] * o], [w, tall, 0.07], hex, ry));
+        };
+        for (const [h, w] of [[0.55, 1.9], [1.35, 1.9], [2.15, 1.9], [2.95, 1.9]]) put(h, w, 0.82, 0, 0x7a5230);
+        for (const h of [0.95, 1.6, 2.25, 2.75]) put(h, 1.6, 0.66, 0.05, 0x23302b);
+        for (const [h, w, hex] of [[2.75, 1.1, 0xf2c14e], [2.25, 1.25, 0xeef0ea], [1.75, 0.9, 0xeef0ea], [1.25, 1.2, 0xf08a7a]]) put(h, w, 0.1, 0.1, hex);
+      }
+    }
     // Each item's vertex range, so one can be hidden when the walker stands in it.
     const count = parts.slice(from).reduce((n, g) => n + g.attributes.position.count, 0);
     ranges.push([x, y, at, count]);
@@ -720,7 +815,7 @@ function kerbsideMesh(THREE, items, ground) {
   }
   const mesh = new THREE.Mesh(mergeGeometries(THREE, parts), vertexLambert(THREE));
   mesh.userData.ranges = ranges;
-  mesh.name = "kerbside meters, newspaper boxes and sign posts";
+  mesh.name = "street pieces";
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }

@@ -24,7 +24,8 @@ export const LIFE_ILLUSTRATIONS = {
   transit: "buses on City-mapped CAT routes, signed with the route of the shape (not live positions, not the timetable)",
   fittings: "hydrants, litter bins and bus stop benches",
   track: "rail track along the City-mapped rail lines",
-  kerbside: "kerbside bins, benches, bike racks, newspaper boxes, parking meters and sign posts on shop, office and civic frontage",
+  kerbside: "kerbside bins, benches, bike racks, newspaper boxes, mailboxes, parking meters and sign posts on shop, office and civic frontage",
+  mall: "lamp posts, planters, benches, bins, bike racks, cafe tables and folding boards on the Downtown Mall (cafe tables stand near places to eat named in OpenStreetMap)",
 };
 
 const NO_TRAFFIC = /^(proposed|construction|raceway|track|busway)$/;
@@ -822,11 +823,11 @@ export function frontage(g, outlines, out = new Map()) {
   return out;
 }
 
-const KERBSIDE = ["bin", "meter", "rack", "newsbox", "bench", "meter", "sign", "rack", "meter", "bin", "newsbox", "bench"];
+const KERBSIDE = ["bin", "meter", "rack", "newsbox", "bench", "mailbox", "sign", "rack", "meter", "bin", "newsbox", "bench"];
 
 /**
  * Kerbside furniture along shop frontage, one piece every 26 ft or so in the strip behind the kerb:
- * bins, benches, bike racks, newspaper boxes, parking meters and sign posts (illustration). `taken`
+ * bins, benches, bike racks, newspaper boxes, mailboxes, parking meters and sign posts (illustration). `taken`
  * is a Set of slot keys already filled, so neighbouring tiles never place the same slot twice.
  */
 export function kerbsidePlan(g, sides, {avoid = [], drives = null, walks = null, clear: walkClear = () => true, taken = new Set(), added = []} = {}) {

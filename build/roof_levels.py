@@ -215,13 +215,29 @@ def polygons(g):
     return [] if g.is_empty else [g] if g.geom_type == "Polygon" else [p for q in g.geoms for p in polygons(q)] if hasattr(g, "geoms") else []
 
 
+def spurs(ring):
+    """A closed ring (tenths of a foot) without the points where it doubles back on itself: a sliver under 0.3 ft wide
+    along another part's wall would draw that wall twice."""
+    p = [tuple(q) for q in np.reshape(ring, (-1, 2)).tolist()][:-1]
+    k = 0
+    while len(p) >= 3 and k < len(p):
+        (ax, ay), (bx, by), (cx, cy) = p[k - 1], p[k], p[(k + 1) % len(p)]
+        ux, uy, vx, vy = ax - bx, ay - by, cx - bx, cy - by
+        far = max(np.hypot(ux, uy), np.hypot(vx, vy))
+        if far == 0 or ux * vx + uy * vy > 0 and abs(ux * vy - uy * vx) / far < 3:
+            del p[k]
+            k = 0
+        else:
+            k += 1
+    return [c for q in [*p, p[0]] for c in q] if len(p) >= 3 else []
+
+
 def rings(poly):
     out = []
     for r in [poly.exterior, *poly.interiors]:
-        a = np.rint(np.array(r.coords) * 10).astype(int)
-        a = a[np.r_[True, np.any(a[1:] != a[:-1], axis=1)]]
-        if len(a) >= 4:
-            out.append(a.ravel().tolist())
+        a = spurs(np.rint(np.array(r.coords) * 10).astype(int))
+        if a:
+            out.append(a)
     return out
 
 

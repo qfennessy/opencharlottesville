@@ -179,8 +179,9 @@ vec3 mfGlass(vec3 inside, vec3 n, vec3 eye, vec4 room, vec3 ray, vec2 at){
   vec3 light = ocLow*1.1+vec3(.14)*ocDay;
   vec3 sky = streetSkyLite(r,ocSun,ocHigh,ocLow);
   vec3 refl = y<0. ? vec3(.26,.26,.27)*light : y<top ? face*light : sky;
-  if (shop) g *= 1.-.22*clamp(ocDay,0.,1.);
-  vec3 col = mix(g,refl,shop ? .30+.45*F : .08+.36*F);
+  // Shop windows are lit from inside by day too, so the display shows over the reflected street.
+  if (shop) g = g*(1.+.45*clamp(ocDay,0.,1.))+vec3(.06,.045,.025)*clamp(ocDay,0.,1.);
+  vec3 col = mix(g,refl,shop ? .14+.45*F : .08+.36*F);
   // Soft slanted sheen that slides across the glass as the view moves.
   float band = fract((at.x+at.y*.7+dot(r,tg)*9.)/11.);
   float sheen = smoothstep(.0,.06,band)*(1.-smoothstep(.10,.22,band))+.5*smoothstep(.30,.33,band)*(1.-smoothstep(.36,.40,band));
