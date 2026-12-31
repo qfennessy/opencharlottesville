@@ -41,6 +41,8 @@ export const DATA = [
     "No positions. Keyed by the City's parcel number. canopy, flood100 and flood500 are percent of the parcel"],
   ["walk/homes/0.json", "Rooms and finished area, lot size, the City's value by year, and past sales, by parcel, in 64 files numbered 0 to 63", CITY + " assessor", "https://opendata.charlottesville.org", CC, "CC BY 4.0",
     "No positions and no owners. Keyed by the City's parcel number (GPIN), in the file numbered GPIN modulo 64. home: bedrooms, full baths, half baths, all rooms, finished sq ft, basement, heating, fireplaces. value: the first year, then hundreds of dollars for each year. sales: date, dollars, parcels recorded with that date and price"],
+  ["walk/schools.json", "The named schools OpenStreetMap maps, for the distance from a home in Find homes", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "g: the outline or point of a school, east and north in tenths of a foot from the origin, one pair after another"],
   ["walk/addresses.json", "Street addresses with a point for each", CITY + "; along Route 29, " + VGIN, "https://opendata.charlottesville.org", CC, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows",
     "Address, east and north in tenths of a foot from the origin, parcel"],
   ["walk/canopy.json", "Tree crowns estimated from satellite images", "Meta and World Resources Institute, Canopy Height Maps v2, imagery © 2016 Vantor", "https://registry.opendata.aws/dataforgood-fb-forests/", CC, "CC BY 4.0",
