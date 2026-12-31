@@ -799,6 +799,8 @@ export function createUI(ctx) {
     else if (k?.form) shape = `${words(k.form)}${k.pitch ? ", " + slope(k.pitch) : ""}<br><small>Measured: USGS lidar, ${k.shapeFrom.slice(-4)}.` +
       (drawing && k.form !== r.drawn ? ` Drawn ${r.drawn === "flat" ? "flat" : "as a " + r.drawn}, because this outline or height cannot carry it.` :
         drawing && k.pitch - r.pitch > 0.1 ? " Drawn less steep, to stay within the recorded height." : "") + "</small>";
+    else if (r.parts) shape = `${r.parts > 1 ? "Gables, one ridge for each part of the house" : "Gable"}, ${slope(k.wings.pitch)}<br><small>Measured: USGS lidar, ${k.wings.from.slice(-4)}.` +
+      (drawing && k.wings.pitch - r.pitch > 0.1 ? " Drawn less steep, to stay within the recorded height." : "") + "</small>";
     else shape = guess(`Drawn: ${words(r.drawn).toLowerCase()}. Not measured.`);
     const colour = k?.colour ? `<i style="display:inline-block;width:.8em;height:.8em;margin-right:.4em;border:1px solid #0006;background:${k.colour}"></i>` +
       `<small>${{"photo 2018": "Measured on the City's air photo of 2018 (CC BY 4.0). One colour for the whole roof.",

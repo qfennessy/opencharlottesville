@@ -1,6 +1,7 @@
 // The guess of how the roof of a house with wings runs (charlottesville/walk/src/wings.mjs): node --test tools/*.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
+import {roofsTable, wingedRoof} from "../charlottesville/walk/src/fronts.mjs";
 import {wings} from "../charlottesville/walk/src/wings.mjs";
 
 const box = {cx: 0, cy: 0, ax: 1, ay: 0}, size = p => (p.wall.hi[0] - p.wall.lo[0]) * (p.wall.hi[1] - p.wall.lo[1]);
@@ -30,4 +31,14 @@ test("a jog of 2 ft makes no part of its own", () => assert.equal(wings([[0, 0],
 test("no guess for walls that do not meet square, or for a very wide building", () => {
   assert.equal(wings([[0, 0], [60, 0], [20, 60]], box), null);
   assert.equal(wings([[0, 0], [100, 0], [100, 60], [40, 60], [40, 90], [0, 90]], box), null);
+});
+
+test("ridges that the laser confirms take its slope and heights, and one it did not see keeps the guess", () => {
+  const main = {pts: [[0, 0], [60, 0], [60, 28], [20, 28], [20, 46], [0, 46]]}, L = {...box, fill: 0.7};
+  const known = t => roofsTable({rows: [], wings: [[7, 2, 43, ...t]]}).get(7).wings, guess = wingedRoof(main, null, L);
+  const seen = wingedRoof(main, null, L, known([60]));
+  assert.deepEqual([seen.from, seen.pitch, seen.parts[1].tall], ["lidar 2024", 0.43, 0.6]);
+  assert.equal(wingedRoof(main, null, L, known([-1])).parts[1].tall, guess.parts[1].tall);
+  // Made for other parts than these: not used, and not called measured.
+  assert.equal(wingedRoof(main, null, L, known([60, 40])).from, undefined);
 });

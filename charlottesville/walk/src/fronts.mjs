@@ -162,11 +162,18 @@ const FORMS = ["", "flat", "gable", "hip"];
 // comes out in that colour.
 const SHINGLE_LIGHT = 0.5, FLAT_LIGHT = 0.54;
 
-/** The roofs file as a lookup: get(row) -> {colour, colourFrom, form, pitch, angle, shapeFrom, brick}, or undefined. */
+/**
+ * The roofs file as a lookup: get(row) -> {colour, colourFrom, form, pitch, angle, shapeFrom, brick, wings}, or undefined.
+ * `wings` is {from, pitch, tall: [the height of each wing's ridge as a share of the main one, -1 where not seen]}.
+ */
 export function roofsTable(json) {
-  return new Map(json.rows.map(([row, colour, colourFrom, form, pitch, angle, shapeFrom, brick]) => [row, {
+  const table = new Map(json.rows.map(([row, colour, colourFrom, form, pitch, angle, shapeFrom, brick]) => [row, {
     colour: /^[0-9a-f]{6}$/i.test(colour) ? "#" + colour : "", colourFrom: ["", "photo 2018", "osm", "photo 2025"][colourFrom] || "", form: FORMS[form], pitch: pitch / 100,
     angle: angle < 0 ? null : angle, shapeFrom: ["", "lidar 2015", "lidar 2024", "osm"][shapeFrom], brick: !!brick}]));
+  for (const [row, from, pitch, ...tall] of json.wings || [])
+    table.set(row, {colour: "", colourFrom: "", form: "", pitch: 0, angle: null, shapeFrom: "", brick: false, ...table.get(row),
+      wings: {from: ["", "lidar 2015", "lidar 2024"][from], pitch: pitch / 100, tall: tall.map(t => (t < 0 ? -1 : t / 100))}});
+  return table;
 }
 
 /** "#rrggbb" in linear light. A white roof is held back a little, so it does not glare. */
@@ -238,14 +245,20 @@ export function lookOf(row, cls, info, known = null) {
   };
 }
 
-const housePitch = style => (/Cape/i.test(style) ? 0.92 : /Ranch|Split|^1 St/i.test(style) ? 0.45 : /^[12]\.5 St/i.test(style) ? 0.9 : /Bungalow/i.test(style) ? 0.62 : 0.72);
+// The middle slope of the 6,400 houses here whose roof the laser measured, by the style the assessor records, or with none.
+const housePitch = style => (/^[12]\.5 St|Cape/i.test(style) ? 0.72 : /Attached/i.test(style) ? 0.4 : /Ranch|Split|^1 St/i.test(style) ? 0.42 : /^2 St|Col|Convent|Family/i.test(style) ? 0.57 : 0.5);
 
-/** The roof of a house with wings, or null: a ridge for each part (wings.mjs), where nothing of it is measured. Illustration. */
-function wingedRoof(main, info, box) {
+/**
+ * The roof of a house with wings, or null: a ridge for each part (wings.mjs). Where they run is a guess, unless the laser
+ * confirms it (`measured`, from build/wing_roofs.py), which also gives the slope and how high each wing goes.
+ */
+export function wingedRoof(main, info, box, measured = null) {
   const style = info?.style || "";
   if (box.fill > 0.86 || /Built Up|Rubber|Roll/.test(info?.roof || "") || /Modern|Contemp/i.test(style)) return null;
   const parts = wings(main.pts, box);
-  return parts && {form: "gable", pitch: housePitch(style), box, parts};
+  if (!parts || measured?.tall.length !== parts.length - 1) return parts && {form: "gable", pitch: housePitch(style), box, parts};
+  measured.tall.forEach((t, i) => { if (t >= 0) parts[i + 1].tall = t; });
+  return {form: "gable", from: measured.from, pitch: measured.pitch, box, parts};
 }
 
 /** Roof form and pitch (rise over half span), from the class and assessor style. Illustration. */
@@ -322,7 +335,7 @@ export function plan(b, box, info, ground, index = null, known = null) {
   const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground, inner);
   const low1 = Math.max(box.base + 0.3, (street ? street.lo : Math.min(hiGround, loGround + 2.5)) + low);
   let floor, roof = b.whole ? {form: "flat", box: obb} : knownRoof(shed && !known?.form ? null : known, cls, info, obb, look.seed); // a measured level is flat
-  if (cls === "house" && !b.whole && !known?.form && shapes.length === 1 && !main.holes) roof = wingedRoof(main, info, obb) || roof;
+  if (cls === "house" && !b.whole && !known?.form && shapes.length === 1 && !main.holes) roof = wingedRoof(main, info, obb, known?.wings) || roof;
   const rbox = roof.box, span = roof.parts ? roof.parts[0].half : rbox.W; // from the main ridge to the eave
   if (look.kind === "wood") {
     floor = Math.max(box.base + 0.3, hiGround + low);
