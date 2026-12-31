@@ -340,7 +340,7 @@ const HABS = "Historic American Buildings Survey, National Park Service, measure
 export const LAWN = [
   ...PAVILIONS.map(P => ({
     ...P, struct: `OpenStreetMap way/${P.way}`, name: `Pavilion ${P.n}`, replaces: true, unit: 1, draw: pavilion, top: P.ridge,
-    frame: frame(P.u, P.wall, P.floor), stand: [24, 0], foot: 0, reach: 80, byHand: P.drawn && ["details, colours"],
+    frame: frame(P.u, P.wall, P.floor), stand: [24, 0], foot: 0, reach: 80, byHand: P.drawn && ["columns, windows"],
     text: P.drawn ? "Heights: USGS lidar of 2015 (public domain). Outline: OpenStreetMap. No measured drawing of this Pavilion was found, so its front is drawn by hand."
       : `Shape: ${HABS}. Placed on the walk with OpenStreetMap and the USGS lidar of 2015.`,
     about: "One of the ten Pavilions that Thomas Jefferson planned for the Lawn, with rooms for teaching below and a professor's home above. About 4,000 enslaved people worked at the University between 1817 and 1865, as its Memorial to Enslaved Laborers estimates. They helped to build these houses, and served in them.",
