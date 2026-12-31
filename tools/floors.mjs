@@ -7,7 +7,7 @@ import {readFileSync, readdirSync} from "node:fs";
 import {createRequire} from "node:module";
 import {terrain} from "../charlottesville/walk/src/geo.mjs";
 import {drawnWalls, FACADES} from "../charlottesville/walk/src/facades.mjs";
-import {landmarkFaults, lowerGround, SCANNED} from "../charlottesville/walk/src/scanned.mjs";
+import {landmarkFaults, POSTS, SCANNED} from "../charlottesville/walk/src/scanned.mjs";
 import {driveGraph, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
 import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlottesville/walk/src/shopstreets.mjs";
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
@@ -24,7 +24,7 @@ import {footprintsOf} from "../charlottesville/walk/src/movement.mjs";
 
 const THREE = createRequire(new URL("../viewer/package.json", import.meta.url))("three");
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
-const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), lowerGround).surface;
+const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), POSTS).surface;
 const heights = new Map(read("data/walk/heights.json").rows.map(([row, ft]) => [row, {ft}]));
 const levels = new Map(read("data/walk/levels.json").rows.map(([row, , parts]) => [row, {parts}]));
 const raw = {};

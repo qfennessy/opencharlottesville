@@ -8,7 +8,7 @@
 // from pictures of the scans.
 //
 // Interface: SCANNED: struct -> landmark; landmarkGroup(THREE, landmark, record, ground, mats) -> Group;
-// lowerGround(x, y) -> the highest the ground may stand there, feet (data.mjs)
+// POSTS: ground posts held lower, [x, y, feet] (data.mjs)
 import {eraMaterial} from "./time.mjs";
 
 const FT = 3.280833, DEG = Math.PI / 180;
@@ -328,17 +328,13 @@ function amphitheatre(THREE, S, A, base, mats) {
  * ones. These posts round the seats are held lower, worked out by build/landmark_scans.py so that the drawn ground
  * stays below the foot of every step while the lawn dips by about a foot at most. [east ft, north ft, height ft]
  */
-const POSTS = [
+export const POSTS = [
   [-4675, -1050, 536.8], [-4700, -1025, 536.8], [-4725, -1025, 537.2], [-4775, -1025, 537.4], [-4825, -1075, 537.3],
   [-4675, -1025, 536.8], [-4675, -1150, 536.7], [-4650, -1100, 537.4], [-4650, -1075, 537.4], [-4800, -1025, 536.4],
   [-4825, -1050, 536.7], [-4725, -1000, 537.4], [-4750, -1000, 537.4], [-4650, -1125, 537.4], [-4650, -1050, 537.4],
   [-4700, -1000, 537.6], [-4775, -1000, 537.4], [-4850, -1075, 537.6], [-4650, -1150, 538.6], [-4650, -1025, 540.6],
   [-4675, -1000, 541.2], [-4825, -1025, 540.5],
 ];
-const posts = new Map(POSTS.map(([x, y, z]) => [x + "," + y, z]));
-
-/** The highest the ground may stand at a post of its grid, feet, or Infinity (geo.mjs terrain). */
-export const lowerGround = (x, y) => posts.get(Math.round(x) + "," + Math.round(y)) ?? Infinity;
 
 // ---------- in the walk ----------
 
@@ -373,7 +369,7 @@ export function landmarkGroup(THREE, L, record, ground, mats) {
   return S.group(L.name, record);
 }
 
-/** What has moved from under a landmark, as sentences (tools/floors.mjs). `rows` are the tile rows, `ground` with lowerGround. */
+/** What has moved from under a landmark, as sentences (tools/floors.mjs). `rows` are the tile rows, `ground` with POSTS. */
 export function landmarkFaults(rows, ground) {
   const faults = [];
   for (const L of SCANNED.values()) {
