@@ -15,6 +15,9 @@ import {streetSection} from "../charlottesville/walk/src/streets.mjs";
 import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
 import {deckIndex} from "../charlottesville/walk/src/decks.mjs";
+import {ownDeck, trailIndex} from "../charlottesville/walk/src/trail.mjs";
+import {createWalls} from "../viewer/roam.mjs";
+import {footprintsOf} from "../charlottesville/walk/src/movement.mjs";
 
 const THREE = createRequire(new URL("../viewer/package.json", import.meta.url))("three");
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
@@ -195,4 +198,34 @@ for (const f of raw["osm:streets"]) if (f.kind === "line") for (const l of f.g) 
 if (decks3d.list.length < 60 || over < 50 || passed.size < 10) wrong.push([{name: "The list of bridges"}, `is short: ${decks3d.list.length}, ${over} points over a track, and ${passed.size} streets under one`, [0, 0]]);
 for (const [d, what, at] of wrong.slice(0, 40)) console.log("FAIL", d.name || d.ways[0] || "a side street", what, "at", at.map(Math.round).join(","));
 console.log(wrong.length ? `FAIL ${wrong.length} faults in the bridges` : `ok   ${decks3d.list.length} bridges and the side streets that join them meet the ground and clear the railway, and ${passed.size} streets pass under it`);
-process.exit(bad.size || broken.length || lost.length || blocked.length || few || wrong.length ? 1 : 0);
+
+// The Rivanna Trail is walked from end to end, 4 ft at a time: every step on the ground or on a bridge's deck,
+// with no jump in height, inside no building, and inside the ground that was surveyed.
+const trail = trailIndex(read("data/walk/trail.json")), trod = [], grid = read("data/layers/terrain.json").grid;
+const walls = createWalls(readdirSync(new URL("../data/walk/tiles", import.meta.url)).flatMap(f => Object.values(read("data/walk/tiles/" + f)).flatMap(t => footprintsOf(t.b.filter(b => !trail.covers.has(b[0]))))));
+const EDGE = 50;
+let steps = 0, onDecks = 0;
+trail.stretches.forEach((stretch, i) => {
+  const {feet, gap} = stretch;
+  let last = null, walked = 0;
+  for (let d = 0; d < feet + 4; d += 4) {
+    const s = trail.nav.sample(trail.nav.advance({i, d: 0, dir: 1}, d)), deck = decks3d.level(s.x, s.y, s.dx, s.dy) ?? ownDeck(decks3d.at(s.x, s.y), stretch) ?? null, z = deck ?? ground(s.x, s.y);
+    const say = what => trod.push([i + 1, what, s.x, s.y]);
+    if (!Number.isFinite(z)) say("has no ground");
+    // Past the edge of the surveyed grid the ground keeps the edge's height. The trail strays 27 ft past it in the west.
+    if (s.x < grid.west - EDGE || s.x > grid.west + (grid.cols - 1) * grid.step + EDGE || s.y > grid.north + EDGE || s.y < grid.north - (grid.rows - 1) * grid.step - EDGE) say("leaves the ground");
+    if (last !== null && Math.abs(z - last) > 3) say("jumps " + (z - last).toFixed(1) + " ft");
+    if (walls.inside(s.x, s.y)) say("goes into a building");
+    [last, walked] = [z, d];
+    steps++;
+    if (deck !== null) onDecks++;
+  }
+  // Walk must end where the stretch does, and never carry on over the gap.
+  const end = trail.nav.sample(trail.nav.advance({i, d: 0, dir: 1}, walked + 500)), far = trail.nav.sample({i, d: 1e9, dir: 1});
+  if (Math.hypot(end.x - far.x, end.y - far.y) > 0.1 || !(gap > 0)) trod.push([i + 1, "does not stop at its end", end.x, end.y]);
+});
+const miles = trail.stretches.reduce((a, s) => a + s.feet, 0) / 5280;
+if (miles < 15 || onDecks < 10) trod.push([0, `is short: ${miles.toFixed(1)} mi, ${onDecks} steps on bridges`, 0, 0]);
+for (const [i, what, x, y] of trod.slice(0, 20)) console.log("FAIL trail stretch", i, what, "at", Math.round(x) + "," + Math.round(y));
+console.log(trod.length ? `FAIL ${trod.length} faults on the Rivanna Trail` : `ok   the Rivanna Trail walks end to end: ${trail.stretches.length} stretches, ${miles.toFixed(1)} mi, ${steps} steps, ${onDecks} of them on bridges`);
+process.exit(bad.size || broken.length || lost.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);

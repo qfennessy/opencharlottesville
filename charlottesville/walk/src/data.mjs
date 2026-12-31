@@ -15,6 +15,7 @@ import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {deckIndex} from "./decks.mjs";
 import {streetSection} from "./streets.mjs";
+import {trailIndex} from "./trail.mjs";
 
 const ROOT = "";
 
@@ -61,7 +62,7 @@ export function createData(ctx) {
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
     layers: {}, items: new Map(), heights: null, levels: null, decks: null, trees: [], drains: [], stations: [], transit: {}, boundary: null,
-    streets: null, nav: null, tiles: new Map(),
+    streets: null, nav: null, trail: null, tiles: new Map(),
   };
 
   data.load = async () => {
@@ -91,6 +92,7 @@ export function createData(ctx) {
       bucket(lines, items, "osm:" + ref.key + "-line");
     });
     const layers = Object.fromEntries(m.layers.map(r => [r.key, r]));
+    tasks.push(getJSON("data/walk/trail.json").then(d => (data.trail = trailIndex(d))));
     tasks.push(getJSON(layers["service-shapes"].path).then(d => {
       const names = new Map(d.routes.map(r => [r.id, r.name]));
       bucket(d.shapes.map(s => ({g: s.line.flat().map(v => Math.round(v * 10)), route: s.route, name: names.get(s.route)})), items, "mbta:rail");
@@ -152,7 +154,11 @@ export function createData(ctx) {
   data.walkTile = key => {
     if (data.tiles.has(key)) return data.tiles.get(key);
     const entry = data.manifest.tiles.find(t => tileKey(...t.tile) === key);
-    const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, getJSON("data/walk/" + entry.file))).get(entry.file).then(pack => pack[key]) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
+    const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, getJSON("data/walk/" + entry.file))).get(entry.file).then(pack => {
+      // A footbridge of the Rivanna Trail that the City outlines as a structure is not raised as a building (build/trail.py).
+      const t = pack[key], over = data.trail?.covers;
+      return t && over?.size ? {...t, b: t.b.filter(b => !over.has(b[0]))} : t;
+    }) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
     data.tiles.set(key, p);
     return p;
   };
