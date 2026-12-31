@@ -5,10 +5,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fetch_city import LAYERS  # noqa: E402
-from rules import keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, tree_over_shed  # noqa: E402
+from rules import in_city, keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, tree_over_shed  # noqa: E402
 from signs import personal  # noqa: E402
 
 PRIVATE = re.compile(r"owner|creator|editor|edited.?(by|user)|contact|phone|e-?mail|applicant|contractor|taxpayer|mailing|inspector|surveyor|staff|description|comment|project_?name", re.I)
+
+
+class CityRows(unittest.TestCase):
+    def test_the_city_s_rows_are_the_first_and_the_last(self):
+        inside = in_city({"buildings": 10, "left_out": [31, 40]})
+        self.assertEqual([r for r in range(1, 42) if inside(r)], [*range(1, 11), *range(31, 41)])
+
+    def test_without_left_out_buildings(self):
+        self.assertEqual([r for r in range(1, 42) if in_city({"buildings": 10})(r)], [*range(1, 11)])
 
 
 class RoofHeights(unittest.TestCase):

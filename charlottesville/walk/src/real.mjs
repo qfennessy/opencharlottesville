@@ -24,7 +24,7 @@ export function realCounts(json) {
   for (const [row, survey] of levels.rows) source.set(row, levels.sources[survey]);
   const count = test => [...source.values()].filter(test).length;
   let noCity = 0, noCounty = 0;
-  for (let row = 1; row <= buildings; row++) if (!source.has(row)) row > m.city_rows.buildings ? noCounty++ : noCity++;
+  for (let row = 1; row <= buildings; row++) if (!source.has(row)) row > m.city_rows.buildings && !(row >= m.city_rows.left_out?.[0]) ? noCounty++ : noCity++;
   const {rows: roofs, wings} = json("walk/roofs.json"), decks = json("walk/decks.json").decks;
   return {
     buildings, parcels: m.counts.parcels, crowns: m.counts.trees,
@@ -75,6 +75,7 @@ function lists(c, n) {
       "Sky, light and sounds",
     ],
     missing: [
+      "In the city, buildings under 600 square feet, and a few parking decks, that the City’s outlines leave out",
       `A height for ${n(c.noHeight)} buildings: ${n(c.noCity)} in the city and ${n(c.noCounty)} in Albemarle County`,
       "In Albemarle County, the year built and use on record: the State gives an outline, a parcel and an address",
       "What was built at Scott Stadium after the laser survey of 2015",

@@ -12,12 +12,14 @@ from shapely.geometry import Polygon
 
 sys.path.insert(0, str(Path(__file__).parent))
 import roof_levels as roofs  # noqa: E402  (reads <raw> <data> from the command line)
+from rules import in_city  # noqa: E402
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 
 
 def main():
-    city = json.load(open(DATA / "walk/manifest.json"))["city_rows"]["buildings"]
+    rows = json.load(open(DATA / "walk/manifest.json"))["city_rows"]
+    city, inside = rows["buildings"], in_city(rows)
     H, doc = json.load(open(DATA / "walk/heights.json")), json.load(open(DATA / "walk/levels.json"))
     when = {r[0]: 2024 if H["sources"][r[2]] == roofs.SOURCES[2024] else 2015 for r in H["rows"]
             if r[0] > city and H["sources"][r[2]] in roofs.SOURCES.values()}
@@ -32,11 +34,13 @@ def main():
                         outline[b[0]] = g
     old, new = np.load(RAW / "county/lidar2015.npz"), [np.load(f) for f in sorted((RAW / "county24").glob("*.npz"))]
     P = {2015: roofs.Points(old["p"], old["c"])}
+    own = np.load(RAW / "lidar2015.npz")
+    own = roofs.Points(own["p"], own["c"])      # the city's part of the survey of 2015
     if new:
         P[2024] = roofs.Points(np.concatenate([d["p"] for d in new]), np.concatenate([d["c"] for d in new]))
     rows = []
     for row, poly in sorted(outline.items()):
-        seen = roofs.roof(poly, P[when[row]])
+        seen = roofs.roof(poly, own if inside(row) else P[when[row]])
         if seen is None:
             continue
         g, p = seen
@@ -48,7 +52,7 @@ def main():
             rows.append([row, when[row], [[round(top, 1), [roofs.rings(q) for q in polys.geoms]] for polys, top in parts]])
     doc["rows"] = [r for r in doc["rows"] if r[0] <= city] + rows
     json.dump(doc, open(DATA / "walk/levels.json", "w"), separators=(",", ":"))
-    print(len(rows), "of", len(outline), "large county buildings have several roof levels,", sum(len(r[2]) for r in rows), "parts")
+    print(len(rows), "of", len(outline), "large buildings after the City's own have several roof levels,", sum(len(r[2]) for r in rows), "parts")
 
 
 if __name__ == "__main__":

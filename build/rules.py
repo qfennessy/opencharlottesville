@@ -34,6 +34,14 @@ def tree_over_shed(levels, area, h):
     return 0 < levels <= 1.5 and area < 600 and h > 24
 
 
+# ---------- which rows of the building list are in the city ----------
+def in_city(rows):
+    """rows: `city_rows` of the manifest. The City's own buildings come first, then the county's. Buildings in the city that the
+    City's outlines leave out come last (`left_out`, the first and the last row), so that no other row changes its number."""
+    first, last = rows.get("left_out", (0, -1))
+    return lambda row: row <= rows["buildings"] or first <= row <= last
+
+
 # ---------- which outline wins at the city line (county.py) ----------
 def state_outline_wins(fips, county, inside, on_city):
     """Keep one of the State's outlines? Only the county's own, inside the area, where no City building is drawn."""

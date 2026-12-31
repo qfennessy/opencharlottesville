@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np, pyproj
 import fetch_other as other
+from rules import in_city
 
 LAZ = other.LAZ
 RAW, DATA = Path(sys.argv[1]) / "county24", Path(sys.argv[2])
@@ -18,13 +19,13 @@ RAW, DATA = Path(sys.argv[1]) / "county24", Path(sys.argv[2])
 
 def squares():
     """Name of each square with a county building in it, the most needed first."""
-    m = json.loads((DATA / "walk/manifest.json").read_text())
+    inside = in_city(json.loads((DATA / "walk/manifest.json").read_text())["city_rows"])
     tall = {r[0] for r in json.loads((DATA / "walk/heights.json").read_text())["rows"]}
     at, bare = [], []
     for f in sorted((DATA / "walk/tiles").glob("*.json")):
         for t in json.loads(f.read_text()).values():
             for b in t["b"]:
-                if b[0] > m["city_rows"]["buildings"]:
+                if not inside(b[0]):
                     at.append(np.reshape(b[5][0][0], (-1, 2)).mean(0) / 10)
                     bare.append(b[0] not in tall)
     e, n = pyproj.Transformer.from_crs(2284, 32617, always_xy=True).transform(*(np.array(at) + [11486000, 3901000]).T)

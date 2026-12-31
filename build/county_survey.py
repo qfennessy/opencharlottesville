@@ -9,6 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np, pyproj, shapely, shapely.ops
 from shapely.geometry import LineString, Polygon
+from rules import in_city
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 FT, ORIGIN = 3937 / 1200, np.array([11486000, 3901000])
@@ -16,11 +17,11 @@ CELL, THIN = 10, 1.6     # feet: the ground grid, and the squares in which one p
 
 
 def outlines():
-    m = json.loads((DATA / "walk/manifest.json").read_text())
+    inside = in_city(json.loads((DATA / "walk/manifest.json").read_text())["city_rows"])
     for f in sorted((DATA / "walk/tiles").glob("*.json")):
         for t in json.loads(f.read_text()).values():
             for b in t["b"]:
-                if b[0] > m["city_rows"]["buildings"]:
+                if not inside(b[0]):
                     yield from (Polygon(np.reshape(r[0], (-1, 2)) / 10) for r in b[5])
 
 

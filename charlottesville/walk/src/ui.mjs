@@ -563,7 +563,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses in Albemarle County: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, church steeples, corrected heights, the decks of bridges, the railway, Scott Stadium, Memorial Gymnasium and John Paul Jones Arena: USGS 3DEP lidar, 2015 and 2024", "Shapes of the Rotunda, The Haven, Woolen Mills Chapel and McIntire Amphitheatre: University of Virginia Library laser scans (CC0) and USGS lidar", "Shapes of nine Pavilions on the Lawn, the West Range, the Albemarle County Courthouse, Inge's Store, Fry's Spring Filling Station, the Carter-Gilmer House, the Farm, the old county jail and Monticello: Historic American Buildings Survey, National Park Service (no known restrictions). The people enslaved at Monticello: Thomas Jefferson Foundation. At the University: its Memorial to Enslaved Laborers", "Shapes of Old Cabell, Rouss and Cocke halls: OpenStreetMap and USGS lidar. Their columns, windows and doors are drawn, after photographs on Wikimedia Commons. Their history: University of Virginia Library",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city, and those in it that the City's outlines leave out: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses in Albemarle County: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, church steeples, corrected heights, the decks of bridges, the railway, Scott Stadium, Memorial Gymnasium and John Paul Jones Arena: USGS 3DEP lidar, 2015 and 2024", "Shapes of the Rotunda, The Haven, Woolen Mills Chapel and McIntire Amphitheatre: University of Virginia Library laser scans (CC0) and USGS lidar", "Shapes of nine Pavilions on the Lawn, the West Range, the Albemarle County Courthouse, Inge's Store, Fry's Spring Filling Station, the Carter-Gilmer House, the Farm, the old county jail and Monticello: Historic American Buildings Survey, National Park Service (no known restrictions). The people enslaved at Monticello: Thomas Jefferson Foundation. At the University: its Memorial to Enslaved Laborers", "Shapes of Old Cabell, Rouss and Cocke halls: OpenStreetMap and USGS lidar. Their columns, windows and doors are drawn, after photographs on Wikimedia Commons. Their history: University of Virginia Library",
       "Roof colours: City of Charlottesville, 2018 color air photo (CC BY 4.0), and US Department of Agriculture, National Agriculture Imagery Program, 2025. Roof shapes: USGS 3DEP lidar, 2015 and 2024. Some roof shapes and colours, and some brick walls: OpenStreetMap (ODbL)",
       "Fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: heights from USGS 3DEP lidar, 2015 and 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0), Artaxerxes (CC BY-SA 3.0 and 4.0) and Smash the Iron Cage (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
@@ -808,7 +808,9 @@ export function createUI(ctx) {
     return row("Roof shape", shape) + row("Roof colour", colour);
   }
   // A building beyond the city line has a row after the city's own (build/county.py).
-  const beyond = row => row > (data.manifest.city_rows?.buildings ?? Infinity);
+  // The last rows are in the city again: buildings that the City's outlines leave out.
+  const leftOut = row => row >= (data.manifest.city_rows?.left_out?.[0] ?? Infinity);
+  const beyond = row => row > (data.manifest.city_rows?.buildings ?? Infinity) && !leftOut(row);
   // The card's one line: what of this building is recorded, estimated, missing and drawn (real.mjs).
   function realLine(rec, storeys) {
     const drawing = ctx.style().name === "illustrated", tall = rec.height !== null && rec.height !== undefined;
@@ -841,7 +843,7 @@ export function createUI(ctx) {
     const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
     const area = areaOf(rec.whole || rec.rings);
     // [gauntlet buildings] Illustrated fronts: what is drawn from the assessor record, and what is illustration.
-    const assessor = f && !beyond(rec.row) ? `<dt>Assessor (parcel ${esc(f.loc)})</dt><dd>${esc(f.style || "no style")}` +
+    const assessor = f && !beyond(rec.row) && !leftOut(rec.row) ? `<dt>Assessor (parcel ${esc(f.loc)})</dt><dd>${esc(f.style || "no style")}` +
       `${f.stories ? ", " + f.stories + " storeys" : ""}${f.year ? ", built " + f.year : ""}` +
       `${f.use ? "; " + esc(f.use) : ""}${f.main ? "" : ". Not the largest structure on the parcel."}</dd>` : "";
     const illustrated = rec.illustration ? `<dt>Drawn</dt><dd>${esc(rec.illustration)}</dd>` : "";
@@ -850,7 +852,7 @@ export function createUI(ctx) {
     // otherwise the parcel, renamed once the address list is in. [gauntlet feel r3] IDs sit in Record details.
     const title = rec.name ? esc(rec.name) : rec.address ? esc(titleCase(rec.address)) : loc ? "Structure on parcel " + esc(loc) : "Structure";
     showInfo(`<h2 id="infoTitle">${title}</h2>` +
-      `<p class="sub">${f && !f.main ? "One of several structures on its parcel" : "Structure"} · ${/^OpenStreetMap/.test(rec.struct) ? "OpenStreetMap record" : /^VGIN/.test(rec.struct) ? "Virginia statewide record, Albemarle County" : "City of Charlottesville records"}</p>` +
+      `<p class="sub">${f && !f.main ? "One of several structures on its parcel" : "Structure"} · ${/^OpenStreetMap/.test(rec.struct) ? "OpenStreetMap record" : /^Overture/.test(rec.struct) ? "Overture Maps record" : /^VGIN/.test(rec.struct) ? "Virginia statewide record, Albemarle County" : "City of Charlottesville records"}</p>` +
       `<p class="real">${realLine(rec, storeys)}</p>` +
       `<dl class="facts">` +
       row("Use", f && f.use ? esc(useOf(f.use)) : "") +
@@ -875,9 +877,9 @@ export function createUI(ctx) {
       ${loc ? `<dt>${county ? "Albemarle County parcel" : "Parcel GPIN"}</dt><dd>${esc(loc)}</dd>` : ""}
       <dt>Outline</dt><dd>${esc(rec.type)}</dd>
       ${rec.measured?.about ? `<dt>History</dt><dd>${esc(rec.measured.about)}</dd>` : ""}${rec.measured ? `<dt>Measured shape</dt><dd>${esc(rec.measured.text)}</dd>` : ""}${assessor}${illustrated}</dl>
-      <p class="small">${county ? "The State's outline gives no use, storeys, year or height. A use or a name comes from OpenStreetMap." :
+      <p class="small">${leftOut(rec.row) ? "The City's outlines leave this building out. Its shape comes from another map, and it was checked by eye on the air photo of 2025." : county ? "The State's outline gives no use, storeys, year or height. A use or a name comes from OpenStreetMap." :
         "Use, style, walls, roof, storeys and year come from the City assessor record of the parcel the building stands on;"}
-      ${county ? "The" : "the"} footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
+      ${county || leftOut(rec.row) ? "The" : "the"} footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
     if (loc) parcelFacts().then(d => {
       const box = $("#parcelFacts");
       if (d && box && ctx.W.selected === rec) box.innerHTML = factsHTML(d, d.parcels[loc]);
@@ -887,7 +889,7 @@ export function createUI(ctx) {
       if (d && box && ctx.W.selected === rec) box.innerHTML = homeHTML(d, d.parcels[loc]);
     });
     // The heading becomes the parcel's site address once the address list is in (it loads on first use).
-    if (!rec.address && loc && search) search.addressOf(loc).then(name => {
+    if (!rec.name && !rec.address && loc && search) search.addressOf(loc).then(name => {
       const t = $("#infoTitle");
       if (name && t && ctx.W.selected === rec) t.textContent = titleCase(name);
     });

@@ -162,6 +162,14 @@ else {
 for (const f of roofFaults.slice(0, 20)) console.log("FAIL", f);
 if (!roofFaults.length) console.log(`ok   ${wingsDrawn} of ${roofDoc.wings.length} houses with wings are drawn with the ridges that the laser confirms\nok   ${roofDoc.rows.length} roofs with a measured or tagged colour or shape; ${measuredDrawn} of ${measuredPitched} known gables and hips are drawn within their height`);
 
+// Buildings in the city that the City's outlines leave out come last, each from a map with a licence and with a height.
+const [firstLeft, lastLeft] = manifest.city_rows.left_out, leftOut = [], leftFaults = [];
+for (const f of readdirSync(new URL("../data/walk/tiles/", import.meta.url))) for (const t of Object.values(read("data/walk/tiles/" + f))) leftOut.push(...t.b.filter(b => b[0] >= firstLeft));
+for (const b of leftOut) if (!/^(OpenStreetMap|Overture Maps) /.test(b[1]) || !heights.has(b[0]) || b[0] > lastLeft) leftFaults.push(`${b[1]} has no height, or a wrong record or row`);
+if (leftOut.length !== lastLeft - firstLeft + 1 || lastLeft !== manifest.counts.buildings) leftFaults.push(`${leftOut.length} buildings that the City leaves out, not ${lastLeft - firstLeft + 1}: run build/county.py`);
+for (const f of leftFaults) console.log("FAIL", f);
+if (!leftFaults.length) console.log(`ok   ${leftOut.length} buildings that the City's outlines leave out have an outline from another map and a height`);
+
 // Steeples (build/steeples.py).
 for (const row of steeples.keys()) steepleFaults.push(`data/walk/steeples.json has a steeple on building ${row}, which is not there: run build/steeples.py`);
 for (const f of steepleFaults) console.log("FAIL", f);
@@ -313,4 +321,4 @@ if (byHouse) coverFaults.push(`${byHouse} squares would colour the ground by a b
 if (shown < 5000 || [1, 2].some(k => painted.filter(v => v === k).length < 2000)) coverFaults.push(`only ${shown} squares of land cover are shown to the walker`);
 for (const f of coverFaults) console.log("FAIL", f);
 if (!coverFaults.length) console.log(`ok   ${painted.length} squares of land cover beyond the city, ${shown} of them near enough to no building to show on foot`);
-process.exit(coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);
+process.exit(leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);

@@ -16,6 +16,7 @@ from shapely.geometry import Point, Polygon
 
 sys.path.insert(0, str(Path(__file__).parent))
 import roof_levels as roofs  # noqa: E402  (reads <raw> <data> from the command line)
+from rules import in_city  # noqa: E402
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 WORSHIP = re.compile(r"\b(church|chapel|synagogue|temple|mosque|religion|worship)\b", re.I)
@@ -123,7 +124,7 @@ def steeple(poly, points):
 
 
 def main():
-    city = json.load(open(DATA / "walk/manifest.json"))["city_rows"]["buildings"]
+    inside = in_city(json.load(open(DATA / "walk/manifest.json"))["city_rows"])
     known = churches()
     old, far = np.load(RAW / "lidar2015.npz"), np.load(RAW / "county/lidar2015.npz")
     new = [(p, c) for _, p, c in roofs.survey2024()] + [(d["p"], d["c"]) for d in map(np.load, sorted((RAW / "county24").glob("*.npz")))]
@@ -131,7 +132,7 @@ def main():
     first = {True: roofs.Points(old["p"], old["c"]), False: roofs.Points(far["p"], far["c"])}
     rows = []
     for row, (poly, name) in known.items():
-        for year, points in ((2024, late), (2015, first[row <= city])):
+        for year, points in ((2024, late), (2015, first[inside(row)])):
             got = steeple(poly, points)
             if got:
                 w1, h1, w2, h2, w3 = got["shape"]

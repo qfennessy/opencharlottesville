@@ -21,6 +21,7 @@ from shapely.geometry import Polygon
 
 sys.path.insert(0, str(Path(__file__).parent))
 import roof_levels as roofs  # noqa: E402  (reads <raw> <data> from the command line)
+from rules import in_city  # noqa: E402
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 DEBUG = Path(sys.argv[3]) if len(sys.argv) > 3 else None
@@ -304,7 +305,7 @@ def main():
     F = json.load(open(DATA / "walk/fronts.json"))
     year = {s[0]: F["parcels"][s[1]][4] or 0 for s in F["structures"] if s[2]}
     M = json.load(open(DATA / "walk/manifest.json"))
-    city_rows = M["city_rows"]["buildings"]
+    inside = in_city(M["city_rows"])
     heights = {r[0]: r[1] for r in json.load(open(DATA / "walk/heights.json"))["rows"]}
     levels = {r[0] for r in json.load(open(DATA / "walk/levels.json"))["rows"]}
 
@@ -329,7 +330,7 @@ def main():
         roofs.SURVEY = path
         P = roofs.Points(*roofs.survey2015(np.empty((0, 2))))
         for row, (g, _) in B.items():
-            if (row > city_rows) == county:
+            if inside(row) != county:
                 at[row] = 2015, P
     utm = pyproj.Transformer.from_crs(2284, 32617, always_xy=True).transform
     for square, p, c in roofs.survey2024():
@@ -344,7 +345,7 @@ def main():
         P = roofs.Points(np.concatenate([d["p"] for d in squares]), np.concatenate([d["c"] for d in squares]))
         H = json.load(open(DATA / "walk/heights.json"))
         new = H["sources"].index("2024 USGS lidar")
-        at.update({r[0]: (2024, P) for r in H["rows"] if r[0] > city_rows and r[2] == new})
+        at.update({r[0]: (2024, P) for r in H["rows"] if not inside(r[0]) and r[2] == new})
 
     photo, naip = Photo(), Naip(B, heights)
     out, debug = [], {}
@@ -377,7 +378,7 @@ def main():
                 form, pitch, angle, shape_from = FORMS.index(said), 0, -1, 3
         # colour
         colour, colour_from = None, 0
-        if row <= city_rows:
+        if inside(row):
             if built >= NEWER_PHOTO:
                 why = "newer than the photo"
             else:
