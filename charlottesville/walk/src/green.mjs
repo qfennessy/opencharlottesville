@@ -36,11 +36,11 @@ const CROWNS = "data/walk/crowns/"; // data/walk/canopy.json in squares (bundle.
 
 export const LABELS = {
   wood: "tree trunks and branches: City trunk diameter as recorded, height as measured by laser or estimated from satellite; branching and the stem below the crown illustrated",
-  leaves: "tree crowns: height and width measured by laser or estimated from satellite; leaf cards and habit (the City species' or, for lidar crowns, a broadleaf guess) illustrated",
+  leaves: "tree crowns: height measured by laser or estimated from satellite, width estimated; leaf cards and habit (the City species' or, for lidar crowns, a broadleaf guess) illustrated",
   far: "far tree crowns: card crowns at crown and City positions and sizes, illustrated",
   stakes: "stakes beside young City trees, illustrated",
   foot: "mulch rings and contact shade at the foot of trees outside pits, illustrated",
-  marker: "tree crowns: position, height and width from a USGS laser survey of 2015 or 2025, else from the Meta and WRI satellite canopy height map",
+  marker: "tree crowns: position and height from a USGS laser survey of 2015 or 2025 with an estimated width, else all three from the Meta and WRI satellite canopy height map",
   shade: "ground shade under trees, illustrated",
   shrubs: "shrubs along park edges and the street side of houses, illustrated (no record maps them)",
   pits: "planting pits where a recorded tree stands in a mapped sidewalk, illustrated",
@@ -590,8 +590,10 @@ export function createGreen(ctx) {
     if (!t) return null;
     const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
     const laser = {2015: "November 2015", 2025: "spring 2025"}[t.year];
-    const sized = near => (t.height ? `<p>${laser ? `USGS laser survey flown in ${laser}` : "Meta and World Resources Institute canopy height map v2"}: ` +
-      `crown top ${esc(t.height)} ft above the ground, crown about ${esc(t.crown)} ft across, as ${laser ? "measured then" : "detected"}${near}.</p>` : "");
+    // A laser survey measures the height. The width is worked out from the ground the crown covers, 60 ft at most.
+    const sized = near => (t.height ? `<p>${laser
+      ? `USGS laser survey flown in ${laser}: crown top ${esc(t.height)} ft above the ground, as measured then. Crown about ${esc(t.crown)} ft across, estimated from the ground it covers`
+      : `Meta and World Resources Institute canopy height map v2: crown top ${esc(t.height)} ft above the ground, crown about ${esc(t.crown)} ft across, as detected`}${near}.</p>` : "");
     if (t.lidar === true) return {selected: {lidar: [Math.round(t.x), Math.round(t.y)]}, html: `<h2>${esc(t.name)}</h2>` + sized("") +
       `<p>${laser ? `The tree may have grown or been cut back since ${t.year}. Trees close together can show as one crown`
         : "Estimated from satellite images, so its height and place are approximate"}; a crown over a street is moved to the street edge. ` +

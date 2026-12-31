@@ -4,7 +4,7 @@ data/walk/canopy.json holds crowns found in satellite canopy heights of about 20
 laser survey was read, this replaces them with crowns found in the survey's own points:
 - USGS lidar flown in spring 2025 (Virginia Central 2024, public domain): the squares in <raw>/county24 and <raw>/laz24.
 - USGS lidar flown in November 2015 (public domain): the city and the University grounds where there is no newer square. It
-  is downloaded on the first run, about 2 GB, from the open copy on Amazon S3.
+  is downloaded on the first run, about 1 GB, from the open copy on Amazon S3.
 Elsewhere the satellite crowns stay. Each row's last number says which of the three it is (rules.SURVEYS).
 
 The surveys do not mark vegetation. A point counts as part of a tree when it is high over the ground, outside the building
