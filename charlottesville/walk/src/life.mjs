@@ -19,7 +19,7 @@
 import {createActor, poseActor} from "../../../viewer/vehicles.js";
 import {createNPC, npcSpeed} from "../../../viewer/street-people.mjs";
 import {busGeometry, railGeometry} from "../../../viewer/fleet-detail.mjs";
-import {loadCars, pick} from "./cars.mjs";
+import {lengthFt, loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
@@ -82,10 +82,10 @@ function kerbAt(g, x, y, walks = null) {
 // `spawn` ft away on a main street; [desktop, phone].
 const NEAR_TRAFFIC = {within: 220, min: 140, spawn: 320, cars: [6, 4]};
 // People kept within `within` ft of the walker, arriving at least `min` ft away; [desktop, phone].
-// Detailed car models (cars.mjs) are 25,000 to 110,000 triangles each, up to a hundred times a simple car:
-// they are drawn only within `ft` of the walker, at most `moving` driving and `parked` per model type at
-// once. Parked cars from there to `mid.ft` are the lighter models (about 6,000); farther ones stay simple. [desktop, phone].
-const DETAIL = {ft: [170, 100], moving: [8, 3], parked: [20, 8], mid: {ft: [420, 200], parked: [60, 20]}};
+// Detailed car models (cars.mjs) are 21,000 to 39,000 triangles each, about thirty times a simple car: they are drawn
+// only within `ft` of the walker, at most `moving` driving and `parked` of each kind at once. From there to `far.ft`
+// cars are the lighter models (4,000 to 8,000); farther ones stay simple. [desktop, phone].
+const DETAIL = {ft: [170, 100], moving: [8, 3], parked: [16, 6], far: {ft: [420, 200], parked: [60, 20]}};
 // Car detail "auto": while detailed cars are drawn, frames are timed in windows of `windowMs`; after
 // `strikes` windows in a row whose median frame is over `ms` (under about 35 fps), the detailed cars are
 // switched off for the rest of the visit. A gap over `ignore` ms (a hidden tab, a stall) is not counted.
@@ -670,7 +670,7 @@ export function createLife(ctx) {
   }
 
   // A parked set: {truck, cap, meshes, set(i, matrix, paint), count(n)}. With the detailed models, one set per
-  // model type plus one box truck; otherwise one per simple vehicles.js variant.
+  // kind of car, near and far, plus the simple ones; otherwise one per simple vehicles.js variant.
   function simpleSet(k, cap) {
     const mesh = new THREE.InstancedMesh(carShape(k).geometry, parkedMaterial(), cap);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -681,6 +681,29 @@ export function createLife(ctx) {
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;
       }};
+  }
+  function show(set) {
+    for (const mesh of set.meshes) {
+      mesh.name ||= "parked cars";
+      mesh.userData.illustration = LIFE_ILLUSTRATIONS.vehicles;
+      near.add(mesh);
+    }
+    return set;
+  }
+  // The set for a kind of detailed car, made when the first one is wanted. Undefined while its near model is on its way.
+  function fineSet(type, far) {
+    const found = parkedMeshes.find(s => s.type === type && s.far === far);
+    if (found) return found;
+    const cap = (far ? DETAIL.far : DETAIL).parked[ctx.phone() ? 1 : 0], made = fleet.parked(type, cap, far);
+    if (!made) return void wantNear(type);
+    parkedMeshes.push(show({...made, far, truck: false, fine: true, cap}));
+    return parkedMeshes[parkedMeshes.length - 1];
+  }
+  const askedNear = new Set();
+  function wantNear(type) {
+    if (askedNear.has(type)) return;
+    askedNear.add(type);
+    fleet.load(type).then(ok => ok && (parkedAt = null)); // the parked cars are set out again with it
   }
   const treed = new Map(); // the 200 ft squares whose trees are loaded -> their cars that stand on no trunk
   function lotCars(i, j) {
@@ -697,19 +720,12 @@ export function createLife(ctx) {
     const r = ctx.phone() ? 330 : ctx.get("movement").view() === "roof" ? 900 : 560, variants = ctx.phone() ? 6 : 12;
     if (!parkedMeshes) {
       parkedMeshes = Array.from({length: variants}, (_, k) => simpleSet(k, 160));
-      if (fineOn()) parkedMeshes.push(...fleet.parked(DETAIL.parked[ctx.phone() ? 1 : 0]).map(s => ({...s, truck: false, fine: true, cap: DETAIL.parked[ctx.phone() ? 1 : 0]})));
-      // The lighter models of the same cars, for the middle distance.
-      if (fineOn()) parkedMeshes.push(...fleet.parked(DETAIL.mid.parked[ctx.phone() ? 1 : 0], true).map(s => ({...s, truck: false, fine: true, mid: true, cap: DETAIL.mid.parked[ctx.phone() ? 1 : 0]})));
-      for (const s of parkedMeshes) for (const mesh of s.meshes) {
-        mesh.name ||= "parked cars";
-        mesh.userData.illustration = LIFE_ILLUSTRATIONS.vehicles;
-        near.add(mesh);
-      }
+      for (const s of parkedMeshes) show(s);
     }
-    const trucks = parkedMeshes.filter(s => s.truck), autos = parkedMeshes.filter(s => !s.truck && !s.fine), fine = parkedMeshes.filter(s => s.fine && !s.mid), mid = parkedMeshes.filter(s => s.mid);
+    const trucks = parkedMeshes.filter(s => s.truck), autos = parkedMeshes.filter(s => !s.truck && !s.fine);
     parkedWaits = false;
-    const reach = DETAIL.ft[ctx.phone() ? 1 : 0];
-    const counts = parkedMeshes.map(() => 0);
+    const reach = DETAIL.ft[ctx.phone() ? 1 : 0], farReach = DETAIL.far.ft[ctx.phone() ? 1 : 0];
+    const counts = new Map();
     parkedClose.length = 0;
     parkedDrawn.length = 0;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
@@ -737,24 +753,22 @@ export function createLife(ctx) {
             }
             if (!c.truck) set = autos[c.seed % autos.length];
           }
-          // Near the walker a car is one of the detailed models, while there is room in its set.
-          if (!set.truck && fine.length && d < reach) {
-            const f = fine[pick(c.seed).type];
-            if (counts[parkedMeshes.indexOf(f)] < f.cap) set = f;
+          // Near the walker a car is one of the detailed models, while there is room in its set, and a lighter one farther off.
+          if (!set.truck && fineOn() && d < farReach) {
+            const {type} = pick(c.seed), room = s => s && (counts.get(s) || 0) < s.cap;
+            const f = d < reach && fineSet(type, false), g = room(f) ? f : fineSet(type, true);
+            if (room(g)) set = g;
           }
-          if (!set.truck && !set.fine && mid.length && d < DETAIL.mid.ft[ctx.phone() ? 1 : 0]) {
-            const f = mid[pick(c.seed).type];
-            if (counts[parkedMeshes.indexOf(f)] < f.cap) set = f;
-          }
-          const k = parkedMeshes.indexOf(set);
-          if (counts[k] >= set.cap) continue;
+          const n = counts.get(set) || 0;
+          if (n >= set.cap) continue;
           if (d < 90) parkedClose.push(c);
-          parkedDrawn.push({x: c.x, y: c.y, h: c.h, half: set.truck ? 13 : 8, angled: !!c.angled});
+          parkedDrawn.push({x: c.x, y: c.y, h: c.h, half: set.truck ? 13 : set.fine ? lengthFt(c.seed) / 2 : 8, angled: !!c.angled});
           onSlope(q, c.x, c.y, c.h);
           const lift = set.fine ? fleet.liftFt : 0; // fine sets exist only while fineOn()
-          set.set(counts[k]++, m.compose(p.set(c.x, ground(c.x, c.y) + (c.lot ? LOT_Z : ROAD_Z) + lift, -c.y), q, one), pick(c.seed).paint);
+          counts.set(set, n + 1);
+          set.set(n, m.compose(p.set(c.x, ground(c.x, c.y) + (c.lot ? LOT_Z : ROAD_Z) + lift, -c.y), q, one), pick(c.seed).paint);
         }
-    parkedMeshes.forEach((set, k) => set.count(counts[k]));
+    for (const set of parkedMeshes) set.count(counts.get(set) || 0);
     parkedAt = [x, y];
     parkedTime = parkedWaits ? clock - 1.6 : clock;
   }
@@ -1080,10 +1094,10 @@ export function createLife(ctx) {
     const lane = bike ? bikeLane : laneFor;
     cars.push({actor, npc, e, dir, s: dir > 0 ? at.s : e.len - at.s, off: lane(e), lane, v: vmax * 0.7, vmax, kind, blend: null,
       uid: ++carUid,
-      len: kind === "truck" ? 25 : bike ? 6 : 15.5, bike, id, model: null, travelled: 0});
+      len: kind === "truck" ? 25 : bike ? 6 : lengthFt(id), bike, id, model: null, travelled: 0});
   }
-  function dress(actor, kind) {
-    if (kind !== "bike") actor.add(vehicleLights(THREE, kind === "truck" ? 25 : 15.5, kind === "truck" ? 8 : 6.4, kind === "truck" ? 3 : 2.4));
+  function dress(actor, kind, length = 15.5) {
+    if (kind !== "bike") actor.add(vehicleLights(THREE, kind === "truck" ? 25 : length, kind === "truck" ? 8 : 6.4, kind === "truck" ? 3 : 2.4));
     actor.traverse(o => {
       o.castShadow = false;
       o.userData.illustration = LIFE_ILLUSTRATIONS.vehicles;
@@ -1092,23 +1106,27 @@ export function createLife(ctx) {
     near.add(actor);
     return actor;
   }
-  // A car near the walker swaps its simple body for a detailed model, and back when it drives off.
+  // A car near the walker swaps its simple body for a lighter model, then a detailed one, and back as it drives off.
   let detailed = 0;
   function detail(c, d) {
     if (c.kind !== "car" || !fineOn()) return;
-    const reach = DETAIL.ft[ctx.phone() ? 1 : 0];
-    if (!c.model && d < reach && detailed < DETAIL.moving[ctx.phone() ? 1 : 0]) {
-      c.model = fleet.moving(c.id);
-      dress(c.model.object, "car");
-      detailed++;
-    } else if (c.model && d > reach + 40) unDetail(c);
+    const k = ctx.phone() ? 1 : 0, reach = DETAIL.ft[k], fine = c.model && !c.model.far, {type} = pick(c.id);
+    if (d > DETAIL.far.ft[k] + 40) return unDetail(c);
+    let next = null;
+    if (!fine && d < reach && detailed < DETAIL.moving[k]) next = fleet.moving(c.id) || void wantNear(type);
+    if (!next && (fine ? d > reach + 40 : !c.model && d < DETAIL.far.ft[k])) next = fleet.moving(c.id, true);
+    if (!next) return;
+    unDetail(c);
+    c.model = next;
+    dress(next.object, "car", c.len);
+    if (!next.far) detailed++;
   }
   function unDetail(c) {
     if (!c.model) return;
     near.remove(c.model.object);
     c.model.object.traverse(o => o.geometry && !o.userData.keep && o.geometry.dispose());
+    if (!c.model.far) detailed--;
     c.model = null;
-    detailed--;
   }
 
   // Most people are where the shops are: a share of arrivals goes to the frontage the buildings piece

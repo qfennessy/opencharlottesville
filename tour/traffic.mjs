@@ -188,4 +188,4 @@ export async function traffic(T,scene,options={}){
 }
 
 // Shared with the Memorial Drive fastback.
-export { finish, roadLight, registration }
+export { finish, plate, roadLight, registration }
