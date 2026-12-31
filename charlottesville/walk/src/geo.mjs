@@ -155,6 +155,8 @@ export function writeState(s) {
   if (!s.city) q.set("city", "0");
   // --- light.mjs: keep a chosen light look in the link ---
   if (s.light && s.light !== "springAfterRain") q.set("light", s.light);
+  if (s.light === "time" && s.date) q.set("date", s.date);
+  if (s.light === "time" && s.time != null) q.set("time", String(Math.floor(s.time / 60)).padStart(2, "0") + ":" + String(s.time % 60).padStart(2, "0"));
   // --- end light.mjs ---
   // --- movement.mjs [gauntlet feel r4]: keep the pace and the Rooftops view in the link ---
   if (s.pace && s.pace !== 1) q.set("pace", s.pace);
@@ -162,7 +164,7 @@ export function writeState(s) {
   // --- end movement.mjs ---
   if (s.year) q.set("year", s.year);
   if (s.ages) q.set("ages", "1");
-  const qs = q.toString();
+  const qs = q.toString().replace(/%3A/g, ":");
   const h = ((Math.round(s.heading) % 360) + 360) % 360;
   return (qs ? "?" + qs : "") + "#" + s.x.toFixed(1) + "," + s.y.toFixed(1) + "," + h;
 }
