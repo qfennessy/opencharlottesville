@@ -54,7 +54,7 @@ function under(decks, g) {
   const ring = Array.isArray(g[0]) ? g[0] : g;
   let x = 0, y = 0;
   for (let k = 0; k < ring.length; k += 2) (x += ring[k]), (y += ring[k + 1]);
-  return decks.at(x / ring.length / 5, y / ring.length / 5)[0]?.d;
+  return decks.at(x / ring.length / 5, y / ring.length / 5).find(h => h.d.kind !== "rail")?.d;
 }
 
 export function createData(ctx) {
@@ -96,6 +96,20 @@ export function createData(ctx) {
     tasks.push(getJSON(layers["service-shapes"].path).then(d => {
       const names = new Map(d.routes.map(r => [r.id, r.name]));
       bucket(d.shapes.map(s => ({g: s.line.flat().map(v => Math.round(v * 10)), route: s.route, name: names.get(s.route)})), items, "mbta:rail");
+      // For Geometry, the line on the ground without the parts drawn on a bridge or a bank (decks.mjs).
+      const low = [], up = (x, y) => decks.at(x, y).some(h => h.d.kind === "rail" && h.d.year && h.air > 0.5);
+      for (const s of d.shapes) for (let k = 1, run = null; k < s.line.length; k++) {
+        const [a, b] = [s.line[k - 1], s.line[k]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10));
+        for (let i = 0; i <= n; i++) {
+          const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n;
+          if (up(x, y)) run = null;
+          else {
+            if (!run) low.push(run = []);
+            run.push(Math.round(x * 10), Math.round(y * 10));
+          }
+        }
+      }
+      bucket(low.filter(g => g.length > 2).map(g => ({g})), items, "mbta:rail-low");
       stations = d.stations;
       data.transit.rail = d;
     }));

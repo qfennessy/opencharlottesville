@@ -1,13 +1,15 @@
 // Famous fronts, each drawn by hand from one shared set of parts, so that they match each other and the streets
-// round them: the Paramount Theater, the Jefferson Theater, Miller's and the Whiskey Jar.
+// round them: the Paramount Theater, the Jefferson Theater, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch
+// Tea Bazaar and the Anderson Brothers Building.
 //
 // How the drawings stay in one style: every front is made only of the parts in kit() below, which come from the
 // same boxes, brick, glass, rooms and sign letters as every other building (relief.mjs, walls.mjs, lettering.mjs),
 // and takes its colours from the one list TONE. To add a front, write a recipe from these parts. Don't add a new
 // material or a photograph.
 //
-// What is measured: the tops, the cornices, the ledges, the marquee's deck and depth, the tall sign and Miller's awning,
-// from the USGS lidar of 2024, or of 2015 for the Whiskey Jar (feet over the pavement at the door). What is illustration: everything else. It follows openly
+// What is measured: the tops, the cornices, the ledges, the marquee's deck and depth, the tall sign, the awnings, the
+// canopy and the balcony, from the USGS lidar of 2024, or of 2015 (`survey`) where the 2024 tile does not reach (feet
+// over the pavement at the door). What is illustration: everything else. It follows openly
 // licensed photographs, used as a guide only and named in SOURCES.md; no photograph is in the site.
 //
 // Interface: drawnWalls(plan) -> Map of wall index -> {facade, first} for shell.mjs; facadeOf(row);
@@ -22,6 +24,7 @@ const TONE = {
   // Laid over the brick picture, so lighter than the wall looks.
   brick: "#ead9cf", brickBack: "#d8c4b8", brickOld: "#c9a79a", brickRed: "#a39fb4", brickDark: "#8e9bab",
   buff: "#d8c39c", tanBrick: "#fff4ea", tan: "#b08d6c", awning: "#13694d", faded: "#a07462", sky: "#a3c4d8", pink: "#e6bcc4",
+  redwall: "#8c4a3a", maroon: "#57303a", paint: "#ecece6", paintShade: "#c9cbc6", canvas: "#dedcd4", leaf: "#4c6b36",
 };
 const BULB = 0.24;
 
@@ -105,11 +108,11 @@ function kit(out, F, [ox, oy] = [F.x0, F.y0], [nx, ny] = [F.nx, F.ny], phone = f
       K.slab(x - w / 2, x + w / 2, top - h, top - h * 0.75, 0, d * 0.36, c);
     },
     /** A cloth awning with closed ends: from y1 at the wall down to y0 at its front edge, `deep` ft out, then a scalloped edge. */
-    awning(x0, x1, y0, y1, deep, c, drop = 1) {
+    awning(x0, x1, y0, y1, deep, c, drop = 1, scallops = true) {
       const x = (x0 + x1) / 2, rise = (y0 - y1) / deep, n = K.phone ? 5 : 9, cover = (y1 - y0) / n + 0.3;
       out.blocks.push([...at(x, deep / 2), F.pavement + (y0 + y1) / 2, nx, ny, x1 - x0, 0.14, deep, c, null, null, [0, rise, 0]]);
       K.slab(x0, x1, y0 - drop, y0 + 0.05, deep - 0.08, deep, c);
-      for (let k = 0, m = Math.round((x1 - x0) / (K.phone ? 1.6 : 0.8)); k < m; k++) K.disc(x0 + (x1 - x0) * (k + 0.5) / m, y0 - drop, deep - 0.04, (x1 - x0) / m * 0.46, 0.07, c);
+      for (let k = 0, m = scallops ? Math.round((x1 - x0) / (K.phone ? 1.6 : 0.8)) : 0; k < m; k++) K.disc(x0 + (x1 - x0) * (k + 0.5) / m, y0 - drop, deep - 0.04, (x1 - x0) / m * 0.46, 0.07, c);
       for (const e of [x0 + 0.05, x1 - 0.05]) {
         out.blocks.push([...at(e, deep / 2), F.pavement + (y0 + y1) / 2 - cover / 2, nx, ny, 0.13, cover, deep, c, null, null, [0, rise, 0]]);
         for (let k = 0; k < n; k++) K.slab(e - 0.05, e + 0.05, y0 - drop, y1 + rise * deep * (k + 1) / n, deep * k / n, deep * (k + 1) / n, c);
@@ -130,6 +133,22 @@ function kit(out, F, [ox, oy] = [F.x0, F.y0], [nx, ny] = [F.nx, F.ny], phone = f
       K.bar(x - w / 2, y, x + w / 2, y + h, 0.75, 0.09, 0.07, TONE.iron);
       K.bar(x - w / 2, y + h, x + w / 2, y, 0.75, 0.09, 0.07, TONE.iron);
       K.disc(x, y + h / 2, 0.76, 0.45, 0.08, TONE.iron);
+    },
+    /** An iron railing of crossing ovals, as on a balcony, `z` out from the wall. */
+    ovals(x0, x1, y0, y1, z, c) {
+      const step = K.phone ? 2.2 : 1.25, n = Math.max(1, Math.round((x1 - x0) / step)), cell = (x1 - x0) / n, y = (y0 + y1) / 2, h = (y1 - y0) / 2;
+      for (const v of [y0, y1]) K.box((x0 + x1) / 2, v, z, x1 - x0, 0.16, 0.16, c);
+      for (let k = 0; k <= n; k++) {
+        const x = x0 + cell * k;
+        for (const s of [-1, 1]) {
+          const u = Math.min(x1, Math.max(x0, x + s * cell * 0.55));
+          if (u === x) continue;
+          for (const v of [-1, 1]) {
+            K.bar(x, y + v * h, u, y + v * h * 0.45, z, 0.09, 0.09, c);
+            K.bar(u, y + v * h * 0.45, u, y, z, 0.09, 0.09, c);
+          }
+        }
+      }
     },
     /** A line of light bulbs, lit at dusk. */
     bulbs(x0, y0, x1, y1, z, step = 0.95) {
@@ -525,7 +544,189 @@ const WHISKEY = {
   },
 };
 
-export const FACADES = [PARAMOUNT, JEFFERSON, MILLERS, WHISKEY];
+// ---------- Mudhouse ----------
+// Measured, in the 2015 lidar: the top 29 ft up, and the awning's edge about 9 ft up and 4.5 ft out. The photograph is
+// of 2008 and stops at the upper windows, so the brick above them is a plain band.
+const MUDHOUSE = {
+  row: 5855, name: "Mudhouse", survey: 2015, signs: ["node/12117959542"], from: [1935.6, -1956.6], to: [1952.8, -1963.1], pavement: 453.3,
+  fields: [
+    ["brick", TONE.brickRed, 0, [[0, -3], [18.4, -3], [18.4, 29], [0, 29]]],
+    ...[[0, 2.3], [17.5, 18.4]].map(([a, b]) => ["brick", TONE.brickRed, 0.3, [[a, -3], [b, -3], [b, 13.3], [a, 13.3]]]),
+    ...[[0, 1], [6.9, 8], [12.6, 13.4], [17.4, 18.4]].map(([a, b]) => ["brick", TONE.brickRed, 0.22, [[a, 15.1], [b, 15.1], [b, 27.4], [a, 27.4]]]),
+  ],
+  draw(K) {
+    const T = TONE, W = 18.4;
+    // Three round-headed windows upstairs in heavy white surrounds.
+    for (const [k, x] of [4.5, 10.45, 15.4].entries()) {
+      K.round(x, 17.8, 23.6, 2.8, {trim: T.white, ring: 0.8, bars: 2, seed: 101 + k});
+      K.box(x, 20.8, 0.15, 2.8, 0.22, 0.14, T.white);
+      K.slab(x - 2.2, x + 2.2, 17.1, 17.8, 0, 0.7, T.white);
+      for (const s of [-1, 1]) K.slab(x + s * 1.95 - 0.3, x + s * 1.95 + 0.3, 17.8, 19, 0, 0.45, T.white);
+      K.slab(x - 0.4, x + 0.4, 25.6, 26.7, 0, 0.7, T.white);
+    }
+    K.dentils(0.1, W - 0.1, 27.8, 0.2, T.redwall);
+    K.slab(-0.05, W + 0.05, 28.4, 29, -0.8, 0.5, T.shade);
+    // The white cornice over the street floor.
+    K.slab(0, W, 13.3, 13.9, 0, 0.4, T.pale);
+    for (let k = 0; k < 7; k++) K.bracket(0.7 + k * (W - 1.4) / 6, 14.5, 0.45, 1.1, 0.8, T.white);
+    K.slab(-0.05, W + 0.05, 14.5, 15.1, 0, 0.95, T.white);
+    // The street floor: two red doors set back on the left, and two tall windows in a white frame.
+    K.slab(2.3, 17.5, -1, 13.3, 0, 0.05, T.pale);
+    for (const [x, w, seed] of [[3.8, 2.3, 111], [7.1, 2.8, 112]]) {
+      K.door(x, w, 8, T.red, OFFICE, seed);
+      K.slab(x - w / 2 - 0.3, x + w / 2 + 0.3, 8, 8.4, 0, 0.45, T.white);
+    }
+    for (const x of [9.35, 11.95, 15.75]) {
+      const w = x === 9.35 ? 0.9 : 3.3;
+      K.slab(x - w / 2 - 0.2, x + w / 2 + 0.2, 0, 1.6, 0, 0.45, T.pale);
+      K.glass(x, 6.6, 0.12, w, 10, SHOP, x);
+    }
+    K.awning(2.1, 18.2, 9.8, 13.2, 4.5, T.canvas, 1.4, false);
+    K.text(7.2, 9.1, 4.54, 6.4, 1.1, "MUDHOUSE", T.dark, 0);
+  },
+};
+
+// ---------- the Twisted Branch Tea Bazaar ----------
+// Measured, in the 2024 lidar: the cornice 39 ft up and the balcony about 10.5 ft up and 4 ft deep. The places of the
+// windows were worked out from a photograph taken at a slant, so they are the roughest part.
+const TEA = {
+  row: 5447, name: "Twisted Branch Tea Bazaar", signs: ["node/3894472539"], from: [3001.1, -2450.1], to: [2979.4, -2441.6], pavement: 470.8,
+  fields: [["brick", TONE.brickRed, -0.5, [[0, -3], [23.3, -3], [23.3, 38], [0, 38]]]],
+  draw(K) {
+    const T = TONE, W = 23.3;
+    // The painted brick upstairs, with flat strips between the bays.
+    K.slab(0, W, 10, 37.4, -0.5, 0.02, T.maroon);
+    for (const [a, b] of [[0, 1.2], [15, 16.2], [22.1, W]]) K.slab(a, b, 10, 36, 0, 0.3, T.maroon);
+    // Two storeys of three windows: square heads under white hoods, then round heads.
+    for (const [k, x] of [5.3, 11.2, 19.1].entries()) {
+      K.sash(x, 13.6, 22.4, 3.3, {trim: T.pale, across: 1, up: 2, seed: 121 + k});
+      K.slab(x - 1.3, x + 1.3, 13, 13.6, 0.5, 1, T.leaf);
+      K.round(x, 25.6, 31.4, 3, {trim: T.pale, ring: 0.6, bars: 2, seed: 124 + k});
+      K.slab(x - 2.2, x + 2.2, 24.9, 25.5, 0, 0.6, T.pale);
+    }
+    for (const [a, b] of [[3, 13.5], [16.8, 21.4]]) {
+      K.slab(a, b, 23, 23.6, 0, 0.5, T.pale);
+      K.slab(a - 0.2, b + 0.2, 23.6, 24, 0, 0.9, T.pale);
+      for (const x of [a + 0.3, b - 0.3]) K.bracket(x, 23, 0.45, 1.3, 0.6, T.pale);
+    }
+    K.slab(9.9, 12.5, 18.4, 21.4, 0.14, 0.2, T.awning);
+    for (const [t, y] of [["TEA", 20.5], ["BAZAAR", 19.3]]) K.text(11.2, y, 0.23, 2.3, 0.9, t, T.board, 1);
+    // The cornice on its brackets.
+    K.slab(0, W, 35.2, 35.8, 0, 0.5, T.pale);
+    for (let k = 0; k < 8; k++) K.bracket(0.6 + k * (W - 1.2) / 7, 37.6, 0.6, 1.8, 1.4, T.pale);
+    K.dentils(0.2, W - 0.2, 37.1, 0.3, T.pale);
+    K.slab(-0.1, W + 0.1, 37.6, 38.2, -0.8, 1.7, T.pale);
+    K.slab(-0.2, W + 0.2, 38.2, 39, -0.8, 2.1, T.white);
+    // The street floor: white carved piers, a shop window, the door and two more windows.
+    K.slab(0, W, -2, 10, 0, 0.05, T.dark);
+    for (const x of [1, W - 1]) {
+      K.slab(x - 0.8, x + 0.8, -1, 9.2, 0, 0.6, T.white);
+      K.slab(x - 0.45, x + 0.45, 2, 7.6, 0.55, 0.7, T.pale);
+      K.slab(x - 1, x + 1, 9.2, 10, 0, 0.8, T.white);
+    }
+    K.slab(0, W, 8.8, 10.2, 0, 0.3, T.pale);
+    K.slab(2, 9.6, -1, 1.4, 0, 0.4, T.granite);
+    K.glass(5.8, 5.1, 0.12, 7.4, 7.2, SHOP + 0.24, 131);
+    K.door(12, 3.2, 7.6, T.white, SHOP, 132);
+    K.glass(12, 8.2, 0.12, 3.2, 1.1, SHOP, 133);
+    K.text(12, 8.2, 0.18, 1.4, 0.7, "412", T.board, 0);
+    for (const [x, w] of [[16, 3], [19.7, 3.6]]) K.glass(x, 4.9, 0.12, w, 7.6, SHOP, x);
+    for (const x of [2.2, 9.6, 14, 17.7, 21.7]) K.box(x, 4.8, 0.2, 0.25, 8, 0.25, T.white);
+    // The white balcony on its brackets and two thin posts, with its iron railing.
+    K.slab(-0.1, W + 0.1, 10.1, 10.8, 0, 4.1, T.white);
+    for (const x of [1.2, 8, 15, 22.1]) K.bracket(x, 10.1, 0.35, 1.3, 2.6, T.white);
+    for (const x of [9.4, 15.6]) K.shaft(x, -0.5, 10.1, 3.8, 0.35, T.white);
+    K.ovals(0, W, 11, 14.2, 4, T.pale);
+    for (const s of [-1, 1]) K.side(s < 0 ? 0.05 : W - 0.05, 2, s).ovals(-2, 2, 11, 14.2, 0, T.pale);
+    // The sign hung under the front of the balcony.
+    K.slab(4.6, 8, 5.6, 10.1, 3.85, 3.95, T.red);
+    K.slab(4.8, 7.8, 6.6, 9.2, 3.95, 4, T.leaf);
+    K.disc(6.3, 7.9, 4.02, 0.8, 0.04, T.brass);
+    K.text(6.3, 9.65, 4.03, 3.2, 0.6, "TWISTED BRANCH", T.board, 0);
+    K.text(6.3, 6.1, 4.03, 3.2, 0.65, "TEA BAZAAR", T.board, 0);
+  },
+};
+
+// ---------- the Anderson Brothers Building ----------
+// Measured, in the 2015 lidar: the top 47.8 ft up, the ledges 16.8 and 28.7, the canopy 12.4 ft up and 6 ft deep, and the
+// roof behind the front, which falls from 44 ft to 39 about 52 ft back. The footprint is one with its neighbours and
+// carries one height, so the roof and the two brick sides are drawn here. The front is 46 ft of that longer wall.
+const ANDERSON = {
+  row: 9760, name: "The Anderson Brothers Building", survey: 2015, signs: ["node/2633347589"], from: [-3139.9, -727.6], to: [-3115.2, -766.4], pavement: 515.5,
+  fields: [
+    ["brick", TONE.brickBack, -0.6, [[0, -3], [46, -3], [46, 45], [0, 45]]],
+    ["brick", TONE.brickOld, 46, [[0, 17], [54, 17], [54, 39], [0, 45]], 1],
+    ["brick", TONE.brickOld, 0, [[0, 24], [54, 24], [54, 39], [0, 45]], -1],
+  ],
+  draw(K) {
+    const T = TONE, W = 46, bay = (W - 1.2) / 7;
+    K.slab(0, W, 16, 45.4, -0.6, 0.02, T.paint);
+    K.slab(0, W, 38.6, 39, -54, -0.6, T.granite); // the roof behind
+    K.slab(0, W, 24, 39, -54, -53.6, T.redwall);
+    // Two storeys of seven tall windows, each between slender columns.
+    for (let k = 0; k < 7; k++) {
+      const x = 0.6 + bay * (k + 0.5);
+      for (const [j, [sill, head]] of [[19.2, 26.6], [30.8, 38]].entries()) {
+        K.sash(x, sill, head, 2.7, {trim: T.paint, across: 1, up: 2, seed: 141 + 7 * j + k});
+        for (const s of [-1, 1]) {
+          const u = x + s * 2.35;
+          K.shaft(u, sill + 0.6, head, 0.45, 0.6, T.paint);
+          K.slab(u - 0.45, u + 0.45, sill - 1.7, sill + 0.6, 0, 0.8, T.paint);
+          K.slab(u - 0.25, u + 0.25, sill - 1.3, sill - 0.2, 0.8, 0.86, T.paintShade);
+          K.slab(u - 0.45, u + 0.45, head, head + 0.7, 0, 0.85, T.paintShade);
+        }
+        K.slab(x - 1.7, x + 1.7, head + 0.7, head + 1, 0, 0.5, T.paint);
+      }
+    }
+    for (const y of [16.2, 27.8]) {
+      K.slab(-0.1, W + 0.1, y, y + 0.6, 0, 0.8, T.paint);
+      K.slab(-0.2, W + 0.2, y + 0.6, y + 1, 0, 1.1, T.paint);
+    }
+    // The cornice, the name, and the two raised pieces on the top.
+    K.dentils(0.2, W - 0.2, 39.6, 0.2, T.paintShade, 0.8);
+    for (let k = 0; k <= 14; k++) K.bracket(0.4 + k * (W - 0.8) / 14, 42.2, 0.55, 2, 1.3, T.paint);
+    K.slab(-0.2, W + 0.2, 42.2, 43, -0.6, 1.8, T.paint);
+    K.slab(0, W, 43, 45.4, -0.6, 0.3, T.paint);
+    K.slab(-0.1, W + 0.1, 45.4, 45.9, -0.8, 0.8, T.paint);
+    for (let k = 0; k < (K.phone ? 14 : 28); k++) K.disc(0.8 + (W - 1.6) * (k + 0.5) / (K.phone ? 14 : 28), 43.35, 0.34, 0.24, 0.12, T.paintShade);
+    for (const [x, word] of [[9.5, "ANDERSON"], [W - 9.5, "BROTHERS"]]) {
+      K.text(x, 44.55, 0.36, 8.8, 1.6, word, T.granite, 0);
+      K.slab(x - 4.6, x + 4.6, 45.9, 47.2, -0.6, 0.5, T.paint);
+      K.slab(x - 2.8, x + 2.8, 47.2, 47.8, -0.6, 0.6, T.paint);
+      for (let u = x - 3.8; u < x + 4; u += 0.95) K.box(u, 46.55, 0.55, 0.45, 0.7, 0.1, T.paintShade);
+    }
+    // The street floor: white piers, wide windows with red panels, and an arched doorway on the right.
+    K.slab(0, W, -3, 1.5, 0, 0.3, T.redwall);
+    K.slab(0, W, 1.5, 16.2, 0, 0.05, T.paint);
+    for (const [a, b] of [[1.2, 15], [23.5, 37]]) {
+      K.glass((a + b) / 2, 6.6, 0.1, b - a, 10, SHOP + 0.24, a);
+      for (let k = 0; k <= 4; k++) K.box(a + (b - a) * k / 4, 6.6, 0.16, 0.2, 10.2, 0.2, T.iron);
+      K.slab(a, b, 1.7, 4.2, 0.12, 0.2, T.red);
+      K.text((a + b) / 2, 3, 0.23, 7, 1.2, "CVS/pharmacy", T.board, 0);
+    }
+    K.door(17.4, 3.4, 8.6, T.iron, SHOP, 161);
+    K.door(20.9, 3.4, 8.6, T.iron, SHOP, 162);
+    K.glass(19.15, 10.2, 0.12, 6.9, 2.6, SHOP, 163);
+    K.round(41.5, 1.5, 9, 4.2, {trim: T.paint, frame: T.iron, ring: 0.7, bars: 2, seed: 164, room: OFFICE});
+    // The flat canopy, hung on chains, and the shop's signs.
+    K.slab(0, 40, 11.8, 12.8, 0, 6, T.paint);
+    K.text(14, 12.3, 6.04, 7, 0.85, "CVS/pharmacy", T.red, 0);
+    for (let k = 0; k < 5; k++) K.side(1 + k * 9.6, 0, 1).bar(-5.8, 12.8, -0.1, 16.3, 0, 0.14, 0.14, T.iron);
+    for (const s of [-1, 1]) {
+      const B = K.side(17 + s * 0.12, 3, s);
+      B.disc(0, 10, 0, 1.5, 0.1, T.white);
+      B.text(0, 10.2, 0.07, 2.2, 1.1, "CVS", T.red, 0);
+    }
+    // The painted sign high on the brick side.
+    const B = K.side(W, 0, 1);
+    B.slab(2, 36, 33, 42.4, 0, 0.06, T.dark);
+    [..."BOOKS"].forEach((c, k) => B.text(4, 41.2 - k * 1.7, 0.09, 1.7, 1.7, c, T.shade, 0));
+    B.slab(6, 6.25, 33.4, 42, 0.06, 0.1, T.shade);
+    ["UNIVERSITY", "TEXT BOOKS", "ANDERSON BROS"].forEach((t, k) => B.text(21, 40.6 - k * 2.9, 0.09, [20, 26, 28][k], 2.6, t, T.shade, 0));
+  },
+};
+
+export const FACADES = [PARAMOUNT, JEFFERSON, MILLERS, WHISKEY, MUDHOUSE, TEA, ANDERSON];
 for (const f of FACADES) {
   const dx = f.to[0] - f.from[0], dy = f.to[1] - f.from[1], len = Math.hypot(dx, dy);
   Object.assign(f, {x0: f.from[0], y0: f.from[1], len, nx: dy / len, ny: -dx / len});
@@ -534,14 +735,35 @@ for (const f of FACADES) {
 export const LETTERED = new Set(FACADES.flatMap(f => f.signs));
 export const facadeOf = row => FACADES.find(f => f.row === row);
 
-/** The walls of a plan that a drawn front covers: wall index -> {facade, first}, where the front begins on the first. */
+/** Where a wall stands against a front: feet along it at each end, or null when it looks another way or stands apart. */
+function along(f, w) {
+  if (w.nx * f.nx + w.ny * f.ny < 0.99) return null;
+  const on = (x, y) => [(x - f.x0) * -f.ny + (y - f.y0) * f.nx, (x - f.x0) * f.nx + (y - f.y0) * f.ny];
+  const [a, da] = on(w.x0, w.y0), [b, db] = on(w.x1, w.y1);
+  return Math.abs(da) < 2 && Math.abs(db) < 2 ? [a, b] : null;
+}
+/** A City footprint can join several buildings under one long wall. It is cut where a front begins and ends. */
+function cut(p, f) {
+  for (let k = p.walls.length - 1; k >= 0; k--) {
+    const w = p.walls[k], at = along(f, w);
+    if (!at) continue;
+    const [a, b] = at, parts = [0, ...[0, f.len].filter(u => u > a + 1 && u < b - 1).map(u => (u - a) / (b - a)), 1];
+    if (parts.length === 2) continue;
+    const mix = (from, to, t) => from + (to - from) * t;
+    p.walls.splice(k, 1, ...parts.slice(1).map((t, i) => ({...w, len: w.len * (t - parts[i]),
+      x0: mix(w.x0, w.x1, parts[i]), y0: mix(w.y0, w.y1, parts[i]), x1: mix(w.x0, w.x1, t), y1: mix(w.y0, w.y1, t),
+      z0: mix(w.z0, w.z1, parts[i]), z1: mix(w.z0, w.z1, t)})));
+  }
+}
+/** The walls of a plan that a drawn front covers: wall index -> {facade, first}, where the front begins on the first.
+    It may cut a long wall of the plan first, so ask before anything keeps a wall's index. */
 export function drawnWalls(p) {
   const f = facadeOf(p.row), out = new Map();
-  if (f) p.walls.forEach((w, k) => {
-    if (w.nx * f.nx + w.ny * f.ny < 0.99) return;
-    const on = (x, y) => [(x - f.x0) * -f.ny + (y - f.y0) * f.nx, (x - f.x0) * f.nx + (y - f.y0) * f.ny];
-    const [a, da] = on(w.x0, w.y0), [b, db] = on(w.x1, w.y1);
-    if (a > -1 && b < f.len + 1 && Math.abs(da) < 2 && Math.abs(db) < 2) out.set(k, {facade: f, first: a < 1});
+  if (!f) return out;
+  cut(p, f);
+  p.walls.forEach((w, k) => {
+    const at = along(f, w);
+    if (at && at[0] > -1 && at[1] < f.len + 1) out.set(k, {facade: f, first: at[0] < 1});
   });
   return out;
 }

@@ -987,7 +987,7 @@ export function trackMeshes(THREE, runs, ground, phone = false) {
       const len = Math.hypot(f1.x - f0.x, f1.y - f0.y), step = phone ? 3.2 : 2.6;
       for (let s = (f0.carry || 0); s < len; s += step) {
         const k = s / len;
-        tieAt.push({x: f0.x + (f1.x - f0.x) * k, y: f0.y + (f1.y - f0.y) * k, z: f0.z + (f1.z - f0.z) * k, h: Math.atan2(f0.tx, f0.ty), nx: f0.nx, ny: f0.ny});
+        tieAt.push({x: f0.x + (f1.x - f0.x) * k, y: f0.y + (f1.y - f0.y) * k, z: f0.z + (f1.z - f0.z) * k + bias, h: Math.atan2(f0.tx, f0.ty), nx: f0.nx, ny: f0.ny});
         f1.carry = s + step - len;
       }
     }

@@ -68,7 +68,7 @@ const GEOMETRY = {
     {layer: "osm:streets", kind: "line", color: "#c8571a", width: 2.2, source: "OSM"},
     {layer: "osm:crossings-line", kind: "line", color: "#a83c0c", width: 1.4, source: "OSM"},
     {layer: "mbta:bus", kind: "line", color: "#a479c2", width: 1.6, source: "MBTA"},
-    {layer: "mbta:rail", kind: "line", color: "#6d2f94", width: 3.5, source: "MBTA"},
+    {layer: "mbta:rail-low", kind: "line", color: "#6d2f94", width: 3.5, source: "MBTA"},
     {layer: "mbta:stops", kind: "dot", color: "#6d2f94", radius: 2.5, source: "MBTA"},
     {layer: "city:storm-drains", kind: "dot", color: "#123a8c", radius: 1.3, source: "City"},
     {layer: "osm:crossings", kind: "dot", color: "#a83c0c", radius: 2, source: "OSM"},
@@ -126,7 +126,7 @@ const ILLUSTRATED = {
     roof: "#77706a", edge: "#5e5750", slab: "#8f8a80", slabRoof: "#a19b90", slabEdge: "#4b4336",
   },
   illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures", "street widths",
-    "the thickness, sides, rails, piers and paint of bridges, and the height of a bridge that was not measured", "kerb lines and height", "paint line width", "parking bays beside the mapped aisles along Route 29", "the departures boards at the Amtrak station and the airport",
+    "the thickness, sides, rails, piers and paint of bridges, the steel, stone walls and banks of the railway, and the height of a bridge that was not measured", "kerb lines and height", "paint line width", "parking bays beside the mapped aisles along Route 29", "the departures boards at the Amtrak station and the airport",
     // [gauntlet buildings] fronts drawn from the assessor record
     "roof forms and covers that are not measured or tagged (the card says which)", "eaves, rakes and cornices", "paint colours, and wall finishes where the assessor records none",
     "window bays and rhythm, glass, its reflections and rooms",
@@ -134,7 +134,7 @@ const ILLUSTRATED = {
     "shopfronts, shop doors, window displays, awnings, sign boards and their lamps (on buildings recorded or taken as shops, offices, repair garages or fire stations)",
     "open decks on parking garages, and roll-up doors on repair garages and fire stations (the kind of building is recorded)",
     "sign lettering: typeface and colours (the names are recorded in OpenStreetMap or by the City)",
-    "the fronts of the Paramount and Jefferson theaters, Miller's and the Whiskey Jar: colours, windows, stonework, doors, signs and lights, drawn after photographs (their main heights are measured)",
+    "the fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: colours, windows, stonework, doors, signs and lights, drawn after photographs (their main heights are measured)",
     "height of a structure with none recorded, drawn from its parcel's assessor storeys",
     "a small outbuilding with no height or storeys, drawn as a one-storey garage or shed",
     // --- green.mjs (trees): what of a tree is drawn rather than recorded ---
