@@ -113,6 +113,8 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 - Parked cars (illustration): in the county none stand on a through road and few on a side street, because houses there have driveways. Everywhere a car stands at the kerb only within 110 ft of a building (`byBuilding` in `life.mjs`). `beyond` marks a street past the city line in `driveGraph`.
 
+- Parking lots (`lots.mjs`, illustration): stalls of 9 by 18 ft on both sides of each aisle that OpenStreetMap maps, 58,000 in all, with a car in 4 of 10. They keep off other lanes, sidewalks, buildings and ground that is not a mapped lot. They are worked out only near the walker. `ground.mjs` paints the lines and `life.mjs` places the cars.
+
 - Big stores: a shop or cinema of 14,000 sq ft or more with no second storey on record (`storeOf` in `fronts.mjs`) is one storey high with plain walls. With three or more shops mapped inside it is a row, else one store (`p.store = "box"`) with one wide entrance on the side of its parking (`lotWall`), and the sign has the name OpenStreetMap gives. Its details show by the distance to its front (`p.at`), not to its middle.
 
 - Ways out of the walk (`report.mjs`, above the Turn button): "Street photo" opens Google Street View from the nearest point on the street, at street level only, and "Spotted a mistake?" opens a filled-in GitHub form or email. The form is `.github/ISSUE_TEMPLATE/mistake.yml`, and `report.mjs` fills its box `where`: keep both names. `CONTRIBUTING.md` is the guide for helpers. A report carries the spot, the street and the card's address or record numbers, never anything about a person. Its link ends `&from=report`, which opens on the exact spot, off the street too.

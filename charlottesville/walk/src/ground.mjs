@@ -522,6 +522,18 @@ export function createGround(ctx) {
     // The City drew its paint from the air, so what lies on a bridge is the bridge's own. The lanes of OpenStreetMap, last, may pass below.
     const ownPaint = s.markings.length - s.laneMarks;
     yield* lay(s.markings, solid, 0.07, tint ? i => paints[tint[i]] : paints[0], null, 0, i => (i < ownPaint ? knife.paint : knife.touch));
+    // The lines between the stalls of a parking lot (lots.mjs), over its asphalt.
+    if (lotGrid && s.lots) {
+      const inside = edgeGrid(walls(x, y, r).filter(w => w.length >= 6).map(w => [w])), covered = (px, py) => inside.within(px * 10, py * 10) >= 0;
+      for (const p of s.lots.near(x, y, r)) {
+        if (covered(p.x, p.y) || covered(p.x + p.nx * 8, p.y + p.ny * 8)) continue;
+        for (const e of p.ends) {
+          const at = (a, d) => [(p.x + p.ux * a + p.nx * d) * 10, (p.y + p.uy * a + p.ny * d) * 10], a = e * 4.5;
+          solid.plane([[...at(a - 0.17, -9), ...at(a + 0.17, -9), ...at(a + 0.17, 9), ...at(a - 0.17, 9)]], 0.4, paints[0]);
+        }
+        if (++n % 100 === 0 || ctx.get("pace").due()) yield; // light builder
+      }
+    }
     solid.paint = false;
     const kerbs = [];
     near(s.curbs, x, y, r, l => kerbs.push(...offBridge(l)));
@@ -548,7 +560,7 @@ export function createGround(ctx) {
       "Sidewalks and paths": "paving texture" + (s.illustration.walks ? "; " + s.illustration.walks : "") + "; " + s.illustration.footpaths +
         (s.illustration.finish ? "; " + s.illustration.finish : ""),
       "Kerbs, paint and water": (s.illustration.curbs ? s.illustration.curbs + " and kerb height; " : "") + s.illustration.markings +
-        (s.illustration.centreLines ? "; centre line colour " + s.illustration.centreLines : "") +
+        "; the stalls of parking lots" + (s.illustration.centreLines ? "; centre line colour " + s.illustration.centreLines : "") +
         (s.illustration.crossings ? "; " + s.illustration.crossings : "") + (s.illustration.lanes ? "; " + s.illustration.lanes : "") + "; dropped kerbs at driveway aprons; stone banks and coping along mapped water",
       "Water": "water colour, ripple and sky reflection; mapped water outlines (City and OpenStreetMap) laid in a channel " + WATER_FT + " ft below the street",
       "Swimming pools": "pool colour, coping and a " + DECK_FT + " ft concrete deck; outdoor pool outlines from OpenStreetMap",

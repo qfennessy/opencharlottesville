@@ -26,7 +26,7 @@ V = {"downtown-mall": ("East Main Street", (-78.48015, 38.03050), (-78.4830, 38.
      "stonefield": (-695, 10226, 128, "Bond Street"),
      "rio-hill": (4594, 18451, 215, "service"),
      "airport": (11725, 37400, 305, "Bowen Loop"),
-     "pantops": (12486, -2407, 232, "service"),
+     "pantops": (12486, -2407, 100, "service"),
      "darden-towe": (11325, 1830, 242, "residential"),
      "fifth-street-station": (-2902, -9606, 350, "Merchant Walk Avenue"),
      "mill-creek": (-2480, -13290, 200, "service"),

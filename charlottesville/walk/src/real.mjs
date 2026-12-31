@@ -65,7 +65,7 @@ function lists(c, n) {
       "The look of buildings: windows, doors, shopfronts and wall colours",
       "Roof colours and shapes that were not measured or mapped",
       `The colours and details of the Rotunda, of Scott Stadium, of the Ting Pavilion, of the scanned landmarks and of the ${n(c.fronts)} fronts drawn by hand`,
-      "Tree shapes, people, cars and buses",
+      "Tree shapes, people, cars, buses and the stalls of parking lots",
       "Lamps, benches, café tables, signals, poles and wires",
       "Sky, light and sounds",
     ],
