@@ -652,8 +652,8 @@ for (const place of places) {
       // Each landmark drawn from a laser scan (scanned.mjs) is drawn once, up to its measured top, in both modes.
       for (const [name, struct, top, x, y, heading] of [["The Haven", "City BIN 245671", 536.5, 2266, -1845, 201], ["Woolen Mills Chapel", "City BIN 242249", 395.5, 9382, -5361, 89], ["McIntire Amphitheatre", "OpenStreetMap way/44528583", 550, -4747, -1015, 180]]) {
         await page.evaluate(to => cvilleWalk.modules.movement.goTo(...to), [x, y, heading]);
-        await page.waitForTimeout(2000);
-        await page.waitForFunction(() => cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 500});
+        // Wait for the landmark itself: on a slow machine the walk still counts as settled before the new tiles are asked for.
+        await page.waitForFunction(name => cvilleWalk.ctx.world.getObjectByName(name) && cvilleWalk.stats().settled, name, {timeout: 60000 * SLOW, polling: 500}).catch(() => {});
         const got = await page.evaluate(([name, struct, x, y]) => {
           const {ctx, modules} = cvilleWalk, drawn = ctx.world.getObjectByName(name);
           return {top: drawn && new ctx.THREE.Box3().setFromObject(drawn).max.y, records: modules.buildings.near(x, y, 250).filter(r => r.struct === struct).map(r => !!r.measured)};
