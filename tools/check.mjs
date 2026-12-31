@@ -99,6 +99,18 @@ for (const place of places) {
     await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+    // The place bar names the street the walker is on, in full, and clear of the buttons above it.
+    const bar = await page.evaluate(() => {
+      const el = document.querySelector("#vicinity b"), box = document.querySelector("#placeBar").getBoundingClientRect(), next = document.querySelector("#nextPlace"), mv = cvilleWalk.modules.movement, street = mv.street();
+      const above = Math.max(...[...document.querySelectorAll("header .card, #views>summary")].map(e => e.getBoundingClientRect()).filter(r => r.height && r.height < 60).map(r => r.bottom));
+      const p = mv.position(), [here, ft] = cvilleWalk.ctx.data.manifest.places.map(q => [q.name, Math.hypot(q.point[0] / 10 - p.x, q.point[1] / 10 - p.y)]).sort((a, b) => a[1] - b[1])[0];
+      return {street, here: ft < 1500 ? here : "", near: mv.away() > 60, text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth || next.scrollWidth > next.clientWidth, over: box.top < above, out: box.left < 0 || box.right > innerWidth};
+    });
+    // A phone shortens some words, such as "Street" to "St". A street with the place's own name, such as West Main Street, shows as the place.
+    const short = {Street: "St", Avenue: "Ave", Road: "Rd", Square: "Sq", Parkway: "Pkwy", Boulevard: "Blvd", Drive: "Dr", Lane: "Ln", Place: "Pl", Terrace: "Ter", Court: "Ct", Northwest: "NW", Northeast: "NE", Southwest: "SW", Southeast: "SE"};
+    const wanted = width < 791 ? bar.street.split(" ").map(w => short[w] || w).join(" ") : bar.street;
+    if (bar.street && bar.text !== (bar.street === bar.here ? bar.street : (bar.near ? "Near " : "") + wanted)) problems.push(`the place bar says "${bar.text}", not "${wanted}"`);
+    if (bar.cut || bar.over || bar.out) problems.push("the place bar is cut off or covered: " + bar.text);
     if (/^(the-corner|west-main)$/.test(place) && options.mode !== "geometry") {
       // Benches, planters and the rest are built a tile at a time once the trees and the shop names are in.
       const pieces = () => Object.values(cvilleWalk.modules.life.stats().plan.shopStreets || {}).reduce((a, n) => a + n, 0) > 60;
@@ -142,6 +154,23 @@ for (const place of places) {
       }));
       if (!card) problems.push("a tap on the bridge does not open its record");
       await page.screenshot({path: join(options.out, `bridge-${options.size}.jpg`), type: "jpeg", quality: 80});
+    }
+    if (place === "the-corner") {
+      // Away from the street the bar says "Near". The bar is written a few times a second, or once a frame on a slow computer.
+      const off = await page.evaluate(async () => {
+        const mv = cvilleWalk.modules.movement, said = () => document.querySelector("#vicinity b")?.textContent || "", wait = ms => new Promise(r => setTimeout(r, ms));
+        mv.goPlace(-3339, -487, 0);
+        await wait(1000);
+        const a = mv.position(), h = a.yaw + Math.PI / 2;
+        for (const ft of [70, 80, 90, 100, 120, -70, -80, -90, -100, -120]) {
+          mv.goTo(a.x + Math.sin(h) * ft, a.y + Math.cos(h) * ft, a.yaw * 180 / Math.PI);
+          if (mv.away() < 61 || !mv.street()) continue;
+          for (let n = 0; n < 80 && !said().startsWith("Near "); n++) await wait(250);
+          return said();
+        }
+        return "";
+      });
+      if (!/^Near ./.test(off)) problems.push(`the place bar says "${off}" away from the street, not "Near"`);
     }
     if (place === "downtown-mall") {
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
@@ -260,6 +289,8 @@ for (const place of places) {
         dispatchEvent(new Event("resize")); // draws it sharp now, not when the hand rests
       });
       await page.waitForTimeout(500);
+      // The resize empties the picture until the next frame, which can be over half a second away on a slow computer.
+      await page.waitForFunction(() => document.querySelector("#cityCanvas").getContext("2d").getImageData(0, 0, 1, 1).data[3] === 255, null, {timeout: 15000 * SLOW});
       // Counts the dots of the picture that a layer changes. A few change by a shade each time the browser draws the same map.
       const changed = () => page.evaluate(() => {
         const c = document.querySelector("#cityCanvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, was = (window.plainMap ||= d);
