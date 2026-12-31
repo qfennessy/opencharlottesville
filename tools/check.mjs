@@ -724,6 +724,14 @@ for (const place of places) {
       });
       if (got.records !== 18 || got.tops.some(t => t < 608 || t > 626)) problems.push("the Lawn is not drawn once from its drawings: " + JSON.stringify(got));
     }
+    if (place === "ting-pavilion") {
+      // The tent is drawn once, up to its arch, and the open space under it has no wall.
+      const got = await page.evaluate(() => {
+        const {ctx, modules} = cvilleWalk, drawn = ctx.world.getObjectByName("Ting Pavilion");
+        return {top: drawn && new ctx.THREE.Box3().setFromObject(drawn).max.y, records: modules.buildings.near(3647, -2680, 60).filter(r => r.measured).length};
+      });
+      if (!(Math.abs(got.top - 538.2) < 1.5) || got.records !== 1) problems.push("the tent is not drawn once from its measurements: " + JSON.stringify(got));
+    }
     if (place === "scott-stadium") {
       // The stadium is drawn once, up to its light masts, and the ground under it leaves the field and the seats clear.
       const got = await page.evaluate(() => {

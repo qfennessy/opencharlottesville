@@ -209,7 +209,7 @@ ${body}
         containedInPlace: county ? {"@type": "AdministrativeArea", name: county, address: {"@type": "PostalAddress", addressRegion: "VA", addressCountry: "US"}}
           : {"@type": "City", name: "Charlottesville", address: {"@type": "PostalAddress", addressLocality: "Charlottesville", addressRegion: "VA", addressCountry: "US"}}}),
       body: `<h1>${esc(p.name)}</h1>
-<p class="lead">${trail ? `Follow the Rivanna Trail round ${where}, one mapped stretch at a time.` : p.key === "scott-stadium" ? "Stand on the field of Scott Stadium, the University of Virginia's football ground, with its two decks of seats round you." : `Stand on the street at ${esc(name)} in ${where}, and walk or bike from there to anywhere in the city.`}</p>
+<p class="lead">${trail ? `Follow the Rivanna Trail round ${where}, one mapped stretch at a time.` : p.key === "scott-stadium" ? "Stand on the field of Scott Stadium, the University of Virginia's football ground, with its two decks of seats round you." : p.key === "ting-pavilion" ? "Stand at the east end of the Downtown Mall, before the white tent of the Ting Pavilion and its steel arch. Walk under it, or go on from there to anywhere in the city." : `Stand on the street at ${esc(name)} in ${where}, and walk or bike from there to anywhere in the city.`}</p>
 <p><a class="go" href="../../walk/#${esc(p.key)}">Walk here in 3D</a></p>
 <img src="../../img/${esc(p.key)}.jpg" alt="${esc(p.name)} in the 3D walk" width="640" height="400">
 <p class="hint">The picture is from the walk. Facades, tree shapes, cars and people are drawn.</p>

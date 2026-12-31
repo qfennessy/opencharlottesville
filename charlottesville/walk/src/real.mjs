@@ -46,6 +46,7 @@ function lists(c, n) {
       "Names of shops and landmarks",
       `${n(c.measuredDecks)} bridge decks measured by laser`,
       "The seats of Scott Stadium, their slope and height",
+      "The tent of the Ting Pavilion and the arch over it, measured by laser",
       `The Rotunda’s shape, and the main heights of the ${n(c.fronts)} fronts drawn by hand`,
       "The shapes of The Haven, Woolen Mills Chapel and the amphitheatre’s seats, from laser scans",
       "The shapes of nine Pavilions on the Lawn and of Monticello, from the measured drawings of the Historic American Buildings Survey",
@@ -63,7 +64,7 @@ function lists(c, n) {
     drawn: [
       "The look of buildings: windows, doors, shopfronts and wall colours",
       "Roof colours and shapes that were not measured or mapped",
-      `The colours and details of the Rotunda, of Scott Stadium, of the scanned landmarks and of the ${n(c.fronts)} fronts drawn by hand`,
+      `The colours and details of the Rotunda, of Scott Stadium, of the Ting Pavilion, of the scanned landmarks and of the ${n(c.fronts)} fronts drawn by hand`,
       "Tree shapes, people, cars and buses",
       "Lamps, benches, café tables, signals, poles and wires",
       "Sky, light and sounds",
