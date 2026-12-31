@@ -214,6 +214,8 @@ for (const place of places) {
       if (!found) problems.push("no building card showed its City facts");
       // The same card has the City's value and past sales, or says why not.
       else if (!await page.waitForFunction(() => /City value, 20\d\d: \$|separate property records/.test(document.querySelector("#homeFacts")?.innerText || ""), null, {timeout: 4000 * SLOW}).then(() => true, () => false)) problems.push("no building card showed its City value");
+      // It says which parts of the roof are measured and which are a guess.
+      else if (options.mode !== "geometry" && !/Roof shape[\s\S]*Roof colour/.test(await page.locator("#info").innerText())) problems.push("no building card says what is known of its roof");
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
       // The Omni hotel is drawn with its tower and its low base, not as one box.
       const omni = await page.evaluate(() => cvilleWalk.modules.buildings.near(1559, -1757, 100).filter(r => r.row === 5533).map(r => Math.round(r.height)));

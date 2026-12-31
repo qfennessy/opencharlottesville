@@ -322,7 +322,7 @@ export function* reliefSteps(THREE, plans, opts) {
             }
           }
           // Brackets under a heavy cornice, near the walker.
-          if (near && sg.cornice === 0 && p.levels > 1) {
+          if (near && sg.cornice === 0 && p.levels > 1 && p.roof.form === "flat") {
             const top = p.top + sg.parapet;
             bz = top - 1.35;
             for (let u = sg.u0 + 1.2; u < sg.u1 - 0.8; u += 2.6) {
@@ -405,7 +405,7 @@ export function* reliefSteps(THREE, plans, opts) {
         }
         // Porch roof: a shed roof in the house's roof colour, sloping 1.2 ft down from the wall to a
         // fascia, over a soffit; a pediment over a one-storey porch.
-        const roofHex = "#" + color("#000000").clone().setRGB(...L.roofTint).getHexString();
+        const roofHex = L.cover || "#" + color("#000000").clone().setRGB(...L.roofTint).getHexString();
         const fall = 1.2, top = levels * s + 0.75;
         slope(0, -fall / (D + 0.6), 0, top - fall / 2, (D + 0.6) / 2, pw + 0.8, 0.3, D + 0.6, roofHex);
         box(0, levels * s - 0.1, D / 2, pw + 0.4, 0.14, D - 0.1, trim);
