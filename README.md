@@ -57,6 +57,7 @@ Known gaps in this first version:
 
 - About 180 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
 - In Albemarle County the records are the State's, which give no use, year or height. About 3,200 of the 20,410 buildings there have no height yet.
+- The tent of the Ting Pavilion has the shape that the laser survey of 2024 measured. Its poles, its stage and the thin bars of its arch are drawn, not measured.
 - Scott Stadium is drawn from the laser survey of 2015, so nothing built there since is in it. The rows, the piers and the walls under its upper deck are drawn, not measured.
 - Tree crowns are estimated from satellite images.
 - The Rotunda is drawn from measurements: the University of Virginia Library's laser scan and USGS lidar. Its colours, glass and column capitals are illustration.
@@ -106,6 +107,8 @@ The repository must allow it to open pull requests: Settings, Actions, General, 
 `python3 build/rotunda_scan.py raw` is separate. It prints the Rotunda sizes held in `charlottesville/walk/src/landmarks.mjs`, and downloads about 750 MB the first time.
 
 `python3 build/landmark_scans.py raw` does the same for The Haven, Woolen Mills Chapel and McIntire Amphitheatre in `charlottesville/walk/src/scanned.mjs`. It downloads about 2.3 GB of scan samples the first time.
+
+`python3 build/tent.py raw data` measures the tent of the Ting Pavilion in the 2024 laser survey and writes `charlottesville/walk/src/tent-sizes.mjs`. It needs the tile over the Downtown Mall (`python3 build/fetch_other.py raw downtown`).
 
 `python3 build/stadium.py raw` measures Scott Stadium and writes `charlottesville/walk/src/stadium-sizes.mjs`. It needs the downloads of `fetch_county.py` and `roof_levels.py`.
 

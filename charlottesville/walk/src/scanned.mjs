@@ -1,5 +1,5 @@
 // Monticello and the Lawn are drawn from measured drawings instead, in monticello.mjs and lawn.mjs, and Scott Stadium
-// from lidar, in stadium.mjs.
+// and the Ting Pavilion from lidar, in stadium.mjs and tent.mjs.
 // Landmarks drawn from the University of Virginia Library's laser scans (CC0), as the Rotunda is (landmarks.mjs):
 // The Haven, Woolen Mills Chapel and the seats of McIntire Amphitheatre.
 //
@@ -14,6 +14,7 @@
 import {MONTICELLO, monticello} from "./monticello.mjs";
 import {LAWN} from "./lawn.mjs";
 import {STADIUM, stadium, stadiumPosts} from "./stadium.mjs";
+import {TENT, tent} from "./tent.mjs";
 import {eraMaterial} from "./time.mjs";
 
 const METRE = 3.280833, DEG = Math.PI / 180;
@@ -110,7 +111,8 @@ function shapes(THREE, at) {
       geo.setAttribute("color", new THREE.Float32BufferAttribute(part.col, 3));
       geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, material);
-      m.castShadow = m.receiveShadow = true;
+      m.receiveShadow = true;
+      m.castShadow = !material.userData.noShadow;
       m.userData = {kind: "structures", starts: [0], records: [record]};
       g.add(m);
     }
@@ -367,6 +369,10 @@ const LIST = [
     note: "From the field to the rail at the top of the upper deck, measured.",
     illustration: "Colours, the number of rows, what is under the upper deck, the posts of the colonnade, and the lines and goal posts on the field."},
   ...LAWN,
+  {...TENT, draw: tent,
+    text: "Shape: heights of the cloth and the arch from the USGS lidar of 2024 (public domain), inside the City's outline.",
+    note: "From the ground under the tent to the top of the steel arch, measured.",
+    illustration: "Colours, the thin bars of the arch, the poles at the edge, and the stage."},
   {...AMPHITHEATRE, draw: amphitheatre, when: "May and June 2019", id: "K0BUXJ", what: "The curved stone seats and the wall behind them",
     illustration: "The colours of the amphitheatre’s seats and wall."},
 ];

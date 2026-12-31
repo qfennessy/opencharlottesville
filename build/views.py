@@ -13,7 +13,7 @@ V = {"downtown-mall": ("East Main Street", (-78.48015, 38.03050), (-78.4830, 38.
      "the-lawn": (-4205, -700, 22, "the Lawn"),
      "the-corner": ("University Avenue", (-78.50050, 38.03545), (-78.4993, 38.0349)),
      "west-main": ("West Main Street", (-78.49350, 38.03230), (-78.4900, 38.0318)),
-     "ting-pavilion": ("East Main Street", (-78.47800, 38.02985), (-78.4766, 38.0292)),
+     "ting-pavilion": (3480, -2620, 105, "East Main Street"),
      "court-square": ("Park Street", (-78.47745, 38.03190), (-78.4774, 38.0312)),
      "belmont": ("Monticello Road", (-78.47600, 38.02480), (-78.4748, 38.0233)),
      "ix-art-park": (2121, -3911, 318, "IX Art Park"),
