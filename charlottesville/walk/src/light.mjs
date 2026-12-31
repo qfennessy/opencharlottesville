@@ -24,7 +24,7 @@ import {art, shadeArchitecture} from "../../../viewer/architecture.js";
 import {reflectSky} from "../../../viewer/window-sky.js";
 import {streetContact} from "../../../viewer/street-contact.mjs";
 import {instant, parseDate, parseTime, wallTime} from "./sun.mjs";
-import {lightNow, signGlow, skyMaterial} from "./night.mjs";
+import {groundTint, lightNow, signGlow, skyMaterial} from "./night.mjs";
 import {clockPanel} from "./clock.mjs";
 
 // The Cambridge walk's display curve (viewer/walk.html #filmCurve): a gentle toe and shoulder, applied
@@ -286,6 +286,7 @@ export function createLight(ctx) {
     art.on.value = illustrated ? 1 : 0;
     art.late.value = real?.late ?? 0;
     signGlow(THREE).setScalar(real?.lamps ? 0.75 : 0);
+    groundTint(THREE).setScalar(real ? Math.max(0.1, real.day) : 1);
     const chosen = look === "time", at = shown();
     panel.sync(chosen, date === null && minutes === null, at.date, at.minutes, illustrated);
     post = illustrated;

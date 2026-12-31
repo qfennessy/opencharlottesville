@@ -7,6 +7,10 @@ import {lateness, lightAt} from "./skylook.mjs";
 /** How brightly sign letters shine by themselves: black by day, so nothing changes. lettering.mjs uses it. */
 let glow = null;
 export const signGlow = THREE => (glow ||= new THREE.Color(0, 0, 0));
+/** The colour of things on the ground that no light falls on, such as the bare earth round a tree (green.mjs): white by
+ * day, so nothing changes, and dim at night. */
+let bare = null;
+export const groundTint = THREE => (bare ||= new THREE.Color(1, 1, 1));
 
 // viewer/street-sky.js draws a whole moon. Light it from the side that the sun is on, which gives its phase.
 const WHOLE = "sky = mix(sky,pearl,disc*clearSky);";
