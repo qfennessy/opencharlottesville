@@ -14,6 +14,7 @@ import {shapeOf, sizeOf} from "./drains.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {deckIndex} from "./decks.mjs";
+import {coverGrid} from "./cover.mjs";
 import {streetSection} from "./streets.mjs";
 import {trailIndex} from "./trail.mjs";
 
@@ -66,10 +67,12 @@ export function createData(ctx) {
   };
 
   data.load = async () => {
+    const cover = getJSON("data/walk/cover.json").then(coverGrid).catch(err => (console.warn("The land cover could not load: " + err.message), null)); // beside the others, so nothing waits for it
     data.manifest = await getJSON("data/walk/manifest.json");
     const layers = Object.fromEntries(data.manifest.layers.map(r => [r.key, r]));
     data.terrain = terrain(...await Promise.all([getJSON(layers.terrain.path), getJSON("data/layers/terrain-fine.json")]));
     data.viewerTerrain = viewerTerrain(data.terrain, () => new ctx.THREE.Vector3());
+    data.cover = await cover;
     return data;
   };
 

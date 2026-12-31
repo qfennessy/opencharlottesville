@@ -25,6 +25,8 @@ export function paintTile(ctx, size, i, j, items, parcels, style) {
   ctx.fillStyle = style.ground;
   ctx.fillRect(i * TILE_FT * 10, j * TILE_FT * 10, TILE_FT * 10, TILE_FT * 10);
   const drawn = [{layer: "ground", n: 1, source: style.groundSource || "USGS", illustration: style.groundIllustration}];
+  const covered = style.cover?.paint(ctx, i, j); // forest and field beyond the city line (cover.mjs), under every mapped line
+  if (covered) drawn.push({layer: "land cover", n: covered, source: "USGS Annual NLCD", illustration: "land cover colour"});
   const byLayer = new Map();
   for (const it of items || []) {
     if (!byLayer.has(it.layer)) byLayer.set(it.layer, []);

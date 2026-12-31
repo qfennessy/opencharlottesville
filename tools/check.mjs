@@ -431,6 +431,10 @@ for (const place of places) {
           const said = await page.evaluate(() => [450, 2450, 4450].map(x => cvilleWalk.modules.maplayers.at(x, 450, 10)).join());
           if (said !== "on,ahead,") problems.push("the closures on the map are " + said);
         }
+        if (l === "land-2025") {
+          const said = await page.evaluate(() => cvilleWalk.modules.maplayers.at(12000, 30000, 10));
+          if (!said.endsWith("on the national map of 2025")) problems.push("a tap on the land cover says: " + said);
+        }
         if (!await page.locator("#cityLayerKey a").count() || await page.locator("#cityLayerKey li").count() !== colours[l]) problems.push(`the map layer ${l} has no key or source`);
       }
       await page.screenshot({path: join(options.out, `map-layer-${options.size}.jpg`), type: "jpeg", quality: 80});
@@ -528,6 +532,15 @@ for (const place of places) {
         const again = await details();
         if (again !== drawn) problems.push(`${again} pieces of near detail came back of ${drawn}`);
       }
+    }
+    // Forest and field are painted on open ground beyond the city line (cover.mjs), and Geometry mode paints none.
+    if (place === "rio-hill") {
+      const painted = await page.evaluate(() => {
+        let n = 0;
+        cvilleWalk.ctx.scene.traverse(o => o.userData.kind === "ground" && o.userData.painted?.some(p => p.layer === "land cover") && n++);
+        return n;
+      });
+      if (!painted !== (options.mode === "geometry")) problems.push(`${painted} ground tiles show the national land cover`);
     }
     if (place === "stonefield") {
       // Beyond the city line a card gives the State as its source, names the county's parcel, and shows no City facts.

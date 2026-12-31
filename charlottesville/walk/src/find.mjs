@@ -316,9 +316,11 @@ export function createFindHomes(ctx, api) {
     const homes = onMap(), close = k >= 0.12;
     if (close) {
       // The outlines of the buildings on each parcel.
-      if (!outlines || outlines.of !== homes) outlines = api.outline(homes.flatMap(h => h.rows));
+      // Kept until other homes are on show: a shortlist is a new array each time, so its ids are compared.
+      const of = homes === found ? found : homes.map(h => h.id).join();
+      if (!outlines || outlines.of !== of) outlines = api.outline(homes.flatMap(h => h.rows));
       if (outlines) {
-        outlines.of = homes;
+        outlines.of = of;
         o.fillStyle = MARK;
         o.fill(outlines.path, "evenodd");
       }

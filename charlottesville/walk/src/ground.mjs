@@ -14,6 +14,7 @@ import {Batch, curb} from "../../../viewer/ground.js";
 import {drapeGroundSteps} from "../../../viewer/terrain.js";
 import {slabAxis} from "../../../viewer/paving-stone.mjs";
 import {createSurfaces, KIND} from "./surfaces.mjs";
+import {LAWN} from "./cover.mjs";
 import {drapeTile} from "./drape.mjs";
 import {paintTile} from "./paint.mjs";
 import {groundMesh, overlayMeshes} from "./meshes.mjs";
@@ -143,7 +144,7 @@ export function createGround(ctx) {
   let far = null;
   const farStyle = st => {
     if (far && far.from === st) return far.style;
-    const style = {...st, ground: "#739453", passes: st.passes.filter(p => p.kind !== "lot").map(p => (FAR[p.layer] && !p.own ? {...p, color: FAR[p.layer]} : p))};
+    const style = {...st, ground: LAWN, cover: data.cover, passes: st.passes.filter(p => p.kind !== "lot").map(p => (FAR[p.layer] && !p.own ? {...p, color: FAR[p.layer]} : p))};
     far = {from: st, style};
     return style;
   };
@@ -224,7 +225,7 @@ export function createGround(ctx) {
 
   function surfaces() {
     if (mats) return mats;
-    mats = createSurfaces(THREE, {pixels: ctx.phone() ? 512 : 1024, anisotropy: Math.min(8, maxAniso)});
+    mats = createSurfaces(THREE, {cover: data.cover, pixels: ctx.phone() ? 512 : 1024, anisotropy: Math.min(8, maxAniso)});
     return mats;
   }
 

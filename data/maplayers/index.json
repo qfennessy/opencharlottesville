@@ -216,6 +216,261 @@
    "count": 3707
   },
   {
+   "name": "land-1985",
+   "group": "Land cover since 1985",
+   "title": "Land cover, 1985",
+   "kind": "picture",
+   "date": "1985",
+   "key": [
+    [
+     "#4a78b5",
+     "Water"
+    ],
+    [
+     "#e3d3c6",
+     "Built up: mostly lawn and trees"
+    ],
+    [
+     "#d99a86",
+     "Built up: part paved or roofed"
+    ],
+    [
+     "#b04a3c",
+     "Built up: mostly paved or roofed"
+    ],
+    [
+     "#2f6b3c",
+     "Forest and wooded wetland"
+    ],
+    [
+     "#d9c56b",
+     "Grass, brush, hay, crops and marsh"
+    ],
+    [
+     "#9b8f80",
+     "Bare ground"
+    ]
+   ],
+   "say": "{0}, on the national map of 1985",
+   "note": "A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
+   "source": "U.S. Geological Survey, Annual National Land Cover Database, Collection 1",
+   "url": "https://www.usgs.gov/centers/eros/science/annual-nlcd",
+   "licence": "Public domain",
+   "licence_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0",
+   "picture": {
+    "file": "land-1985.png",
+    "west": -11500,
+    "north": 46000,
+    "cell": 100,
+    "width": 325,
+    "height": 565
+   }
+  },
+  {
+   "name": "land-1995",
+   "group": "Land cover since 1985",
+   "title": "Land cover, 1995",
+   "kind": "picture",
+   "date": "1995",
+   "key": [
+    [
+     "#4a78b5",
+     "Water"
+    ],
+    [
+     "#e3d3c6",
+     "Built up: mostly lawn and trees"
+    ],
+    [
+     "#d99a86",
+     "Built up: part paved or roofed"
+    ],
+    [
+     "#b04a3c",
+     "Built up: mostly paved or roofed"
+    ],
+    [
+     "#2f6b3c",
+     "Forest and wooded wetland"
+    ],
+    [
+     "#d9c56b",
+     "Grass, brush, hay, crops and marsh"
+    ],
+    [
+     "#9b8f80",
+     "Bare ground"
+    ]
+   ],
+   "say": "{0}, on the national map of 1995",
+   "note": "A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
+   "source": "U.S. Geological Survey, Annual National Land Cover Database, Collection 1",
+   "url": "https://www.usgs.gov/centers/eros/science/annual-nlcd",
+   "licence": "Public domain",
+   "licence_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0",
+   "picture": {
+    "file": "land-1995.png",
+    "west": -11500,
+    "north": 46000,
+    "cell": 100,
+    "width": 325,
+    "height": 565
+   }
+  },
+  {
+   "name": "land-2005",
+   "group": "Land cover since 1985",
+   "title": "Land cover, 2005",
+   "kind": "picture",
+   "date": "2005",
+   "key": [
+    [
+     "#4a78b5",
+     "Water"
+    ],
+    [
+     "#e3d3c6",
+     "Built up: mostly lawn and trees"
+    ],
+    [
+     "#d99a86",
+     "Built up: part paved or roofed"
+    ],
+    [
+     "#b04a3c",
+     "Built up: mostly paved or roofed"
+    ],
+    [
+     "#2f6b3c",
+     "Forest and wooded wetland"
+    ],
+    [
+     "#d9c56b",
+     "Grass, brush, hay, crops and marsh"
+    ],
+    [
+     "#9b8f80",
+     "Bare ground"
+    ]
+   ],
+   "say": "{0}, on the national map of 2005",
+   "note": "A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
+   "source": "U.S. Geological Survey, Annual National Land Cover Database, Collection 1",
+   "url": "https://www.usgs.gov/centers/eros/science/annual-nlcd",
+   "licence": "Public domain",
+   "licence_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0",
+   "picture": {
+    "file": "land-2005.png",
+    "west": -11500,
+    "north": 46000,
+    "cell": 100,
+    "width": 325,
+    "height": 565
+   }
+  },
+  {
+   "name": "land-2015",
+   "group": "Land cover since 1985",
+   "title": "Land cover, 2015",
+   "kind": "picture",
+   "date": "2015",
+   "key": [
+    [
+     "#4a78b5",
+     "Water"
+    ],
+    [
+     "#e3d3c6",
+     "Built up: mostly lawn and trees"
+    ],
+    [
+     "#d99a86",
+     "Built up: part paved or roofed"
+    ],
+    [
+     "#b04a3c",
+     "Built up: mostly paved or roofed"
+    ],
+    [
+     "#2f6b3c",
+     "Forest and wooded wetland"
+    ],
+    [
+     "#d9c56b",
+     "Grass, brush, hay, crops and marsh"
+    ],
+    [
+     "#9b8f80",
+     "Bare ground"
+    ]
+   ],
+   "say": "{0}, on the national map of 2015",
+   "note": "A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
+   "source": "U.S. Geological Survey, Annual National Land Cover Database, Collection 1",
+   "url": "https://www.usgs.gov/centers/eros/science/annual-nlcd",
+   "licence": "Public domain",
+   "licence_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0",
+   "picture": {
+    "file": "land-2015.png",
+    "west": -11500,
+    "north": 46000,
+    "cell": 100,
+    "width": 325,
+    "height": 565
+   }
+  },
+  {
+   "name": "land-2025",
+   "group": "Land cover since 1985",
+   "title": "Land cover, 2025",
+   "kind": "picture",
+   "date": "2025",
+   "key": [
+    [
+     "#4a78b5",
+     "Water"
+    ],
+    [
+     "#e3d3c6",
+     "Built up: mostly lawn and trees"
+    ],
+    [
+     "#d99a86",
+     "Built up: part paved or roofed"
+    ],
+    [
+     "#b04a3c",
+     "Built up: mostly paved or roofed"
+    ],
+    [
+     "#2f6b3c",
+     "Forest and wooded wetland"
+    ],
+    [
+     "#d9c56b",
+     "Grass, brush, hay, crops and marsh"
+    ],
+    [
+     "#9b8f80",
+     "Bare ground"
+    ]
+   ],
+   "say": "{0}, on the national map of 2025",
+   "note": "A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
+   "source": "U.S. Geological Survey, Annual National Land Cover Database, Collection 1",
+   "url": "https://www.usgs.gov/centers/eros/science/annual-nlcd",
+   "licence": "Public domain",
+   "licence_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0",
+   "picture": {
+    "file": "land-2025.png",
+    "west": -11500,
+    "north": 46000,
+    "cell": 100,
+    "width": 325,
+    "height": 565
+   }
+  },
+  {
    "name": "rain-gardens",
    "group": "Shade, heat and water",
    "title": "Rain gardens and green roofs",

@@ -20,6 +20,8 @@ import pyproj, shapely
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
+import land_cover
+
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2]) / "maplayers"
 ORIGIN = (11486000, 3901000)
 CITY = "City of Charlottesville"
@@ -157,6 +159,39 @@ def heat(which, title, when, low, step):
 heat("am", "Heat, 6 a.m., 2021", "about 6 to 7 a.m., August 24, 2021", 70, 1)
 heat("af", "Heat, 3 p.m., 2021", "about 3 to 4 p.m., August 24, 2021", 92, 1)
 heat("pm", "Heat, 7 p.m., 2021", "about 7 to 8 p.m., August 24, 2021", 84, 1.5)
+
+
+# ---------- land cover since 1985 ----------
+
+# A colour, the words for it and the classes of the national map it holds.
+COVER = [("#4a78b5", "Water", (11,)), ("#e3d3c6", "Built up: mostly lawn and trees", (21,)), ("#d99a86", "Built up: part paved or roofed", (22,)),
+         ("#b04a3c", "Built up: mostly paved or roofed", (23, 24)), ("#2f6b3c", "Forest and wooded wetland", (41, 42, 43, 90)),
+         ("#d9c56b", "Grass, brush, hay, crops and marsh", (52, 71, 81, 82, 95)), ("#9b8f80", "Bare ground", (31,))]
+
+
+def land(year):
+    @layer(name=f"land-{year}", group="Land cover since 1985", title=f"Land cover, {year}", kind="picture", date=str(year), key=[[c, words] for c, words, _ in COVER], say=f"{{0}}, on the national map of {year}",
+           note="A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
+           source="U.S. Geological Survey, Annual National Land Cover Database, Collection 1", url="https://www.usgs.gov/centers/eros/science/annual-nlcd",
+           licence="Public domain", licence_url="https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0")
+    def cover(about):
+        from PIL import Image
+        west, north, cols, rows = land_cover.extent(OUT.parent)
+        found = land_cover.squares(RAW, year, west, north, cols, rows)
+        of = np.full(256, 255, "u1")
+        for k, (_, _, classes) in enumerate(COVER):
+            of[list(classes)] = k + 1
+        index = of[found]
+        assert (index != 255).all(), f"the map of {year} has a class with no colour, or does not reach the walk"
+        im = Image.fromarray(index, "P")
+        im.putpalette([0, 0, 0, *(v for c, _, _ in COVER for v in bytes.fromhex(c[1:]))])
+        im.save(OUT / f"land-{year}.png", optimize=True, transparency=0)
+        about["picture"] = dict(file=f"land-{year}.png", west=west, north=north, cell=land_cover.CELL, width=cols, height=rows)
+        return None
+
+
+for year in land_cover.YEARS:
+    land(year)
 
 
 # ---------- gardens, drainage and public places ----------
