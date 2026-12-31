@@ -140,6 +140,8 @@ export function periodStyle(style) {
   return String(style || "").toUpperCase();
 }
 
+/** A name that says a building is a church, and not a street named for one. One name in OpenStreetMap is misspelt. */
+export const CHURCH = /\b(church|chapel|synagogue|chruch)\b(?! (st|street|rd|road|hill|ave|avenue|office|preschool)\b)/i;
 /**
  * The drawing class of a structure: the parcel's front class for its largest structure, otherwise a
  * garage or shed when small, or a house-like secondary building.
@@ -149,6 +151,7 @@ export function classOf(info, area) {
   if (info.astray) return area < 450 ? "outbuilding" : area < 12000 ? "shop" : "office";
   if (!info.main) return area < 900 ? "outbuilding" : info.front === "house" ? "house" : info.front;
   if (info.front === "house" && area < 300) return "outbuilding";
+  if (CHURCH.test(info.name) && !info.style && info.front !== "civic") return "civic"; // beyond the city, where only its name says so
   return info.front;
 }
 

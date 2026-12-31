@@ -21,6 +21,7 @@
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
+import {churchGroup, churchWalls} from "./churches.mjs";
 import {steepleGroup, steeplesTable} from "./steeples.mjs";
 import {classOf, lotWall, frontsTable, roofsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
@@ -255,6 +256,7 @@ export function createBuildings(ctx) {
         }
         p.drawn = drawnWalls(p); // first: it may cut a long wall
         p.front = frontWall(p, index);
+        p.church = churchWalls(p, steeples.get(b[0]));
         if (p.store) {
           // Three shops or more that OpenStreetMap maps in it make a row, and so does a smaller building with no name.
           // Else it is one store. Its front looks at its parking.
@@ -297,6 +299,7 @@ export function createBuildings(ctx) {
             `name its board reads "${p.trade.word}", the kind of business and not its name.` : ".");
         }
         if (p.store) p.record.illustration += p.store === "box" ? " It is drawn as one big store, one storey high" + (p.lot ? ", with its entrance towards the parking." : ".") : " It is drawn as a row of shops, one storey high.";
+        if (p.church.length) p.record.illustration += " Its tall windows and its door are drawn because the records name it as a church. No record says what they look like.";
         if (p.decks) p.record.illustration += " It is drawn with open parking decks, because its recorded use or name says that it is for parking." +
           " Their number is " + (info.stories >= 1 && Math.floor(info.stories) === p.levels ? "recorded." : "estimated from its height.");
         if (info?.astray) p.record.illustration += ` The City records one use, "${info.useDesc}", for the whole parcel. Another building there has it, so this one is drawn without it.`;
@@ -332,6 +335,7 @@ export function createBuildings(ctx) {
         if (round) group.add(rotunda(THREE, round.record, ground, true));
         const shell = shellMeshes(THREE, planned, walls, t.key);
         group.add(shell);
+        for (const p of planned) if (p.church.length) group.add(churchGroup(THREE, p, p.church, p.record, walls));
         for (const f of new Set(planned.flatMap(p => [...p.drawn.values()].filter(d => d.first).map(d => d.facade)))) {
           const front = facadeGroup(THREE, f, {mats: walls, sky: windowSky(), phone: ctx.phone(), lantern: lanternMaterial(THREE), year: fronts.built(f.row)});
           group.add(front);
