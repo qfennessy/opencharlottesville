@@ -1013,7 +1013,7 @@
     ]
    ],
    "say": "{0}\n{1}",
-   "note": "First and last bus, and the usual wait between them, from the timetable of October 23, 2026. It has no Sunday buses. It is not live, and holidays are not in it. Check with Charlottesville Area Transit before you travel. The timetable ends on October 23, 2027.",
+   "note": "First and last bus, and the usual wait between them, from the timetable of October 23, 2026. It has no Sunday buses. It is not live, and holidays are not in it. Check with Charlottesville Area Transit before you travel. The timetable ends on October 23, 2027. CAT changes Routes 9 and 10 in early January 2027, after this timetable, so check their times with CAT.",
    "source": "Charlottesville Area Transit timetable",
    "url": "https://charlottesville.gov/470/Transit",
    "licence": "No licence stated",

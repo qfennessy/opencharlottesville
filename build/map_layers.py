@@ -21,6 +21,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
 import land_cover
+from timetable import READ_FOR, SIGNS
 
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2]) / "maplayers"
 ORIGIN = (11486000, 3901000)
@@ -486,10 +487,6 @@ def closures(about):
     about.update(file="closures.json", count=len(d["rows"]))
 
 
-SIGNS = {"FSQ": "Fashion Square", "UVA": "UVA", "CHS": "Charlottesville High School", "MARTHA JEFF": "Martha Jefferson Hospital", "PVCC": "PVCC", "5TH ST STATION": "5th St Station",
-         "CENTER AT BELVEDERE": "Center at Belvedere", "BARRACKS SHOPPING": "Barracks Road Shopping Center"}
-
-
 @layer(name="bus-times", group="Getting around", title="Bus times by stop", kind="dots", unit="stops", dot=5, date="", key=[["#0b5cad", "Bus stop"]],
        say="{0}\n{1}", note="", source="Charlottesville Area Transit timetable", url="https://charlottesville.gov/470/Transit", licence=NONE)
 def bus_times(about):
@@ -540,7 +537,8 @@ def bus_times(about):
         out.append([0, *steps([[x, y]]), tidy(s["stop_name"]), text])
     about["date"] = made.isoformat()
     about["note"] = (f"First and last bus, and the usual wait between them, from the timetable of {made:%B} {made.day}, {made.year}. " + ("" if runs["Sundays"] else "It has no Sunday buses. ") +
-                     f"It is not live, and holidays are not in it. Check with Charlottesville Area Transit before you travel. The timetable ends on {datetime.date(int(ends[:4]), int(ends[4:6]), int(ends[6:])):%B %d, %Y}.")
+                     f"It is not live, and holidays are not in it. Check with Charlottesville Area Transit before you travel. The timetable ends on {datetime.date(int(ends[:4]), int(ends[4:6]), int(ends[6:])):%B %d, %Y}." +
+                     (" CAT changes Routes 9 and 10 in early January 2027, after this timetable, so check their times with CAT." if made.isoformat() == READ_FOR else ""))
     return out
 
 
