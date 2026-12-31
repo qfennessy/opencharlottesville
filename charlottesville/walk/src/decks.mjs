@@ -4,10 +4,12 @@
 // width of a deck are records (OpenStreetMap, City outlines), and so is its height where the USGS lidar measured it
 // (data/walk/decks.json, build/bridge_decks.py). Its thickness, sides, rails, piers and paint are illustration.
 // Geometry mode draws only the measured decks, as a plain surface.
+// A deck of kind "rail" is a stretch of the City's track that runs above the drawn ground (build/rail_bridges.py): a bridge
+// where it is open below (`spans`), a bank of earth elsewhere. Nothing but trains and a walker off the street uses it.
 //
 // Interface:
-//   deckIndex(doc, ground) -> {list, at(x, y), on(x, y, dx, dy, foot), level(...)}   no browser needed (tools/floors.mjs)
-//   createDecks(ctx) -> {tile(t), level(x, y, dx, dy), stand(x, y), keep(x, y), at(x, y), may(from, to, height), cuts(x, y, r)}
+//   deckIndex(doc, ground) -> {list, at(x, y), on(x, y, dx, dy, foot), level(...), rail(x, y)}   no browser needed (tools/floors.mjs)
+//   createDecks(ctx) -> {tile(t), level(x, y, dx, dy), stand(x, y), rail(x, y), underBank(x, y), keep(x, y), at(x, y), may(from, to, height), cuts(x, y, r)}
 import {TILE_FT} from "./geo.mjs";
 import {roadWidth} from "./style.mjs";
 
@@ -17,7 +19,8 @@ const RAISED = 2.5;      // ft over the ground from which a deck has a rail, and
 const TOUCH = 1.5;       // ft: a deck lower than this takes the place of the ground under it
 const HEADROOM = 7;      // ft a walker needs to pass below
 const WALK_UP = 0.39;    // the raise of a sidewalk in ground.mjs
-const DEPTH = {street: 4, path: 1}, RAIL = 3.6, BARRIER = 2.7;
+const DEPTH = {street: 4, path: 1, rail: 3}, BANK = 1.5, BANK_FT = 60; // a bank falls 1 ft in 1.5, and is at most 60 ft wide
+const RAIL = 3.6, BARRIER = 2.7;
 const HIGHWAY = /^(motorway|trunk)/;
 
 /** Unit direction of the line at station k, and the side vector to its left. */
@@ -41,15 +44,17 @@ export function deckIndex(doc, ground) {
     };
     /** Feet of air under the middle of the deck at each station, and whether the bridge is open below there. */
     d.air = d.z.map((z, k) => z - ground(p[2 * k], p[2 * k + 1]));
-    d.open = d.air.map((ft, k) => k >= r.over[0] && k <= r.over[1] && ft > DEPTH[r.kind] + 1);
+    const spans = r.spans || [r.over];
+    d.open = d.air.map((ft, k) => spans.some(([a, b]) => k >= a && k <= b) && ft > DEPTH[r.kind] + 1);
     const wide = Math.max(d.left, d.right);
     d.box = [Infinity, Infinity, -Infinity, -Infinity];
     for (let k = 0; k < n - 1; k++) {
       const x0 = Math.min(p[2 * k], p[2 * k + 2]) - wide, x1 = Math.max(p[2 * k], p[2 * k + 2]) + wide;
       const y0 = Math.min(p[2 * k + 1], p[2 * k + 3]) - wide, y1 = Math.max(p[2 * k + 1], p[2 * k + 3]) + wide;
       d.box = [Math.min(d.box[0], x0), Math.min(d.box[1], y0), Math.max(d.box[2], x1), Math.max(d.box[3], y1)];
-      for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
-        for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j++) {
+      const by = r.kind === "rail" ? BANK_FT : 0; // so that its bank is found too
+      for (let i = Math.floor((x0 - by) / CELL); i <= Math.floor((x1 + by) / CELL); i++)
+        for (let j = Math.floor((y0 - by) / CELL); j <= Math.floor((y1 + by) / CELL); j++) {
           const key = i + "_" + j;
           if (!cells.has(key)) cells.set(key, []);
           cells.get(key).push(d, k);
@@ -85,15 +90,17 @@ export function deckIndex(doc, ground) {
   function on(x, y, dx, dy, foot = false, hits = at(x, y)) {
     const l = Math.hypot(dx, dy) || 1;
     let best = null;
-    for (const h of hits) if (Math.abs(h.ux * dx + h.uy * dy) / l > ALONG && (foot || h.d.kind === "path" || Math.abs(h.off) < h.d.road / 2 + 6) && (!best || Math.abs(h.off) < Math.abs(best.off) - 0.01 || (h.z > best.z && Math.abs(h.off) < Math.abs(best.off) + 0.01))) best = h;
+    for (const h of hits) if (h.d.kind !== "rail" && Math.abs(h.ux * dx + h.uy * dy) / l > ALONG && (foot || h.d.kind === "path" || Math.abs(h.off) < h.d.road / 2 + 6) && (!best || Math.abs(h.off) < Math.abs(best.off) - 0.01 || (h.z > best.z && Math.abs(h.off) < Math.abs(best.off) + 0.01))) best = h;
     return best;
   }
   /** Height of that deck, or null. */
   const level = (...going) => on(...going)?.z ?? null;
-  return {list, at, on, level};
+  /** Height of the track bed whose middle passes nearest to a point on a track, or null where the track lies on the ground. */
+  const rail = (x, y) => at(x, y).filter(h => h.d.kind === "rail").sort((a, b) => Math.abs(a.off) - Math.abs(b.off))[0]?.z ?? null;
+  return {list, at, on, level, rail};
 }
 
-const COLOR = {concrete: 0xb9b3a7, under: 0x8f8a80, steel: 0x5b6460, wood: 0x8d765c, plank: 0xa08a6d, white: 0xeee9d9, yellow: 0xf2c23e, road: 0x77797c, plain: 0xb9a7d0, line: 0xc8571a};
+const COLOR = {concrete: 0xb9b3a7, under: 0x8f8a80, steel: 0x5b6460, wood: 0x8d765c, plank: 0xa08a6d, white: 0xeee9d9, yellow: 0xf2c23e, road: 0x77797c, plain: 0xb9a7d0, line: 0xc8571a, track: 0x6d2f94, ballast: 0x6b665f, girder: 0x4a4f4c, stone: 0xa39a8b, coping: 0xb7ae9e, grass: 0xffffff};
 
 export function createDecks(ctx) {
   const {THREE, data} = ctx, tint = Object.fromEntries(Object.entries(COLOR).map(([k, c]) => [k, new THREE.Color(c)]));
@@ -116,8 +123,10 @@ export function createDecks(ctx) {
     const d = streetDeck(x, y);
     return hits.find(h => h.d === d)?.z ?? ground(x, y);
   }
+  const rail = (x, y) => data.decks?.rail(x, y) ?? ground(x, y);
   /** False for a post or a parked car that would hang in the air beside a bridge, stand on a highway bridge, or come up through one. */
   function keep(x, y, tall = 30) {
+    if (underBank(x, y) > 1) return false;
     const hits = at(x, y, 28).filter(h => h.air > RAISED);
     if (!hits.length) return true;
     const d = streetDeck(x, y);
@@ -132,6 +141,7 @@ export function createDecks(ctx) {
   }
   /** Whether a walker whose feet are at `height` can step from one point to another: not off a deck, nor into the side of one. */
   function may(from, to, height) {
+    if (underBank(...to) > 1.5 && underBank(...from) <= 1.5 && Math.abs(ground(...to) - height) < 3) return false;
     const a = at(...from), b = at(...to);
     if (!a.length && !b.length) return true;
     const levels = [ground(...to), ...b.map(h => h.z)], next = levels.reduce((p, z) => (Math.abs(z - height) < Math.abs(p - height) ? z : p));
@@ -153,7 +163,7 @@ export function createDecks(ctx) {
     if (pieces) return pieces;
     pieces = {decks: [], under: []};
     const lines = (data.layers["osm:streets"] || []).filter(f => f.kind === "line" && !f.deck).flatMap(f => (typeof f.g[0] === "number" ? [f.g] : f.g).map(g => ({g, w: roadWidth(f.tags)}))).filter(o => o.w);
-    for (const d of data.decks.list) {
+    for (const d of data.decks.list) if (d.kind !== "rail") {
       const own = [], below = [];
       for (const {g, w} of lines)
         for (let i = 2; i < g.length; i += 2) {
@@ -249,7 +259,7 @@ export function createDecks(ctx) {
 
   function draw(d, stations) {
     const geometry = ctx.state.mode === "geometry", mats = geometry ? null : ctx.get("ground").surfaces();
-    const road = new Sheet(mats && mats.pave), walk = new Sheet(mats && mats.walk), body = new Sheet(), sides = new Sheet(), half = d.kind === "street" ? d.road / 2 : 0;
+    const road = new Sheet(mats && mats.pave), walk = new Sheet(mats && mats.walk), body = new Sheet(), sides = new Sheet(), grass = new Sheet(mats && mats.grass), half = d.kind === "street" ? d.road / 2 : 0;
     const highway = HIGHWAY.test(d.tags.highway || ""), white = new THREE.Color(0xffffff), deep = DEPTH[d.kind];
     const edges = [[d.left, 1, d.walks[0]], [d.right, -1, d.walks[1]]];
     // A side street comes up under the edge of the deck it joins, a hair lower, so the two do not flicker.
@@ -257,8 +267,13 @@ export function createDecks(ctx) {
     for (const k of stations) {
       const [ux, uy] = d.dir[k], at = (s, off, h = 0) => up(d.point(s, off), h);
       if (geometry) {
-        body.quad(at(k, d.left, 0.05), at(k, -d.right, 0.05), at(k + 1, -d.right, 0.05), at(k + 1, d.left, 0.05), tint.plain);
-        body.quad(at(k, 1.1, 0.12), at(k, -1.1, 0.12), at(k + 1, -1.1, 0.12), at(k + 1, 1.1, 0.12), tint.line);
+        // No record gives the width of the track's bed, so of a railway only the line is drawn.
+        if (d.kind !== "rail") body.quad(at(k, d.left, 0.05), at(k, -d.right, 0.05), at(k + 1, -d.right, 0.05), at(k + 1, d.left, 0.05), tint.plain);
+        body.quad(at(k, 1.1, 0.12), at(k, -1.1, 0.12), at(k + 1, -1.1, 0.12), at(k + 1, 1.1, 0.12), d.kind === "rail" ? tint.track : tint.line);
+        continue;
+      }
+      if (d.kind === "rail") {
+        track(body, sides, grass, d, k, at);
         continue;
       }
       // The top: asphalt between the curbs, a raised sidewalk where the outline leaves room for one.
@@ -316,12 +331,94 @@ export function createDecks(ctx) {
     }
     const group = new THREE.Group(), about = "thickness, sides, rails, piers and paint of a bridge";
     for (const m of [road.mesh(mats?.pave.mat || plain, "Bridge roadway", geometry ? null : "asphalt texture"), walk.mesh(mats?.walk.mat || plain, "Bridge sidewalk", geometry ? null : "paving texture", true),
-      body.mesh(plain, geometry ? "Bridge deck" : "Bridge body", geometry ? null : about), sides.mesh(plain, "Bridge sides", about)]) if (m) group.add(m);
+      grass.mesh(mats?.grass.mat || plain, "Railway bank", geometry ? null : "bank beside a track"), body.mesh(plain, geometry ? "Bridge deck" : "Bridge body", geometry ? null : about), sides.mesh(plain, "Bridge sides", about)]) if (m) group.add(m);
     // The sun strikes a long side at a low angle, where the deck's own shadow would show as stripes.
     for (const m of group.children) if (m.name === "Bridge sides") m.receiveShadow = false;
     group.name = "bridge " + (d.name || d.ways[0] || d.id);
     group.userData = {kind: "bridge", source: d.year ? "USGS" : "OSM", record: {bridge: d.id}, describe: () => card(d)};
     return group;
+  }
+
+  /** The streets on the ground near a track, as [ax, ay, bx, by, feet from the middle to clear of the sidewalk]. */
+  function streetsBy(d) {
+    if (d.streets) return d.streets;
+    d.streets = [];
+    for (const f of data.layers["osm:streets"] || []) {
+      const w = f.kind === "line" && !f.deck && roadWidth(f.tags);
+      if (w) for (const g of typeof f.g[0] === "number" ? [f.g] : f.g) for (let i = 2; i < g.length; i += 2) {
+        const [ax, ay, bx, by] = [g[i - 2], g[i - 1], g[i], g[i + 1]].map(v => v / 10);
+        if (Math.max(ax, bx) > d.box[0] - 70 && Math.min(ax, bx) < d.box[2] + 70 && Math.max(ay, by) > d.box[1] - 70 && Math.min(ay, by) < d.box[3] + 70) d.streets.push([ax, ay, bx, by, w / 2 + 6]);
+      }
+    }
+    return d.streets;
+  }
+  const inStreet = (d, x, y) => streetsBy(d).some(([ax, ay, bx, by, r]) => {
+    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(ax + dx * t - x, ay + dy * t - y) < r;
+  });
+  /** Where the bank beside a track ends, from the edge of its bed on side s at station k: on the ground, or on a wall short of a street. */
+  function toe(d, k, s) {
+    const known = (d.toes ||= new Map()), key = s * (k + 1);
+    if (known.has(key)) return known.get(key);
+    const edge = s > 0 ? d.left : d.right, z = d.point(k, s * edge)[2];
+    let last = null;
+    for (let o = 0; ; o += 1.5) {
+      const [x, y] = d.point(k, s * (edge + o)), g = ground(x, y), h = z - o / BANK, wall = g < h && inStreet(d, x, y);
+      if (wall && last) break;
+      last = [x, y, Math.min(h, g + 0.02), g];
+      if (wall || g >= h || o >= BANK_FT) break;
+    }
+    known.set(key, last);
+    return last;
+  }
+  /** Feet of a railway's bank over the drawn ground at a point beside its bed, or 0. */
+  function underBank(x, y) {
+    let most = 0;
+    if (ctx.state.mode !== "geometry") for (const h of at(x, y, BANK_FT)) {
+      const {d} = h, s = Math.sign(h.off), out = Math.abs(h.off) - (s > 0 ? d.left : d.right), k = Math.floor(h.k);
+      if (d.kind !== "rail" || out <= 0 || (d.open[k] && d.open[k + 1])) continue;
+      const edge = d.point(h.k, h.off - s * out), foot = toe(d, Math.round(h.k), s), wide = Math.hypot(foot[0] - edge[0], foot[1] - edge[1]);
+      if (out < wide) most = Math.max(most, edge[2] - out / BANK - ground(x, y));
+    }
+    return most;
+  }
+  /** One piece of a track above the ground: a steel bridge between stone walls where it is open below, else a bank of earth. */
+  function track(body, sides, grass, d, k, at) {
+    const deep = DEPTH.rail, open = d.open[k] && d.open[k + 1], [ux, uy] = d.dir[k];
+    body.quad(at(k, d.left, 0.03), at(k, -d.right, 0.03), at(k + 1, -d.right, 0.03), at(k + 1, d.left, 0.03), tint.ballast);
+    for (const [edge, s] of [[d.left, 1], [d.right, -1]]) {
+      if (beside(d, k + 0.5, s * edge)) continue; // the next track carries on from here
+      const a = at(k, s * edge), b = at(k + 1, s * edge);
+      if (!open) {
+        const p = toe(d, k, s), q = toe(d, k + 1, s);
+        const face = (sheet, a, b, c, e, color, axis) => sheet.quad(...(s > 0 ? [a, b, c, e] : [b, a, e, c]), color, axis);
+        // Cut short by a street, a bank is a stone wall.
+        const steep = [[a, p], [b, q]].some(([e, t]) => e[2] - t[3] > 1.5 && Math.hypot(e[0] - t[0], e[1] - t[1]) < (e[2] - t[3]) * 0.6);
+        face(steep ? sides : grass, up(a, 0.03), up(b, 0.03), q, p, steep ? tint.stone : tint.grass, [ux, uy]);
+        if (p[2] - p[3] > 0.5 || q[2] - q[3] > 0.5) face(sides, p, q, [q[0], q[1], q[3] - 1], [p[0], p[1], p[3] - 1], tint.stone);
+        continue;
+      }
+      // A plate girder: its web, a flange along the top and the foot, and ribs.
+      sides.quad(up(a, -deep), up(a, 1), up(b, 1), up(b, -deep), tint.girder);
+      for (const h of [1.1, 0.3 - deep]) body.bar(at(k, s * edge, h), at(k + 1, s * edge, h), 1.1, 0.22, tint.girder);
+      for (const t of [0.25, 0.75]) body.post(at(k + t, s * (edge + 0.12), 1), at(k + t, s * edge, -deep)[2], 0.3, tint.girder, [ux, uy], 0.18);
+    }
+    if (!open) return;
+    body.quad(at(k, d.left, -deep), at(k + 1, d.left, -deep), at(k + 1, -d.right, -deep), at(k, -d.right, -deep), tint.under);
+    for (const [end, other] of [[k, k - 1], [k + 1, k + 1]]) {
+      if (other >= 0 && other < d.n - 1 && d.open[other] && d.open[other + 1]) continue;
+      const foot = p => [p[0], p[1], Math.min(p[2], ground(p[0], p[1])) - 1], l = at(end, d.left, 0.03), r = at(end, -d.right, 0.03), m = at(end, 0, 0.03);
+      sides.quad(foot(l), l, m, foot(m), tint.stone);
+      sides.quad(foot(m), m, r, foot(r), tint.stone);
+      // The wall runs on beside the bank, down with its slope, under a coping.
+      for (const [edge, s] of [[d.left, 1], [d.right, -1]]) {
+        if (beside(d, end, s * edge)) continue;
+        const a = at(end, s * edge, 0.4), t = toe(d, end, s), b = [t[0], t[1], t[2] + 0.4];
+        sides.quad(foot(a), a, b, foot(b), tint.stone);
+        body.bar(up(a, 0.25), up(b, 0.25), 1.4, 0.6, tint.coping);
+        body.post(up(b, 0.25), b[2] - 1.5, 1.4, tint.coping, [ux, uy], 1.4);
+      }
+    }
   }
 
   // Yellow down the middle of a two-way street, white between lanes and at the edges of a highway.
@@ -338,6 +435,9 @@ export function createDecks(ctx) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   function card(d) {
     const top = Math.max(...d.air), name = d.name || (d.kind === "path" ? "Footbridge" : "Bridge");
+    if (d.kind === "rail") return `<h2>${d.name ? "Railway over " + esc(d.name) : "Railway bank"}</h2><dl><dt>Height</dt><dd>${d.year ? `up to ${Math.round(top)} ft above the ground as drawn, from the ${esc(data.decks.sources[d.year])}`
+      : `not measured. It is drawn as ${esc(data.decks.sources[""])}, up to ${Math.round(top)} ft above the ground below`}</dd><dt>Place</dt><dd>City of Charlottesville rail line</dd></dl>` +
+      (ctx.state.mode === "geometry" ? "" : `<p class="small illus">${d.name ? "The steel, the stone walls, the banks" : "The bank"} and the track are illustration.</p>`);
     if (d.join) return `<h2>${esc(name)}</h2><p>This street comes up to a bridge here. The ground survey leaves the slope out, so it is drawn as a straight line. That is illustration, not a record.</p>`;
     return `<h2>${esc(name)}${d.name && !/bridge/i.test(name) ? ", bridge" : ""}</h2><dl><dt>Height</dt><dd>${d.year ? `up to ${Math.round(top)} ft above the ground below, from the ${esc(data.decks.sources[d.year])}`
       : `not measured. It is drawn as ${esc(data.decks.sources[""])}, up to ${Math.round(top)} ft above the ground below`}</dd>` +
@@ -362,5 +462,5 @@ export function createDecks(ctx) {
   }
 
   ctx.on("layers", () => (pieces = null));
-  return {tile, at, level, stand, keep, may, cuts};
+  return {tile, at, level, stand, rail, underBank, keep, may, cuts};
 }

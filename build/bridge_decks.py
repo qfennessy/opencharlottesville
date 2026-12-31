@@ -7,7 +7,7 @@ data/walk/decks.json: the middle line of each bridge that OpenStreetMap maps, wi
 - Where the lidar holds no deck, a straight line between the ground at the two ends. The row says so.
 - Width: the City's bridge outline. Where there is none, the width of the street, and the row says so.
 The line runs on along the street past each end until the ground is as high as the deck, so nobody meets a step.
-Run it after fine_ground.py.
+Run it after fine_ground.py, and rail_bridges.py after it: that adds the railway bridges to the same file.
 """
 import json, re, sys
 from collections import defaultdict
@@ -21,6 +21,7 @@ from shapely.ops import unary_union
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 sys.argv = [sys.argv[0], str(RAW), str(OUT)]
 import roof_levels as roofs  # noqa: E402
+from walk_ground import Ground  # noqa: E402
 
 STEP = 10        # feet between two heights
 REACH = 320      # feet a line may run on past the end of a bridge to meet the ground
@@ -33,35 +34,7 @@ load = lambda p: json.loads((OUT / p).read_text())  # noqa: E731
 lines = lambda g: g if g and isinstance(g[0], list) else [g]  # noqa: E731
 
 
-# ---------- the ground the walk draws, on the same triangles as geo.mjs ----------
-class Ground:
-    def __init__(self):
-        doc, fine = load("layers/terrain.json"), load("layers/terrain-fine.json")
-        g, z = doc["grid"], np.array(doc["values"], float)
-        z = (z.cumsum(1) if doc.get("differences") else z) / 10
-        v = np.zeros((z.shape[0] * 2 - 1, z.shape[1] * 2 - 1))
-        v[::2, ::2] = z
-        v[::2, 1::2] = (z[:, :-1] + z[:, 1:]) / 2
-        v[1::2, ::2] = (z[:-1] + z[1:]) / 2
-        v[1::2, 1::2] = (z[1:, :-1] + z[:-1, 1:]) / 2
-        for k, row in enumerate(fine["values"]):
-            r = fine["row"] + k
-            skip = 1 if r & 1 else 2
-            at = fine["col"] + skip - 1 + np.arange(len(row)) * skip
-            v[r, at] += np.array(row) / 10
-        self.v, self.step, self.west, self.north = v, fine["step"], g["west"], g["north"]
-
-    def __call__(self, x, y):
-        x, y = np.asarray(x, float), np.asarray(y, float)
-        fc, fs = (x - self.west) / self.step, (y - self.north) / self.step
-        c, s = np.floor(fc).astype(int), np.floor(fs).astype(int)
-        u, w, r = fc - c, fs - s, -s
-        at = lambda c, r: self.v[np.clip(r, 0, self.v.shape[0] - 1), np.clip(c, 0, self.v.shape[1] - 1)]  # noqa: E731
-        a, b, d, e = at(c, r), at(c + 1, r), at(c, r - 1), at(c + 1, r - 1)
-        return np.where(u >= w, a + u * (b - a) + w * (e - b), a + w * (d - a) + u * (e - d))
-
-
-ground = Ground()
+ground = Ground(OUT)
 
 
 def road_ft(t):
