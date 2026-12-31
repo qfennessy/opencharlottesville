@@ -46,7 +46,7 @@ function ringDistance(q, x, y) {
   return inside ? 0 : best;
 }
 const roofDoc = read("data/walk/roofs.json"), roofs = roofsTable(roofDoc), roofFaults = [], rows = new Set();
-let measuredDrawn = 0, measuredPitched = 0;
+let measuredDrawn = 0, measuredPitched = 0, wingsDrawn = 0;
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 let decks = 0, doors = 0, buildings = 0, shops = 0, plain = 0, blank = 0;
@@ -99,6 +99,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
         if (p.roof.form !== "flat") measuredDrawn++;
         if (p.walls.some(w => Math.max(w.z0, w.z1) > p.top + 0.01)) roofFaults.push(`building ${b[0]} has a gable over its recorded height`);
       }
+      if (p?.roof.from && p.roof.parts) wingsDrawn++;
       if (!p || p.shed) continue;
       buildings++;
       const covered = drawnWalls(p); // before frontWall: it may cut a long wall
@@ -151,6 +152,7 @@ console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or draw
 // a measured colour reaches the roof.
 if (roofDoc.buildings !== rows.size || roofDoc.rows.some(r => !rows.has(r[0]))) roofFaults.push(`data/walk/roofs.json was made for other buildings (${roofDoc.buildings}, now ${rows.size}): run build/roof_look.py`);
 if (measuredDrawn < 2000 || measuredDrawn < 0.8 * measuredPitched) roofFaults.push(`only ${measuredDrawn} of ${measuredPitched} measured gable and hip roofs are drawn`);
+if (!roofDoc.wings?.length || wingsDrawn < 0.8 * roofDoc.wings.length) roofFaults.push(`only ${wingsDrawn} of ${roofDoc.wings?.length} houses with measured ridges over their wings are drawn so: run build/wing_roofs.py after build/roof_look.py`);
 const green = roofDoc.rows.find(([, c, from]) => from === 1 && parseInt(c.slice(2, 4), 16) > parseInt(c.slice(0, 2), 16) + 18);
 if (!green) roofFaults.push("no roof is green");
 else {
@@ -158,7 +160,7 @@ else {
   if (!(tint[1] > tint[0] * 1.2)) roofFaults.push(`the green roof of building ${green[0]} is not drawn green`);
 }
 for (const f of roofFaults.slice(0, 20)) console.log("FAIL", f);
-if (!roofFaults.length) console.log(`ok   ${roofDoc.rows.length} roofs with a measured or tagged colour or shape; ${measuredDrawn} of ${measuredPitched} known gables and hips are drawn within their height`);
+if (!roofFaults.length) console.log(`ok   ${wingsDrawn} of ${roofDoc.wings.length} houses with wings are drawn with the ridges that the laser confirms\nok   ${roofDoc.rows.length} roofs with a measured or tagged colour or shape; ${measuredDrawn} of ${measuredPitched} known gables and hips are drawn within their height`);
 
 // Steeples (build/steeples.py).
 for (const row of steeples.keys()) steepleFaults.push(`data/walk/steeples.json has a steeple on building ${row}, which is not there: run build/steeples.py`);

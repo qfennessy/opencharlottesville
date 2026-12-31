@@ -25,12 +25,12 @@ export function realCounts(json) {
   const count = test => [...source.values()].filter(test).length;
   let noCity = 0, noCounty = 0;
   for (let row = 1; row <= buildings; row++) if (!source.has(row)) row > m.city_rows.buildings ? noCounty++ : noCity++;
-  const roofs = json("walk/roofs.json").rows, decks = json("walk/decks.json").decks;
+  const {rows: roofs, wings} = json("walk/roofs.json"), decks = json("walk/decks.json").decks;
   return {
     buildings, parcels: m.counts.parcels, crowns: m.counts.trees,
     cityHeights: count(s => s === "City HeightFt"), laserHeights: count(s => /lidar/.test(s)), taggedHeights: count(s => s === "OpenStreetMap height"),
     estimatedHeights: count(estimatedHeight), noHeight: noCity + noCounty, noCity, noCounty,
-    photoRoofs: roofs.filter(r => r[2] === 1 || r[2] === 3).length, laserRoofs: roofs.filter(r => r[3] && r[6] < 3).length,
+    photoRoofs: roofs.filter(r => r[2] === 1 || r[2] === 3).length, laserRoofs: roofs.filter(r => r[3] && r[6] < 3).length + wings.length,
     measuredDecks: decks.filter(d => d.year).length, lineDecks: decks.filter(d => !d.year).length, fronts: FACADES.length,
     steeples: json("walk/steeples.json").rows.length,
   };
