@@ -781,6 +781,8 @@ for (const place of places) {
         return {tops, feet: Math.max(...modules.buildings.near(2520, -1420, 60).map(r => r.steeple?.feet || 0))};
       });
       if (!got.tops.some(t => Math.abs(t - 611.6) < 0.5) || !(got.feet > 120 && got.feet < 140)) problems.push("the steeple on Jefferson Street is not drawn: " + JSON.stringify(got));
+      const arches = await page.evaluate(() => { let n = 0; cvilleWalk.ctx.world.traverse(o => { if (o.name === "Church windows") n++; }); return n; });
+      if (options.mode === "geometry" ? arches : arches < 3) problems.push(arches + " churches with tall windows near the Mall");
     }
     if (place === "court-square") {
       // The sidewalk survey: turn it on, then tap the nearest curb ramp in view and read its card.
