@@ -313,6 +313,7 @@ async function start() {
     target = null;
   };
   addEventListener("hashchange", () => {
+    if (layersIn && modules.ui.cityMap().homes(location.hash)) return;
     if ((target = readTarget(location.hash))) return faceTarget();
     if ((spot = readAt(location.hash))) {
       modules.travel.arrived(spot.from);
@@ -331,6 +332,8 @@ async function start() {
   layersIn = true;
   faceTarget();
   faceSpot();
+  // A shared shortlist (find.mjs) opens the city map on those homes.
+  const listed = location.hash;
   // Car detail: Auto, Detailed or Simple (life.mjs setCarDetail). The choice is kept in this browser only.
   const carSelect = $("#carDetail"), carNote = $("#cars-note");
   const showCars = st => {
@@ -355,6 +358,7 @@ async function start() {
   modules.ui.legend();
   resize();
   $("#loading").hidden = true;
+  modules.ui.cityMap().homes(listed);
 }
 
 start().catch(err => {
