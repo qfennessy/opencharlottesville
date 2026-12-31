@@ -708,6 +708,14 @@ for (const place of places) {
       await page.screenshot({path: join(options.out, `trail-map-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
       await page.locator("#cityClose").click();
     }
+    if (place === "monticello") {
+      // Monticello, from its measured drawings, stands once, up to the top of its dome, and its card says who lived there.
+      const got = await page.evaluate(() => {
+        const {ctx, modules} = cvilleWalk, drawn = ctx.world.getObjectByName("Monticello");
+        return {top: drawn && new ctx.THREE.Box3().setFromObject(drawn).max.y, records: modules.buildings.near(10653, -9567, 60).filter(r => r.measured).length};
+      });
+      if (!(Math.abs(got.top - 910.7) < 1.5) || got.records !== 1) problems.push("Monticello is not drawn once from its drawings: " + JSON.stringify(got));
+    }
     if (place === "belmont") {
       // Each landmark drawn from a laser scan (scanned.mjs) is drawn once, up to its measured top, in both modes.
       for (const [name, struct, top, x, y, heading] of [["The Haven", "City BIN 245671", 536.5, 2266, -1845, 201], ["Woolen Mills Chapel", "City BIN 242249", 395.5, 9382, -5361, 89], ["McIntire Amphitheatre", "OpenStreetMap way/44528583", 550, -4747, -1015, 180]]) {

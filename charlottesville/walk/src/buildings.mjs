@@ -26,7 +26,7 @@ import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
 import {ROTUNDA, notched, rotunda} from "./landmarks.mjs";
-import {SCANNED, landmarkGroup} from "./scanned.mjs";
+import {COVERED, SCANNED, landmarkGroup} from "./scanned.mjs";
 import {drawnWalls, facadeGroup, LETTERED, FACADES} from "./facades.mjs";
 import {lanternMaterial} from "./life-props.mjs";
 import {art} from "../../../viewer/architecture.js";
@@ -232,7 +232,7 @@ export function createBuildings(ctx) {
     const group = new THREE.Group(), fronted = [];
     let planned = [];
     // A landmark drawn whole from its scan (scanned.mjs) takes the place of its building's shape.
-    const whole = rows.filter(b => SCANNED.get(b[1])?.replaces), others = rows.filter(b => !whole.includes(b));
+    const whole = rows.filter(b => SCANNED.get(b[1])?.replaces), others = rows.filter(b => !whole.includes(b) && !COVERED.has(b[1]));
     let rest = others;
     if (style.name === "illustrated" && fronts) {
       walls ??= createWallMaterials(THREE, ctx.renderer);

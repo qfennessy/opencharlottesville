@@ -68,8 +68,10 @@ code = lambda x, y: (np.asarray(x, np.int64) + 40000) * 100000 + np.asarray(y, n
 every = np.concatenate([stations(t) for t in tracks])
 square = np.floor(every / 16).astype(int)
 wanted = np.unique(np.concatenate([code(square[:, 0] + i, square[:, 1] + j) for i in range(-8, 9) for j in range(-8, 9)]))
-points, kinds = [], []
-for path in (RAW / "lidar2015.npz", RAW / "county" / "lidar2015.npz"):
+points, kinds, years = [], [], []
+# Where a square of the 2024 survey was read (county_survey.py), it goes before that of 2015.
+new = [(f, 2024) for f in sorted((RAW / "county24").glob("*.npz"))]
+for path, year in [*new, (RAW / "lidar2015.npz", 2015), (RAW / "county" / "lidar2015.npz", 2015)]:
     if path.exists():
         d = np.load(path)
         p = d["p"]
@@ -77,7 +79,12 @@ for path in (RAW / "lidar2015.npz", RAW / "county" / "lidar2015.npz"):
         near = wanted[np.minimum(np.searchsorted(wanted, k), len(wanted) - 1)] == k
         points.append(p[near])
         kinds.append(d["c"][near, 0])
-points, kinds = np.concatenate(points).astype(float), np.concatenate(kinds)
+        years.append(np.full(near.sum(), year))
+points, kinds, years = np.concatenate(points).astype(float), np.concatenate(kinds), np.concatenate(years)
+if (years == 2024).any():
+    seen = np.unique(np.floor(points[years == 2024, :2] / 16).astype(int) @ [100000, 1])
+    keep = (years == 2024) | ~np.isin(np.floor(points[:, :2] / 16).astype(int) @ [100000, 1], seen)
+    points, kinds, years = points[keep], kinds[keep], years[keep]
 tree = cKDTree(points[:, :2])
 print(len(points), "laser points beside", len(tracks), "tracks")
 
@@ -284,7 +291,8 @@ def stretches():
                 if np.abs(np.diff(z)).max() < STEEP * STEP:
                     break
                 z[1:-1] = np.maximum((z[:-2] + 2 * z[1:-1] + z[2:]) / 4, lay[i + 1:j])
-            year = "2015" if measured[at_spans].mean() > 0.4 else ""
+            seen_in = years[np.concatenate([hits[k] for k in at_spans]).astype(int)]
+            year = "" if measured[at_spans].mean() <= 0.4 else "2024" if (seen_in == 2024).mean() > 0.5 else "2015"
             rows.append(dict(name=" and ".join(names), kind="rail", ways=[], year=year, city=0, road=0, walks=[0, 0], piers=[], left=round(HALF * 10), right=round(HALF * 10), over=[0, -1],
                              spans=[[int(a - i), int(b - i)] for a, b in spans], track=n, p=np.rint(xy[i:j + 1] * 10).astype(int).ravel().tolist(), z=np.rint(z * 10).astype(int).tolist()))
             steep = np.abs(np.diff(z)).max() / STEP * 100

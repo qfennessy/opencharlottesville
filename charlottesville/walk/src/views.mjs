@@ -28,6 +28,9 @@ export const VIEWS = {
   "boars-head": {x: -15066, y: 4473, heading: 40, street: "service"},
   "albemarle-high": {x: -2950, y: 14000, heading: 300, street: "service"},
   "belvedere": {x: 8983, y: 13293, heading: 45, street: "Belvedere Boulevard"},
+  "monticello": {x: 10505, y: -9634, heading: 65, street: "West Lawn"},
+  "michie-tavern": {x: 7480, y: -10040, heading: 235, street: "Thomas Jefferson Parkway"},
+  "carter-mountain": {x: 5100, y: -16450, heading: 256, street: "service"},
 };
 
 export function viewFor(key) {

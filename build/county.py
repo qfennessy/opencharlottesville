@@ -39,6 +39,8 @@ WEST = [(-14400, -11500), (-14400, -3000), (-13900, 2200), (-16700, 2600), (-167
         (0, 19400), (3000, 19400), (1500, 12000), (-2000, 6000), (-7000, 0), (-9000, -6800), (-12000, -7000), (-12000, -11500)]
 # North-east: Rio Road East, Penn Park Road, Dunlora and Belvedere, up to the Rivanna River.
 EAST = [(3500, 10000), (9000, 20300), (13300, 20300), (13300, 8000), (9000, 4000), (6500, 3300), (4500, 5000)]
+# South-east: Broadway Street, Michie Tavern, Monticello and its trail, and the orchard on Carter Mountain.
+HILLS = [(4000, -4500), (11000, -4500), (16700, -5500), (16700, -8300), (12900, -8300), (12900, -13000), (8800, -13000), (6500, -18200), (3500, -18200), (500, -16500), (2000, -11000)]
 ALBEMARLE = "51003"
 CROWNS_X0, CROWNS_Y1 = X0 - 11486000, Y1 - 3901000
 PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446, "route-29"), ("rio-hill", "Rio Hill", -78.47331, 38.08725, "route-29"),
@@ -46,7 +48,9 @@ PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446, "route-29"), ("rio-hi
           ("pantops", "Pantops", -78.44600, 38.03000, "pantops"), ("darden-towe", "Darden Towe Park", -78.45000, 38.04170, "pantops"),
           ("fifth-street-station", "5th Street Station", -78.49902, 38.00982, "south"), ("mill-creek", "Mill Creek", -78.49902, 37.99993, "south"),
           ("boars-head", "Boar's Head", -78.54119, 38.04877, "west"), ("albemarle-high", "Albemarle High School", -78.50059, 38.07564, "west"),
-          ("belvedere", "Belvedere", -78.45713, 38.07302, "north-east")]
+          ("belvedere", "Belvedere", -78.45713, 38.07302, "north-east"),
+          ("monticello", "Monticello", -78.45236, 38.01032, "monticello"), ("michie-tavern", "Michie Tavern", -78.4637, 38.00868, "monticello"),
+          ("carter-mountain", "Carter Mountain Orchard", -78.47208, 37.99133, "monticello")]
 to_sp = pyproj.Transformer.from_crs(4326, 2284, always_xy=True).transform
 
 
@@ -165,8 +169,9 @@ rest = lambda corners, *cut: max(polys(shapely.difference(Polygon(corners), unar
 rivers = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == "way" and tags(e).get("waterway") == "river" and "Rivanna River" in tags(e).get("name", "")])
 west_side = rest(WEST, STRIP, south_side)
 north_east = rest(EAST, STRIP, east, rivers.buffer(1))
+hills = rest(HILLS, east, south_side)
 AREAS = [("route-29", "Route 29", STRIP), ("pantops", "Pantops", east), ("south", "5th Street and Avon Street", south_side),
-         ("west", "Ivy Road and Hydraulic Road", west_side), ("north-east", "Rio Road East", north_east)]
+         ("west", "Ivy Road and Hydraulic Road", west_side), ("north-east", "Rio Road East", north_east), ("monticello", "Monticello and Broadway Street", hills)]
 AREA = unary_union([a for _, _, a in AREAS])
 NEAR, OLD = AREA.buffer(500), DONE.buffer(500)          # features reach a little past what is built, as in build_data.py
 OUTSIDE = NEAR.difference(OLD)
@@ -214,6 +219,46 @@ smooth = ndi.map_coordinates(Z[::coarse, ::coarse], [r, c], order=1, mode="neare
 added = np.ones(Z.shape, bool)
 added[own] = False
 Z = np.where(far & added, smooth, Z)
+# Where the ground was moved after 2015, for a shopping centre or a street of new houses, the survey of 2024 has it. A
+# change under 1 ft is left out, and from 3 ft it counts in full. It fades out over 150 ft towards the city line.
+SURVEY24 = [np.load(f) for f in sorted((RAW / "county24").glob("*.npz"))]
+MOVED = np.zeros(Z.shape)
+if SURVEY24:
+    total, count = np.zeros((len(Z) * step // 10, cols * step // 10)), np.zeros((len(Z) * step // 10, cols * step // 10))
+    low = north - (len(Z) - 1) * step
+    for d in SURVEY24:                       # cells of 10 ft, from the south-west corner of the grid
+        a, b = d["at"][1] - low // 10, d["at"][0] - west // 10
+        h, w = d["count"].shape
+        a0, b0, a1, b1 = max(a, 0), max(b, 0), min(a + h, total.shape[0]), min(b + w, total.shape[1])
+        total[a0:a1, b0:b1] += d["total"][a0 - a:a1 - a, b0 - b:b1 - b]
+        count[a0:a1, b0:b1] += d["count"][a0 - a:a1 - a, b0 - b:b1 - b]
+    # Two cells each way from every post.
+    around = lambda v: ndi.uniform_filter(np.pad(v, 2), 4, mode="constant", origin=0)[2:-2, 2:-2][::step // 10, ::step // 10] * 16  # noqa: E731
+    n, t = around(count)[::-1], around(total)[::-1]
+    n, t = (np.pad(v, ((max(0, len(Z) - len(v)), 0), (0, max(0, cols - v.shape[1]))))[-len(Z):, :cols] for v in (n, t))
+    seen = n >= 4
+    D = np.where(seen, t / np.maximum(n, 1) - ground(X, Y), 0)
+    # Under a new roof there is no ground to see: it is as high as beside it. Past the last square read, nothing is known.
+    known = np.pad(ndi.binary_closing(np.pad(seen, 8), np.ones((3, 3)), 6), 1)[9:-9, 9:-9]
+    D = np.where(known, D[tuple(ndi.distance_transform_edt(~seen, return_distances=False, return_indices=True))], 0)
+    D *= np.clip(ndi.distance_transform_edt(known) / 3, 0, 1)
+    part, _ = ndi.label(np.abs(D) > 1)       # a post or two on their own are a ditch or a wall that one survey hit and the other missed
+    D[(np.bincount(part.ravel()) < 4)[part] | (np.abs(D) > 60)] = 0
+    calm = ndi.median_filter(D, 7)           # a tank or a roof that the survey took for ground, and the posts beside it
+    D = np.where(ndi.binary_dilation(D - calm > 15, iterations=2), calm, D)
+    inside = shapely.contains_xy(AREA.buffer(200), X, Y)
+    fade = np.zeros(Z.shape)
+    fade[inside] = np.clip(shapely.distance(DONE, shapely.points(X[inside], Y[inside])) / 150, 0, 1)
+    MOVED = D * np.clip((np.abs(D) - 1) / 2, 0, 1) * fade
+    Z = np.where((fade > 0) & (np.abs(MOVED) > 0.05) | (fade == 1) & ~far, ground(X, Y) + MOVED, Z)
+    print("ground moved since 2015:", int((np.abs(MOVED) > 1).sum()), "posts of", int((seen & inside).sum()), "seen, by", round(float(MOVED.min()), 1), "to", round(float(MOVED.max()), 1), "ft")
+
+
+def drawn(x, y):
+    """The ground as the walk draws it: the survey of 2015, and what was moved since."""
+    return ground(x, y) + ndi.map_coordinates(MOVED, [(north - np.asarray(y)) / step, (np.asarray(x) - west) / step], order=1, mode="nearest")
+
+
 whole = np.rint(Z * 10).astype(int)
 g.update(west=west, north=north, rows=len(whole), cols=cols)
 TERRAIN["min_ft"], TERRAIN["max_ft"] = round(float(Z.min()), 1), round(float(Z.max()), 1)
@@ -246,7 +291,7 @@ for e in EL:
     hits = [(B[i]["g"].intersection(g).area, B[i]["g"].area, i) for i in tree.query(g, "intersects")]
     wins, i = mapped_outline(g.area, hits, lambda: stands(g, before, 0.25))
     if wins == "tag":      # the same building: OpenStreetMap says what it is
-        B[i].update(name=B[i]["name"] or t.get("name", ""), osm=what, levels=number(t.get("building:levels")))
+        B[i].update(name=B[i]["name"] or t.get("name", ""), osm=what, levels=number(t.get("building:levels")), museum=t.get("tourism") == "museum")
         if number(t.get("height")):
             B[i].update(h=number(t["height"]) * 3.28084, hs=3)
     elif wins == "add":
@@ -267,9 +312,41 @@ for b in B:
     r = roofs.roof(b["g"], P15)
     if r:
         c = np.mean([c for p in b["g"].geoms for c in np.asarray(p.exterior.coords)[:-1]], 0)
-        h = float(np.median(r[1][:, 2])) - float(ground([c[0]], [c[1]])[0])
+        h = float(np.median(r[1][:, 2])) - float(drawn([c[0]], [c[1]])[0])
         if 7 < h < 300:
             b.update(h=h, hs=5)
+# The survey of 2024 goes before it, wherever a square of it was read (county_survey.py).
+def under_trees(poly, points):
+    """The height above sea level of a roof under trees. The laser cannot pass a roof, so the lowest points inside the outline
+    lie on it. On 8,000 roofs that stand clear, this is within 3 ft of the usual way 99 times in 100."""
+    p, c = points.near(poly.buffer(14).bounds)
+    ground = p[(c[:, 0] == 2) & shapely.contains_xy(poly.buffer(14), p[:, 0], p[:, 1]), 2]
+    inner = poly.buffer(-2.5)
+    if len(ground) < 5 or inner.area < 120:
+        return None
+    p = p[shapely.contains_xy(inner, p[:, 0], p[:, 1]) & ~np.isin(c[:, 0], (7, 18))]
+    cell = np.floor(p[:, 0] / 5).astype(int) * 100000 + np.floor(p[:, 1] / 5).astype(int)
+    p, cell = p[np.lexsort((p[:, 2], cell))], np.sort(cell)
+    _, first, n = np.unique(cell, return_index=True, return_counts=True)
+    low = p[first[n > 1], 2]
+    up = low[low > np.median(ground) + 6]
+    if len(low) < 6 or len(low) * 25 < inner.area / 2 or len(up) < 0.55 * len(low) or np.subtract(*np.percentile(up, [85, 15])) > 12:
+        return None                          # nothing stands there, or too little was seen of it
+    return float(np.median(up))
+
+
+if SURVEY24:
+    P24, new = roofs.Points(np.concatenate([d["p"] for d in SURVEY24]), np.concatenate([d["c"] for d in SURVEY24])), collections.Counter()
+    for b in B:
+        r = roofs.roof(b["g"], P24)
+        top = float(np.median(r[1][:, 2])) if r else under_trees(b["g"], P24)
+        if top:
+            c = np.mean([c for p in b["g"].geoms for c in np.asarray(p.exterior.coords)[:-1]], 0)
+            h = top - float(drawn([c[0]], [c[1]])[0])
+            if 7 < h < 300:
+                new["found" if not b["h"] or b["hs"] != 5 else "changed" if abs(h - b["h"]) > 8 else "same"] += 1
+                b.update(h=h, hs=1)
+    print("survey of 2024:", dict(new))
 import pyarrow.parquet as pq  # noqa: E402
 O = [r for r in pq.read_table(SRC / "ov.parquet", columns=["height", "num_floors", "geometry"]).to_pylist() if r["height"] or r["num_floors"]]
 og = shapely.transform(shapely.from_wkb([r["geometry"] for r in O]), lambda a: np.column_stack(to_sp(a[:, 0], a[:, 1])) - ORIGIN)
@@ -324,7 +401,7 @@ dump("walk/addresses.json", ADDR)
 # ---------- fronts: what OpenStreetMap says a building is, and how it is drawn ----------
 USE = [(osm_area(e), tags(e)["landuse"]) for e in EL if tags(e).get("landuse") in ("retail", "commercial", "industrial", "residential") and e["type"] != "node"]
 ut = shapely.STRtree([u[0] for u in USE])
-KIND = dict(shop="retail supermarket kiosk", office="commercial office", industrial="industrial warehouse garages parking hangar cinema", outbuilding="shed garage carport service greenhouse",
+KIND = dict(shop="retail supermarket kiosk", office="commercial office", industrial="industrial warehouse garages parking hangar cinema", outbuilding="shed garage carport service greenhouse barn stable farm_auxiliary cabin",
             civic="university college school church public civic hospital library chapel fire_station government terminal", apartment="dormitory apartments hotel residential", house="house detached terrace semidetached_house")
 KIND = {w: k for k, v in KIND.items() for w in v.split()}      # a cinema is a tall hall with few windows, as a warehouse is
 
@@ -338,7 +415,7 @@ def index(table, v):
 for i, b in enumerate(B):
     area, k = b["g"].area, owner[i]
     land = min(((USE[j][0].area, USE[j][1]) for j in ut.query(b["g"].representative_point(), "intersects")), default=(0, ""))[1]
-    cls = "outbuilding" if area < 500 else KIND.get(b["osm"]) or ("shop" if land == "retail" else "office" if land == "commercial" else "industrial" if land == "industrial"
+    cls = "outbuilding" if area < 500 else KIND.get(b["osm"]) or ("house" if b.get("museum") else "shop" if land == "retail" else "office" if land == "commercial" else "industrial" if land == "industrial"
                                                                  else "house" if area < 4500 else "apartment" if land == "residential" else "other")
     F["parcels"].append([k, "", index(F["styles"], "Church" if b["osm"] in ("church", "chapel") else ""), b["levels"], 0, 0, F["fronts"].index(cls),
                          index(F["uses"], f"OpenStreetMap {dict(terminal='aeroway', cinema='amenity').get(b['osm'], 'building')}={b['osm']}" if b["osm"] not in ("", "yes") else ""), b["addr"], "", "", b["name"]])
