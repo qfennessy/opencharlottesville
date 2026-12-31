@@ -1,4 +1,4 @@
-// Monticello and the Lawn are drawn from measured drawings instead, in monticello.mjs and lawn.mjs, as are the courthouse and three old houses, in courthouse.mjs and oldhouses.mjs, and the halls at
+// Monticello and the Lawn are drawn from measured drawings instead, in monticello.mjs and lawn.mjs, as are the courthouse and five old buildings, in courthouse.mjs and oldhouses.mjs, and the halls at
 // the south end of the Lawn, Scott Stadium and the Ting Pavilion from lidar, in halls.mjs, stadium.mjs and tent.mjs.
 // Landmarks drawn from the University of Virginia Library's laser scans (CC0), as the Rotunda is (landmarks.mjs):
 // The Haven, Woolen Mills Chapel and the seats of McIntire Amphitheatre.
