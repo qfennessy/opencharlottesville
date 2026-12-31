@@ -37,6 +37,14 @@ This opens the built site in Google Chrome, checks the landing page and the plac
 
 GitHub runs these checks by itself on every pull request and after every merge. Open the Checks tab of a pull request to see them. A failed check keeps its pictures for a week.
 
+Three more checks take seconds and need no packages, downloads or network:
+
+```sh
+node tools/data.mjs                        # no private details, licences and sources stated, in everything we publish
+node --test tools/*.test.mjs               # breaks copies of those files and expects the check to notice
+python3 -m unittest discover -s build      # the choices the build makes
+```
+
 ## Deploy
 
 `vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments.
@@ -64,6 +72,17 @@ Known gaps in this first version:
 | `data/` | Converted Charlottesville data |
 | `build/` | Python scripts that convert the raw downloads into `data/` |
 | `docs/` | How we work with other cities' walks: [the shared list of cities](docs/shared-city-list.md) |
+
+## Weekly refresh
+
+Every Tuesday, and on demand from the Actions tab, `.github/workflows/refresh.yml` reads two things again:
+
+- the facts on building cards (zoning, districts, flood areas, tree cover, rooftop solar and building permits), in `data/walk/parcel-facts.json`
+- the shared list of cities to travel to, in `charlottesville/cities.json`
+
+Nothing else is refreshed: not the outlines, addresses, values, sales or terrain. When something changed, it opens one pull request with the counts, or adds to the one still open. If the records go back to what the site already has, it closes the open one. It never merges. It stops if the City's server refuses it, if more than 1% of parcels would be removed, if any one fact would go from more than 2% of the parcels that had it (and more than 5), if building permits would fall by more than 2%, or if more than 2 cities would be removed.
+
+The repository must allow it to open pull requests: Settings, Actions, General, Workflow permissions, "Allow GitHub Actions to create and approve pull requests". GitHub holds the checks on such a pull request until a person presses "Approve workflows to run".
 
 ## Rebuild the data
 

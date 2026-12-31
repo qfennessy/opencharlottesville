@@ -1,0 +1,85 @@
+"""The deciding parts of the build: python3 -m unittest discover -s build
+Nothing but Python itself: no packages, raw downloads or network."""
+import re, sys, unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from fetch_city import LAYERS  # noqa: E402
+from rules import keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins  # noqa: E402
+from signs import personal  # noqa: E402
+
+PRIVATE = re.compile(r"owner|creator|editor|edited.?(by|user)|contact|phone|e-?mail|applicant|contractor|taxpayer|mailing|inspector|surveyor|staff|description|comment|project_?name", re.I)
+
+
+class RoofHeights(unittest.TestCase):
+    def test_a_close_height_stays_the_city_s(self):
+        self.assertEqual(settle_height(1, [1, 40.0, 2], 47.0, 5), (None, ""))
+        self.assertEqual(settle_height(1, [1, 100.0, 2], 125.0, 5), (None, ""))  # over 8 ft, under 30 percent
+
+    def test_a_far_height_is_replaced_and_the_old_one_kept(self):
+        self.assertEqual(settle_height(1, [1, 20.0, 2], 45.04, 1), ([1, 45.0, 1, 20.0, 2], "fixed"))
+
+    def test_a_missing_height_is_added(self):
+        self.assertEqual(settle_height(1, None, 30.0, 5), ([1, 30.0, 5, 0, 0], "found"))
+
+    def test_the_2024_survey_is_not_replaced(self):
+        self.assertEqual(settle_height(1, [1, 20.0, 1], 45.0, 5), (None, ""))
+
+    def test_a_height_that_is_no_roof_is_left_out(self):
+        self.assertEqual(settle_height(1, None, 6.0, 5), (None, ""))
+        self.assertEqual(settle_height(1, None, 301.0, 5), (None, ""))
+
+    def test_when_the_2015_survey_may_speak(self):
+        self.assertTrue(old_survey_usable(1960, [1, 20.0, 2], 26.0, True))
+        self.assertFalse(old_survey_usable(2016, [1, 20.0, 2], 20.0, True))  # built since
+        self.assertFalse(old_survey_usable(0, None, 20.0, True))             # a new City outline
+        self.assertTrue(old_survey_usable(0, None, 20.0, False))
+        self.assertFalse(old_survey_usable(0, [1, 40.0, 1], 20.0, True))     # 2024 differs
+
+
+class CityLine(unittest.TestCase):
+    def test_the_state_outline_gives_way_to_the_city(self):
+        self.assertTrue(state_outline_wins("51003", "51003", True, False))
+        self.assertFalse(state_outline_wins("51003", "51003", True, True))
+        self.assertFalse(state_outline_wins("51540", "51003", True, False))
+        self.assertFalse(state_outline_wins("51003", "51003", False, False))
+
+    def test_openstreetmap_beside_the_state(self):
+        self.assertEqual(mapped_outline(1000, [(900, 950, 4)], lambda: False), ("tag", 4))
+        self.assertEqual(mapped_outline(1000, [(300, 2000, 4)], lambda: False), ("drop", None))
+        self.assertEqual(mapped_outline(1000, [(100, 150, 4)], lambda: False), ("drop", None))
+        self.assertEqual(mapped_outline(1000, [], lambda: True), ("drop", None))
+        self.assertEqual(mapped_outline(1000, [(50, 900, 4)], lambda: False), ("add", None))
+
+
+class Fields(unittest.TestCase):
+    def test_openstreetmap_tags(self):
+        kept = keep_tags({"highway": "service", "sidewalk:left": "yes", "operator": "x", "phone": "x", "addr:street": "x", "contact:email": "x"})
+        self.assertEqual(kept, {"highway": "service", "sidewalk:left": "yes"})
+
+    def test_a_permit_keeps_no_words_anyone_wrote(self):
+        row = dict(PermitType="R-BLDG", Status="ISSUE", AppliedDate=1, PermitNumber="B1", PropertyAddress="1 A St", PermitDescription="for A Person")
+        self.assertEqual(permit(row), (1, "Building", "ISSUE", "B1"))
+        self.assertIsNone(permit(dict(row, Status="CANCELLED")))
+        self.assertIsNone(permit(dict(row, PermitType="R-SIGN")))
+        self.assertIsNone(permit(dict(row, AppliedDate=None)))
+
+    def test_no_city_layer_is_asked_for_a_private_field(self):
+        for name, (_, fields, _) in LAYERS.items():
+            self.assertEqual([f for f in fields.split(",") if PRIVATE.search(f)], [], name)
+
+    def test_the_layers_of_the_weekly_refresh_name_their_fields(self):
+        words = (Path(__file__).parent.parent / ".github/workflows/refresh.yml").read_text()
+        asked = re.search(r'fetch_city\.py "\$RUNNER_TEMP/raw" ([a-z0-9 ]+)', words).group(1).split()
+        self.assertEqual(len(asked), 16)
+        for name in asked:
+            self.assertNotIn("*", LAYERS[name][1], name)
+
+    def test_a_person_s_name_is_not_a_sign(self):
+        self.assertTrue(personal("Mary Smith"))
+        self.assertTrue(personal("Dr. Jane Roe", "amenity=dentist"))
+        self.assertFalse(personal("Smith Hardware"))
+
+
+if __name__ == "__main__":
+    unittest.main()

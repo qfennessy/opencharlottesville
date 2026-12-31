@@ -86,16 +86,13 @@ export function createUI(ctx) {
     search = createSearch(ctx);
     const q = $("#search"), list = $("#results");
     let items = [], active = -1, ask = 0;
-    // The header names where you are: the place you are in (the same as the place bar) and the street.
-    const show = (showStreet = () => {
-      if (document.activeElement === q) return;
-      const street = mv().street() || "", place = nearPlace();
-      const v = place && street ? place.name + " · " + street : street || (place ? place.name : "");
-      q.value = innerWidth < 790 ? shortName(v) : v;
-      q.title = q.value;
-    });
-    ctx.on("street", show);
-    addEventListener("resize", () => show());
+    // The place bar says where you are, so the box holds only what is typed.
+    const show = () => {
+      if (document.activeElement !== q) q.value = "";
+    };
+    const hint = () => { q.placeholder = innerWidth < 1400 && innerWidth > 790 ? "Search" : innerWidth < 791 ? "Street, place or address" : "Search a street, place or address"; };
+    addEventListener("resize", hint);
+    hint();
     function render() {
       list.replaceChildren(...items.map((it, k) => {
         const b = document.createElement("button");
@@ -378,11 +375,11 @@ export function createUI(ctx) {
   }
 
   // The nearest named place, and the next one on a tour of the manifest's places.
-  let near = null, showStreet = () => {};
-  // A phone's header has room for about twenty letters: "Medford Sq · High St".
+  let near = null;
+  // A phone's place bar has room for about twenty letters.
   const SHORT = [[/\s*\(.*?\)/g, ""], [/\bStreet\b/g, "St"], [/\bAvenue\b/g, "Ave"], [/\bRoad\b/g, "Rd"], [/\bSquare\b/g, "Sq"],
     [/\bParkway\b/g, "Pkwy"], [/\bBoulevard\b/g, "Blvd"], [/\bDrive\b/g, "Dr"], [/\bLane\b/g, "Ln"], [/\bPlace\b/g, "Pl"],
-    [/\bTerrace\b/g, "Ter"], [/\bCourt\b/g, "Ct"], [/\bUniversity\b/g, "Univ"], [/^The /, ""]];
+    [/\bNorthwest\b/g, "NW"], [/\bNortheast\b/g, "NE"], [/\bSouthwest\b/g, "SW"], [/\bSoutheast\b/g, "SE"], [/\bTerrace\b/g, "Ter"], [/\bCourt\b/g, "Ct"], [/^The /, ""]];
   const shortName = v => SHORT.reduce((t, [a, b]) => t.replace(a, b), v);
   const NEAR_PLACE = 1500;
   function nearest() {
@@ -394,26 +391,30 @@ export function createUI(ctx) {
     }
     return [best, d];
   }
-  function nearPlace() {
-    const [best, d] = nearest();
-    return d < NEAR_PLACE ? best : null;
-  }
+  // The place bar: the street you are on in large letters, the place you are in below it, and the next place.
+  // The buttons above it wrap onto more rows on a narrow screen, so it hangs from the lowest of them.
+  const head = $(".bar");
+  new ResizeObserver(() => document.body.style.setProperty("--head", Math.round(head.getBoundingClientRect().bottom) + "px")).observe(head);
+  const OFF_STREET = 60; // ft from the middle of the street: farther than this is "near" it, not on it
   function vicinity() {
     const m = data.manifest;
     const [best, d] = nearest();
     if (!best) return;
     const next = m.places[(m.places.indexOf(best) + (d < NEAR_PLACE ? 1 : 0)) % m.places.length];
-    const key = (d < NEAR_PLACE ? best.key : "") + ">" + next.key;
+    const place = d < NEAR_PLACE ? best.name : "", name = mv().street(), phone = innerWidth < 791;
+    const street = name && name !== place && (mv().away() > OFF_STREET ? "Near " : "") + (phone ? shortName(name) : name);
+    const key = [place, street, next.key].join(">");
     if (key === near) return;
     near = key;
-    showStreet();
     // The Places menu marks the place you are in.
     for (const b of document.querySelectorAll("#placeList button")) {
       const here = d < NEAR_PLACE && b.dataset.key === best.key;
       b.setAttribute("aria-current", here ? "location" : "false");
       b.lastElementChild.textContent = here ? "✓" : "→";
     }
-    $("#vicinity").textContent = d < NEAR_PLACE ? best.name : "";
+    // Some drives and paths have no name: then the place stands alone.
+    $("#vicinity").innerHTML = street || place ? `<b>${esc(street || place)}</b>${street && place ? `<small>${esc(place)}</small>` : ""}` : "";
+    $("#vicinity").title = name;
     $("#nextPlace").innerHTML = esc(next.name) + " <span aria-hidden=\"true\">→</span>";
     $("#nextPlace").title = "Go to " + next.name;
     $("#nextPlace").onclick = () => {
