@@ -64,6 +64,8 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 - Old Cabell, Rouss and Cocke halls at the south end of the Lawn (`halls.mjs`), drawn in both modes. Outlines are OpenStreetMap's, and cornices, ridges and floors are from the 2015 lidar. No measured drawing was found, so columns, windows and doors are illustration, after photographs named in `SOURCES.md`. They share the parts of `lawn.mjs` (`kit`, `materials`).
 
+- Memorial Gymnasium and John Paul Jones Arena (`arenas.mjs`), drawn in both modes with the parts of `lawn.mjs`. Outlines are OpenStreetMap's, and every roof level, the ten small gables and the round front are from the 2015 lidar. Columns, windows, beams and doors are illustration, after photographs named in `SOURCES.md`. The glass towers behind the arena were too thin in the laser points to measure, so they are left out.
+
 - Sidewalk survey of 2023, off by default (Display menu, or `?survey=1`): curb ramps (161) and marked sidewalk points (164). No licence is stated; the owner chose to use them on 2026-12-28. Never say that a route is accessible.
 - 6,890 storm drains (inlets in use), on in both modes. A tap opens the record. The City gives a kind for only 638, so `shapeOf` in `drains.mjs` picks a grate or a curb opening from the recorded size, and a drain within 4 to 6 ft of a drawn curb is moved onto it. The layer has almost none on the University Grounds. Manholes, junction boxes, outfalls and pipes are not drawn.
 - Weekly refresh (issue #41): `refresh.yml` reads the parcel facts and the list of cities again and opens a pull request, never merging. `tools/refresh.mjs` stops it when too much has gone.

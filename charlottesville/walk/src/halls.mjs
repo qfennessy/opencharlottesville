@@ -39,7 +39,7 @@ const PLAN = [
 ];
 
 /** The same shapes seen from the back: a and b run the other way, and a is 0 at `depth` behind the front. */
-function turned(S, depth) {
+export function turned(S, depth) {
   const t = c => [-c[0] - depth, -c[1], ...c.slice(2)];
   return {
     face: (m, corners, from) => S.face(m, corners.map(t), from ? t(from) : null),

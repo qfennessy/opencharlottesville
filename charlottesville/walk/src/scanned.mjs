@@ -12,6 +12,7 @@
 // Interface: SCANNED: struct -> landmark; landmarkGroup(THREE, landmark, record, ground, mats) -> Group;
 // POSTS: ground posts held lower, [x, y, feet] (data.mjs)
 import {MONTICELLO, monticello} from "./monticello.mjs";
+import {ARENAS} from "./arenas.mjs";
 import {HALLS} from "./halls.mjs";
 import {LAWN} from "./lawn.mjs";
 import {RANGES} from "./ranges.mjs";
@@ -372,6 +373,7 @@ const LIST = [
     illustration: "Colours, the number of rows, what is under the upper deck, the posts of the colonnade, and the lines and goal posts on the field."},
   ...LAWN,
   ...HALLS,
+  ...ARENAS,
   ...RANGES,
   {...TENT, draw: tent,
     text: "Shape: heights of the cloth and the arch from the USGS lidar of 2024 (public domain), inside the City's outline.",

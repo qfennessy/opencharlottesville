@@ -232,7 +232,7 @@ export function createBuildings(ctx) {
 
   function tile(t) {
     if (!t.data.b.length) return null;
-    const rows = t.data.b.flatMap(b => roofParts(b[1] === ROTUNDA ? notched(b) : b, data.levels));
+    const rows = t.data.b.flatMap(b => (SCANNED.has(b[1]) ? [b] : roofParts(b[1] === ROTUNDA ? notched(b) : b, data.levels)));
     const style = ctx.style();
     const ground = data.terrain.surface;
     const group = new THREE.Group(), fronted = [];
