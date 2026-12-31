@@ -558,7 +558,7 @@ export function createUI(ctx) {
     key.innerHTML = `<b>Records only</b>` +
       sw(st.building.wall, "building, recorded height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
       sw("#a9aba4", "detected tree crown") +
-      sw(color("osm:streets"), "street centreline", 1) + (city ? sw(color("city:sidewalks"), "City sidewalk") : "") +
+      sw(color("osm:streets"), "street centreline", 1) + (city ? sw(color("city:roads"), "City street") + sw(color("city:sidewalks"), "City sidewalk") : "") +
       sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1) + (city ? sw(color("city:storm-drains"), "storm drain") : "");
   }
 
