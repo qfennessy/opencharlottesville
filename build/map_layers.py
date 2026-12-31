@@ -13,7 +13,7 @@ A layer file holds {rows}, and each row starts with the number of its line in th
 "marks" puts a dot of that size on each area, for areas too small to see from afar. "dated" rows end with a first and a last day.
 A fact fills the {0}, {1} ... of the layer's "say" text. "unit" is what the home page calls the rows. Never read an owner, a contact or a member of staff here.
 """
-import json, struct, sys
+import json, re, struct, sys
 from pathlib import Path
 import numpy as np
 import pyproj, shapely
@@ -424,6 +424,32 @@ def zoning(about):
             if r:
                 out.append([k, r, f"{ZONES[k][1]} ({code})"])
     return out
+
+
+@layer(name="historic", group="Land", title="Historic districts", kind="areas", unit="places", date="2026",
+       key=[["#c98a2b", "Design control district"], ["#5a8f7b", "Conservation district"], ["#8c2f4b", "Protected on its own"]],
+       say="{0}", note="Where the City protects old buildings. A change to the outside of one may need the City's approval first. The rules are lighter in a conservation district. Not legal advice: ask the City before you build.",
+       source=f"{CITY}, Architectural Design Control District Area, Historic Conservation District Area and Individually Protected Property Area", url="https://opendata.charlottesville.org/search?q=district", licence=BY)
+def historic(about):
+    where = {str(f["attributes"]["GPIN"]): f["attributes"] for f in load("base")}
+    out, all_of = [], []
+    for k, name, what in ((0, "adc", "architectural design control district"), (1, "conservation", "historic conservation district")):
+        for f in load(name):
+            g = shape(f).buffer(0)
+            title = re.sub(r"\s+((Historic )?Conservation|ADC) District$", "", f["attributes"]["NAME"].strip())
+            title = title.replace("Rugby Rd-Univ Cir-Venable", "Rugby Road, University Circle and Venable").replace("Oakhurst Cir-Gildersleeve Wood", "Oakhurst Circle and Gildersleeve Wood")
+            all_of.append((g, f"{title} {what}"))
+            out.append([k, rings(g, 2, 50), all_of[-1][1]])
+    for f in load("protected"):
+        a = f["attributes"]
+        g = shape(f).buffer(0)
+        if (a["IsDemolished"] or "").strip() or g.is_empty:
+            continue
+        at = where.get(str(int(a["GeoParcelIdentificationNumber"] or 0))) or {}
+        place = street(f"{tidy(at.get('StreetNumber'))} {tidy(at.get('StreetName'))}".strip("0 "))
+        both = next((n for d, n in all_of if d.contains(g.representative_point())), "")
+        out.append([2, rings(g, 1, 20), f"Individually protected property{', ' + place if place else ''}{'. Also in the ' + both if both else ''}"])
+    return out[::-1]  # a tap on a building in a district names the building
 
 
 @layer(name="city-land", group="Land", title="Land owned by the City", kind="areas", unit="parcels", date="2025", key=[["#1a6f78", "Owned by the City"]],
