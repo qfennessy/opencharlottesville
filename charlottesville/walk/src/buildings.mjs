@@ -29,6 +29,7 @@ import {ROTUNDA, notched, rotunda} from "./landmarks.mjs";
 import {COVERED, SCANNED, landmarkGroup} from "./scanned.mjs";
 import {drawnWalls, facadeGroup, LETTERED, FACADES} from "./facades.mjs";
 import {lanternMaterial} from "./life-props.mjs";
+import {fromSteps} from "./steps.mjs";
 import {art} from "../../../viewer/architecture.js";
 
 const FRONTS = "data/walk/fronts.json";
@@ -68,9 +69,9 @@ export function createBuildings(ctx) {
     return res.json();
   };
   const frontsReady = Promise.all([
-    fetch(FRONTS).then(gunzip).then(doc => (fronts = frontsTable(doc)))
+    fetch(FRONTS).then(gunzip).then(doc => (fronts = frontsTable(fromSteps(doc))))
       .catch(err => console.warn("Fronts not loaded; drawing plain structures.", err)),
-    fetch(ROOFS).then(gunzip).then(doc => (roofs = roofsTable(doc)))
+    fetch(ROOFS).then(gunzip).then(doc => (roofs = roofsTable(fromSteps(doc))))
       .catch(err => console.warn("Roof colours and shapes not loaded; drawing guesses.", err)),
     fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Sign names not loaded; sign boards stay plain.", err)),

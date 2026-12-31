@@ -223,7 +223,7 @@ X, Y = np.meshgrid(west + np.arange(cols) * step, north - np.arange(round((north
 own = np.s_[extra:extra + len(old), side:side + old.shape[1]]          # the city's own posts are kept as they are
 # Far from the walk only the far hills show. A post every 400 ft, joined by straight lines, keeps the file small.
 coarse = round(400 / step)
-far = shapely.distance(AREA.union(DONE).simplify(50), shapely.points(X, Y)) > 4000
+far = shapely.distance(AREA.union(DONE).simplify(50), shapely.points(X, Y)) > 2200
 Z = ground(X, Y)
 Z[own] = old
 assert Y.min() + ORIGIN[1] > t0.f + t0.e * dem.shape[0], "the terrain download does not reach the south edge: change Y0 in fetch_county.py"

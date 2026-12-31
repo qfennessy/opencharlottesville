@@ -4,9 +4,10 @@
 import {cpSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {HEIGHT_FT, ROTUNDA} from "../walk/src/landmarks.mjs";
+import {TABLES} from "../walk/src/steps.mjs";
 import {unproject} from "../walk/src/vehicles.mjs";
 
-const EDITED = "2026-12-30"; // the last change to the words on these pages, for the site map
+const EDITED = "2026-12-31"; // the last change to the words on these pages, for the site map
 const NEAR = 500; // ft: a place page describes what is this close
 const REPO = "https://github.com/qfennessy/opencharlottesville";
 const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opendatacommons.org/licenses/odbl/1-0/", PUBLIC = "https://www.usa.gov/government-works";
@@ -21,7 +22,7 @@ const LIMITS = ["Facades, windows, doors, wall colours, tree shapes, cars, peopl
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
 export const DATA = [
   ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; in Albemarle County, " + VGIN + "; elsewhere outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap rows",
-    "Outlines in tenths of a foot from the origin"],
+    "Outlines in tenths of a foot from the origin. b: buildings. p: parcels. w: the City's paved walkways, each an ID and its rings, where every point after the first is the step from the one before it"],
   ["walk/heights.json", "Building heights", CITY + ", USGS lidar, Overture Maps", "https://opendata.charlottesville.org", ODBL, "CC BY 4.0, public domain, and ODbL 1.0 for Overture Maps and OpenStreetMap rows",
     "rows: building, height in feet above its ground, source"],
   ["walk/levels.json", "Roof levels of large buildings", "USGS 3D Elevation Program lidar, 2015 and 2024", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
@@ -230,7 +231,11 @@ ${body}
     return s.isDirectory() ? readdirSync(sent(p)).reduce((t, f) => t + statSync(resolve(sent(p), f)).size, 0) : s.size;
   };
   // bundle.mjs has written the large map files with steps for positions (walk/src/steps.mjs).
-  const steps = p => (/^(osm|city)\/.*json$/.test(p) && JSON.parse(readFileSync(sent(p), "utf8")).differences ? ". In each line or ring, every point after the first is the step from the one before it" : "");
+  const table = p => {
+    const list = TABLES.filter(t => p === `walk/${t[0]}.json`);
+    return list.map(([, key, by]) => `. ${key} is by columns: the first list in it holds the first value of every row${by.length ? `, and in the lists numbered ${by.join(", ")}, counted from 0, every value after the first is the step from the one before it` : ""}`).join("");
+  };
+  const steps = p => table(p) + (/^(osm|city)\/.*json$/.test(p) && JSON.parse(readFileSync(sent(p), "utf8")).differences ? ". In each line or ring, every point after the first is the step from the one before it" : "");
   const layers = json("maplayers/index.json").layers.map(l => ["maplayers/" + (l.file || (l.folder ? l.folder + "index.json" : l.picture.file)), `${l.title}, a layer of the city map. ${l.note}`, l.source, l.url, {"CC BY 4.0": CC, "ODbL 1.0": ODBL}[l.licence] || l.licence_url || null, l.licence,
     l.folder ? "Feet from the origin. The list names square WebP pictures in five sizes, in the same folder" : l.picture ? "A picture. west and north are feet from the origin to its top left corner, and each pixel is " + l.picture.cell + " ft" : "Whole feet from the origin. Names, colours and the meaning of each row are in maplayers/index.json"]);
   layers.unshift(["maplayers/index.json", "The layers of the city map: names, colours, notes, sources and what the numbers in each layer's file mean", "Open Charlottesville. Each layer names its own source", REPO, null, "Each layer names its own", "No positions of its own. A row starts with the number of its line in key, and its last facts fill {0}, {1} in say"]);

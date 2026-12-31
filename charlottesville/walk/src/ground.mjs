@@ -19,7 +19,7 @@ import {drapeTile} from "./drape.mjs";
 import {paintTile} from "./paint.mjs";
 import {groundMesh, overlayMeshes} from "./meshes.mjs";
 import {tileKey, tilesNear} from "./geo.mjs";
-import {cutterIndex, edgeGrid, offRoadSteps, ringArea} from "./streets.mjs";
+import {cutterIndex, edgeGrid, offRoadSteps, polygonsOf, ringArea} from "./streets.mjs";
 
 const STRIDE = 155; // ft the walker may move before the block is rebuilt, as in viewer/walk-visibility.mjs
 // ft the water lies below the surrounding ground behind its stone bank (illustration). The lidar
@@ -183,9 +183,11 @@ export function createGround(ctx) {
       return [[l, s, e, n], rings];
     }));
     parcels.set(t.key, t.data.p);
+    walkways.set(t.key, (ctx.state.city && t.data.w) || []);
     group.userData.dispose = () => {
       footprints.delete(t.key);
       parcels.delete(t.key);
+      walkways.delete(t.key);
     };
     if (t.level === 3) {
       const d = drapeTile(t.i, t.j, t.items, t.data.p, st, data.terrain, triangulate, toRGBA);
@@ -199,7 +201,7 @@ export function createGround(ctx) {
 
   // Footprint rings of loaded tiles, for the contact shade along walls, and the parts of parcels whose
   // assessed use is commercial or industrial (data/medford/walk/ground/parcel-ground.json), paved as lots.
-  const footprints = new Map(), parcels = new Map();
+  const footprints = new Map(), parcels = new Map(), walkways = new Map();
   let pavedLots = new Set();
   fetch("data/walk/parcel-ground.json").then(r => (r.ok ? r.json() : {paved: []}))
     .then(d => (pavedLots = new Set(d.paved))).catch(() => {}).finally(() => (lotsLoaded = true));
@@ -416,7 +418,8 @@ export function createGround(ctx) {
     yield* lay(s.courts || [], walk, 0.365, white, null, KIND.asphalt);
     yield* lay(s.footpaths, walk, 0.365, white, s.pathKinds, 0, knife.walks);
     // Paved walkways outside the street sidewalks (City outlines, a record).
-    yield* lay(s.walkways, walk, 0.38, white, null, KIND.concrete, knife.walks);
+    const ways = new Map([...walkways.values()].flat().map(f => [f.id, f])); // one on an edge comes with both tiles
+    yield* lay([...s.walkways, ...[...ways.values()].flatMap(f => polygonsOf(f.g))], walk, 0.38, white, null, KIND.concrete, knife.walks);
     yield* lay(s.walks, walk, 0.39, white, s.walkKinds, 0, knife.walks);
     // The walk carried across driveway aprons, and detectable warning panels at mapped crossings.
     yield* lay(s.aprons || [], walk, 0.39, white, null, KIND.concrete);

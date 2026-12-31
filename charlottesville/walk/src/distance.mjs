@@ -14,6 +14,7 @@
 // Interface: createDistance(ctx) -> {mode(), frame(), streets(), stats()}
 import {orientedBox, outlines} from "./fronts.mjs";
 import {eraMaterial} from "./time.mjs";
+import {fromSteps} from "./steps.mjs";
 
 const SKYLINE = "data/walk/skyline.json";
 const FAR = 12000, FAR_PHONE = 7000; // ft: farther structures are lost in the haze
@@ -21,7 +22,7 @@ const FAR = 12000, FAR_PHONE = 7000; // ft: farther structures are lost in the h
 async function getBoxes() {
   const res = await fetch(SKYLINE);
   if (!res.ok) throw new Error(SKYLINE + " " + res.status);
-  return res.json();
+  return fromSteps(await res.json());
 }
 
 // Hide the near field: the loaded tiles draw it. Horizontal distance from the camera, per fragment.
