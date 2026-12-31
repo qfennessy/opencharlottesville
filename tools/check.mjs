@@ -143,6 +143,21 @@ for (const place of places) {
       if (!card) problems.push("a tap on the bridge does not open its record");
       await page.screenshot({path: join(options.out, `bridge-${options.size}.jpg`), type: "jpeg", quality: 80});
       // The railway crosses University Avenue on its bridge, and the walker stays on the street below it.
+      await page.evaluate(async () => {
+        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.kind === "rail" && d.name === "University Avenue"), k = Math.round((d.spans[0][0] + d.spans[0][1]) / 2), [x, y] = d.point(k, 0);
+        const s = ctx.data.nav.sample(ctx.data.nav.nearest(x, y, {maxDist: 60}));
+        modules.movement.goTo(x - s.dx * 60, y - s.dy * 60, Math.atan2(s.dx, s.dy) * 180 / Math.PI);
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); // until then the old spot still counts as settled
+      });
+      await page.waitForFunction(() => cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 250});
+      await page.waitForTimeout(1000); // the view turns to face the bridge
+      const over = await page.evaluate(() => [0.3, 0.35, 0.25, 0.4, 0.2, 0.45].some(v => [0.5, 0.4, 0.6, 0.3, 0.7].some(u => {
+        cvilleWalk.pick(innerWidth * u, innerHeight * v);
+        return /^Railway over University Avenue/.test(document.querySelector("#info h2")?.textContent || "");
+      })));
+      if (!over) problems.push("a tap on the railway bridge does not open its record");
+      await page.screenshot({path: join(options.out, `railway-${options.size}.jpg`), type: "jpeg", quality: 80});
+      // The walk comes last: every 110 ft the trees are planted anew, which takes minutes where the browser draws in software.
       const rail = await page.evaluate(async () => {
         const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.kind === "rail" && d.name === "University Avenue"), k = Math.round((d.spans[0][0] + d.spans[0][1]) / 2), [x, y] = d.point(k, 0), low = ctx.data.terrain.surface;
         const s = ctx.data.nav.sample(ctx.data.nav.nearest(x, y, {maxDist: 60})), mv = modules.movement, cam = ctx.camera.position, frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -175,19 +190,11 @@ for (const place of places) {
           for (let o = 61; o > 3 && !stopped; o -= 2) stopped = !modules.decks.may(p(o), p(o - 2), low(...p(o)));
           if (!stopped) out.open++;
         }
-        mv.goTo(x - s.dx * 60, y - s.dy * 60, Math.atan2(s.dx, s.dy) * 180 / Math.PI); // back to face the bridge
         return out;
       });
       if (rail.high < 13 || rail.off > 1) problems.push("the railway does not pass over the walker on University Avenue: " + JSON.stringify(rail));
       if (rail.gone < 100 || rail.shut) problems.push("the way under the railway on University Avenue is shut: " + JSON.stringify(rail));
       if (rail.banks < 20 || rail.open) problems.push("a walker can go into the bank of the railway: " + JSON.stringify(rail));
-      await page.waitForFunction(() => cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 250});
-      const over = await page.evaluate(() => [0.3, 0.35, 0.25, 0.4, 0.2, 0.45].some(v => [0.5, 0.4, 0.6, 0.3, 0.7].some(u => {
-        cvilleWalk.pick(innerWidth * u, innerHeight * v);
-        return /^Railway over University Avenue/.test(document.querySelector("#info h2")?.textContent || "");
-      })));
-      if (!over) problems.push("a tap on the railway bridge does not open its record");
-      await page.screenshot({path: join(options.out, `railway-${options.size}.jpg`), type: "jpeg", quality: 80});
     }
     if (place === "downtown-mall") {
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
@@ -304,6 +311,8 @@ for (const place of places) {
         dispatchEvent(new Event("resize")); // draws it sharp now, not when the hand rests
       });
       await page.waitForTimeout(500);
+      // The resize empties the picture until the next frame, which can be over half a second away on a slow computer.
+      await page.waitForFunction(() => document.querySelector("#cityCanvas").getContext("2d").getImageData(0, 0, 1, 1).data[3] === 255, null, {timeout: 15000 * SLOW});
       // Counts the dots of the picture that a layer changes. A few change by a shade each time the browser draws the same map.
       const changed = () => page.evaluate(() => {
         const c = document.querySelector("#cityCanvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, was = (window.plainMap ||= d);
