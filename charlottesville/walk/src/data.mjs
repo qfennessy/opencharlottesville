@@ -11,6 +11,7 @@
 //   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
 //   data.radius(mode)             loading radius in feet
 import {shapeOf, sizeOf} from "./drains.mjs";
+import {POSTS} from "./scanned.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {deckIndex} from "./decks.mjs";
@@ -70,7 +71,7 @@ export function createData(ctx) {
     const cover = getJSON("data/walk/cover.json").then(coverGrid).catch(err => (console.warn("The land cover could not load: " + err.message), null)); // beside the others, so nothing waits for it
     data.manifest = await getJSON("data/walk/manifest.json");
     const layers = Object.fromEntries(data.manifest.layers.map(r => [r.key, r]));
-    data.terrain = terrain(...await Promise.all([getJSON(layers.terrain.path), getJSON("data/layers/terrain-fine.json")]));
+    data.terrain = terrain(...await Promise.all([getJSON(layers.terrain.path), getJSON("data/layers/terrain-fine.json")]), POSTS);
     data.viewerTerrain = viewerTerrain(data.terrain, () => new ctx.THREE.Vector3());
     data.cover = await cover;
     return data;

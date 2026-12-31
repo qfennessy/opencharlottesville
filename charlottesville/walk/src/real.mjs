@@ -46,6 +46,7 @@ function lists(c, n) {
       "Names of shops and landmarks",
       `${n(c.measuredDecks)} bridge decks measured by laser`,
       `The Rotunda’s shape, and the main heights of the ${n(c.fronts)} fronts drawn by hand`,
+      "The shapes of The Haven, Woolen Mills Chapel and the amphitheatre’s seats, from laser scans",
       "What a building’s card gives from City records, such as year built, zoning, permits, values and sales",
     ],
     estimated: [
@@ -60,7 +61,7 @@ function lists(c, n) {
     drawn: [
       "The look of buildings: windows, doors, shopfronts and wall colours",
       "Roof colours and shapes that were not measured or mapped",
-      `The colours and details of the Rotunda and of the ${n(c.fronts)} fronts drawn by hand`,
+      `The colours and details of the Rotunda, of the scanned landmarks and of the ${n(c.fronts)} fronts drawn by hand`,
       "Tree shapes, people, cars and buses",
       "Lamps, benches, café tables, signals, poles and wires",
       "Sky, light and sounds",
