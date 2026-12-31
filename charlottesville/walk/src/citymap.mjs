@@ -5,10 +5,13 @@
 // the left part of it, up to a line that a finger, the mouse or the arrow keys move. One layer of City records
 // at a time (maplayers.mjs) can be laid over it, and a tap then also says what that record is there.
 //
-// Interface: createCityMap(ctx, {find, go}) -> {open(), isOpen(), pickAt(clientX, clientY), look(k, x, y), view(), old()}
+// Find homes (find.mjs) is a panel over the map that colours the homes matching its filters.
+//
+// Interface: createCityMap(ctx, {find, go, goHome}) -> {open(), isOpen(), homes(ids), pickAt(clientX, clientY), look(k, x, y), view(), old()}
 //   find(text) -> Promise<[{kind, name, x, y}]> (search.mjs); go(item) moves the walker, item.kind as there.
 import {AIR_FT, isRunway, isTaxiway} from "./style.mjs";
 import {LAYERS} from "./maplayers.mjs";
+import {createFindHomes, linked} from "./find.mjs";
 
 const OUTLINES = "data/walk/outlines.json";
 const $ = s => document.querySelector(s);
@@ -58,7 +61,7 @@ export function nearestStreet(paths, x, y, lean = 0) {
   return named && named.d <= Math.max(any.d, lean) ? named : any;
 }
 
-export function createCityMap(ctx, {find, go}) {
+export function createCityMap(ctx, {find, go, goHome}) {
   const box = $("#cityMap"), canvas = $("#cityCanvas"), g = canvas.getContext("2d");
   const say = $("#cityPick"), goButton = $("#cityGo"), field = $("#citySearch"), list = $("#cityResults");
   // One drawing of the map, larger than the window; dragging and pinching move it, then it is drawn again.
@@ -170,6 +173,7 @@ export function createCityMap(ctx, {find, go}) {
     stroke(layers.major, "#f8dfa0", major);
     stroke(layers.rail, "#7d8790", Math.max(1.4 * px, 5));
     ctx.get("maplayers").paint(o, {px, cx, cy, k, w, h, dpr});
+    homes.paint(o, {px, k});
     o.setLineDash([9 * px, 6 * px]);
     stroke(layers.line, "#c4521f", 2 * px);
     o.setLineDash([]);
@@ -397,6 +401,52 @@ export function createCityMap(ctx, {find, go}) {
     k = Math.max(fit * 0.7, k);
   }
 
+  // ---------- find homes ----------
+
+  // The street a home's address names, or else the nearest one.
+  const WORDS = {street: "st", avenue: "ave", road: "rd", drive: "dr", lane: "ln", court: "ct", place: "pl", circle: "cir", terrace: "ter", boulevard: "blvd", parkway: "pkwy", square: "sq",
+    highway: "hwy", northwest: "nw", northeast: "ne", southwest: "sw", southeast: "se", north: "n", south: "s", east: "e", west: "w"};
+  const plainStreet = s => s.toLowerCase().replace(/[.']/g, "").split(/\s+/).map(w => WORDS[w] || w).join(" ");
+  function front(h) {
+    const name = plainStreet(h.address.replace(/^\S*\d\S*\s+/, ""));
+    const named = nearestStreet(paths().filter(p => p[0] && plainStreet(p[0]) === name), h.x, h.y);
+    const s = named && named.d < REACH_FT ? named : nearestStreet(paths(), h.x, h.y);
+    return s ? {x: s.x, y: s.y} : {x: h.x, y: h.y};
+  }
+  /** Move the middle of the map into the part the panel leaves open (1), or back (-1). */
+  function clear(way) {
+    if (!W || !k) return;
+    if (innerWidth <= 790) cy -= (way * H * 0.33) / k;
+    else cx += (way * 180) / k;
+    moved();
+  }
+  const homes = createFindHomes(ctx, {
+    redraw: () => redraw(),
+    front,
+    clear: way => clear(way),
+    /** The outlines of these buildings as one path in feet, or null while they load. */
+    outline(rows) {
+      if (!outlines) return null;
+      const want = new Set(rows);
+      return {path: outlinePaths({rows: outlines.rows.filter(r => want.has(r)), rings: outlines.rings.filter((_, n) => want.has(outlines.rows[n]))},
+        {gone: () => false, colour: () => ""})[0]?.[1] || new Path2D()};
+    },
+    /** Bring a home into the part of the map the panel leaves open. */
+    look(x, y) {
+      if (!W) return;
+      const b = canvas.getBoundingClientRect(), p = $("#findHomes").getBoundingClientRect(), phone = p.width > b.width * 0.9;
+      k = Math.max(k, 0.5);
+      cx = x + (phone ? 0 : Math.min(360, p.width || 360) / 2 / k);
+      cy = y - (phone ? b.height * 0.3 : 0) / k;
+      moved();
+    },
+    go(h, at) {
+      box.close();
+      goHome(h, at);
+      ctx.renderer.domElement.focus({preventScroll: true});
+    },
+  });
+
   // ---------- choosing ----------
 
   function choose(item, note) {
@@ -422,6 +472,7 @@ export function createCityMap(ctx, {find, go}) {
       if (d < bd) [best, bd] = [p, d];
     }
     if (best) return choose({kind: "Place", name: best.name, x: best.point[0] / 10, y: best.point[1] / 10});
+    if (homes.tap(toScreen, px, py)) return choose(null);
     const lean = FINGER / k, s = nearestStreet(paths(), ...toFeet(px, py), lean);
     if (!s) return choose(null, "The streets are still loading. Try again in a moment.");
     if (s.d > Math.max(REACH_FT, lean)) return choose(null, "There is no street near there. Tap closer to one.");
@@ -691,6 +742,7 @@ export function createCityMap(ctx, {find, go}) {
     $("#cityYears").hidden = !time.on();
     choose(null);
     measure();
+    if (homes.isOpen()) clear(1);
     redraw();
     loadOutlines();
     // Opened from the trail, the map shows the loop, unless another layer is already on.
@@ -705,5 +757,13 @@ export function createCityMap(ctx, {find, go}) {
     [k, cx, cy] = [scale, x, y];
     moved();
   }
-  return {open, isOpen: () => box.open, pickAt, look, view: () => ({k, cx, cy, fit, toScreen, chosen, buildings: !!outlines}), old: () => ({on: old().on(), line: lineAt()})};
+  /** A shared link's list of homes (#homes=...). */
+  function showHomes(hash) {
+    const ids = linked(hash);
+    if (!ids) return false;
+    open();
+    homes.shared(ids);
+    return true;
+  }
+  return {open, isOpen: () => box.open, homes: showHomes, pickAt, look, view: () => ({k, cx, cy, fit, toScreen, chosen, buildings: !!outlines}), old: () => ({on: old().on(), line: lineAt()})};
 }

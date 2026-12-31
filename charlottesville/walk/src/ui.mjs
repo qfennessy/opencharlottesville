@@ -359,7 +359,11 @@ export function createUI(ctx) {
 
   function wireMap() {
     minimap = createMinimap(ctx, $("#overview"));
-    cityMap = createCityMap(ctx, {find: text => search.find(text), go: goFound});
+    cityMap = createCityMap(ctx, {find: text => search.find(text), go: goFound, goHome: (h, at) => {
+      closeTurns();
+      mv().goAddress(h.x, h.y, at);
+      showAddress({name: h.address, loc: h.id, x: h.x, y: h.y});
+    }});
     const open = () => {
       closeMenus();
       cityMap.open();
