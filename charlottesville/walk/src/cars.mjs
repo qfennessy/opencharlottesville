@@ -1,44 +1,53 @@
-// Detailed cars for the street life: the three CC0 vehicle meshes of the Central Square study
-// (tour/traffic/README.md has their source, licence and measurements) and three of our own, finished the way
-// tour/traffic.mjs and the Memorial Drive ride finish them. Illustration only: no vehicle, colour or
-// plate is a record of a real car.
+// Detailed cars for the street life: the fourteen of Open Cars (charlottesville/cars/README.md, CC0). Illustration only: no
+// vehicle, colour or plate is a record of a real car, and how often each kind appears is a guess, not a count.
 //
-// loadCars(THREE) resolves to {moving(seed), parked(count)} or rejects; life.mjs keeps its simple
-// vehicles.js cars if it rejects. Models face -Z in metres; everything returned here is in feet.
+// loadCars(THREE) resolves to {moving, parked, load, lengthFt} or rejects; life.mjs keeps its simple vehicles.js cars if
+// it rejects. The far files come first. The near file of a kind is fetched when a car of that kind first comes close.
+// Models face -Z in metres; everything returned here is in feet. Open Belmont has the same file: make later changes in both.
 import {GLTFLoader} from "../../../viewer/node_modules/three/examples/jsm/loaders/GLTFLoader.js";
-import {MeshoptDecoder} from "../../../viewer/node_modules/three/examples/jsm/libs/meshopt_decoder.module.js";
 import {mergeGeometries} from "../../../viewer/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js";
-import {driver, probe, tread, sill, fascia} from "../../../tour/traffic/details.mjs";
-import {finish, roadLight} from "../../../tour/traffic.mjs";
+import {driver, probe, tireUV, tread} from "../../../tour/traffic/details.mjs";
+import {plate as plateFaces, roadLight} from "../../../tour/traffic.mjs";
 
 export const FT_PER_M = 3937 / 1200;
 /**
- * Type order: 0 electric sedan, 1 utility, 2 fastback (from the Central Square study, tour/traffic), then our
- * own 3 pickup, 4 minivan, 5 roadster (charlottesville/cars/README.md). Fetched, not bundled, once the walk is open.
+ * The kinds of car. m: length. share: how many of each 40 cars (a guess). seat: how far the driver sits up and back from
+ * the pose of details.mjs, in metres, so as to rest on this car's own seat.
  */
-export const SOURCES = [...["evsedan24", "suv90", "fastback24"].map(n => "tour/traffic/" + n + ".glb"),
-  ...["pickup22", "minivan22", "roadster95"].map(n => "cars/" + n + ".glb")];
-/** The same six seen from farther off, 4,600 to 7,400 triangles each. There a fastback is drawn as the sedan. */
-export const FAR = ["evsedan24", "suv90", "evsedan24", "pickup22", "minivan22", "roadster95"].map(n => "cars/" + n + ".far.glb");
-const NAMES = ["electric sedan", "utility", "fastback", "pickup", "minivan", "roadster"];
-const TIRE_M = [0.40449, 0.36975, 0.40449, 0.415, 0.36, 0.30];
-/** How far the driver sits from the sedan's: up, and forward (metres). */
-const SEAT_M = [[0, 0], [0, 0], [0, 0], [0.31, -0.39], [0.08, -0.29], [-0.225, -0.01]];
+export const CARS = [
+  {name: "city14", label: "tiny city car", m: 3.62, share: 1, seat: [-0.02, 0.15]},
+  {name: "hatch16", label: "compact hatchback", m: 4.24, share: 3, seat: [-0.07, 0.1]},
+  {name: "evhatch22", label: "tall electric hatchback", m: 4.41, share: 3, seat: [-0.01, 0]},
+  {name: "sedan98", label: "older four-door sedan", m: 4.76, share: 3, seat: [-0.1, 0]},
+  {name: "sedan18", label: "midsize sedan", m: 4.89, share: 6, seat: [-0.08, 0]},
+  {name: "wagon15", label: "station wagon", m: 4.82, share: 3, seat: [-0.04, 0]},
+  {name: "coupe19", label: "two-door sports coupe", m: 4.79, share: 1, seat: [-0.12, 0.12]},
+  {name: "roadster95", label: "small open two-seater", m: 3.97, share: 1, seat: [-0.22, 0]},
+  {name: "crossover21", label: "compact crossover", m: 4.65, share: 8, seat: [0.04, 0]},
+  {name: "suv20", label: "large SUV", m: 5.22, share: 4, seat: [0.18, -0.15]},
+  {name: "minivan22", label: "minivan", m: 5.12, share: 3, seat: [0.03, -0.2]},
+  {name: "pickup94", label: "older two-door pickup", m: 5.15, share: 1, seat: [0.12, -0.2]},
+  {name: "pickup22", label: "crew cab pickup", m: 5.52, share: 2, seat: [0.32, -0.2]},
+  {name: "van19", label: "tall delivery van", m: 5.57, share: 1, seat: [0.13, -0.4]},
+];
+// Each kind as often as its share, spread out: a step of 11 through the 40 keeps neighbors in a row apart.
+const ROW = CARS.flatMap((c, type) => Array(c.share).fill(type));
+const MIX = ROW.map((_, k) => ROW[k * 11 % ROW.length]);
 /** Paint chosen to read as ordinary street traffic; repeated by seed. */
 export const PAINT = [0x6f97b8, 0x0f5a78, 0x2f6b4c, 0x27466f, 0xc22420, 0x7a828c, 0xe4e7e4, 0x24272c,
   0x9c2b30, 0xf4f0e6, 0x2468a4, 0xa9b8bd, 0xd0b27a];
-/** Paint reflection strength (tour/traffic.mjs uses 1.84). */
+/** Paint reflection strength: at the 1.84 of tour/traffic.mjs a dark roof mirrors the sky and reads as an open top. */
 export const PAINT_REFLECTION = 0.65;
 /** Tread sits this far above the road surface, as on the Memorial Drive ride. */
 export const LIFT_FT = 0.127;
 
-/** Which cars stand on a street, by type: one in sixteen is the roadster. The shares are a guess, not a count. */
-export const MIX = [0, 1, 3, 4, 2, 1, 3, 0, 4, 1, 5, 3, 2, 0, 1, 4];
-/** Which model and paint a seed draws (pure, for tests). */
+/** Which car and paint a seed draws (pure, for tests). A delivery van is white. */
 export function pick(seed) {
-  const n = Math.abs(Math.floor(seed));
-  return {type: MIX[n % MIX.length], paint: PAINT[Math.floor(n / MIX.length) % PAINT.length], plate: 100 + (n * 37) % 900};
+  const n = Math.abs(Math.floor(seed)), type = MIX[n % MIX.length];
+  return {type, paint: CARS[type].name === "van19" ? 0xe4e6e3 : PAINT[Math.floor(n / MIX.length) % PAINT.length], plate: 100 + (n * 37) % 900};
 }
+/** The length of the car that a seed draws, in feet. */
+export const lengthFt = seed => CARS[pick(seed).type].m * FT_PER_M;
 
 /** A plain number plate: no state's name or design, because no plate here is a record. */
 function plainPlate(THREE, number) {
@@ -78,68 +87,118 @@ function plain(THREE, geometry, matrix) {
   return g;
 }
 
+// What a part is drawn as where many parts share one material: a color for each. Others keep the color in their file.
+const TONE = {glass: 0x1b262d, headlamp: 0xdfe5e8, reverse: 0xb9b7b2, tail: 0x8a0d0b, turn: 0xd8650f, whitewall: 0xe9e7dd, chrome: 0xb9bec3, alloy: 0x8f9498, rubber: 0x1c1d20};
+const WHEEL = /wheel(front|rear)(left|right)$/;
+
 export async function loadCars(THREE) {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const env = probe(THREE), tires = tread(THREE);
-  const load = far => async (url, type) => {
-    const {scene: model} = await loader.loadAsync(new URL(url, document.baseURI).href);
-    if (!far && (type === 0 || type === 2)) {
-      sill(THREE, model);
-      fascia(THREE, model, type === 2, env);
-    }
-    finish(THREE, model, type === 1, env, tires);
-    // Medford's daylight is brighter than the Central Square study's: at the study's reflection strength
-    // a dark roof mirrors the probe's sky and reads as an open top.
-    model.traverse(o => { if (o.material?.name === "paint") o.material.envMapIntensity = PAINT_REFLECTION; });
-    return {model, shadow: roadLight(THREE, type === 1), radiusFt: TIRE_M[type] * FT_PER_M};
+  const loader = new GLTFLoader(), env = probe(THREE), shade = roadLight(THREE, false);
+  const std = o => new THREE.MeshStandardMaterial(o);
+  const M = {
+    paint: new THREE.MeshPhysicalMaterial({roughness: 0.18, metalness: 0.54, clearcoat: 0.9, clearcoatRoughness: 0.077, envMap: env, envMapIntensity: PAINT_REFLECTION}),
+    glass: std({color: 0x15232c, envMap: env, envMapIntensity: 1.55, metalness: 0.26, roughness: 0.085, opacity: 0.59, transparent: true, depthWrite: false}),
+    headlamp: new THREE.MeshBasicMaterial({color: new THREE.Color(2.3, 2.66, 3.3)}),
+    tail: std({color: 0x810504, emissive: 0xff1605, emissiveIntensity: 0.91, roughness: 0.18}),
+    turn: std({color: 0xdf630d, roughness: 0.19}),
+    reverse: std({color: 0x958b85, roughness: 0.2}),
+    chrome: std({color: 0xc4c9ce, envMap: env, envMapIntensity: 1.9, roughness: 0.2, metalness: 0.88}),
+    alloy: std({color: 0xa4a9ae, envMap: env, envMapIntensity: 1.9, roughness: 0.2, metalness: 0.88}),
+    lens_clear: std({color: 0xe6ecf0, transparent: true, opacity: 0.25, depthWrite: false, roughness: 0.05}),
+    tires: tread(THREE),
+    rest: std({vertexColors: true, roughness: 0.62}), // the many dull parts of a near parked car, in one draw
+    far: std({vertexColors: true, roughness: 0.45, envMap: env, envMapIntensity: 0.5}), // everything but the paint of a far car
   };
-  const [types, farTypes] = await Promise.all([Promise.all(SOURCES.map(load(false))), Promise.all(FAR.map(load(true)))]);
-  // The contact shade lies on the road, just above it: the body stands LIFT_FT above the road, and a shade
-  // at the body's foot would sit across the bottom of the tyres and read as a car floating over its shadow.
-  const contact = new THREE.PlaneGeometry(3.4, 6.2).rotateX(-Math.PI / 2).translate(0, (0.02 - LIFT_FT) / FT_PER_M, 0);
   const paints = new Map(), plates = new Map();
-  const paintFor = (type, color) => {
-    const key = type + ":" + color;
-    if (!paints.has(key)) {
-      let base = null;
-      types[type].model.traverse(o => { if (o.material?.name === "paint") base = o.material; });
-      const m = base.clone();
-      m.color.set(color);
-      paints.set(key, m);
-    }
-    return paints.get(key);
+  const paintFor = color => {
+    if (!paints.has(color)) paints.set(color, Object.assign(M.paint.clone(), {color: new THREE.Color(color)}));
+    return paints.get(color);
   };
   const plateFor = number => {
     if (!plates.has(number)) plates.set(number, plainPlate(THREE, number));
     return plates.get(number);
   };
+  const scale = new THREE.Matrix4().makeScale(FT_PER_M, FT_PER_M, FT_PER_M);
+  // The contact shade lies on the road, just above it: the body stands LIFT_FT above the road, and a shade
+  // at the body's foot would sit across the bottom of the tyres and read as a car floating over its shadow.
+  const contacts = CARS.map(c => new THREE.PlaneGeometry(3.4, 6.2 * c.m / 4.28).rotateX(-Math.PI / 2).translate(0, (0.02 - LIFT_FT) / FT_PER_M, 0).applyMatrix4(scale));
 
-  /** One moving car: {object, pose(x, y, heading, elevation, travelledFt)}. Shared buffers carry userData.keep. */
-  function moving(seed) {
-    const {type, paint, plate} = pick(seed), t = types[type];
-    const object = t.model.clone(), wheels = [];
-    object.traverse(o => {
-      if (/wheel(front|rear)(left|right)$/.test(o.name)) wheels.push(o);
-      if (!o.isMesh) return;
-      o.userData.keep = true;
-      o.castShadow = false;
-      if (o.material?.name === "paint") o.material = paintFor(type, paint);
-      else if (o.material?.name === "whitewall") o.material = plateFor(plate);
+  /** The parts of a model in feet, joined by group: {group: geometry}. groupOf(name) gives a part's group, or null to leave it out. */
+  function join(model, groupOf) {
+    const lists = {};
+    model.updateMatrixWorld(true);
+    model.traverse(o => {
+      const group = o.isMesh && groupOf(o.userData.part);
+      if (!group) return;
+      const g = plain(THREE, o.geometry, new THREE.Matrix4().multiplyMatrices(scale, o.matrixWorld));
+      if (group === "rest" || group === "far") {
+        const color = TONE[o.userData.part] === undefined ? o.userData.tone : new THREE.Color(TONE[o.userData.part]), n = g.getAttribute("position").count, out = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) color.toArray(out, i * 3);
+        g.setAttribute("color", new THREE.BufferAttribute(out, 3));
+      }
+      (lists[group] ||= []).push(g);
     });
-    const person = driver(THREE, type, seed % 4);
-    person.position.y += SEAT_M[type][0];
-    person.position.z += SEAT_M[type][1];
-    object.add(person);
-    const shade = new THREE.Mesh(contact, t.shadow);
-    shade.userData.keep = true;
-    shade.renderOrder = 2;
-    object.add(shade);
-    object.scale.setScalar(FT_PER_M);
-    const body = new THREE.Group();
-    body.add(object);
-    body.name = NAMES[type];
+    return Object.fromEntries(Object.entries(lists).map(([k, l]) => [k, l.length > 1 ? mergeGeometries(l, false) : l[0]]));
+  }
+
+  const fetchModel = async (type, far) => {
+    const {scene: model} = await loader.loadAsync(new URL(`cars/${CARS[type].name}${far ? ".far" : ""}.glb`, document.baseURI).href);
+    let hub = 0.33;
+    model.traverse(o => {
+      if (WHEEL.test(o.name)) hub = o.position.y; // the wheels stand on the ground at 0
+      if (!o.isMesh) return;
+      Object.assign(o.userData, {part: o.material.name, tone: o.material.color.clone(), keep: true});
+      o.receiveShadow = true;
+    });
+    if (far) return {parts: join(model, part => part === "paint" ? "paint" : part === "lens_clear" ? null : "far")};
+    model.traverse(o => {
+      if (!o.isMesh) return;
+      const part = o.userData.part;
+      let up = o;
+      while (up && !WHEEL.test(up.name)) up = up.parent;
+      if (part === "whitewall") plateFaces(THREE, o);
+      else if (part === "rubber" && up) {
+        tireUV(THREE, o, hub);
+        o.userData.part = "tires";
+        o.material = M.tires;
+      } else if (M[part]) o.material = M[part];
+    });
+    const parts = join(model, part => ["paint", "glass", "tires", "whitewall"].includes(part) ? part : part === "chrome" || part === "alloy" ? "chrome" : part === "lens_clear" ? null : "rest");
+    return {model, parts, radiusFt: hub * FT_PER_M};
+  };
+
+  const far = await Promise.all(CARS.map((_, type) => fetchModel(type, true)));
+  const near = CARS.map(() => null), asked = CARS.map(() => null);
+  /** Fetch the near model of a kind, once. Resolves to whether it is there. */
+  const load = type => asked[type] ||= fetchModel(type, false).then(m => (near[type] = m, true), e => (console.warn("A car did not load; its lighter model stays.", e), false));
+
+  /** One moving car: {object, far, pose(x, y, heading, elevation, travelledFt)}, or null while its near model is not here. Shared buffers carry userData.keep. */
+  function moving(seed, light = false) {
+    const {type, paint, plate} = pick(seed), t = near[type];
+    if (!light && !t) return null;
+    const body = new THREE.Group(), wheels = [];
+    if (light) for (const [k, g] of Object.entries(far[type].parts)) body.add(new THREE.Mesh(g, k === "paint" ? paintFor(paint) : M.far));
+    else {
+      const object = t.model.clone();
+      object.traverse(o => {
+        if (WHEEL.test(o.name)) wheels.push(o);
+        if (o.userData.part === "paint") o.material = paintFor(paint);
+        else if (o.userData.part === "whitewall") o.material = plateFor(plate);
+      });
+      const person = driver(THREE, 0, seed % 4), [up, back] = CARS[type].seat;
+      person.position.y += up;
+      person.position.z += back;
+      object.add(person);
+      object.scale.setScalar(FT_PER_M);
+      body.add(object);
+    }
+    const dark = new THREE.Mesh(contacts[type], shade);
+    dark.renderOrder = 2;
+    body.add(dark);
+    for (const o of body.children) o.userData.keep = true;
+    body.name = CARS[type].label;
     return {
       object: body,
+      far: light,
       tilt: new THREE.Quaternion(),
       // `turn`, when given, is the whole orientation (heading and lean on a slope); else heading alone.
       pose(x, y, heading, elevation, travelled, turn = null) {
@@ -152,70 +211,45 @@ export async function loadCars(THREE) {
   }
 
   /**
-   * Parked cars as instanced meshes: per model type, one merged geometry per material, so a
-   * street of parked cars costs a few draw calls. `far` gives the lighter models. Returns [{type, meshes: [InstancedMesh], set(i, matrix, color), count(n)}].
+   * Parked cars of one kind as instanced meshes, one for each material, so a street of parked cars costs a few draw
+   * calls. `light` gives the lighter model. Returns {type, meshes: [InstancedMesh], set(i, matrix, color), count(n)}, or
+   * null while the near model is not here.
    */
-  function parked(capacity, far = false) {
-    return (far ? farTypes : types).map((t, type) => {
-      const groups = new Map();
-      t.model.updateMatrixWorld(true);
-      const scale = new THREE.Matrix4().makeScale(FT_PER_M, FT_PER_M, FT_PER_M);
-      t.model.traverse(o => {
-        if (!o.isMesh) return;
-        let m = o.material;
-        if (m.name === "whitewall") m = plateFor(200 + type);
-        if (!groups.has(m)) groups.set(m, []);
-        const at = new THREE.Matrix4().multiplyMatrices(scale, o.matrixWorld);
-        // The fascia trim (details.mjs) is itself instanced: each piece at its own place, not one at the origin.
-        if (o.isInstancedMesh) {
-          const piece = new THREE.Matrix4();
-          for (let i = 0; i < o.count; i++) {
-            o.getMatrixAt(i, piece);
-            groups.get(m).push(plain(THREE, o.geometry, piece.premultiply(at)));
-          }
-        } else groups.get(m).push(plain(THREE, o.geometry, at));
-      });
-      groups.set(t.shadow, [contact.clone().applyMatrix4(scale)]);
-      const meshes = [];
-      for (const [material, list] of groups) {
-        const geometry = list.length > 1 ? mergeGeometries(list, false) : list[0];
-        if (!geometry) continue;
-        let mat = material;
-        if (material.name === "paint") {
-          mat = material.clone();
-          mat.color.set(0xffffff);
-        }
-        const mesh = new THREE.InstancedMesh(geometry, mat, capacity);
-        mesh.name = "parked " + NAMES[type] + (far ? " (far)" : "");
-        // Only the painted body casts a sun shadow: the rest would multiply the shadow pass for little gain.
-        mesh.castShadow = material.name === "paint";
-        mesh.receiveShadow = true;
-        mesh.frustumCulled = false;
-        mesh.raycast = () => {};
-        if (material === t.shadow) mesh.renderOrder = 2;
-        mesh.userData.paint = material.name === "paint";
-        meshes.push(mesh);
-      }
-      const color = new THREE.Color();
-      return {
-        type,
-        meshes,
-        set(i, matrix, paint) {
-          for (const mesh of meshes) {
-            mesh.setMatrixAt(i, matrix);
-            if (mesh.userData.paint) mesh.setColorAt(i, color.set(paint));
-          }
-        },
-        count(n) {
-          for (const mesh of meshes) {
-            mesh.count = n;
-            mesh.instanceMatrix.needsUpdate = true;
-            if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-          }
-        },
-      };
+  function parked(type, capacity, light = false) {
+    const t = light ? far[type] : near[type];
+    if (!t) return null;
+    const meshes = [["shade", contacts[type]], ...Object.entries(t.parts)].map(([part, geometry]) => {
+      const mat = part === "shade" ? shade : part === "whitewall" ? plateFor(200 + type) : M[part];
+      const mesh = new THREE.InstancedMesh(geometry, mat, capacity);
+      mesh.name = `parked ${CARS[type].label}${light ? " (far)" : ""}`;
+      // Only the painted body casts a sun shadow: the rest would multiply the shadow pass for little gain.
+      mesh.castShadow = part === "paint";
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.raycast = () => {};
+      if (part === "shade") mesh.renderOrder = 2;
+      mesh.userData.paint = part === "paint";
+      return mesh;
     });
+    const color = new THREE.Color();
+    return {
+      type,
+      meshes,
+      set(i, matrix, paint) {
+        for (const mesh of meshes) {
+          mesh.setMatrixAt(i, matrix);
+          if (mesh.userData.paint) mesh.setColorAt(i, color.set(paint));
+        }
+      },
+      count(n) {
+        for (const mesh of meshes) {
+          mesh.count = n;
+          mesh.instanceMatrix.needsUpdate = true;
+          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        }
+      },
+    };
   }
 
-  return {moving, parked, liftFt: LIFT_FT};
+  return {moving, parked, load, liftFt: LIFT_FT};
 }
