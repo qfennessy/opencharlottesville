@@ -15,7 +15,7 @@
 
 // The Lawn's own directions: u runs up the middle towards the Rotunda, v to the east.
 const AT = [-4200, -600], U = [0.379382, 0.92524], V = [0.92524, -0.379382];
-const xy = (u, v) => [AT[0] + U[0] * u + V[0] * v, AT[1] + U[1] * u + V[1] * v];
+export const xy = (u, v) => [AT[0] + U[0] * u + V[0] * v, AT[1] + U[1] * u + V[1] * v];
 /** The frame of something whose front, at v, looks over the Lawn: west side rooms look east, and the other way round. */
 const frame = (u, v, zero) => ({at: xy(u, v), front: v < 0 ? -22.2954 : 157.7046, zero});
 
@@ -88,7 +88,7 @@ const DECK = 11.6, CAP = 9.5, RAIL = 15, BAY = 7.2, RIDGE = 15.6;
 
 /** One material for all that is painted, coloured by corner, so that a Pavilion is three meshes. */
 const plain = {};
-function materials(THREE, mats, paints, roof) {
+export function materials(THREE, mats, paints, roof) {
   const p = plain[mats ? "drawn" : "plain"] ||= paints(THREE, mats, {all: [0xffffff, 0xffffff]}, {vertexColors: true}).all;
   const tint = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
   const flat = (hex, grey) => ({mat: p, tint: tint(mats ? hex : grey)});
@@ -106,7 +106,7 @@ const arc = (r, up, from = 0, to = Math.PI, n = 12) => Array.from({length: n + 1
 });
 
 /** Parts that both kinds of building share. */
-function kit(S, M, base, mats) {
+export function kit(S, M, base, mats) {
   const {face, prism, box} = S;
   const K = {
     /** A slab that shows its underside. */
@@ -146,6 +146,15 @@ function kit(S, M, base, mats) {
         for (let k = 1; k < rows; k++) { const z = lo + (hi - lo) * k / rows; on(M.trim, rect(w / 2, z - 0.06, z + 0.06), 0.17); }
       }
       if (shut) for (const s of [-1, 1]) { const u = s * (w / 2 + 1.25); on(M.shutter, [[u - 0.8, lo], [u + 0.8, lo], [u + 0.8, top], [u - 0.8, top]], 0.12); }
+    },
+    /** The slanting cornice of a gable whose front stands at `a`, over -f to f, from z up to the ridge. */
+    pediment(a, f, z, ridge) {
+      for (const s of [-1, 1]) for (const [d, w] of [[0.55, 0.55], [1.1, 0.3]]) {
+        const drop = d + 0.15;
+        face(M.trim, [[a + w, s * f, z], [a + w, 0, ridge], [a + w, 0, ridge - drop], [a + w, s * (f - 2 * drop), z]], [a - 1, 0, z]);
+        face(M.trim, [[a, s * (f - 2 * drop), z], [a + w, s * (f - 2 * drop), z], [a + w, 0, ridge - drop], [a, 0, ridge - drop]]);
+        face(M.roof, [[a, s * f, z + 0.02], [a + w, s * f, z + 0.02], [a + w, 0, ridge + 0.02], [a, 0, ridge + 0.02]], [a, 0, 0]);
+      }
     },
     fan(plane, up, r) {
       K.on(M.trim, plane, 0, arc(r + 0.5, up - 0.25), 0.05);
@@ -234,12 +243,7 @@ function pavilion(THREE, S, P, base, mats, paints) {
     const z = f < eh ? hi + 0.6 : hi;
     gable("a", M.roof, M.trim, back, ef, -f, f, z, ridge);
     // The slanting cornice over the front, and what is drawn in the triangle under it.
-    for (const s of [-1, 1]) for (const [d, w] of [[0.55, 0.55], [1.1, 0.3]]) {
-      const drop = d + 0.15;
-      face(M.trim, [[ef + w, s * f, z], [ef + w, 0, ridge], [ef + w, 0, ridge - drop], [ef + w, s * (f - 2 * drop), z]], [ef - 1, 0, z]);
-      face(M.trim, [[ef, s * (f - 2 * drop), z], [ef + w, s * (f - 2 * drop), z], [ef + w, 0, ridge - drop], [ef, 0, ridge - drop]]);
-      face(M.roof, [[ef, s * f, z + 0.02], [ef + w, s * f, z + 0.02], [ef + w, 0, ridge + 0.02], [ef, 0, ridge + 0.02]], [ef, 0, 0]);
-    }
+    K.pediment(ef, f, z, ridge);
     if (mats && P.fan) K.fan(ef, ...P.fan);
   } else {
     const deep = (back + ef) / 2, run = Math.min((ef - back) / 2, eh - foot), a0 = back + run, a1 = ef - run;
@@ -336,7 +340,7 @@ const HABS = "Historic American Buildings Survey, National Park Service, measure
 export const LAWN = [
   ...PAVILIONS.map(P => ({
     ...P, struct: `OpenStreetMap way/${P.way}`, name: `Pavilion ${P.n}`, replaces: true, unit: 1, draw: pavilion, top: P.ridge,
-    frame: frame(P.u, P.wall, P.floor), stand: [24, 0], foot: 0, reach: 80,
+    frame: frame(P.u, P.wall, P.floor), stand: [24, 0], foot: 0, reach: 80, byHand: P.drawn && ["details, colours"],
     text: P.drawn ? "Heights: USGS lidar of 2015 (public domain). Outline: OpenStreetMap. No measured drawing of this Pavilion was found, so its front is drawn by hand."
       : `Shape: ${HABS}. Placed on the walk with OpenStreetMap and the USGS lidar of 2015.`,
     about: "One of the ten Pavilions that Thomas Jefferson planned for the Lawn, with rooms for teaching below and a professor's home above. About 4,000 enslaved people worked at the University between 1817 and 1865, as its Memorial to Enslaved Laborers estimates. They helped to build these houses, and served in them.",

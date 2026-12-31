@@ -59,6 +59,7 @@ Known gaps in this first version:
 
 - About 180 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
 - In Albemarle County the records are the State's, which give no use, year or height. About 3,200 of the 20,410 buildings there have no height yet.
+- Old Cabell Hall, Rouss Hall and Cocke Hall, at the south end of the Lawn, have mapped outlines and measured roofs. Their columns, windows and doors are drawn.
 - The tent of the Ting Pavilion has the shape that the laser survey of 2024 measured. Its poles, its stage and the thin bars of its arch are drawn, not measured.
 - Scott Stadium is drawn from the laser survey of 2015, so nothing built there since is in it. The rows, the piers and the walls under its upper deck are drawn, not measured.
 - Tree crowns are estimated from satellite images.

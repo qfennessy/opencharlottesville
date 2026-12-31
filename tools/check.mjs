@@ -35,7 +35,7 @@ const cards = page => page.evaluate(() => {
     card(rec);
     const line = document.querySelector("#info p.real"), text = line.textContent, box = line.getBoundingClientRect();
     const lines = Math.round(box.height / parseFloat(getComputedStyle(line).lineHeight));
-    const overture = rec.heightSource === "Overture Maps height", height = document.querySelector("#info dl.height").textContent;
+    const overture = rec.heightSource === "Overture Maps height" && !rec.measured?.height, height = document.querySelector("#info dl.height").textContent;
     if (overture) estimated++;
     if (overture && (!/Estimated: height/.test(text) || !/ft estimated/.test(height))) bad.push("an Overture height is not called estimated: " + text);
     if (rec.height === null && !(rec.drawnFrom && drawing) && !/Missing: height/.test(text)) bad.push("a missing height is not said: " + text);
@@ -723,6 +723,12 @@ for (const place of places) {
         return {tops: ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"].map(n => top("Pavilion " + n)), records: modules.buildings.near(-4200, -650, 420).filter(r => /^(Pavilion|Student rooms)/.test(r.name) && r.measured).length};
       });
       if (got.records !== 18 || got.tops.some(t => t < 608 || t > 626)) problems.push("the Lawn is not drawn once from its drawings: " + JSON.stringify(got));
+      // The three halls at its south end, up to the measured top of each gable (or of a roof box over it).
+      const halls = await page.evaluate(() => {
+        const {ctx, modules} = cvilleWalk, box = new ctx.THREE.Box3(), top = name => { const g = ctx.world.getObjectByName(name); return g ? box.setFromObject(g).max.y : 0; };
+        return {tops: ["Old Cabell Hall", "Rouss Hall", "Cocke Hall"].map(top), records: modules.buildings.near(-4450, -1270, 420).filter(r => /^(Old Cabell|Rouss|Cocke) Hall/.test(r.name) && r.measured).length};
+      });
+      if (halls.records !== 3 || halls.tops.some((t, k) => Math.abs(t - [604.5, 599, 597.8][k]) > 1)) problems.push("the halls at the south end of the Lawn are not drawn once: " + JSON.stringify(halls));
     }
     if (place === "ting-pavilion") {
       // The tent is drawn once, up to its arch, and the open space under it has no wall.
