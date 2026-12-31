@@ -286,6 +286,8 @@ for (const place of places) {
         dispatchEvent(new Event("resize")); // draws it sharp now, not when the hand rests
       });
       await page.waitForTimeout(500);
+      // The resize empties the picture until the next frame, which can be over half a second away on a slow computer.
+      await page.waitForFunction(() => document.querySelector("#cityCanvas").getContext("2d").getImageData(0, 0, 1, 1).data[3] === 255, null, {timeout: 15000 * SLOW});
       // Counts the dots of the picture that a layer changes. A few change by a shade each time the browser draws the same map.
       const changed = () => page.evaluate(() => {
         const c = document.querySelector("#cityCanvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, was = (window.plainMap ||= d);
