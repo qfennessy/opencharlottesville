@@ -37,6 +37,14 @@ def ways():
         yield from (shapely.ops.substring(track, a, a + 400).buffer(60) for a in range(0, int(track.length), 400))
 
 
+def close(wanted, lo, hi):
+    return [q for q in wanted if q.bounds[2] > lo[0] and q.bounds[0] < hi[0] and q.bounds[3] > lo[1] and q.bounds[1] < hi[1]]
+
+
+def every():
+    return [*(o.buffer(14) for o in outlines()), *ways()]
+
+
 def digest(path):
     import laspy
     out = path.with_suffix(".npz")
@@ -54,7 +62,7 @@ def digest(path):
     count, total = np.bincount(k, minlength=size[0] * size[1]), np.bincount(k, g[:, 2], minlength=size[0] * size[1])
     # The points that a building, a bridge or a track comes near.
     lo, hi = p[:, :2].min(0), p[:, :2].max(0)
-    near = [q for q in [*(o.buffer(14) for o in outlines()), *ways()] if q.bounds[2] > lo[0] and q.bounds[0] < hi[0] and q.bounds[3] > lo[1] and q.bounds[1] < hi[1]]
+    near = close(every(), lo, hi)
     keep = np.zeros(0, int)
     if near:
         q = np.floor((p[:, :2] - lo) / 4).astype(int)
@@ -70,15 +78,19 @@ def digest(path):
         kind = (c[on, 0] == 2) * 2 + (c[on, 2] > 1)
         _, first = np.unique(cell[:, 1] * 100000 * 4 + cell[:, 0] * 4 + kind, return_index=True)
         keep = on[np.sort(first)]
-    np.savez_compressed(out, p=p[keep].astype("f4"), c=c[keep], at=[i0, j0], total=total.reshape(size), count=count.reshape(size), buildings=len(near))
+    np.savez_compressed(out, p=p[keep].astype("f4"), c=c[keep], at=[i0, j0], total=total.reshape(size), count=count.reshape(size), buildings=len(near), bounds=[lo, hi])
     return f"{path.name}: {len(p) / 1e6:.1f} million points, {len(keep) / 1e6:.2f} kept beside {len(near)} buildings and ways"
 
 
 if __name__ == "__main__":
-    todo = []
-    for path in sorted((RAW / "county24").glob("*.laz")):
+    def current(path):
         if not path.with_suffix(".npz").exists():
-            todo.append(path)
+            return False
+        d = np.load(path.with_suffix(".npz"))
+        return "bounds" in d and len(close(now, *d["bounds"])) == d["buildings"]
+
+    now = every()
+    todo = [path for path in sorted((RAW / "county24").glob("*.laz")) if not current(path)]
     print(len(todo), "squares to read", flush=True)
     with ProcessPoolExecutor(3) as pool:
         for line in pool.map(digest, todo):

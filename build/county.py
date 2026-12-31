@@ -41,6 +41,12 @@ WEST = [(-14400, -11500), (-14400, -3000), (-13900, 2200), (-16700, 2600), (-167
 EAST = [(3500, 10000), (9000, 20300), (13300, 20300), (13300, 8000), (9000, 4000), (6500, 3300), (4500, 5000)]
 # South-east: Broadway Street, Michie Tavern, Monticello and its trail, and the orchard on Carter Mountain.
 HILLS = [(4000, -4500), (11000, -4500), (16700, -5500), (16700, -8300), (12900, -8300), (12900, -13000), (8800, -13000), (6500, -18200), (3500, -18200), (500, -16500), (2000, -11000)]
+# Forest Lakes, Ashwood, Proffit Road and Bentivar, between Route 29 and the two forks of the Rivanna.
+FOREST = [(8000, 14000), (18300, 14000), (18300, 36800), (9000, 36800)]
+# Key West and Stony Point Road, across the river from Dunlora.
+KEY_WEST = [(11000, 3800), (18300, 3800), (18300, 15000), (13000, 15000)]
+# Farmington, West Leigh, Ednam Forest and the south side of Garth Road.
+FARMINGTON = [(-20400, -500), (-20400, 10500), (-17500, 14200), (-8000, 16200), (-5500, 13000), (-8000, 6000), (-14000, 2000)]
 ALBEMARLE = "51003"
 CROWNS_X0, CROWNS_Y1 = X0 - 11486000, Y1 - 3901000
 PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446, "route-29"), ("rio-hill", "Rio Hill", -78.47331, 38.08725, "route-29"),
@@ -50,7 +56,9 @@ PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446, "route-29"), ("rio-hi
           ("boars-head", "Boar's Head", -78.54119, 38.04877, "west"), ("albemarle-high", "Albemarle High School", -78.50059, 38.07564, "west"),
           ("belvedere", "Belvedere", -78.45713, 38.07302, "north-east"),
           ("monticello", "Monticello", -78.45236, 38.01032, "monticello"), ("michie-tavern", "Michie Tavern", -78.4637, 38.00868, "monticello"),
-          ("carter-mountain", "Carter Mountain Orchard", -78.47208, 37.99133, "monticello")]
+          ("carter-mountain", "Carter Mountain Orchard", -78.47208, 37.99133, "monticello"),
+          ("forest-lakes", "Forest Lakes", -78.43436, 38.12033, "forest-lakes"), ("key-west", "Key West", -78.43963, 38.05937, "key-west"),
+          ("farmington", "Farmington", -78.54100, 38.06170, "farmington")]
 to_sp = pyproj.Transformer.from_crs(4326, 2284, always_xy=True).transform
 
 
@@ -170,8 +178,13 @@ rivers = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == 
 west_side = rest(WEST, STRIP, south_side)
 north_east = rest(EAST, STRIP, east, rivers.buffer(1))
 hills = rest(HILLS, east, south_side)
+forest = rest(FOREST, STRIP, north_east, rivers.buffer(1))
+key_west = rest(KEY_WEST, north_east, east, forest, rivers.buffer(1))
+farmington = rest(FARMINGTON, west_side)
 AREAS = [("route-29", "Route 29", STRIP), ("pantops", "Pantops", east), ("south", "5th Street and Avon Street", south_side),
-         ("west", "Ivy Road and Hydraulic Road", west_side), ("north-east", "Rio Road East", north_east), ("monticello", "Monticello and Broadway Street", hills)]
+         ("west", "Ivy Road and Hydraulic Road", west_side), ("north-east", "Rio Road East", north_east), ("monticello", "Monticello and Broadway Street", hills),
+         ("forest-lakes", "Forest Lakes and Proffit Road", forest), ("key-west", "Key West and Stony Point Road", key_west),
+         ("farmington", "Farmington and Garth Road", farmington)]
 AREA = unary_union([a for _, _, a in AREAS])
 NEAR, OLD = AREA.buffer(500), DONE.buffer(500)          # features reach a little past what is built, as in build_data.py
 OUTSIDE = NEAR.difference(OLD)

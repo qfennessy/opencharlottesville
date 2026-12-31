@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 ORIGIN = (11486000, 3901000)
-BBOX = (1504755, 1798425, 1521825, 1822515)  # EPSG:5070 metres, on the map's own squares: the walk's terrain and 600 m round it
+BBOX = (1503705, 1798245, 1521825, 1822485)  # EPSG:5070 metres, on the map's own squares: the walk's terrain and 600 m round it
 YEARS = (1985, 1995, 2005, 2015, 2025)
 LATEST = YEARS[-1]
 CELL = 100                                   # ft, a square on the walk's grid
