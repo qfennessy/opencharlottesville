@@ -185,8 +185,20 @@ export function createMapLayers(ctx) {
     o.restore();
   }
 
+  /** A picture with "say" answers for the square under the point, by its colour in the key. */
+  function square(d, x, y) {
+    const {west, north, cell, width, height} = current.picture, i = Math.floor((x - west) / cell), j = Math.floor((north - y) / cell);
+    if (i < 0 || j < 0 || i >= width || j >= height) return "";
+    const o = new OffscreenCanvas(1, 1).getContext("2d");
+    o.drawImage(d.im, i, j, 1, 1, 0, 0, 1, 1);
+    const [r, g, b, a] = o.getImageData(0, 0, 1, 1).data;
+    const off = ([c]) => Math.abs(parseInt(c.slice(1, 3), 16) - r) + Math.abs(parseInt(c.slice(3, 5), 16) - g) + Math.abs(parseInt(c.slice(5), 16) - b);
+    return a < 128 ? "" : sentence(current.say, [[...current.key].sort((p, q) => off(p) - off(q))[0][1]]);
+  }
+
   function at(x, y, reach, px = 0) {
     const d = here();
+    if (d?.im && current.say) return square(d, x, y);
     if (!d?.shapes) return "";
     // A square answers only for its own ground: next to it nothing was measured.
     if (current.kind === "cells") {

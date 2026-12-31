@@ -24,7 +24,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
 // Plain names for the map layers in the legend, and the City layers this city does not publish.
-const LAYER_NAMES = {"storm-drains": "storm drains", "water-line": "streams and rivers", "crossings-line": "crossings", "parks-rec": "City parks", ponds: "ponds and river"};
+const LAYER_NAMES = {"storm-drains": "storm drains", "water-line": "streams and rivers", "crossings-line": "crossings", "parks-rec": "City parks", ponds: "ponds and river", "rail-low": "rail"};
 const EMPTY_LAYERS = new Set(["asphalt-paint", "open-space", "recreation", "mystic-river", "streams", "trails"]);
 
 export function createUI(ctx) {
@@ -540,13 +540,13 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses along Route 29: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights and the decks of bridges: USGS 3DEP lidar, 2015 and 2024", "Shapes of the Rotunda, The Haven, Woolen Mills Chapel and McIntire Amphitheatre: University of Virginia Library laser scans (CC0) and USGS lidar",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses along Route 29: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights, the decks of bridges and the railway: USGS 3DEP lidar, 2015 and 2024", "Shapes of the Rotunda, The Haven, Woolen Mills Chapel and McIntire Amphitheatre: University of Virginia Library laser scans (CC0) and USGS lidar",
       "Roof colours: City of Charlottesville, 2018 color air photo (CC BY 4.0). Roof shapes: USGS 3DEP lidar, 2015 and 2024. Some roof shapes and colours, and some brick walls: OpenStreetMap (ODbL)",
-      "Fronts of the Paramount and Jefferson theaters, Miller's and the Whiskey Jar: heights from USGS 3DEP lidar, 2015 and 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0) and Artaxerxes (CC BY-SA 4.0); no photograph is shown",
+      "Fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: heights from USGS 3DEP lidar, 2015 and 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0), Artaxerxes (CC BY-SA 3.0 and 4.0) and Smash the Iron Cage (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
-      "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
+      "Forest, field, pavement and water beyond the city: U.S. Geological Survey, Annual NLCD Collection 1, 2025 (public domain)", "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
       ...[...new Set(LAYERS.map(l => `City map layers: ${l.source} (${l.licence})`))],
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `City of Charlottesville layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
@@ -581,8 +581,8 @@ export function createUI(ctx) {
       `<i style="background:${st.building.slab};border:2px solid ${st.building.slabEdge}"></i>structure with no height mapped: ` +
       `a pale low marker with a dark outline in Geometry. Its height is unknown.</span></li>`];
     if (state.city && data.manifest.city)
-      rows.push(`<li><b>Bridges</b><span>${st.name === "geometry" ? '<i style="background:#b9a7d0"></i>' : ""}a bridge that OpenStreetMap maps, at the height the USGS lidar of 2015 and 2024 measured. ` +
-        (st.name === "geometry" ? "A bridge that was not measured stays on the ground. " : "Where it was not measured, a straight line between its ends. Its thickness, sides, rails, piers and paint are illustration. ") +
+      rows.push(`<li><b>Bridges</b><span>${st.name === "geometry" ? '<i style="background:#b9a7d0"></i>' : ""}a bridge that OpenStreetMap maps, or a stretch of the City's railway line above the drawn ground, at the height the USGS lidar of 2015 and 2024 measured. ` +
+        (st.name === "geometry" ? "A bridge that was not measured stays on the ground. " : "Where it was not measured, a straight line between its ends. Its thickness, sides, rails, piers, walls, banks and paint are illustration. ") +
         `<i style="background:${st.name === "geometry" ? "#0d4f6b88" : "#8d8a84"};border:2px solid #0d4f6b"></i>` +
         `A City bridge outline with no such height is drawn on the ground with a dark blue edge.</span></li>`);
     if (st.name === "illustrated")
