@@ -18,6 +18,7 @@ import {grainMaps} from "../../../viewer/grain.js";
 import {pavingGLSL, pavingGrain} from "../../../viewer/paving-grain.mjs";
 import {stoneGLSL, streetStone} from "../../../viewer/paving-stone.mjs";
 import {grassFinish} from "../../../viewer/memorial-lawn.mjs";
+import {LAWN} from "./cover.mjs";
 import {sidewalk} from "../../../journey/central/sidewalk.mjs";
 
 // Kinds carried by the sidewalk batch (pavingType): see streets.mjs.
@@ -143,7 +144,27 @@ function chain(mat, key, ...steps) {
   return mat;
 }
 
-export function createSurfaces(THREE, {pixels = 1024, anisotropy = 4} = {}) {
+// Forest and field beyond the city line (cover.mjs) on the lawns of the street section: the same colours as the
+// painted ground past it, as a tint of the turf.
+function coverTurf(THREE, cover) {
+  const {west, north, cell, cols, rows} = cover.grid;
+  const map = new THREE.DataTexture(cover.pixels(true), cols, rows);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return shader => {
+    shader.uniforms.coverMap = {value: map};
+    shader.uniforms.coverBox = {value: new THREE.Vector4(west, north, cols * cell, rows * cell)};
+    shader.uniforms.coverLawn = {value: new THREE.Color(LAWN)};
+    shader.fragmentShader = "uniform sampler2D coverMap; uniform vec4 coverBox; uniform vec3 coverLawn;\n" +
+      // Smooth noise, about 25 ft across: the broken tone of the woods, as on the painted ground.
+      "float coverNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }\n" +
+      shader.fragmentShader.replace("#include <alphamap_fragment>",
+        "#include <alphamap_fragment>\nvec4 coverAt = texture2D(coverMap, vec2(parkPosition.x - coverBox.x, coverBox.y + parkPosition.y) / coverBox.zw);\ndiffuseColor.rgb *= mix(vec3(1.), coverAt.rgb / coverLawn, coverAt.a);\ndiffuseColor.rgb *= 1. + (coverNoise(parkPosition / 24.) - .5) * coverAt.a * smoothstep(.22, .15, coverAt.g);");
+  };
+}
+
+export function createSurfaces(THREE, {pixels = 1024, anisotropy = 4, cover = null} = {}) {
   const base = finishMaterials();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = pixels;
@@ -165,7 +186,7 @@ export function createSurfaces(THREE, {pixels = 1024, anisotropy = 4} = {}) {
   const walk = chain(standard(sidewalk(THREE, {size: 256, anisotropy}), true), "walk", walkFinish, matte(...MATTE.walk));
   // The shared mown turf, a fifth brighter and a little yellower.
   const sunnyTurf = shader => { shader.fragmentShader = shader.fragmentShader.replace("diffuseColor.rgb=turf(parkPosition,diffuseColor.rgb);", "diffuseColor.rgb=turf(parkPosition,diffuseColor.rgb)*vec3(1.2,1.14,1.05);"); };
-  const grass = chain(base.grass.mat.clone(), "grass", grassFinish, sunnyTurf);
+  const grass = chain(base.grass.mat.clone(), "grass", grassFinish, sunnyTurf, ...(cover ? [coverTurf(THREE, cover)] : []));
   grass.aoMap = field;
   // [ground r4] Granite kerb joints kept faint: the shared stone draws a dark joint every 6.85 ft, which
   // on a sloping Medford street reads as a staircase of level blocks. The kerb geometry follows the grade.
