@@ -23,7 +23,7 @@ from shapely.ops import nearest_points, polygonize, unary_union
 
 sys.path.insert(0, str(Path(__file__).parent))
 import roof_levels as roofs  # noqa: E402
-from rules import mapped_outline, state_outline_wins  # noqa: E402
+from rules import mapped_outline, state_outline_wins, tree_over_shed  # noqa: E402
 from fetch_county import X0, Y1  # noqa: E402  the corner of chm.npy
 from signs import kind as sign_kind, personal  # noqa: E402
 
@@ -326,7 +326,7 @@ for b in B:
     if r:
         c = np.mean([c for p in b["g"].geoms for c in np.asarray(p.exterior.coords)[:-1]], 0)
         h = float(np.median(r[1][:, 2])) - float(drawn([c[0]], [c[1]])[0])
-        if 7 < h < 300:
+        if 7 < h < 300 and not tree_over_shed(b["levels"], b["g"].area, h):
             b.update(h=h, hs=5)
 # The survey of 2024 goes before it, wherever a square of it was read (county_survey.py).
 def under_trees(poly, points):
@@ -356,7 +356,7 @@ if SURVEY24:
         if top:
             c = np.mean([c for p in b["g"].geoms for c in np.asarray(p.exterior.coords)[:-1]], 0)
             h = top - float(drawn([c[0]], [c[1]])[0])
-            if 7 < h < 300:
+            if 7 < h < 300 and not tree_over_shed(b["levels"], b["g"].area, h):
                 new["found" if not b["h"] or b["hs"] != 5 else "changed" if abs(h - b["h"]) > 8 else "same"] += 1
                 b.update(h=h, hs=1)
     print("survey of 2024:", dict(new))

@@ -1,4 +1,5 @@
-// Monticello is drawn from measured drawings instead, in monticello.mjs, and Scott Stadium from lidar, in stadium.mjs.
+// Monticello and the Lawn are drawn from measured drawings instead, in monticello.mjs and lawn.mjs, and Scott Stadium
+// from lidar, in stadium.mjs.
 // Landmarks drawn from the University of Virginia Library's laser scans (CC0), as the Rotunda is (landmarks.mjs):
 // The Haven, Woolen Mills Chapel and the seats of McIntire Amphitheatre.
 //
@@ -11,6 +12,7 @@
 // Interface: SCANNED: struct -> landmark; landmarkGroup(THREE, landmark, record, ground, mats) -> Group;
 // POSTS: ground posts held lower, [x, y, feet] (data.mjs)
 import {MONTICELLO, monticello} from "./monticello.mjs";
+import {LAWN} from "./lawn.mjs";
 import {STADIUM, stadium, stadiumPosts} from "./stadium.mjs";
 import {eraMaterial} from "./time.mjs";
 
@@ -37,8 +39,9 @@ function frame({at, front, zero}, FT = METRE) {
 function shapes(THREE, at) {
   const by = new Map();
   const face = (material, corners, from = null) => { // `from`: a point behind the face, which then looks away from it
-    let out = by.get(material);
-    if (!out) by.set(material, out = {pos: [], uv: [], col: []});
+    const mat = material.mat || material;
+    let out = by.get(mat);
+    if (!out) by.set(mat, out = {pos: [], uv: [], col: []});
     const p = corners.map(c => at.world(...c));
     if (from) {
       const [o, u, v, w] = [p[0], p[1], p[2], at.world(...from)].map(q => new THREE.Vector3(...q));
@@ -106,7 +109,7 @@ function shapes(THREE, at) {
       geo.setAttribute("uv", new THREE.Float32BufferAttribute(part.uv, 2));
       geo.setAttribute("color", new THREE.Float32BufferAttribute(part.col, 3));
       geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, material.mat || material);
+      const m = new THREE.Mesh(geo, material);
       m.castShadow = m.receiveShadow = true;
       m.userData = {kind: "structures", starts: [0], records: [record]};
       g.add(m);
@@ -363,6 +366,7 @@ const LIST = [
     text: "Shape: heights from the USGS lidar of 2015 (public domain), along the aisles that OpenStreetMap maps. Work done since 2015 is not in it.",
     note: "From the field to the rail at the top of the upper deck, measured.",
     illustration: "Colours, the number of rows, what is under the upper deck, the posts of the colonnade, and the lines and goal posts on the field."},
+  ...LAWN,
   {...AMPHITHEATRE, draw: amphitheatre, when: "May and June 2019", id: "K0BUXJ", what: "The curved stone seats and the wall behind them",
     illustration: "The colours of the amphitheatre’s seats and wall."},
 ];
