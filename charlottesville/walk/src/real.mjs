@@ -45,6 +45,7 @@ function lists(c, n) {
       "Streets, sidewalks, parks, water and the lie of the land",
       "Names of shops and landmarks",
       `${n(c.measuredDecks)} bridge decks measured by laser`,
+      "The seats of Scott Stadium, their slope and height",
       `The Rotunda’s shape, and the main heights of the ${n(c.fronts)} fronts drawn by hand`,
       "The shapes of The Haven, Woolen Mills Chapel and the amphitheatre’s seats, from laser scans",
       "The shape of Monticello, from the measured drawings of the Historic American Buildings Survey",
@@ -62,7 +63,7 @@ function lists(c, n) {
     drawn: [
       "The look of buildings: windows, doors, shopfronts and wall colours",
       "Roof colours and shapes that were not measured or mapped",
-      `The colours and details of the Rotunda, of the scanned landmarks and of the ${n(c.fronts)} fronts drawn by hand`,
+      `The colours and details of the Rotunda, of Scott Stadium, of the scanned landmarks and of the ${n(c.fronts)} fronts drawn by hand`,
       "Tree shapes, people, cars and buses",
       "Lamps, benches, café tables, signals, poles and wires",
       "Sky, light and sounds",
@@ -70,7 +71,7 @@ function lists(c, n) {
     missing: [
       `A height for ${n(c.noHeight)} buildings: ${n(c.noCity)} in the city and ${n(c.noCounty)} in Albemarle County`,
       "In Albemarle County, the year built and use on record: the State gives an outline, a parcel and an address",
-      "Scott Stadium, which is not in the source data",
+      "What was built at Scott Stadium after the laser survey of 2015",
       "Buildings torn down: the years panel shows only those that still stand",
     ],
   };

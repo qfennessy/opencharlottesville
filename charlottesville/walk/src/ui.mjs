@@ -563,7 +563,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses in Albemarle County: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights, the decks of bridges and the railway: USGS 3DEP lidar, 2015 and 2024", "Shapes of the Rotunda, The Haven, Woolen Mills Chapel and McIntire Amphitheatre: University of Virginia Library laser scans (CC0) and USGS lidar", "Shape of Monticello: Historic American Buildings Survey, National Park Service (Library of Congress, no known restrictions). The people enslaved there: Thomas Jefferson Foundation",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses in Albemarle County: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights, the decks of bridges, the railway and Scott Stadium: USGS 3DEP lidar, 2015 and 2024", "Shapes of the Rotunda, The Haven, Woolen Mills Chapel and McIntire Amphitheatre: University of Virginia Library laser scans (CC0) and USGS lidar", "Shape of Monticello: Historic American Buildings Survey, National Park Service (Library of Congress, no known restrictions). The people enslaved there: Thomas Jefferson Foundation",
       "Roof colours: City of Charlottesville, 2018 color air photo (CC BY 4.0), and US Department of Agriculture, National Agriculture Imagery Program, 2025. Roof shapes: USGS 3DEP lidar, 2015 and 2024. Some roof shapes and colours, and some brick walls: OpenStreetMap (ODbL)",
       "Fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: heights from USGS 3DEP lidar, 2015 and 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0), Artaxerxes (CC BY-SA 3.0 and 4.0) and Smash the Iron Cage (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
@@ -702,7 +702,8 @@ export function createUI(ctx) {
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
   function useOf(use) {
-    const m = /^\s*imputed\s*-\s*(.*)$/i.exec(use || "");
+    const m = /^\s*imputed\s*-\s*(.*)$/i.exec(use || ""), osm = /^OpenStreetMap building=(.*)$/.exec(use || "");
+    if (osm) return osm[1] === "yes" ? "" : plain(osm[1].replace(/_/g, " ")) + " (OpenStreetMap)"; // "yes" says only that it is a building
     return m ? plain(m[1]) + ` (${BY_CITY})` : plain(use || "");
   }
   // Footprint area of a record's outline (rings in tenths of a foot): outer ring less its holes.

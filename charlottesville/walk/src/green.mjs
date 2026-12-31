@@ -25,6 +25,7 @@
 // Interface: createGreen(ctx) -> {frame(), mode(), streets(), settled(), stats(), record(i), inspect(hit)}
 import {generateTreeSteps, greenery} from "../../../viewer/green.js";
 import {tilesNear} from "./geo.mjs";
+import {inStadium} from "./stadium.mjs";
 import {canopyLight} from "../../../viewer/avenue-verge.mjs";
 import {finishNow} from "../../../viewer/slices.mjs";
 import {BUDGET, FAR, STRIDE, addTo, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, toSquare, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
@@ -255,7 +256,7 @@ export function createGreen(ctx) {
     };
     const shrubs = [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front)]
       // No shrub on a carriageway, a sidewalk, a mapped path or a driveway, nor overhanging one.
-      .filter(s => clearOf([road, onWalk, pathAt, driveAt], s[1], -s[2], s[3] / 2))
+      .filter(s => clearOf([road, onWalk, pathAt, driveAt], s[1], -s[2], s[3] / 2) && !inStadium(s[1], -s[2]))
       .sort((p, q) => (p[1] - x) ** 2 + (p[2] + y) ** 2 - ((q[1] - x) ** 2 + (q[2] + y) ** 2)).slice(0, b.shrubs);
     const parts = {wood: [], leaves: [], shadows: []}, bush = {leaves: [], shadows: []};
     const add = (into, out) => {

@@ -716,6 +716,14 @@ for (const place of places) {
       });
       if (!(Math.abs(got.top - 910.7) < 1.5) || got.records !== 1) problems.push("Monticello is not drawn once from its drawings: " + JSON.stringify(got));
     }
+    if (place === "scott-stadium") {
+      // The stadium is drawn once, up to its light masts, and the ground under it leaves the field and the seats clear.
+      const got = await page.evaluate(() => {
+        const {ctx, modules} = cvilleWalk, drawn = ctx.world.getObjectByName("Scott Stadium"), at = modules.buildings.near(-7005, -1998, 420).filter(r => r.measured);
+        return {top: drawn && new ctx.THREE.Box3().setFromObject(drawn).max.y, records: at.length, high: at[0]?.measured.height, field: ctx.data.terrain.surface(-7030, -1998)};
+      });
+      if (!(Math.abs(got.top - 734.2) < 1.5) || got.records !== 1 || !(Math.abs(got.high - 94) < 3) || !(Math.abs(got.field - 516.5) < 0.3)) problems.push("Scott Stadium is not drawn once from its measurements: " + JSON.stringify(got));
+    }
     if (place === "belmont") {
       // Each landmark drawn from a laser scan (scanned.mjs) is drawn once, up to its measured top, in both modes.
       for (const [name, struct, top, x, y, heading] of [["The Haven", "City BIN 245671", 536.5, 2266, -1845, 201], ["Woolen Mills Chapel", "City BIN 242249", 395.5, 9382, -5361, 89], ["McIntire Amphitheatre", "OpenStreetMap way/44528583", 550, -4747, -1015, 180]]) {
