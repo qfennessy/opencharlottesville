@@ -50,6 +50,20 @@ export function coverGrid(doc) {
       }
     return out;
   }
+  /** A broken canopy over a forest square seen by the walker, so it reads as woods and not as shade. Illustration. */
+  function crowns(ctx, c, r) {
+    const n = value(c, r);
+    if ((n & 7) !== 1 || n & 8) return;
+    let seed = (c * 73856093) ^ (r * 19349663);
+    const next = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
+    for (let k = 0; k < 9; k++) {
+      ctx.fillStyle = `rgba(${k % 2 ? "112,140,76" : "40,60,34"},${(0.6 * (n >> 4)) / 4})`;
+      const x = (west + (c + next()) * cell) * 10, y = (north - (r + next()) * cell) * 10;
+      ctx.beginPath();
+      ctx.arc(x, y, (9 + 13 * next()) * 10, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
   /**
    * Paint one 1,000 ft ground tile's squares, smoothed, onto a canvas whose units are tenths of a foot, north up
    * (paint.mjs). Returns how many squares have a colour.
@@ -70,6 +84,7 @@ export function coverGrid(doc) {
     small.getContext("2d").putImageData(new ImageData(data, size, size), 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(small, (i * 1000 - cell) * 10, (j * 1000 - cell) * 10, size * cell * 10, size * cell * 10);
+    for (let q = 0; q < size; q++) for (let p = 0; p < size; p++) crowns(ctx, c0 + p, r0 - q);
     return n;
   }
   return {year, grid: {west, north, cell, cols, rows}, value, blend, pixels, paint};

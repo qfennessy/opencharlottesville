@@ -157,8 +157,10 @@ function coverTurf(THREE, cover) {
     shader.uniforms.coverBox = {value: new THREE.Vector4(west, north, cols * cell, rows * cell)};
     shader.uniforms.coverLawn = {value: new THREE.Color(LAWN)};
     shader.fragmentShader = "uniform sampler2D coverMap; uniform vec4 coverBox; uniform vec3 coverLawn;\n" +
+      // Smooth noise, about 25 ft across: the broken tone of the woods, as on the painted ground.
+      "float coverNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }\n" +
       shader.fragmentShader.replace("#include <alphamap_fragment>",
-        "#include <alphamap_fragment>\nvec4 coverAt = texture2D(coverMap, vec2(parkPosition.x - coverBox.x, coverBox.y + parkPosition.y) / coverBox.zw);\ndiffuseColor.rgb *= mix(vec3(1.), coverAt.rgb / coverLawn, coverAt.a);");
+        "#include <alphamap_fragment>\nvec4 coverAt = texture2D(coverMap, vec2(parkPosition.x - coverBox.x, coverBox.y + parkPosition.y) / coverBox.zw);\ndiffuseColor.rgb *= mix(vec3(1.), coverAt.rgb / coverLawn, coverAt.a);\ndiffuseColor.rgb *= 1. + (coverNoise(parkPosition / 24.) - .5) * coverAt.a * smoothstep(.22, .15, coverAt.g);");
   };
 }
 

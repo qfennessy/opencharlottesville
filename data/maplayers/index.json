@@ -251,6 +251,7 @@
      "Bare ground"
     ]
    ],
+   "say": "{0}, on the national map of 1985",
    "note": "A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
    "source": "U.S. Geological Survey, Annual National Land Cover Database, Collection 1",
    "url": "https://www.usgs.gov/centers/eros/science/annual-nlcd",
@@ -301,6 +302,7 @@
      "Bare ground"
     ]
    ],
+   "say": "{0}, on the national map of 1995",
    "note": "A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
    "source": "U.S. Geological Survey, Annual National Land Cover Database, Collection 1",
    "url": "https://www.usgs.gov/centers/eros/science/annual-nlcd",
@@ -351,6 +353,7 @@
      "Bare ground"
     ]
    ],
+   "say": "{0}, on the national map of 2005",
    "note": "A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
    "source": "U.S. Geological Survey, Annual National Land Cover Database, Collection 1",
    "url": "https://www.usgs.gov/centers/eros/science/annual-nlcd",
@@ -401,6 +404,7 @@
      "Bare ground"
     ]
    ],
+   "say": "{0}, on the national map of 2015",
    "note": "A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
    "source": "U.S. Geological Survey, Annual National Land Cover Database, Collection 1",
    "url": "https://www.usgs.gov/centers/eros/science/annual-nlcd",
@@ -451,6 +455,7 @@
      "Bare ground"
     ]
    ],
+   "say": "{0}, on the national map of 2025",
    "note": "A national map read from satellite pictures, so small mistakes are likely. Each square is about 100 ft wide, too coarse for a street or a yard. Inside the city the City's own records are sharper.",
    "source": "U.S. Geological Survey, Annual National Land Cover Database, Collection 1",
    "url": "https://www.usgs.gov/centers/eros/science/annual-nlcd",
