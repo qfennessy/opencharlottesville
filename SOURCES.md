@@ -71,7 +71,7 @@ The map of 1907 was cut at the sheet edges, turned, sized and joined by `build/o
 
 VGIN states CC0 on the pages of its three datasets, checked 2026-12-29. Its download files use a compressed format that free tools cannot open, so `build/fetch_county.py` asks VGIN's own live service for the same layers. It stops if a page no longer says CC0.
 
-In Albemarle County, heights come from the 2024 lidar (USGS 3DEP, Virginia Central, public domain) in the squares read so far, 38 of 123, then from the 2015 lidar and Overture Maps. The same squares give the ground where it was moved after 2015. Tree crowns come from the 2016 imagery without the check against the City's 2025 land cover, which ends near the city line.
+In Albemarle County, heights come from the 2024 lidar (USGS 3DEP, Virginia Central, public domain) in the squares read so far, 95 of 134, then from the 2015 lidar and Overture Maps. The same squares give the ground where it was moved after 2015. Tree crowns come from the 2016 imagery without the check against the City's 2025 land cover, which ends near the city line.
 
 The Rotunda's drum, dome, porches, columns and outside steps are drawn from the scan and lidar measurements that `build/rotunda_scan.py` reads. Its windows and doors were read from pictures of the scan. Colours, glass, column capitals, the number of steps and the middle of each side of the drum are illustration. The scan itself is not in this repository.
 

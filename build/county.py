@@ -37,8 +37,8 @@ SOUTH = [(-12300, -6900), (-12300, -16300), (-9000, -16300), (-6200, -19400), (-
 # West: Redfields, Fontaine Avenue, Ivy Road out to Boar's Head, Old Ivy, Barracks, Georgetown and Hydraulic roads, and the west end of Rio Road.
 WEST = [(-14400, -11500), (-14400, -3000), (-13900, 2200), (-16700, 2600), (-16700, 6900), (-12500, 7200), (-9000, 8200), (-8300, 11400), (-5700, 12600), (-5700, 16300), (-2900, 17600),
         (0, 19400), (3000, 19400), (1500, 12000), (-2000, 6000), (-7000, 0), (-9000, -6800), (-12000, -7000), (-12000, -11500)]
-# North-east: Rio Road East, Penn Park Road, Dunlora and Belvedere, up to the Rivanna River.
-EAST = [(3500, 10000), (9000, 20300), (13300, 20300), (13300, 8000), (9000, 4000), (6500, 3300), (4500, 5000)]
+# North-east: Rio Road East, Penn Park Road, Dunlora, Belvedere and Carrsbrook, up to the Rivanna River.
+EAST = [(3500, 10000), (9000, 20300), (9000, 22900), (14000, 22900), (13300, 20300), (13300, 8000), (9000, 4000), (6500, 3300), (4500, 5000)]
 # South-east: Broadway Street, Michie Tavern, Monticello and its trail, and the orchard on Carter Mountain.
 HILLS = [(4000, -4500), (11000, -4500), (16700, -5500), (16700, -8300), (12900, -8300), (12900, -13000), (8800, -13000), (6500, -18200), (3500, -18200), (500, -16500), (2000, -11000)]
 # Forest Lakes, Ashwood, Proffit Road and Bentivar, between Route 29 and the two forks of the Rivanna.
