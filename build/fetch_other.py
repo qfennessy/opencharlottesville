@@ -1,6 +1,6 @@
 """Download everything that is not a City map layer: python3 build/fetch_other.py <raw> [name ...]
 
-Names: saved, dem, canopy, landcover, heat, ridership, timetable, overture, osm, lidar, downtown. With none given, the first eight run (about 420 MB).
+Names: saved, dem, canopy, landcover, nlcd, heat, ridership, timetable, overture, osm, lidar, downtown. With none given, the first nine run (about 430 MB).
 saved unpacks what build/saved keeps: the OpenStreetMap extract of 2026-12-28 and two lidar tiles.
 osm downloads a new extract in its place. The public servers block addresses that ask too often.
 lidar downloads the remaining tiles. USGS serves one at a time, about 20 minutes for each 120 MB tile.
@@ -85,6 +85,25 @@ def dem():
 
 def landcover():
     save("https://www.arcgis.com/sharing/rest/content/items/231d1261b0214afca903e37a2799d3b7/data", RAW / "landcover2025.tif")
+
+
+def nlcd():
+    """Annual NLCD land cover (U.S. Geological Survey, public domain) from MRLC's map server, 30 m squares, only the walk's area and the years shown."""
+    from land_cover import BBOX, YEARS
+    (RAW / "nlcd").mkdir(exist_ok=True)
+    layer = "mrlc_Land-Cover-Native_conus_year_data"
+    for year in YEARS:
+        path = RAW / "nlcd" / f"{year}.tif"
+        if path.exists():
+            continue
+        # Version 1.0.0: the server's 2.0.1 fails on a year.
+        q = dict(service="WCS", version="1.0.0", request="GetCoverage", coverage=f"{layer}:Land-Cover-Native_conus_year_data", crs="EPSG:5070",
+                 bbox=",".join(map(str, BBOX)), resx=30, resy=30, format="GeoTIFF", time=f"{year}-01-01T00:00:00.000Z")
+        save(f"https://www.mrlc.gov/geoserver/{layer}/wcs?" + urllib.parse.urlencode(q), path)
+        if path.read_bytes()[:2] not in (b"II", b"MM"):  # an error comes as XML, with "200 OK"
+            said = path.read_text(errors="replace")[:300]
+            path.unlink()
+            raise RuntimeError("the land cover server refused: " + said)
 
 
 def heat():
@@ -185,6 +204,7 @@ def downtown():
 
 
 JOBS = {"timetable": (timetable, "gtfs.zip"), "ridership": (ridership, "ridership2019.json"), "saved": (saved, None), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "landcover": (landcover, "landcover2025.tif"),
+        "nlcd": (nlcd, "nlcd/2025.tif"),
         "heat": (heat, "heat2021/pm_trav.dbf"), "overture": (overture, "ov.parquet"), "lidar": (lidar, None),
         "downtown": (downtown, "laz24/USGS_LPC_VA_Central_D24_17SQC210120.laz")}
 if __name__ == "__main__":

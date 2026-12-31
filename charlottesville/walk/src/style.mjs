@@ -155,6 +155,7 @@ const ILLUSTRATED = {
     // --- end street life ---
     // light builder: the distance beyond the walk range (distance.mjs)
     "distant skyline: building outlines simplified to boxes at recorded heights", "distant ground colour",
+    "colours of forest, field, pavement and water on open ground beyond the city, from the USGS land cover map of 2025 (squares about 100 ft wide)",
   ],
   fog: [700, 2000],
   light: {hemi: 1.9, sun: 2.2},

@@ -546,7 +546,7 @@ export function createUI(ctx) {
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
-      "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
+      "Forest, field, pavement and water beyond the city: U.S. Geological Survey, Annual NLCD Collection 1, 2025 (public domain)", "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
       ...[...new Set(LAYERS.map(l => `City map layers: ${l.source} (${l.licence})`))],
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `City of Charlottesville layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +

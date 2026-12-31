@@ -3,7 +3,8 @@
 //
 // - Distant ground: the USGS terrain grid (data.terrain) as one mesh at its full 125 ft spacing, the
 //   same triangles the ground tiles use, drawn only beyond the loaded range (a shader discard inside
-//   it), so it never fights the near ground. Its colour is illustration.
+//   it), so it never fights the near ground. Its colour is illustration; beyond the city line it follows the
+//   land cover map (cover.mjs).
 // - Distant skyline: MassGIS outlines simplified to turned boxes (data/medford/walk/skyline/boxes.gz,
 //   built by medford_walk/skyline.py), raised to the City's recorded height (data.heights, so the City
 //   switch removes them) and drawn as one instanced mesh for every structure whose tile is not built.
@@ -51,13 +52,19 @@ export function createDistance(ctx) {
     const t = data.terrain, step = ctx.phone() ? 200 : 100;
     const cols = Math.floor((t.bounds.east - t.west) / step) + 1, rows = Math.floor((t.north - t.bounds.south) / step) + 1;
     const pos = new Float32Array(cols * rows * 3), col = new Float32Array(cols * rows * 3);
-    const low = new THREE.Color(0x8c9278), high = new THREE.Color(0x6f805c), c = new THREE.Color();
+    const low = new THREE.Color(0x8c9278), high = new THREE.Color(0x6f805c), c = new THREE.Color(), over = new THREE.Color();
     for (let r = 0; r < rows; r++)
       for (let k = 0; k < cols; k++) {
         const x = t.west + k * step, y = t.north - r * step, z = t.surface(x, y) - 1.5, i = r * cols + k;
         pos.set([x, z, -y], 3 * i);
         // Higher ground in Medford is mostly the wooded Fells: a little greener with height. Illustration.
         c.copy(low).lerp(high, Math.min(1, Math.max(0, (z - 380) / 250)));
+        // Beyond the city line, forest, field, pavement and water (cover.mjs). The broken tone of the forest is illustration.
+        const [red, green, blue, strength] = data.cover ? data.cover.blend(x, y, false) : [0, 0, 0, 0];
+        if (strength) {
+          const forest = blue < green * 0.75 && red < green * 0.85, grain = forest ? 0.82 + (((k * 73856093) ^ (r * 19349663)) >>> 3) % 37 / 100 : 1;
+          c.lerp(over.setRGB(red / 255, green / 255, blue / 255, THREE.SRGBColorSpace).multiplyScalar(grain), strength);
+        }
         col.set([c.r, c.g, c.b], 3 * i);
       }
     const index = [];
@@ -74,7 +81,7 @@ export function createDistance(ctx) {
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, beyond(new THREE.MeshLambertMaterial({vertexColors: true}), near));
     m.name = "Distant ground";
-    m.userData = {illustration: "distant ground: USGS terrain beyond the walk range, in an illustrated colour", kind: "distance"};
+    m.userData = {illustration: "distant ground: USGS terrain beyond the walk range, in an illustrated colour; beyond the city, forest, field, pavement and water from the USGS land cover map", kind: "distance"};
     m.frustumCulled = false;
     m.raycast = () => {};
     return m;

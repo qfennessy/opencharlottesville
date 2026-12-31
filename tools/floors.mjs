@@ -15,6 +15,8 @@ import {streetSection} from "../charlottesville/walk/src/streets.mjs";
 import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
 import {deckIndex} from "../charlottesville/walk/src/decks.mjs";
+import {coverGrid} from "../charlottesville/walk/src/cover.mjs";
+import {inRings} from "../charlottesville/walk/src/geo.mjs";
 import {ownDeck, trailIndex} from "../charlottesville/walk/src/trail.mjs";
 import {createWalls} from "../viewer/roam.mjs";
 import {footprintsOf} from "../charlottesville/walk/src/movement.mjs";
@@ -236,4 +238,27 @@ const miles = trail.stretches.reduce((a, s) => a + s.feet, 0) / 5280;
 if (miles < 15 || onDecks < 10) trod.push([0, `is short: ${miles.toFixed(1)} mi, ${onDecks} steps on bridges`, 0, 0]);
 for (const [i, what, x, y] of trod.slice(0, 20)) console.log("FAIL trail stretch", i, what, "at", Math.round(x) + "," + Math.round(y));
 console.log(trod.length ? `FAIL ${trod.length} faults on the Rivanna Trail` : `ok   the Rivanna Trail walks end to end: ${trail.stretches.length} stretches, ${miles.toFixed(1)} mi, ${steps} steps, ${onDecks} of them on bridges`);
-process.exit(roofFaults.length || bad.size || broken.length || lost.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);
+// The national land cover beyond the city (cover.mjs): none inside the city line, none shown to the walker by a
+// building, and still there.
+const coverDoc = read("data/walk/cover.json"), cover = coverGrid(coverDoc), {west, north, cell, cols, rows: down} = cover.grid;
+const line = read("data/osm/boundary.json").features.flatMap(f => f.g), corners = new Set(), painted = [], coverFaults = [];
+for (const t of manifest.tiles) for (const b of read("data/walk/" + t.file)[t.tile.join("_")].b) for (const poly of b[5]) for (const ring of poly)
+  for (let k = 0; k < ring.length; k += 2) corners.add(Math.floor((ring[k] / 10 - west) / cell) + (Math.floor((north - ring[k + 1] / 10) / cell)) * cols);
+let inCity = 0, byHouse = 0, shown = 0;
+for (let r = 0; r < down; r++)
+  for (let c = 0; c < cols; c++) {
+    const v = cover.value(c, r);
+    if (!v) continue;
+    painted.push(v & 7);
+    if (inRings((west + (c + 0.5) * cell) * 10, (north - (r + 0.5) * cell) * 10, line)) inCity++;
+    if (!(v & 8)) shown++;
+    // A square with a building's corner in it is by a building.
+    if (!(v & 8) && corners.has(c + r * cols)) byHouse++;
+  }
+if (coverDoc.runs.reduce((n, v, k) => (k % 2 ? n : n + v), 0) !== cols * down) coverFaults.push("data/walk/cover.json does not fill its grid");
+if (inCity) coverFaults.push(`${inCity} squares of the national land cover are inside the city line`);
+if (byHouse) coverFaults.push(`${byHouse} squares would colour the ground by a building near the walker: run build/land_cover.py`);
+if (shown < 5000 || [1, 2].some(k => painted.filter(v => v === k).length < 2000)) coverFaults.push(`only ${shown} squares of land cover are shown to the walker`);
+for (const f of coverFaults) console.log("FAIL", f);
+if (!coverFaults.length) console.log(`ok   ${painted.length} squares of land cover beyond the city, ${shown} of them near enough to no building to show on foot`);
+process.exit(coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);
