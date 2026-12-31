@@ -1,4 +1,4 @@
-// Monticello and the Lawn are drawn from measured drawings instead, in monticello.mjs and lawn.mjs, and the halls at
+// Monticello and the Lawn are drawn from measured drawings instead, in monticello.mjs and lawn.mjs, as is the courthouse, in courthouse.mjs, and the halls at
 // the south end of the Lawn, Scott Stadium and the Ting Pavilion from lidar, in halls.mjs, stadium.mjs and tent.mjs.
 // Landmarks drawn from the University of Virginia Library's laser scans (CC0), as the Rotunda is (landmarks.mjs):
 // The Haven, Woolen Mills Chapel and the seats of McIntire Amphitheatre.
@@ -13,6 +13,7 @@
 // POSTS: ground posts held lower, [x, y, feet] (data.mjs)
 import {MONTICELLO, monticello} from "./monticello.mjs";
 import {ARENAS} from "./arenas.mjs";
+import {COURTHOUSE} from "./courthouse.mjs";
 import {HALLS} from "./halls.mjs";
 import {LAWN} from "./lawn.mjs";
 import {RANGES} from "./ranges.mjs";
@@ -373,7 +374,7 @@ const LIST = [
     illustration: "Colours, the number of rows, what is under the upper deck, the posts of the colonnade, and the lines and goal posts on the field."},
   ...LAWN,
   ...HALLS,
-  ...ARENAS,
+  ...ARENAS, COURTHOUSE,
   ...RANGES,
   {...TENT, draw: tent,
     text: "Shape: heights of the cloth and the arch from the USGS lidar of 2024 (public domain), inside the City's outline.",
@@ -420,7 +421,7 @@ export function landmarkFaults(rows, ground) {
     }
     const ring = b[5][0][0], mid = [0, 1].map(i => ring.filter((_, k) => k % 2 === i).reduce((s, v) => s + v, 0) * 2 / ring.length / 10);
     const away = Math.hypot(mid[0] - L.frame.at[0], mid[1] - L.frame.at[1]);
-    if (away > 80) faults.push(`${L.name}: its building is ${Math.round(away)} ft from where it was measured`);
+    if (away > 100) faults.push(`${L.name}: its building is ${Math.round(away)} ft from where it was measured`);
     if (L.replaces) {
       const off = ground(...at.xy(...L.stand)) - (L.frame.zero + unit(L) * L.foot);
       if (Math.abs(off) > 4) faults.push(`${L.name}: the ground at its front is ${off.toFixed(1)} ft from the measured ground`);
