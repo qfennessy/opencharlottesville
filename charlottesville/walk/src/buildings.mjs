@@ -281,7 +281,7 @@ export function createBuildings(ctx) {
           ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-storey garage or shed" : "",
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
-          roof: {drawn: p.roof.form, pitch: p.roof.form === "flat" ? 0 : p.roof.rise / p.roof.box.W, known, levels: !!b.whole},
+          roof: {drawn: p.roof.form, pitch: p.roof.form === "flat" ? 0 : p.roof.rise / p.roof.span, known, levels: !!b.whole},
           illustration: `${p.roof.from || b.whole ? "" : `roof shape (${p.roof.form}), `}${known?.colour ? "" : "roof colour, "}${info?.walls || known?.brick ? "wall colours" : "wall finish"}, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + "."};
         // The front drawn for the kind of business, when the recorded use names one (fronts.mjs TRADES).

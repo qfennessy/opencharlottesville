@@ -11,6 +11,7 @@
 // Units are feet on the Medford grid: x east, y north, z up (NAVD88 from the terrain).
 
 import {inRings} from "./geo.mjs";
+import {wings} from "./wings.mjs";
 
 export const STOREY_FT = 10.5;
 export const BAY_FT = 8.1;
@@ -234,6 +235,16 @@ export function lookOf(row, cls, info, known = null) {
   };
 }
 
+const housePitch = style => (/Cape/i.test(style) ? 0.92 : /Ranch|Split|^1 St/i.test(style) ? 0.45 : /^[12]\.5 St/i.test(style) ? 0.9 : /Bungalow/i.test(style) ? 0.62 : 0.72);
+
+/** The roof of a house with wings, or null: a ridge for each part (wings.mjs), where nothing of it is measured. Illustration. */
+function wingedRoof(main, info, box) {
+  const style = info?.style || "";
+  if (box.fill > 0.86 || /Built Up|Rubber|Roll/.test(info?.roof || "") || /Modern|Contemp/i.test(style)) return null;
+  const parts = wings(main.pts, box);
+  return parts && {form: "gable", pitch: housePitch(style), box, parts};
+}
+
 /** Roof form and pitch (rise over half span), from the class and assessor style. Illustration. */
 export function roofOf(cls, info, box, seed) {
   const style = info?.style || "";
@@ -245,11 +256,7 @@ export function roofOf(cls, info, box, seed) {
   if (box.W > 24 || box.fill < 0.6) return {form: "flat"};
   if (cls === "outbuilding") return rect && box.W < 14 ? {form: "gable", pitch: 0.45} : {form: "flat"};
   if (/Modern|Contemp/i.test(style)) return {form: "flat"};
-  let pitch = 0.72;
-  if (/Cape/i.test(style)) pitch = 0.92;
-  else if (/Ranch|Split|^1 St/i.test(style)) pitch = 0.45;
-  else if (/^[12]\.5 St/i.test(style)) pitch = 0.9;
-  else if (/Bungalow/i.test(style)) pitch = 0.62;
+  let pitch = housePitch(style);
   // An irregular outline under one ridge would make a steep tower of a roof: keep it low.
   if (!rect) pitch *= 0.6;
   const hip = rect && ((/Ranch|Bungalow|^1 St/i.test(style) && seed % 3 === 0) || (/Col|Convent|Family|^2 St/i.test(style) && seed % 7 === 0));
@@ -312,14 +319,20 @@ export function plan(b, box, info, ground, index = null, known = null) {
   const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground, inner);
   const low1 = Math.max(box.base + 0.3, (street ? street.lo : Math.min(hiGround, loGround + 2.5)) + low);
   let floor, roof = b.whole ? {form: "flat", box: obb} : knownRoof(shed && !known?.form ? null : known, cls, info, obb, look.seed); // a measured level is flat
-  const rbox = roof.box;
-  if (look.kind === "wood") floor = Math.max(box.base + 0.3, hiGround + low);
+  if (cls === "house" && !b.whole && !known?.form && shapes.length === 1 && !main.holes) roof = wingedRoof(main, info, obb) || roof;
+  const rbox = roof.box, span = roof.parts ? roof.parts[0].half : rbox.W; // from the main ridge to the eave
+  if (look.kind === "wood") {
+    floor = Math.max(box.base + 0.3, hiGround + low);
+    // A low house keeps a sloped roof: its foundation is lower, so that the roof has room over the storey.
+    if (cls === "house" && roof.form !== "flat" && box.height !== null)
+      floor = Math.max(box.base + 0.3, hiGround + 0.5, Math.min(floor, top - 7.5 - Math.min(4, span * roof.pitch)));
+  }
   else {
     const want = COMMERCIAL.has(cls) || cls === "industrial" ? (street ? street.hi - STEP_FT : hiGround - SILL_FT)
       : Math.max(street ? street.hi : loGround, hiGround - SILL_FT);
     // The roof stays at its recorded height, so the floor never rises so far that a storey is lost.
     const wall = 7.7 * Math.max(1, info && info.main ? Math.floor((info.stories || 1) + 0.01) : 1) + 0.4;
-    const need = roof.form === "flat" ? wall + 1.2 : Math.min(wall + rbox.W * roof.pitch, wall / 0.52);
+    const need = roof.form === "flat" ? wall + 1.2 : Math.min(wall + span * roof.pitch, wall / 0.52);
     const room = box.height === null ? Infinity : top - need;
     floor = Math.max(low1, Math.min(want + low, room));
   }
@@ -330,7 +343,7 @@ export function plan(b, box, info, ground, index = null, known = null) {
     const levels = Math.max(1, Math.floor(drawnFrom + 0.01));
     const attic = drawnFrom - levels > 0.2;
     const eave = floor + levels * (cls === "shop" || cls === "industrial" ? 12 : 10);
-    if (roof.form !== "flat") top = eave + Math.min(rbox.W * roof.pitch, attic ? 12 : 9);
+    if (roof.form !== "flat") top = eave + Math.min(span * roof.pitch, attic ? 12 : 9);
     else top = eave + 2;
   }
   if (top - floor < 6) return null;
@@ -338,8 +351,8 @@ export function plan(b, box, info, ground, index = null, known = null) {
   let rise = 0;
   if (roof.form !== "flat" && shapes.length === 1 && !main.holes) {
     // A shop keeps the height of a shopfront under its eave.
-    rise = Math.min(rbox.W * roof.pitch, 0.48 * (top - floor), top - floor - (COMMERCIAL.has(cls) ? SHOP_FT + 2.5 : 7.5));
-    if (rise < 2.5) roof = {form: "flat"};
+    rise = Math.min(span * roof.pitch, 0.48 * (top - floor), top - floor - (COMMERCIAL.has(cls) ? SHOP_FT + 2.5 : 7.5));
+    if (rise < (cls === "house" ? 1.5 : 2.5)) roof = {form: "flat"};
   } else roof = {form: "flat", from: roof.form === "flat" ? roof.from : undefined}; // a measured or tagged flat roof keeps its source
   const eave = roof.form === "flat" ? top : top - rise;
   // Storeys: the assessor count when it fits the wall, else the height over 10.5 ft.
@@ -373,7 +386,7 @@ export function plan(b, box, info, ground, index = null, known = null) {
   for (const s of shapes) {
     let pts = s.pts;
     const tops = [];
-    if (roof.form === "gable" && s === main) {
+    if (roof.form === "gable" && s === main && !roof.parts) {
       // Insert the points where the outline crosses the ridge line, so each wall is planar.
       const side = ([x, y]) => -(x - rbox.cx) * rbox.ay + (y - rbox.cy) * rbox.ax;
       const out = [];
@@ -401,7 +414,7 @@ export function plan(b, box, info, ground, index = null, known = null) {
     if (b.whole) for (const w of walls) w.inner = inner(w);
     if (!shed) facets(walls.filter(w => w.ring === rings.length - 1), wallH, ground);
   }
-  return {row: b[0], cls, look, roof: {...roof, rise, box: rbox}, base: box.base, floor, eave, top, levels, storey,
+  return {row: b[0], cls, look, roof: {...roof, rise, span, box: rbox}, base: box.base, floor, eave, top, levels, storey,
     ground: groundH, wallH, rings, walls, drawnFrom, shed, area, info,
     decks: decks && levels > 1, store: store && "row", trade: decks || info?.astray ? null : tradeOf(info?.useDesc, cls, area), surface: ground};
 }
