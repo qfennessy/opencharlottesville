@@ -136,3 +136,8 @@ def tree_point(long, middle, short):
     (variances, longest first). A wire or a pole spreads along one, a roof, wall or car roof along two, leaves and twigs
     along all three. Plain numbers or numpy arrays."""
     return (short > 0.045 * long) & (middle > 0.18 * long)
+
+
+def mast(height, width):
+    """Is a crown found by laser a mast, a pole or a wire tower? A tree of 60 ft or more is over a quarter as wide as tall."""
+    return height >= 60 and width * 4 < height

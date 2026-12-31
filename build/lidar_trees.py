@@ -23,7 +23,7 @@ from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).parent))
-from rules import SURVEYS, crown_survey, tree_point  # noqa: E402
+from rules import SURVEYS, crown_survey, mast, tree_point  # noqa: E402
 
 ORIGIN, FT = np.array([11486000, 3901000]), 3937 / 1200
 EPT = "https://usgs-lidar-public.s3.amazonaws.com/VA_ChesapeakeBaySouth_2015/"
@@ -213,7 +213,11 @@ def mosaic(cells, i0, j0, w, h):
         y0, y1 = max(j0, b), min(j0 + h, b + g.shape[0])
         if x0 < x1 and y0 < y1:
             s = ground[y0 - j0:y1 - j0, x0 - i0:x1 - i0]
-            np.copyto(s, g[y0 - b:y1 - b, x0 - a:x1 - a], where=np.isnan(s))
+            # A file's grid is a box round its square, a little turned: outside the square its ground is only the
+            # nearest there is, far wrong on a hill. It speaks for its own square alone.
+            own = square_shape(tuple(int(v) for v in f.stem.split("_")[:2])).buffer(20)
+            mine = rasterize([(own, 1)], s.shape, transform=Affine(CELL, 0, x0 * CELL, 0, CELL, y0 * CELL), dtype="uint8").astype(bool)
+            np.copyto(s, g[y0 - b:y1 - b, x0 - a:x1 - a], where=np.isnan(s) & mine)
         i, j, z = d["i"] - i0, d["j"] - j0, d["z"]
         m = (i >= 0) & (i < w) & (j >= 0) & (j < h)
         np.maximum.at(top, (j[m], i[m]), z[m])
@@ -373,7 +377,7 @@ def main(raw, data, work):
             tops, chm, clear = find(chm, walls)
             paved = mask(hard, a, b, w, h) if tops else None
             for i, j, z, wide in tops:
-                if not (MARGIN <= i < MARGIN + BLOCK and MARGIN <= j < MARGIN + BLOCK):
+                if not (MARGIN <= i < MARGIN + BLOCK and MARGIN <= j < MARGIN + BLOCK) or mast(z, wide):
                     continue
                 if paved[i, j]:                 # the crown hangs over the street: the trunk stands beside it
                     a0, b0 = max(0, i - 5), max(0, j - 5)
@@ -383,7 +387,8 @@ def main(raw, data, work):
                     q = np.argmin((fi + a0 - i) ** 2 + (fj + b0 - j) ** 2)
                     i, j = int(fi[q]) + a0, int(fj[q]) + b0
                 x, y = (a + j + 0.5) * CELL, (b + h - i - 0.5) * CELL
-                found.append([round(x * 10), round(y * 10), round(z * 10), round(max(8, min(wide, 60)) * 10), 0, round(min(60, float(clear[i, j])) * 10)])
+                # Sizes in whole feet: the survey is no finer, and the file is smaller for it.
+                found.append([round(x * 10), round(y * 10), round(z) * 10, round(max(8, min(wide, 60))) * 10, 0, round(min(60, float(clear[i, j]))) * 10])
     x, y = (np.array([[r[0], r[1]] for r in found]) / 10).T
     kind, keep = survey(x, y), shapely.contains_xy(domain, x, y)
     found = [r + [int(k)] for r, k, ok in zip(found, kind, keep) if k and ok]

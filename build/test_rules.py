@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fetch_city import LAYERS  # noqa: E402
-from rules import SURVEYS, condominium, crown_survey, tree_point, office, unit_storeys, in_city, keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, tree_over_shed  # noqa: E402
+from rules import SURVEYS, condominium, crown_survey, mast, tree_point, office, unit_storeys, in_city, keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, tree_over_shed  # noqa: E402
 from signs import personal  # noqa: E402
 
 PRIVATE = re.compile(r"owner|creator|editor|edited.?(by|user)|contact|phone|e-?mail|applicant|contractor|taxpayer|mailing|inspector|surveyor|staff|description|comment|project_?name", re.I)
@@ -93,6 +93,13 @@ class Trees(unittest.TestCase):
         self.assertTrue(tree_point(6, 4, 2))
         self.assertFalse(tree_point(9, 0.01, 0.005))     # a wire or a pole
         self.assertFalse(tree_point(8, 7, 0.02))         # a roof or a wall
+
+
+class Masts(unittest.TestCase):
+    def test_a_tall_thin_thing_is_no_tree(self):
+        self.assertTrue(mast(140, 10))
+        self.assertFalse(mast(100, 40))
+        self.assertFalse(mast(30, 8))
 
 
 class CityLine(unittest.TestCase):
