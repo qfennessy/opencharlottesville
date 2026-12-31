@@ -50,7 +50,7 @@ function lists(c, n) {
       "The walls and roofs of the three halls at the south end of the Lawn: outlines from OpenStreetMap, heights measured by laser",
       `The Rotunda’s shape, and the main heights of the ${n(c.fronts)} fronts drawn by hand`,
       "The shapes of The Haven, Woolen Mills Chapel and the amphitheatre’s seats, from laser scans",
-      "The shapes of nine Pavilions on the Lawn and of Monticello, from the measured drawings of the Historic American Buildings Survey",
+      "The shapes of nine Pavilions on the Lawn, the West Range and Monticello, from the measured drawings of the Historic American Buildings Survey",
       "What a building’s card gives from City records, such as year built, zoning, permits, values and sales",
     ],
     estimated: [

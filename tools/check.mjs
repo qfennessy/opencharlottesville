@@ -729,6 +729,12 @@ for (const place of places) {
         return {tops: ["Old Cabell Hall", "Rouss Hall", "Cocke Hall"].map(top), records: modules.buildings.near(-4450, -1270, 420).filter(r => /^(Old Cabell|Rouss|Cocke) Hall/.test(r.name) && r.measured).length};
       });
       if (halls.records !== 3 || halls.tops.some((t, k) => Math.abs(t - [604.5, 599, 597.8][k]) > 1)) problems.push("the halls at the south end of the Lawn are not drawn once: " + JSON.stringify(halls));
+      // The Ranges behind it: four Hotels and four rows of rooms, up to the top of the highest chimney of each Hotel.
+      const ranges = await page.evaluate(() => {
+        const {ctx, modules} = cvilleWalk, box = new ctx.THREE.Box3(), top = name => { const g = ctx.world.getObjectByName(name); return g ? box.setFromObject(g).max.y : 0; };
+        return {tops: ["Hotel A", "Hotel C (Jefferson Hall)", "Hotel D", "Hotel E"].map(top), records: modules.buildings.near(-4200, -650, 620).filter(r => /^(Hotel [ACDE]|(West|East) Range)/.test(r.name) && r.measured).length};
+      });
+      if (ranges.records !== 8 || ranges.tops.some((t, k) => Math.abs(t - [591.8, 593.7, 577.2, 599.75][k]) > 1.2)) problems.push("the Ranges are not drawn once: " + JSON.stringify(ranges));
     }
     if (place === "ting-pavilion") {
       // The tent is drawn once, up to its arch, and the open space under it has no wall.
