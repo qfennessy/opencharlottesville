@@ -336,7 +336,7 @@ export function clearOf(tests, x, y, r) {
  */
 export function treeCard(t) {
   if (!t) return null;
-  const sized = t.lidar != null ? {height: Math.round(t.h), crown: Math.round(t.w)} : {};
+  const sized = t.lidar != null ? {height: Math.round(t.h), crown: Math.round(t.w), year: t.year || 0} : {};
   if (t.lidarOnly) return {lidar: true, name: "Tree crown (species not recorded)", x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
   return {lidar: false, id: t.id, name: t.name || "Tree (species not recorded)", dbh: t.dbh, x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
 }
@@ -433,6 +433,9 @@ export function roadPits(trees, streets) {
 
 // ---------- lidar crowns (round 2) ----------
 
+/** The year of the laser survey behind a crown, 0 for the satellite height map: rules.SURVEYS, which a row's last column indexes. */
+export const SURVEY_YEARS = [0, 2015, 2025];
+
 /**
  * The crowns by squares, so that a visitor downloads only those near them: {name of a file of walk tiles: {columns}}.
  * A file of walk tiles holds 4 by 4 tiles. A crown just outside every one goes to the nearest. bundle.mjs writes them.
@@ -458,15 +461,15 @@ export function crownSquares(doc, names) {
   return new Map([...out].map(([name, rows]) => [name, {columns: doc.columns.map((_, k) => rows.map((r, i) => (k < 2 && i ? r[k] - rows[i - 1][k] : r[k])))}]));
 }
 
-/** Rows of data/walk/canopy.json in feet: {x, y, h, w, city}. "columns" (build/county.py) hold east and north as steps from the tree before. */
+/** Rows of data/walk/canopy.json in feet: {x, y, h, w, city, year}. "columns" (build/county.py, lidar_trees.py) hold east and north as steps from the tree before. */
 export function canopyRows(doc) {
   if (doc && Array.isArray(doc.columns)) {
-    const [e, n, h, w, city, clear] = doc.columns;
+    const [e, n, h, w, city, clear, from = []] = doc.columns;
     let x = 0, y = 0;
-    return e.map((dx, i) => ({x: (x += dx) / 10, y: (y += n[i]) / 10, h: h[i] / 10, w: w[i] / 10, city: city[i], clear: clear[i] == null ? 60 : clear[i] / 10}));
+    return e.map((dx, i) => ({x: (x += dx) / 10, y: (y += n[i]) / 10, h: h[i] / 10, w: w[i] / 10, city: city[i], clear: clear[i] == null ? 60 : clear[i] / 10, year: SURVEY_YEARS[from[i] || 0]}));
   }
   if (!doc || !Array.isArray(doc.rows)) return [];
-  return doc.rows.map(([e, n, h, w, city, clear]) => ({x: e / 10, y: n / 10, h: h / 10, w: w / 10, city, clear: clear == null ? 60 : clear / 10}));
+  return doc.rows.map(([e, n, h, w, city, clear, from]) => ({x: e / 10, y: n / 10, h: h / 10, w: w / 10, city, clear: clear == null ? 60 : clear / 10, year: SURVEY_YEARS[from || 0]}));
 }
 
 /**
@@ -502,10 +505,10 @@ export function joinCanopy(table, rows, cityClear = []) {
   for (let k = 0; k < rows.length; k++) {
     const c = rows[k], t = c.city ? byId.get(c.city) : null;
     if (t) {
-      if ((t.dbh === 0 || t.dbh >= 6) && !(t.h >= c.h)) Object.assign(t, {h: c.h, w: c.w, lidar: k, clear: Math.min(t.clear ?? 60, c.clear)});
+      if ((t.dbh === 0 || t.dbh >= 6) && !(t.h >= c.h)) Object.assign(t, {h: c.h, w: c.w, year: c.year, lidar: k, clear: Math.min(t.clear ?? 60, c.clear)});
       continue;
     }
-    table.push({x: c.x, y: c.y, dbh: lidarDbh(c), form: lidarForm(c), h: c.h, w: c.w, clear: c.clear, lidar: k, lidarOnly: true, i: table.length});
+    table.push({x: c.x, y: c.y, dbh: lidarDbh(c), form: lidarForm(c), h: c.h, w: c.w, clear: c.clear, year: c.year, lidar: k, lidarOnly: true, i: table.length});
     added++;
   }
   return added;

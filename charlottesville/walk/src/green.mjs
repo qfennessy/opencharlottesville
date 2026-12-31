@@ -8,10 +8,10 @@
 // line the edges of mapped parks and open space near the walker. The choice is remade when the walker
 // has moved 110 ft, built a few trees a frame, and swapped in whole.
 //
-// Round 2: tree crowns detected in the 2021 USGS lidar (data/medford/walk/green/canopy.json.gz, built
-// by medford_walk/canopy.py) fill the streets and lots the City inventory does not cover. Each is drawn
-// at its recorded position, height and crown width; its habit, trunk, branches and leaves are
-// illustration (the lidar holds no species). A crown the builder linked to a City tree gives that tree
+// Round 2: tree crowns found in the laser surveys, or in satellite canopy heights where no survey was
+// read (data/walk/canopy.json), fill the streets and lots the City inventory does not cover. Each is drawn
+// at its position, height and crown width; its habit, trunk, branches and leaves are
+// illustration (neither holds a species). A crown the builder linked to a City tree gives that tree
 // its height and width, and the City record keeps its species and trunk. Where a lidar tile is not yet
 // downloaded the file has no crowns and nothing is drawn. Beyond the drawn crowns, out to 1,500 ft
 // (1,000 on a phone), a far canopy of simple instanced crowns at the same recorded sizes.
@@ -35,12 +35,12 @@ import {BUDGET, FAR, STRIDE, addTo, canopyRows, chooseShrubs, clearOf, foundatio
 const CROWNS = "data/walk/crowns/"; // data/walk/canopy.json in squares (bundle.mjs)
 
 export const LABELS = {
-  wood: "tree trunks and branches: City trunk diameter and lidar height as recorded; branching and the stem below the crown illustrated",
-  leaves: "tree crowns: lidar height and width as recorded; leaf cards and habit (the City species' or, for lidar crowns, a broadleaf guess) illustrated",
-  far: "far tree crowns: card crowns at lidar and City positions and sizes, illustrated",
+  wood: "tree trunks and branches: City trunk diameter as recorded, height as measured by laser or estimated from satellite; branching and the stem below the crown illustrated",
+  leaves: "tree crowns: height measured by laser or estimated from satellite, width estimated; leaf cards and habit (the City species' or, for lidar crowns, a broadleaf guess) illustrated",
+  far: "far tree crowns: card crowns at crown and City positions and sizes, illustrated",
   stakes: "stakes beside young City trees, illustrated",
   foot: "mulch rings and contact shade at the foot of trees outside pits, illustrated",
-  marker: "tree crowns read from the Meta and WRI canopy height map: position, height and width as detected",
+  marker: "tree crowns: position and height from a USGS laser survey of 2015 or 2025 with an estimated width, else all three from the Meta and WRI satellite canopy height map",
   shade: "ground shade under trees, illustrated",
   shrubs: "shrubs along park edges and the street side of houses, illustrated (no record maps them)",
   pits: "planting pits where a recorded tree stands in a mapped sidewalk, illustrated",
@@ -589,14 +589,19 @@ export function createGreen(ctx) {
     const t = record(recordAt(hit.faceIndex, hit.object.userData.treeRanges));
     if (!t) return null;
     const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
-    const sized = t.height ? `<p>Meta and World Resources Institute canopy height map v2: crown top ${esc(t.height)} ft above the ground, ` +
-      `crown about ${esc(t.crown)} ft across, as detected.</p>` : "";
-    if (t.lidar === true) return {selected: {lidar: [Math.round(t.x), Math.round(t.y)]}, html: `<h2>${esc(t.name)}</h2>` + sized +
-      `<p>Estimated from satellite images, so its height and place are approximate; a crown over a street is moved to the street edge. Illustration: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
+    const laser = {2015: "November 2015", 2025: "spring 2025"}[t.year];
+    // A laser survey measures the height. The width is worked out from the ground the crown covers, 60 ft at most.
+    const sized = near => (t.height ? `<p>${laser
+      ? `USGS laser survey flown in ${laser}: crown top ${esc(t.height)} ft above the ground, as measured then. Crown about ${esc(t.crown)} ft across, estimated from the ground it covers`
+      : `Meta and World Resources Institute canopy height map v2: crown top ${esc(t.height)} ft above the ground, crown about ${esc(t.crown)} ft across, as detected`}${near}.</p>` : "");
+    if (t.lidar === true) return {selected: {lidar: [Math.round(t.x), Math.round(t.y)]}, html: `<h2>${esc(t.name)}</h2>` + sized("") +
+      `<p>${laser ? `The tree may have grown or been cut back since ${t.year}. Trees close together can show as one crown`
+        : "Estimated from satellite images, so its height and place are approximate"}; a crown over a street is moved to the street edge. ` +
+      `Illustration: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
     return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` +
       `<p>Mapped in OpenStreetMap, node ${esc(t.id)}. ` +
       "Trunk diameter not recorded; drawn at 11 in." +
-      `</p>` + (sized && sized.replace("as detected.</p>", "as detected; the crown found within 20 ft of this record.</p>")) + `<p>Illustration: ${t.height ? "the branches" : "the height, branches"} and leaves are drawn, not recorded; the crown follows a ${esc(t.habit)} habit for the species.</p>`};
+      `</p>` + sized("; the crown found within 20 ft of this record") + `<p>Illustration: ${t.height ? "the branches" : "the height, branches"} and leaves are drawn, not recorded; the crown follows a ${esc(t.habit)} habit for the species.</p>`};
   }
 
   // What only varies the look of a tree comes from where it stands, not from when its square was loaded.
