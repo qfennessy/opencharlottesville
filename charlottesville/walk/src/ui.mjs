@@ -540,6 +540,7 @@ export function createUI(ctx) {
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
     const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses along Route 29: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights and the decks of bridges: USGS 3DEP lidar, 2015 and 2024", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
+      "Roof colours: City of Charlottesville, 2018 color air photo (CC BY 4.0). Roof shapes: USGS 3DEP lidar, 2015 and 2024. Some roof shapes and colours, and some brick walls: OpenStreetMap (ODbL)",
       "Fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: heights from USGS 3DEP lidar, 2015 and 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0), Artaxerxes (CC BY-SA 3.0 and 4.0) and Smash the Iron Cage (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
@@ -751,6 +752,24 @@ export function createUI(ctx) {
       `<p class="small">City records to ${dayOf(d.sales_to)}. A sale at $0 or a low price may be a gift or a transfer. A price recorded for several parcels may be for all of them together.</p></details>` : "";
     return home + value + sales;
   }
+  /** What of a roof is measured, tagged or drawn as a guess (data/walk/roofs.json). */
+  function roofRows(rec, row) {
+    const r = rec.roof, k = r?.known;
+    if (!r) return "";
+    const drawing = ctx.style().name === "illustrated", guess = t => drawing ? `<span class="illus">${t}</span>` : "";
+    const words = form => ({flat: "Flat", gable: "Gable", hip: "Hip"}[form]);
+    const slope = v => `rising ${Math.max(1, Math.round(v * 12))} in 12`;
+    let shape;
+    if (r.levels) shape = "Flat parts, at the roof levels measured by laser";
+    else if (k?.form && k.shapeFrom === "osm") shape = `${words(k.form)}<br><small>From OpenStreetMap.${drawing && r.drawn !== "flat" ? " Its slope is a guess." : ""}</small>`;
+    else if (k?.form) shape = `${words(k.form)}${k.pitch ? ", " + slope(k.pitch) : ""}<br><small>Measured: USGS lidar, ${k.shapeFrom.slice(-4)}.` +
+      (drawing && k.form !== r.drawn ? ` Drawn ${r.drawn === "flat" ? "flat" : "as a " + r.drawn}, because this outline or height cannot carry it.` :
+        drawing && k.pitch - r.pitch > 0.1 ? " Drawn less steep, to stay within the recorded height." : "") + "</small>";
+    else shape = guess(`${words(r.drawn)}, a guess`);
+    const colour = k?.colour ? `<i style="display:inline-block;width:.8em;height:.8em;margin-right:.4em;border:1px solid #0006;background:${k.colour}"></i>` +
+      `<small>${k.colourFrom === "photo" ? "Measured on the City's air photo of 2018 (CC BY 4.0). One colour for the whole roof." : "From OpenStreetMap."}</small>` : guess("A guess");
+    return row("Roof shape", shape) + row("Roof colour", colour);
+  }
   // A building beyond the city line has a row after the city's own (build/county.py).
   const beyond = row => row > (data.manifest.city_rows?.buildings ?? Infinity);
   function showBuilding(rec) {
@@ -792,8 +811,9 @@ export function createUI(ctx) {
       row("Front", f && f.trade && ctx.style().name === "illustrated" ?
         `<span class="illus">Drawn as a ${esc(f.trade)} because the City records its use as ${esc(f.use)}. The drawing is illustration.</span>` : "") +
       row("Address", rec.name && rec.address ? esc(titleCase(rec.address)) : "") +
-      row("Walls", rec.walls ? esc(plain(rec.walls)) : "") +
+      row("Walls", rec.walls ? esc(plain(rec.walls)) : rec.roof?.known?.brick ? "Brick<small> (OpenStreetMap)</small>" : "") +
       row("Roof", rec.roofCover ? esc(plain(rec.roofCover)) : "") +
+      roofRows(rec, row) +
       row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
       row("Built", f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :
         ctx.get("time").on() ? "No year on record" : "") +

@@ -26,6 +26,7 @@ import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
 import {createDecks} from "./decks.mjs";
 import {createDrains} from "./drains.mjs";
+import {createTrail} from "./trail.mjs";
 import {createTravel} from "./travel.mjs";
 import {createSurvey} from "./survey.mjs";
 import {createOldMap} from "./oldmap.mjs";
@@ -273,6 +274,7 @@ async function start() {
   modules.sound = W.sound = createSound(ctx);
   modules.ui = createUI(ctx);
   modules.drains = createDrains(ctx);
+  modules.trail = createTrail(ctx);
   modules.travel = createTravel(ctx);
   modules.survey = createSurvey(ctx);
   modules.time = createTime(ctx);
@@ -318,7 +320,8 @@ async function start() {
   for (const mod of Object.values(modules)) mod.mode && mod.mode();
   modules.ui.credits();
   requestAnimationFrame(frame);
-  await data.loadLayers(ctx.state.city);
+  // With the buildings' own files, so that no tile is built without them.
+  await Promise.all([data.loadLayers(ctx.state.city), modules.buildings.ready()]);
   ctx.emit("layers");
   layersIn = true;
   faceTarget();
