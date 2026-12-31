@@ -80,7 +80,7 @@ Every Tuesday, and on demand from the Actions tab, `.github/workflows/refresh.ym
 - the facts on building cards (zoning, districts, flood areas, tree cover, rooftop solar and building permits), in `data/walk/parcel-facts.json`
 - the shared list of cities to travel to, in `charlottesville/cities.json`
 
-Nothing else is refreshed: not the outlines, addresses, values, sales or terrain. When something changed, it opens one pull request with the counts, or adds to the one still open. It never merges. It stops if the City's server refuses it, if more than 1% of parcels would be removed, if any one fact would go from more than 2% of the parcels that had it (and more than 5), if building permits would fall by more than 2%, or if more than 2 cities would be removed.
+Nothing else is refreshed: not the outlines, addresses, values, sales or terrain. When something changed, it opens one pull request with the counts, or adds to the one still open. If the records go back to what the site already has, it closes the open one. It never merges. It stops if the City's server refuses it, if more than 1% of parcels would be removed, if any one fact would go from more than 2% of the parcels that had it (and more than 5), if building permits would fall by more than 2%, or if more than 2 cities would be removed.
 
 The repository must allow it to open pull requests: Settings, Actions, General, Workflow permissions, "Allow GitHub Actions to create and approve pull requests". GitHub holds the checks on such a pull request until a person presses "Approve workflows to run".
 

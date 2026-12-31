@@ -24,6 +24,7 @@ jobs:
       contents: read
     outputs:
       changed: ${{ steps.compare.outputs.changed }}
+      kept: ${{ steps.cities.outputs.kept }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -66,7 +67,6 @@ jobs:
           node charlottesville/walk/bundle.mjs
           node tools/floors.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.compare.outputs.changed == 'true'
         with:
           name: refresh
           path: ${{ runner.temp }}/out/
@@ -75,7 +75,8 @@ jobs:
   publish:
     name: Open the pull request
     needs: read
-    if: needs.read.outputs.changed == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Also when nothing changed: an open pull request may then hold records that have since been withdrawn.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -84,6 +85,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       BRANCH: refresh/city-records
+      CHANGED: ${{ needs.read.outputs.changed }}
+      KEPT: ${{ needs.read.outputs.kept }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -97,6 +100,13 @@ jobs:
           R="repos/$GITHUB_REPOSITORY"
           head=$(gh api "$R/git/matching-refs/heads/$BRANCH" --jq "[.[] | select(.ref == \"refs/heads/$BRANCH\")][0].object.sha // empty")
           open=$(gh api "$R/pulls?state=open&base=main&head=$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq ".[0].number // empty")
+          if [ "$CHANGED" != true ]; then
+            # With the old list of cities kept, "no change" says nothing about a new city that is waiting.
+            if [ -z "$open" ] || [ -n "$KEPT" ]; then echo "Nothing to propose"; exit 0; fi
+            gh api "$R/issues/$open/comments" -f body="Closed by the weekly refresh. The records read today are the same as on main, so what this holds has been withdrawn or is already there." > /dev/null
+            gh api -X PATCH "$R/pulls/$open" -f state=closed --jq .html_url
+            exit 0
+          fi
           if [ -n "$open" ]; then gh api "$R/git/trees/$head?recursive=1" > there.json; fi
           tree='[]'
           waiting=${open:+yes}
