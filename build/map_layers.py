@@ -313,6 +313,19 @@ def trails(about):
     return [[k, p, w[0].upper() + w[1:]] for k, p, w in out]
 
 
+@layer(name="rivanna-trail", group="Getting around", title="Rivanna Trail loop", kind="lines", unit="mapped stretches", wide=[4.5], date="",
+       key=[["#1f7a43", "Mapped in OpenStreetMap"]], say="{0}",
+       note="The loop the walk can follow. A break in the line is a gap in the mapping, or in the trail: it does not show a way across. It crosses private land by permission and access can change, so check the Rivanna Trails Foundation's map. This is not the City's own list, which is the City trails layer.",
+       source="OpenStreetMap contributors, paths named for the Rivanna Trail", url="https://www.openstreetmap.org/copyright", licence="ODbL 1.0")
+def rivanna(about):
+    stretches = json.load(open(OUT.parent / "walk/trail.json"))["stretches"]
+    out = []
+    for k, s in enumerate(stretches, 1):
+        line = np.reshape(s["p"], (-1, 2)) / 10 + ORIGIN
+        out.append([0, [steps(line)], f"{s['name']}, stretch {k} of {len(stretches)}: {s['feet']:,} ft. Then {s['gap']:,} ft in a straight line with no mapped trail"])
+    return out
+
+
 @layer(name="bike-racks", group="Getting around", title="Bike racks", kind="dots", unit="racks", dot=5, date="", key=[["#0f7c8a", "Bike rack"]],
        say="{0}", note="The list has no date. Some racks may have been moved or taken away.",
        source=f"{CITY}, Bicycle Rack Points", url="https://gisweb.charlottesville.org/arcgis/rest/services/OpenData_1/MapServer/3", licence=NONE)

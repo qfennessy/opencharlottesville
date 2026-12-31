@@ -116,12 +116,18 @@
   </div>
 </div>
 <div id="junction">
+  <section id="trail" class="card" aria-label="Rivanna Trail" hidden>
+    <b></b>
+    <p id="trailSays" role="status"></p>
+    <button id="trailNext" type="button" class="pine"></button>
+    <p id="trailAccess" class="small"></p>
+  </section>
   <div id="turns" class="card" role="group" aria-label="Choose a street" hidden></div>
   <div id="turnPlan" class="card" hidden>
     <span id="direction"></span>
     <button id="goNow" type="button" class="pine" title="Skip ahead to this junction">Go now</button><button id="cancelTurn" type="button">Cancel</button>
   </div>
-  <div class="card"><button id="nextTurn" type="button" aria-expanded="false" aria-controls="turns"><span aria-hidden="true">↱</span> Turn</button></div>
+  <div class="card" id="turnCard"><button id="nextTurn" type="button" aria-expanded="false" aria-controls="turns"><span aria-hidden="true">↱</span> Turn</button></div>
 </div>
 <div id="geoKey" class="card" hidden aria-label="Geometry key"></div>
 <footer class="foot">

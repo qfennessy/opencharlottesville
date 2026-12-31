@@ -77,6 +77,8 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 - The bar at the top names the street the walker is on, with the place below it, and "Near" more than 60 ft from the middle of the street (`vicinity` in `ui.mjs`, taken from Open Belmont, so make later changes in both). The search box holds only what is typed. The bar hangs from the lowest row of buttons (`--head`). The browser check reads the name at every place.
 
+- The Rivanna Trail (issue #53): `build/trail.py` orders the OpenStreetMap paths that carry its name into 21 stretches (16.5 mi), from a list chosen by hand in the script, and `trail.mjs` draws them and gives them their own street graph, so Walk stays on the trail. A card on the trail says where the stretch ends and jumps to the next one. **Never draw or walk a line across a gap, and never say a stretch is open or accessible**: the trail crosses private land by permission. Spurs and the River North paths are left out. The Foundation's site refused automated visits: don't fetch it. `tools/floors.mjs` walks every stretch.
+
 ## Known gaps
 
 - Along Route 29, 1,224 buildings have no height (692 are under 800 sq ft; of the rest, three in four are north of Rio Hill), and one rebuilt since the 2015 lidar may have the old one's. There are no sidewalk outlines, bus stops or storm drains. The class of a building (shop, house) is a guess from OpenStreetMap and its size, for drawing only. Parking beside a mapped aisle is illustration.

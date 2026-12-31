@@ -233,6 +233,10 @@ body[data-mode=geometry] #lightBar{display:none}
 #nextTurn{color:var(--paper);background:var(--pine);min-width:84px}
 #nextTurn:hover,#nextTurn[aria-expanded=true]{background:var(--ink)}
 #turns,#turnPlan{width:min(270px,100%);font-size:13px}
+/* The Rivanna Trail has no junctions, so its card takes the Turn button's place. */
+#trail{box-sizing:border-box;width:min(270px,100%);font-size:13px;padding:10px 12px;display:grid;gap:6px}#trail[hidden]{display:none}
+#trail p{margin:0}#trail p a{display:inline;padding:0;color:var(--pine);white-space:normal;text-decoration:underline}
+body.onTrail #turnCard,body.onTrail #turns,body.onTrail #turnPlan{display:none}
 #turnPlan{display:grid;grid-template-columns:auto auto}
 #turnPlan #direction{grid-column:1/-1;font-weight:600;padding:5px 9px;overflow-wrap:anywhere}
 #turns{display:block;max-height:min(320px,55dvh);overflow:auto;overscroll-behavior:contain}
@@ -364,6 +368,7 @@ body:has(#info:not([hidden])) #survey{display:none}
   #junction{bottom:calc(var(--foot,24px) + 74px + var(--years,0px));right:10px;max-width:min(250px,calc(100vw - 132px))}
   #turns{max-height:min(290px,46dvh)}
   #junction button{padding:8px;font-size:12px}
+  #trail{font-size:12px;padding:8px 10px;gap:4px}#trail .small{font-size:11px}
   #nav button{padding:8px;min-height:44px}
   #nav #faster{min-width:78px;font-size:12.5px;padding:10px 5px}
   #nav #walk{padding:9px 10px;font-size:14px;min-width:74px}

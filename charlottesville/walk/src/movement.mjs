@@ -18,7 +18,7 @@
 //
 // Interface: createMovement(ctx) -> {frame(dt), goTo(x, y, heading), goStreet(x, y), goPlace(x, y, heading),
 //   goAddress(x, y), goSpot(x, y, h) -> bool, setWalking(on), walking(), stepBy(feet), reverse(), lookAhead(), pace(), setPace(p),
-//   junctions(), chooseTurn(item), jumpTurn(), clearTurn(), turn(), street(), position(), inside(x, y),
+//   junctions(), chooseTurn(item), jumpTurn(), clearTurn(), turn(), street(), position(), inside(x, y), trail(), nextStretch(),
 //   setCapture(on), view(), setView("street" | "roof"), riding(), setRiding(on)}
 // Events emitted: walking (bool), moved, street (name), pace (pace), turn (item | null), notice (text),
 //   escape, pick ({x, y}), view ("street" | "roof"), riding (bool), jump (a move to another place).
@@ -28,6 +28,7 @@ import {faster, followTurn, walkRate} from "../../../viewer/walking.mjs";
 import {BIKE_EYE_HEIGHT, CRUISE_SPEED} from "../../../viewer/bike.mjs";
 import {viewFor} from "./views.mjs";
 import {bodyGap} from "./life-streets.mjs";
+import {ownDeck} from "./trail.mjs";
 
 const RAD = Math.PI / 180;
 const TILT = 5 * RAD;            // Cambridge looks 5 degrees up along a street
@@ -42,6 +43,8 @@ const GAP = 11;                  // ft: held keys stop this far from a wall (cle
 const SIDE = 2.5;                // ft: the walked point keeps within this of the centreline, side to side (round a corner it no longer cuts to the kerb)
 const KEEP = 8;                  // ft: walking a main street on a phone, the eye keeps this far right of the centreline
 const ROOF = {range: 260, angle: 38 * RAD, near: 110, far: 750, low: 16 * RAD, high: 80 * RAD}; // the Rooftops view, as in Cambridge
+const ON_TRAIL = 4;           // ft: a place this near the Rivanna Trail, and no nearer a street, is on the trail
+const LEFT = 60, JOINED = 15; // ft: held keys leave the trail this far from it, this near a street
 const KEYS = {KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", ArrowUp: "ArrowUp", ArrowDown: "ArrowDown",
   ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", KeyQ: "q", KeyE: "e"};
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -125,7 +128,16 @@ export function createMovement(ctx) {
 
   // ---------- where the walker is ----------
 
-  const nav = () => ctx.data.nav;
+  // On the Rivanna Trail (trail.mjs) the walker follows the trail's own graph, so Walk never turns off it.
+  let onTrail = false;
+  const nav = () => (onTrail && ctx.data.trail ? ctx.data.trail.nav : ctx.data.nav);
+  /** Whether a point is on the trail rather than a street: within `reach` ft of it. */
+  function trailAt(x, y, reach = ON_TRAIL) {
+    const t = ctx.data.trail && ctx.data.trail.nav.nearest(x, y, {maxDist: reach});
+    if (!t) return false;
+    const s = ctx.data.nav && ctx.data.nav.nearest(x, y, {maxDist: reach});
+    return !s || t.dist <= s.dist;
+  }
   function at() {
     const n = nav();
     if (pos && n) {
@@ -197,7 +209,7 @@ export function createMovement(ctx) {
     }
     const back = away && hits.find(h => h.d === deck), first = level === null && pos && nav();
     away = false;
-    if (!foot && (s.dx || s.dy)) level = decks.level(s.x, s.y, s.dx, s.dy) ?? low;
+    if (!foot && (s.dx || s.dy)) level = decks.level(s.x, s.y, s.dx, s.dy) ?? (onTrail && pos ? ownDeck(hits, ctx.data.trail.stretches[pos.i]) : null) ?? low;
     else if (first) level = decks.stand(s.x, s.y); // put down off the street line, such as on a bridge's sidewalk: the level of the nearest street
     else if (back) level = back.z;
     else {
@@ -244,6 +256,7 @@ export function createMovement(ctx) {
       [x, y, h] = [v.x, v.y, tall ? v.portrait : v.heading];
     }
     foot = [x, y];
+    onTrail = trailAt(x, y);
     pos = rail(x, y);
     onLine();
     // A view may stand off the streets (the Lawn): Walk then starts from the nearest one.
@@ -282,6 +295,7 @@ export function createMovement(ctx) {
     place();
   }
   ctx.on("layers", () => {
+    onTrail = !snapWanted && trailAt(...(foot || line || [state.x, state.y]));
     if (snapWanted) snap();
     else if (foot) {
       pos = rail(...foot);
@@ -307,6 +321,7 @@ export function createMovement(ctx) {
     clearTurn();
     ctx.emit("jump");
     setWalking(false);
+    onTrail = trailAt(x, y, 30);
     const road = rail(x, y);
     if (!road) return goTo(x, y, yaw / RAD);
     pos = road;
@@ -318,6 +333,7 @@ export function createMovement(ctx) {
   }
   // A spot from another city's link: the nearest street or path, facing the way the link says. False if there is none near.
   function goSpot(x, y, h) {
+    onTrail = trailAt(x, y);
     const n = nav(), road = n ? n.nearest(x, y, {dx: Math.sin(h * RAD), dy: Math.cos(h * RAD)}) : null; // Walk then goes on the way the link faces
     if (!road || road.dist > OUTSIDE) return false;
     clearTurn();
@@ -336,6 +352,7 @@ export function createMovement(ctx) {
     clearTurn();
     ctx.emit("jump");
     setWalking(false);
+    onTrail = false;
     const n = nav();
     const road = n ? n.nearest(x, y) : null;
     if (!road || road.dist > SNAP) return goTo(x, y, yaw / RAD);
@@ -449,7 +466,7 @@ export function createMovement(ctx) {
     const next = at();
     if (moved < 1e-4 && Math.hypot(next.x - prev.x, next.y - prev.y) < 1e-4) {
       setWalking(false);
-      if (!held.size) notice("End of this street. Turn round, or tap the map to choose another street.");
+      if (!held.size) notice(onTrail ? "The mapped trail stops here. Press Next stretch to go on, or turn round." : "End of this street. Turn round, or tap the map to choose another street.");
       return;
     }
     if (!foot) {
@@ -506,7 +523,12 @@ export function createMovement(ctx) {
       }
     }
     if (!next) return;
-    const n = nav();
+    let n = nav();
+    if (onTrail && ctx.data.nav) {
+      // Held keys can leave the trail for a street: well off the one and on the other.
+      const t = n.nearest(...next), s = ctx.data.nav.nearest(...next, {maxDist: JOINED});
+      if (s && t.dist > LEFT) (onTrail = false), (n = ctx.data.nav);
+    } else if (ctx.data.trail && trailAt(...next) && ctx.data.nav.nearest(...next).dist > JOINED) (onTrail = true), (n = nav());
     if (n) {
       const road = n.nearest(next[0], next[1], heading());
       if (road && road.dist > FARTHEST && road.dist > n.nearest(...from).dist) return;
@@ -519,7 +541,36 @@ export function createMovement(ctx) {
     ctx.emit("moved");
   }
 
+  // Where the walker is on the trail, and the gap ahead of them, the way they face along it.
+  function trail() {
+    if (!onTrail || !pos || !ctx.data.trail) return null;
+    const list = ctx.data.trail.stretches, on = pos.dir > 0, i = pos.i, j = (i + (on ? 1 : list.length - 1)) % list.length;
+    const gap = list[on ? i : j], me = at(), to = ctx.data.trail.nav.sample({i: j, d: on ? 0 : list[j].feet + 1e4, dir: 1});
+    const left = on ? Math.max(0, list[i].feet - pos.d) : pos.d;
+    return {stretch: i, of: list.length, next: j, left, gap: gap.gap, near: gap.near, away: Math.hypot(to.x - me.x, to.y - me.y)};
+  }
+  // Over the gap: to the start of the next mapped stretch (to the end of the one before, going the other way).
+  function nextStretch() {
+    const t = trail();
+    if (!t) return;
+    const on = pos.dir > 0, was = auto;
+    clearTurn();
+    ctx.emit("jump");
+    setWalking(false);
+    const end = ctx.data.trail.nav.advance({i: t.next, d: 0, dir: 1}, 1e9).d; // nothing joins a stretch, so this stops at its far end
+    pos = {i: t.next, d: on ? 0 : end, dir: pos.dir};
+    foot = null;
+    onLine();
+    turnToPath();
+    shownYaw = yaw;
+    place();
+    ctx.emit("moved");
+    if (was) setWalking(true);
+  }
+
   const api = {
+    trail,
+    nextStretch,
     goTo, goStreet, goPlace, goSpot, goAddress, setWalking, setPace,
     walking: () => auto,
     riding: () => riding,
@@ -761,7 +812,7 @@ export function createMovement(ctx) {
       // keep to the right, nearer one row of fronts (eased in and out; the walked line stays on the centre,
       // and an opening view stands where views.mjs puts it until Walk or Bike starts).
       kept = kept || auto;
-      const n = nav(), major = n && pos && !foot && ctx.phone() && innerHeight > innerWidth && ctx.data.streets.paths[pos.i]?.[2];
+      const n = nav(), major = n && pos && !foot && !onTrail && ctx.phone() && innerHeight > innerWidth && ctx.data.streets.paths[pos.i]?.[2];
       const want = kept && major && (s.dx || s.dy) ? KEEP : 0;
       keep = keep === null ? want : keep + (want - keep) * (1 - Math.exp(-dt * 1.5));
       const ex = s.x + (s.dy || 0) * keep, ey = s.y - (s.dx || 0) * keep;
