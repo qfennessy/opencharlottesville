@@ -82,10 +82,10 @@ function kerbAt(g, x, y, walks = null) {
 // `spawn` ft away on a main street; [desktop, phone].
 const NEAR_TRAFFIC = {within: 220, min: 140, spawn: 320, cars: [6, 4]};
 // People kept within `within` ft of the walker, arriving at least `min` ft away; [desktop, phone].
-// Detailed car models (cars.mjs) are 75,000 to 110,000 triangles each, about a hundred times a simple car:
+// Detailed car models (cars.mjs) are 25,000 to 110,000 triangles each, up to a hundred times a simple car:
 // they are drawn only within `ft` of the walker, at most `moving` driving and `parked` per model type at
-// once; farther cars stay simple. [desktop, phone].
-const DETAIL = {ft: [170, 100], moving: [8, 3], parked: [24, 8]};
+// once. Parked cars from there to `mid.ft` are the lighter models (about 6,000); farther ones stay simple. [desktop, phone].
+const DETAIL = {ft: [170, 100], moving: [8, 3], parked: [20, 8], mid: {ft: [420, 200], parked: [60, 20]}};
 // Car detail "auto": while detailed cars are drawn, frames are timed in windows of `windowMs`; after
 // `strikes` windows in a row whose median frame is over `ms` (under about 35 fps), the detailed cars are
 // switched off for the rest of the visit. A gap over `ignore` ms (a hidden tab, a stall) is not counted.
@@ -698,13 +698,15 @@ export function createLife(ctx) {
     if (!parkedMeshes) {
       parkedMeshes = Array.from({length: variants}, (_, k) => simpleSet(k, 160));
       if (fineOn()) parkedMeshes.push(...fleet.parked(DETAIL.parked[ctx.phone() ? 1 : 0]).map(s => ({...s, truck: false, fine: true, cap: DETAIL.parked[ctx.phone() ? 1 : 0]})));
+      // The lighter models of the same cars, for the middle distance.
+      if (fineOn()) parkedMeshes.push(...fleet.parked(DETAIL.mid.parked[ctx.phone() ? 1 : 0], true).map(s => ({...s, truck: false, fine: true, mid: true, cap: DETAIL.mid.parked[ctx.phone() ? 1 : 0]})));
       for (const s of parkedMeshes) for (const mesh of s.meshes) {
         mesh.name ||= "parked cars";
         mesh.userData.illustration = LIFE_ILLUSTRATIONS.vehicles;
         near.add(mesh);
       }
     }
-    const trucks = parkedMeshes.filter(s => s.truck), autos = parkedMeshes.filter(s => !s.truck && !s.fine), fine = parkedMeshes.filter(s => s.fine);
+    const trucks = parkedMeshes.filter(s => s.truck), autos = parkedMeshes.filter(s => !s.truck && !s.fine), fine = parkedMeshes.filter(s => s.fine && !s.mid), mid = parkedMeshes.filter(s => s.mid);
     parkedWaits = false;
     const reach = DETAIL.ft[ctx.phone() ? 1 : 0];
     const counts = parkedMeshes.map(() => 0);
@@ -738,6 +740,10 @@ export function createLife(ctx) {
           // Near the walker a car is one of the detailed models, while there is room in its set.
           if (!set.truck && fine.length && d < reach) {
             const f = fine[pick(c.seed).type];
+            if (counts[parkedMeshes.indexOf(f)] < f.cap) set = f;
+          }
+          if (!set.truck && !set.fine && mid.length && d < DETAIL.mid.ft[ctx.phone() ? 1 : 0]) {
+            const f = mid[pick(c.seed).type];
             if (counts[parkedMeshes.indexOf(f)] < f.cap) set = f;
           }
           const k = parkedMeshes.indexOf(set);

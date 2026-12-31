@@ -65,7 +65,7 @@
 | Tree crowns | Meta and World Resources Institute, Canopy Height Maps v2, 2026, imagery (c) 2016 Vantor | CC BY 4.0 |
 | Other cities to visit (`charlottesville/cities.json`) | [Open City Travel](https://github.com/mjspeck/open-city-travel), a list that each city's owner joins for themselves | CC0 1.0 |
 | Viewer code | [OpenMedford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge) | MIT |
-| Car models | Mike C. Fletcher, [blender-vehicles](https://github.com/mcfletch/blender-vehicles) | CC0 |
+| Car models | Mike C. Fletcher, [blender-vehicles](https://github.com/mcfletch/blender-vehicles). The pickup, the minivan and the open two-seater are our own shapes, built with his tools (`charlottesville/cars/README.md`) | CC0 |
 | Sound clips | AI-generated, Stable Audio 3 Small SFX | Non-commercial condition, see the clip notes |
 
 The map of 1907 was cut at the sheet edges, turned, sized and joined by `build/old_map.py`. Nothing on it was changed. Of the buildings on it that still stand and that the assessor dates before 1908, 27 could be measured against today's outlines: half are within 6 ft and nine in ten within 13 ft. Its labels include racist words of its time, and the walk says so before it shows the map.
