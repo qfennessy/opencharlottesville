@@ -25,6 +25,7 @@ from walk_ground import Ground
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 STEP = 10      # feet between two heights
 HALF = 8.5     # feet from the middle of a track to the edge of its bed
+STEEP = 0.05   # no track climbs like this: there the laser saw a girder or a gap
 LOW = 2.5      # feet: a track that lies lower than this over the ground everywhere is left on the ground
 BRIDGE = 5     # feet of dip under a crossing that make it a bridge
 SPAN = 200     # feet each way in which the ground beside a dip is looked for
@@ -32,7 +33,30 @@ ROAD_FT = dict(motorway=44, trunk=40, primary=40, secondary=34, tertiary=30, unc
 load = lambda p: json.loads((OUT / p).read_text())  # noqa: E731
 lines = lambda g: g if g and isinstance(g[0], list) else [g]  # noqa: E731
 ground = Ground(OUT)
-tracks = [LineString(s["line"]) for s in load("layers/service-shapes.json")["shapes"] if len(s["line"]) > 1]
+
+
+def whole(parts):
+    """The City cuts a track where another one leaves it. Pieces that run straight on into each other are one track here, or a
+    bank would end in the air at the cut."""
+    parts, k = [np.array(p, float) for p in parts], 0
+    way = lambda a, b: (b - a) / (np.linalg.norm(b - a) or 1)  # noqa: E731
+    while k < len(parts):
+        line, best = parts[k], None
+        for turned in (line, line[::-1]):
+            for m in range(k + 1, len(parts)):
+                for q in (parts[m], parts[m][::-1]):
+                    straight = way(turned[-2], turned[-1]) @ way(q[0], q[1])
+                    if np.hypot(*(q[0] - turned[-1])) < 1 and straight > 0.98 and (best is None or straight > best[0]):
+                        best = (straight, m, np.concatenate([turned, q[1:]]))
+        if best:
+            parts[k] = best[2]
+            del parts[best[1]]
+        else:
+            k += 1
+    return parts
+
+
+tracks = [LineString(p) for p in whole(s["line"] for s in load("layers/service-shapes.json")["shapes"] if len(s["line"]) > 1)]
 
 
 def stations(line):
@@ -181,6 +205,11 @@ def stretches():
             measured = np.array([(np.abs(z[ok][np.abs(at[ok] - k) < 1]) > 0).sum() > 1 for k in range(len(xy))])
         else:
             measured = np.zeros(len(xy), bool)
+        bad = np.flatnonzero(np.abs(np.diff(curve)) > STEEP * STEP)
+        for part in np.split(bad, np.flatnonzero(np.diff(bad) > 30) + 1) if len(bad) else []:
+            a, b = max(0, part[0] - 3), min(len(xy) - 1, part[-1] + 4)
+            if measured[a:b + 1].any():
+                curve[a:b + 1] = np.linspace(curve[a], curve[b], b - a + 1)
         # Under a bridge the survey does not see the track: it runs straight on from what was measured on each side.
         got = np.flatnonzero(measured)
         for a, b in zip(got[:-1], got[1:]):
@@ -214,8 +243,14 @@ def stretches():
             air = curve[i:j + 1] - lay[i:j + 1]
             share = measured[i:j + 1].mean()
             if part and share < 0.4:  # no survey here: a straight line between the ground at the two ends
-                near = (top - lay)[i:j + 1] > 0.5
-                i, j = i + int(near.argmax()), j - int(near[::-1].argmax())
+                at = [c[0] / STEP for c in part]
+                near = np.flatnonzero((top - lay)[i:j + 1] > 1.2) + i
+                near = near[(near > min(at) - 60) & (near < max(at) + 60)]
+                runs = [r for r in np.split(near, np.flatnonzero(np.diff(near) > 6) + 1) if len(r) and any(r[0] - 3 <= s <= r[-1] + 3 for s in at)]
+                if not runs:
+                    continue
+                i, j = int(runs[0][0]), int(runs[-1][-1])
+                i, j = max(0, i - 6) + int(np.argmax(lay[max(0, i - 6):i + 1])), j + int(np.argmax(lay[j:j + 7]))  # the shoulders of the dip
                 curve[i:j + 1] = np.maximum(np.linspace(lay[i], lay[j], j - i + 1), lay[i:j + 1])
                 air = curve[i:j + 1] - lay[i:j + 1]
             if j - i < 3 or air.max() < LOW or (share < 0.4 and not part):
@@ -237,14 +272,18 @@ def stretches():
                 if name and name not in names:
                     names.append(name)
             at_spans = np.concatenate([np.arange(a, b + 1) for a, b in spans]) if spans else np.arange(i, j + 1)
-            # Each end comes down the last bit over 40 ft. Where the track itself ends high up, the next one carries on from it.
-            z = curve[i:j + 1].copy()
-            for end, way in ((0, 1), (len(z) - 1, -1)):
-                gap = z[end] - lay[i + end]
-                if abs(gap) < 1:
-                    for k in range(min(4, len(z))):
-                        z[end + way * k] -= gap * (1 - k / 4)
-            z = np.maximum(z, lay[i:j + 1])
+            # Each end comes down the last bit over 40 ft, or more where that is steep. Where the track itself ends high up, the next one carries on from it.
+            for spread in (4, 8, 12):
+                z = curve[i:j + 1].copy()
+                for end, way in ((0, 1), (len(z) - 1, -1)):
+                    gap = z[end] - lay[i + end]
+                    if abs(gap) < 1:
+                        for k in range(min(spread, len(z))):
+                            z[end + way * k] -= gap * (1 - k / spread)
+                z = np.maximum(z, lay[i:j + 1])
+                if np.abs(np.diff(z)).max() < STEEP * STEP:
+                    break
+                z[1:-1] = np.maximum((z[:-2] + 2 * z[1:-1] + z[2:]) / 4, lay[i + 1:j])
             year = "2015" if measured[at_spans].mean() > 0.4 else ""
             rows.append(dict(name=" and ".join(names), kind="rail", ways=[], year=year, city=0, road=0, walks=[0, 0], piers=[], left=round(HALF * 10), right=round(HALF * 10), over=[0, -1],
                              spans=[[int(a - i), int(b - i)] for a, b in spans], track=n, p=np.rint(xy[i:j + 1] * 10).astype(int).ravel().tolist(), z=np.rint(z * 10).astype(int).tolist()))

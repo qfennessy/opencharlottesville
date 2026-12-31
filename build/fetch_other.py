@@ -145,7 +145,7 @@ def canopy():
     to, out = from_origin(X0, Y1, cell, cell), np.zeros((h, w), "f4")
     xs, ys = pyproj.Transformer.from_crs(2284, 3857, always_xy=True).transform([X0, X1, X0, X1], [Y0, Y0, Y1, Y1])
     for q in range(4):
-        with rasterio.open(f"/vsicurl/https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/032010202{q}.tif") as s:
+        with rasterio.Env(GDAL_HTTP_MAX_RETRY=6, GDAL_HTTP_RETRY_DELAY=5, GDAL_HTTP_RETRY_CODES="ALL"), rasterio.open(f"/vsicurl/https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/032010202{q}.tif") as s:
             b = s.bounds
             l, r, lo, hi = max(min(xs) - 20, b.left), min(max(xs) + 20, b.right), max(min(ys) - 20, b.bottom), min(max(ys) + 20, b.top)
             if l >= r or lo >= hi:

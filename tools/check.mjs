@@ -245,7 +245,7 @@ for (const place of places) {
       await page.screenshot({path: join(options.out, `bridge-${options.size}.jpg`), type: "jpeg", quality: 80});
       // The railway crosses University Avenue on its bridge, and the walker stays on the street below it.
       await page.evaluate(async () => {
-        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.kind === "rail" && d.name === "University Avenue"), k = Math.round((d.spans[0][0] + d.spans[0][1]) / 2), [x, y] = d.point(k, 0);
+        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.kind === "rail" && d.name.startsWith("University Avenue")), k = Math.round((d.spans[0][0] + d.spans[0][1]) / 2), [x, y] = d.point(k, 0);
         const s = ctx.data.nav.sample(ctx.data.nav.nearest(x, y, {maxDist: 60}));
         modules.movement.goTo(x - s.dx * 60, y - s.dy * 60, Math.atan2(s.dx, s.dy) * 180 / Math.PI);
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); // until then the old spot still counts as settled
@@ -260,7 +260,7 @@ for (const place of places) {
       await page.screenshot({path: join(options.out, `railway-${options.size}.jpg`), type: "jpeg", quality: 80});
       // The walk comes last: every 110 ft the trees are planted anew, which takes minutes where the browser draws in software.
       const rail = await page.evaluate(async () => {
-        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.kind === "rail" && d.name === "University Avenue"), k = Math.round((d.spans[0][0] + d.spans[0][1]) / 2), [x, y] = d.point(k, 0), low = ctx.data.terrain.surface;
+        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.kind === "rail" && d.name.startsWith("University Avenue")), k = Math.round((d.spans[0][0] + d.spans[0][1]) / 2), [x, y] = d.point(k, 0), low = ctx.data.terrain.surface;
         const s = ctx.data.nav.sample(ctx.data.nav.nearest(x, y, {maxDist: 60})), mv = modules.movement, cam = ctx.camera.position, frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         const out = {high: modules.decks.rail(x, y) - low(x, y), off: 0, gone: 0, shut: 0, banks: 0, open: 0};
         // In from one side and out at the other, a step at a time, along the street line.
@@ -580,7 +580,7 @@ for (const place of places) {
       });
       if (!painted !== (options.mode === "geometry")) problems.push(`${painted} ground tiles show the national land cover`);
     }
-    if (["stonefield", "pantops", "mill-creek"].includes(place)) {
+    if (["stonefield", "pantops", "mill-creek", "belvedere"].includes(place)) {
       // Beyond the city line a card gives the State as its source, names the county's parcel, and shows no City facts.
       const card = await page.evaluate(() => {
         for (let u = 0.95; u > 0; u -= 0.1) for (let v = 0.35; v < 0.6; v += 0.05) {
