@@ -218,7 +218,7 @@ body[data-mode=geometry] #lightBar{display:none}
 #findCompare thead th,#findCompare thead td{position:sticky;top:-10px;z-index:1;background:var(--paper)}
 #findCompare{border-collapse:collapse;font-size:13.5px}
 #findCompare th,#findCompare td{padding:6px 8px;border-bottom:1px solid var(--edge);text-align:left;vertical-align:top;min-width:130px}
-#findCompare tbody th,#findCompare thead td:first-child{position:sticky;left:0;min-width:104px;max-width:120px;background:var(--paper);color:var(--quiet);font-weight:400}
+#findCompare tbody th,#findCompare thead td:first-child{position:sticky;left:-14px;min-width:104px;max-width:120px;background:var(--paper);color:var(--quiet);font-weight:400}
 #findHomes #findCompare thead button{display:block;padding:4px 0;min-height:32px;text-align:left;white-space:normal}
 #findHomes #findCompare thead button[data-do=home]{font-weight:650;color:var(--pine)}
 .finding .cityZoom{right:372px}
