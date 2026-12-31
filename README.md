@@ -56,7 +56,7 @@ Records and illustration stay apart. **Geometry** mode draws records only. In **
 Known gaps in this first version:
 
 - About 180 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
-- In Albemarle County the records are the State's, which give no use, year or height. About 4,060 of the 17,562 buildings there have no height.
+- In Albemarle County the records are the State's, which give no use, year or height. About 2,300 of the 17,562 buildings there have no height yet.
 - Scott Stadium is missing from the source data.
 - Tree crowns are estimated from satellite images.
 - The Rotunda is drawn from measurements: the University of Virginia Library's laser scan and USGS lidar. Its colours, glass and column capitals are illustration.
@@ -98,7 +98,7 @@ The repository must allow it to open pull requests: Settings, Actions, General, 
 8. `python3 build/storm_drains.py raw data`
 9. `python3 build/old_map.py raw data` (the map of 1907, about 45 seconds after the download)
 10. `python3 build/air_photo.py raw data` (the air photo of 2018, about 90 seconds), then `python3 build/map_layers.py raw data` (the layers of the city map, about 8 seconds)
-11. `python3 build/fetch_county.py raw`, then `python3 build/county.py raw data` for Route 29, the airport, Pantops the south, west and north-east sides, and Monticello (about 40 seconds after the download). Run it after the steps above: it adds to what they made, and can be run again. Then `python3 build/fine_ground.py raw data` for the ground every 25 ft inside the city, and `python3 build/bridge_decks.py raw data` for the bridges (about 10 seconds), and `python3 build/rail_bridges.py raw data` for the railway (about 10 seconds). Both read the laser surveys of step 5.
+11. `python3 build/fetch_county.py raw`, then `python3 build/county.py raw data` for Route 29, the airport, Pantops, the south, west and north-east sides, and Monticello (about 40 seconds after the download). Run it after the steps above: it adds to what they made, and can be run again. Then `python3 build/fine_ground.py raw data` for the ground every 25 ft inside the city, and `python3 build/bridge_decks.py raw data` for the bridges (about 10 seconds), and `python3 build/rail_bridges.py raw data` for the railway (about 10 seconds). Both read the laser surveys of step 5. `python3 build/fetch_survey.py raw data` downloads the 2024 survey of the county, 100 squares of about 140 MB each, the most needed first. It takes about 11 hours, and can be stopped and started again. `python3 build/county_survey.py raw data` then keeps the points on buildings, bridges and tracks, and the ground, and the scripts of this step use whatever squares are there.
 12. `python3 build/roof_look.py raw data` for the colour and shape of each roof (about 3 minutes). It reads the laser surveys of steps 5 and 11 and the photo of step 10.
 13. `python3 build/land_cover.py raw data` for the forest, field, pavement and water beyond the city (1 second). Run it after step 11: it reads the county's building outlines.
 14. `python3 build/views.py`

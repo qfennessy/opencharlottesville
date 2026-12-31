@@ -274,6 +274,13 @@ def main():
             if (e // 1000 == square[0]).all() and (n // 1000 == square[1]).all():
                 at[row] = 2024, P
 
+    # In the county, a height from the 2024 survey means that county_survey.py kept its points.
+    if squares := [np.load(f) for f in sorted((RAW / "county24").glob("*.npz"))]:
+        P = roofs.Points(np.concatenate([d["p"] for d in squares]), np.concatenate([d["c"] for d in squares]))
+        H = json.load(open(DATA / "walk/heights.json"))
+        new = H["sources"].index("2024 USGS lidar")
+        at.update({r[0]: (2024, P) for r in H["rows"] if r[0] > city_rows and r[2] == new})
+
     photo = Photo()
     out, debug = [], {}
     for row, (poly, struct) in sorted(B.items()):

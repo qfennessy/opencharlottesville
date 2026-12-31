@@ -85,7 +85,7 @@ def chains(ways, group):
         tails = []
         for _ in range(2):
             tail, seen = line[-2:], set(map(id, mine))
-            while LineString(tail).length < REACH + 100 and (n := carry_on(tail, ways, ends, seen, lambda o: True)):
+            while (len(tail) < 3 or LineString(tail[1:]).length < REACH) and (n := carry_on(tail, ways, ends, seen, lambda o: True)):
                 if n[0]["bridge"]:
                     break  # another bridge begins: this one stops there
                 seen.add(id(n[0]))
@@ -129,6 +129,8 @@ for path, year in [(RAW / "laz24", 2024), (RAW / "lidar2015.npz", 2015), (RAW / 
     if year == 2024:
         for _, p, c in roofs.survey2024():
             surveys.append(near((p, c), year))
+        if squares := [np.load(f) for f in sorted((RAW / "county24").glob("*.npz"))]:  # county_survey.py
+            surveys.append(near((np.concatenate([d["p"] for d in squares]), None), year))
     elif path.exists():
         d = np.load(path)
         surveys.append(near((d["p"], d["c"]), year))
@@ -279,11 +281,11 @@ for n, b in enumerate(found):
             if share > 0.7:
                 break  # measured, and level with the ground
             continue
-        # Out from each end until deck and ground meet.
-        i, j = s0, s1
-        while i > 0 and abs(z[i] - lay[i]) >= MEET:
+        # Out from each end until deck and ground meet, or the ground has come up a little over the deck.
+        i, j, met = s0, s1, z - lay
+        while i > 0 and not -1 < met[i] < MEET:
             i -= 1
-        while j < len(xy) - 1 and abs(z[j] - lay[j]) >= MEET:
+        while j < len(xy) - 1 and not -1 < met[j] < MEET:
             j += 1
         apart, slope = [abs(z[k] - lay[k]) for k in (i, j)], np.abs(np.diff(z[i:j + 1])).max() / STEP
         if max(apart) > 1 or slope > (0.12 if b["group"] == "street" else 0.16):

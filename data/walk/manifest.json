@@ -233,11 +233,20 @@
    "area": "monticello"
   },
   {
+   "key": "michie-tavern",
+   "name": "Michie Tavern",
+   "point": [
+    73759,
+    -101628
+   ],
+   "area": "monticello"
+  },
+  {
    "key": "carter-mountain",
    "name": "Carter Mountain Orchard",
    "point": [
-    42314,
-    -174689
+    49632,
+    -164818
    ],
    "area": "monticello"
   }

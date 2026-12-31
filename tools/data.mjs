@@ -72,6 +72,7 @@ const SOURCES = [
   ["City of Charlottesville", /City of Charlottesville/, "data"], ["OpenStreetMap", /OpenStreetMap/, "data"], ["VGIN", /VGIN|Virginia Geographic/, "data"],
   ["USGS", /USGS/, "data"], ["Annual NLCD", /Annual (NLCD|National Land Cover)/, "data"], ["Overture Maps", /Overture/, "data"], ["Library of Congress", /Library of Congress/, "data"],
   ["UVA Library", /University of Virginia Library/, "data"], ["Open City Travel", /Open City Travel/, "data"], ["Meta canopy heights", /World Resources Institute/, "data"],
+  ["Historic American Buildings Survey", /Historic American Buildings Survey/, "data"], ["Thomas Jefferson Foundation", /Thomas Jefferson Foundation/],
   ["Heat Watch", /Heat Watch/, "data"], ["Charlottesville Area Transit", /Charlottesville Area Transit/, "data"], ["Wikimedia Commons", /Wikimedia Commons/, "data"],
   ["Open Cambridge", /Open ?Cambridge/], ["OpenMedford", /Open ?Medford/], ["blender-vehicles", /Fletcher/], ["Stable Audio", /Stable Audio/],
 ];
