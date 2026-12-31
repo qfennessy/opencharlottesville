@@ -462,8 +462,9 @@ for (const place of places) {
         await page.locator("#cityLayer").selectOption(l);
         await page.waitForFunction(() => cvilleWalk.modules.maplayers.loaded(), null, {timeout: 15000 * SLOW}).catch(() => problems.push(`the map layer ${l} does not load`));
         // Pictures in squares come a few at a time.
-        for (let i = 0; i < 40 * SLOW && (await page.waitForTimeout(150), await changed()) < 20; i++);
-        if (await changed() < 20) problems.push(`the map layer ${l} draws nothing`);
+        let drawn = 0; // counting takes a second on GitHub's machine, so the last count is kept
+        for (let i = 0; i < 40 * SLOW && drawn < 20; i++) await page.waitForTimeout(150), drawn = await changed();
+        if (drawn < 20) problems.push(`the map layer ${l} draws nothing`);
         if (l === "closures") {
           const said = await page.evaluate(() => [450, 2450, 4450].map(x => cvilleWalk.modules.maplayers.at(x, 450, 10)).join());
           if (said !== "on,ahead,") problems.push("the closures on the map are " + said);
@@ -579,7 +580,7 @@ for (const place of places) {
       });
       if (!painted !== (options.mode === "geometry")) problems.push(`${painted} ground tiles show the national land cover`);
     }
-    if (place === "stonefield" || place === "pantops") {
+    if (["stonefield", "pantops", "mill-creek"].includes(place)) {
       // Beyond the city line a card gives the State as its source, names the county's parcel, and shows no City facts.
       const card = await page.evaluate(() => {
         for (let u = 0.95; u > 0; u -= 0.1) for (let v = 0.35; v < 0.6; v += 0.05) {
@@ -785,7 +786,7 @@ for (const place of places) {
       if (back.off > 12 || back.turned > 1) problems.push(`the link in a report lands ${Math.round(back.off)} ft off and turned ${Math.round(back.turned)} degrees`);
       if (back.body && !/\nCard: .*(Structure: |GPIN: |parcel: )/.test(back.body)) problems.push("a report with a building's card open does not name its record: " + back.body);
     }
-    if (place === "downtown-mall") await findHomes(page, problems); // last: it leaves the city map open
+    if (place === "belmont") await findHomes(page, problems); // last: it leaves the city map open. Not at the Mall, whose check is the longest
   } catch (e) {
     problems.push(e.message.split("\n")[0]);
   }

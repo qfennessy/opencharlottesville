@@ -67,10 +67,10 @@ def osm():
 
 
 def dem():
-    """10 ft cells. The server fails on a picture much taller than 2,500 rows, so a tall area comes in strips."""
+    """10 ft cells. The server fails on a picture of more than about 8 million cells, so a large area comes in strips."""
     import rasterio
     from rasterio.merge import merge
-    strips = -(-(Y1 - Y0) // 25000)
+    strips = -(-(Y1 - Y0) * (X1 - X0) // 650_000_000)
     parts = []
     for k in range(strips):
         a, b = (Y0 + (Y1 - Y0) // 10 * n // strips * 10 for n in (k, k + 1))

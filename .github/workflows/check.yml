@@ -49,7 +49,7 @@ jobs:
           - {name: "desktop, airport", args: "airport rivanna-trail pantops"}
           - {name: "phone, Mall and Lawn", args: "--size 390x844 downtown-mall the-lawn"}
           - {name: "phone, station and Belmont", args: "--size 390x844 amtrak-station belmont the-corner west-main"}
-          - {name: "records only", args: "--mode geometry downtown-mall amtrak-station"}
+          - {name: "records only", args: "--mode geometry downtown-mall amtrak-station mill-creek"}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
