@@ -300,7 +300,8 @@ export function plan(b, box, info, ground, index = null, known = null) {
   // Only the tallest of a building's measured roof levels (meshes.mjs roofParts) has the storeys on record.
   if (b.whole && info && b.part < b.levels.parts.length - 1) info = {...info, stories: 0};
   // A wall between two parts looks into the building, so no door or shopfront goes on it.
-  const inner = w => !!b.whole && b.whole.some(poly => inRings(((w.x0 + w.x1) / 2 + w.nx * 1.5) * 10, ((w.y0 + w.y1) / 2 + w.ny * 1.5) * 10, poly));
+  const parent = b.whole || b.row?.[5]; // a home in a row of houses (rowhouses.mjs) shares walls with the next
+  const inner = w => !!parent && parent.some(poly => inRings(((w.x0 + w.x1) / 2 + w.nx * 1.5) * 10, ((w.y0 + w.y1) / 2 + w.ny * 1.5) * 10, poly));
   const shapes = outlines(b);
   if (!shapes.length) return null;
   const main = shapes[0];
@@ -328,6 +329,12 @@ export function plan(b, box, info, ground, index = null, known = null) {
       loGround = Math.min(loGround, g);
     }
   const look = lookOf(b[0], cls, info, known);
+  if (b.unit) { // each home has its own paint and door, under the roof of the row
+    const own = lookOf(b[0] + 100003 * b.unit, cls, info, known);
+    Object.assign(look, {seed: own.seed, wall: own.wall, trim: own.trim, accent: own.accent});
+  }
+  // The ridge runs along the row, not along the longer side of one home.
+  if (b.row && known?.form !== "flat") known = {...known, form: known?.form && known.form !== "hip" ? known.form : "gable", pitch: known?.pitch || 0.4, angle: b.along, shapeFrom: known?.shapeFrom || "", wings: null};
   const low = shed || cls === "outbuilding" ? 0.35 : look.kind === "wood" ? 1.75 : COMMERCIAL.has(cls) || cls === "industrial" ? 0.35 : 0.9;
   // Where the first floor meets a slope. A wood house sits on a foundation above its highest ground.
   // A shop or office stands at the foot of its street wall, and each shopfront along that wall then
@@ -337,7 +344,7 @@ export function plan(b, box, info, ground, index = null, known = null) {
   const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground, inner);
   const low1 = Math.max(box.base + 0.3, (street ? street.lo : Math.min(hiGround, loGround + 2.5)) + low);
   let floor, roof = b.whole ? {form: "flat", box: obb} : knownRoof(shed && !known?.form ? null : known, cls, info, obb, look.seed); // a measured level is flat
-  if ((cls === "house" || cls === "civic" && isChurch(info)) && !b.whole && !known?.form && shapes.length === 1 && !main.holes) roof = wingedRoof(main, info, obb, known?.wings) || roof;
+  if ((cls === "house" || cls === "civic" && isChurch(info)) && !b.whole && !b.row && !known?.form && shapes.length === 1 && !main.holes) roof = wingedRoof(main, info, obb, known?.wings) || roof;
   const rbox = roof.box, span = roof.parts ? roof.parts[0].half : rbox.W; // from the main ridge to the eave
   if (look.kind === "wood") {
     floor = Math.max(box.base + 0.3, hiGround + low);
@@ -429,7 +436,7 @@ export function plan(b, box, info, ground, index = null, known = null) {
       walls.push({x0, y0, x1, y1, len, nx: (y1 - y0) / len, ny: -(x1 - x0) / len, z0: tops[i], z1: tops[j],
         body: !shed && len >= 5.5 && wallH >= 6.5, g: Math.min(ground(x0, y0), ground(x1, y1)), ring: rings.length - 1});
     }
-    if (b.whole) for (const w of walls) w.inner = inner(w);
+    if (parent) for (const w of walls) w.inner = inner(w);
     if (!shed) facets(walls.filter(w => w.ring === rings.length - 1), wallH, ground);
   }
   return {row: b[0], cls, look, roof: {...roof, rise, span, box: rbox}, base: box.base, floor, eave, top, levels, storey,

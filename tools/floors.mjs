@@ -14,6 +14,7 @@ import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
 import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
 import {steeplesTable} from "../charlottesville/walk/src/steeples.mjs";
 import {opened, skywalksTable} from "../charlottesville/walk/src/skywalks.mjs";
+import {homeBox, homesOf, rowFronts, rowsTable} from "../charlottesville/walk/src/rowhouses.mjs";
 import {streetSection} from "../charlottesville/walk/src/streets.mjs";
 import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
@@ -36,6 +37,8 @@ for (const r of manifest.osm.layers) if (r.key !== "boundary") raw["osm:" + r.ke
 for (const r of manifest.city.layers) raw["city:" + r.key] = read(r.path).features;
 const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(read("data/walk/fronts.json"));
 
+const rowsDoc = read("data/walk/rows.json"), rowsOf = rowsTable(rowsDoc), homeFaults = [], rowTop = new Map();
+const homePlans = [];
 const steepleDoc = read("data/walk/steeples.json"), steeples = steeplesTable(steepleDoc), steepleFaults = [];
 /** How far a point is outside a flat ring, in the ring's unit: 0 inside. */
 function ringDistance(q, x, y) {
@@ -92,7 +95,7 @@ function drawn(b, p) {
 }
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
-    for (const b of opened(tile.b, skywalks).flatMap(b => roofParts(b, levels))) {
+    for (const b of opened(tile.b, skywalks).flatMap(b => roofParts(b, levels)).flatMap(b => homesOf(b, rowsOf))) {
       const s = !rows.has(b[0]) && steeples.get(b[0]);
       if (s) {
         // It stands on its church, over the ground there, and each part of it is above the one before.
@@ -106,7 +109,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       // As buildings.mjs does it: the fronts drawn by hand keep the roof they were fitted to.
       let known = roofs.get(b[0]);
       if (known && FACADES.some(f => f.row === b[0])) known = {...known, form: ""};
-      const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, known);
+      const p = plan(b, b.row ? homeBox(boxOf(b, heights, ground), boxOf(b.row, heights, ground)) : boxOf(b, heights, ground), fronts.get(b[0]), ground, index, known);
       if (p && !b.whole && (known?.form === "gable" || known?.form === "hip")) {
         measuredPitched++;
         if (p.roof.form !== "flat") measuredDrawn++;
@@ -118,6 +121,11 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       const covered = drawnWalls(p); // before frontWall: it may cut a long wall
       for (const [k, {facade, first}] of covered) found.set(facade, [(found.get(facade)?.[0] || 0) + p.walls[k].len, found.get(facade)?.[1] || first]);
       p.front = frontWall(p, index);
+      if (b.row) {
+        homePlans.push(Object.assign(p, {along: b.along}));
+        if (Math.abs((rowTop.get(b[0]) ?? p.top) - p.top) > 0.5) homeFaults.push(`the homes of row ${b[0]} have roofs at different heights`);
+        rowTop.set(b[0], p.top);
+      }
       p.shopWalls = (COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index) : []).filter(k => p.walls[k].len >= 8 && !p.walls[k].facet && !drawnWalls(p).has(k));
       if (p.decks || p.shopWalls.length) drawn(b, p);
       if (p.decks) {
@@ -182,6 +190,15 @@ for (const b of leftOut) if (!/^(OpenStreetMap|Overture Maps) /.test(b[1]) || !h
 if (leftOut.length !== lastLeft - firstLeft + 1 || lastLeft !== manifest.counts.buildings) leftFaults.push(`${leftOut.length} buildings that the City leaves out, not ${lastLeft - firstLeft + 1}: run build/county.py`);
 for (const f of leftFaults) console.log("FAIL", f);
 if (!leftFaults.length) console.log(`ok   ${leftOut.length} buildings that the City's outlines leave out have an outline from another map and a height`);
+
+// Rows of houses, cut into homes by their lots (build/row_houses.py).
+for (const r of rowsDoc.rows) if (!rows.has(r[0])) homeFaults.push(`data/walk/rows.json has a row of houses at building ${r[0]}, which is not there: run build/row_houses.py`);
+rowFronts(homePlans);
+const homes = homePlans.length, homeDoors = homePlans.filter(p => p.front >= 0).length;
+for (const p of homePlans) if (p.front >= 0 && p.walls[p.front].inner) homeFaults.push(`a home of row ${p.row} has its door in a shared wall`);
+if (homeDoors < 0.85 * homes || homes < 900) homeFaults.push(`only ${homeDoors} of ${homes} homes in rows have a front door`);
+for (const f of homeFaults.slice(0, 20)) console.log("FAIL", f);
+if (!homeFaults.length) console.log(`ok   ${homes} homes in ${rowsOf.size} rows of houses each have a front of their own, ${homeDoors} of them with a door on a street, under one roof line`);
 
 // Steeples (build/steeples.py).
 for (const row of steeples.keys()) steepleFaults.push(`data/walk/steeples.json has a steeple on building ${row}, which is not there: run build/steeples.py`);
@@ -369,4 +386,4 @@ if (byHouse) coverFaults.push(`${byHouse} squares would colour the ground by a b
 if (shown < 5000 || [1, 2].some(k => painted.filter(v => v === k).length < 2000)) coverFaults.push(`only ${shown} squares of land cover are shown to the walker`);
 for (const f of coverFaults) console.log("FAIL", f);
 if (!coverFaults.length) console.log(`ok   ${painted.length} squares of land cover beyond the city, ${shown} of them near enough to no building to show on foot`);
-process.exit(skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);
+process.exit(homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);

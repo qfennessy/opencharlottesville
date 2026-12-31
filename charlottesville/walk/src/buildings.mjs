@@ -24,6 +24,7 @@ import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
 import {churchGroup, churchWalls} from "./churches.mjs";
 import {steepleGroup, steeplesTable} from "./steeples.mjs";
 import {skywalkGroup} from "./skywalks.mjs";
+import {homeBox, homesOf, rowFronts, rowsTable} from "./rowhouses.mjs";
 import {classOf, lotWall, frontsTable, roofsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
@@ -39,7 +40,7 @@ const FRONTS = "data/walk/fronts.json";
 // Business names recorded in OpenStreetMap (medford_walk/signs.py), lettered on the nearest sign board.
 const SIGNS = "data/walk/signs.json";
 const ROOFS = "data/walk/roofs.json";
-const STEEPLES = "data/walk/steeples.json";
+const STEEPLES = "data/walk/steeples.json", HOMES = "data/walk/rows.json";
 
 export function createBuildings(ctx) {
   const {THREE, data} = ctx;
@@ -66,7 +67,7 @@ export function createBuildings(ctx) {
   for (const m of Object.values(materials)) eraMaterial(m).userData.shared = true;
   let walls = null;
   const byTile = new Map(), plansByTile = new Map();
-  let fronts = null, index = null, roofs = new Map(), steeples = new Map();
+  let fronts = null, index = null, roofs = new Map(), steeples = new Map(), rowsOf = new Map();
   let signs = [];
   const gunzip = async res => {
     if (!res.ok) throw new Error(res.url + " " + res.status);
@@ -79,6 +80,8 @@ export function createBuildings(ctx) {
       .catch(err => console.warn("Roof colours and shapes not loaded; drawing guesses.", err)),
     fetch(STEEPLES).then(gunzip).then(doc => (steeples = steeplesTable(doc)))
       .catch(err => console.warn("Steeples not loaded; churches stay without them.", err)),
+    fetch(HOMES).then(gunzip).then(doc => (rowsOf = rowsTable(doc)))
+      .catch(err => console.warn("Rows of houses not loaded; each is drawn as one house.", err)),
     fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Sign names not loaded; sign boards stay plain.", err)),
   ]);
@@ -245,8 +248,8 @@ export function createBuildings(ctx) {
       walls ??= createWallMaterials(THREE, ctx.renderer);
       index ??= data.streets ? streetIndex(data.streets.paths) : null;
       rest = [];
-      for (const b of others) {
-        const box = boxOf(b, data.heights, ground);
+      for (const b of others.flatMap(b => homesOf(b, rowsOf))) {
+        const box = b.row ? homeBox(boxOf(b, data.heights, ground), boxOf(b.row, data.heights, ground)) : boxOf(b, data.heights, ground);
         // The Rotunda is drawn from its own scan, and the fronts drawn by hand keep the roof they were fitted to.
         let known = b[1] === ROTUNDA ? null : roofs.get(b[0]);
         if (known && FACADES.some(f => f.row === b[0])) known = {...known, form: ""};
@@ -284,10 +287,11 @@ export function createBuildings(ctx) {
           }
         const info = p.info;
         p.record = {row: b[0], struct: b[1], imageryDate: b[2], imagery: b[3], type: b[4], ...box,
-          bbox: [bx0, by0, bx1, by1], rings: b[5], whole: b.full || b.whole, address: info && info.address || "",
+          bbox: [bx0, by0, bx1, by1], rings: b[5], whole: b.full || b.whole, address: b.row ? b.home.address : info && info.address || "", home: b.row ? [b.unit + 1, b.units] : null,
           ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-storey garage or shed" : "",
-          front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
-            use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
+          front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year, use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls,
+            // The facts of a home in a row are those of its own lot. Style and storeys are known only for the lot that the City's building goes with.
+            ...(b.row && b.home.lot !== info.loc ? {loc: b.home.lot, style: "", stories: 0, year: b.home.year, use: b.home.use, main: true} : {})} : null,
           roof: {drawn: p.roof.form, pitch: p.roof.form === "flat" ? 0 : p.roof.rise / p.roof.span, known, levels: !!b.whole, parts: p.roof.from && p.roof.parts?.length || 0},
           illustration: `${p.roof.from || b.whole ? "" : `roof shape (${p.roof.form}), `}${known?.colour ? "" : "roof colour, "}${info?.walls || known?.brick ? "wall colours" : "wall finish"}, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + "."};
@@ -307,8 +311,10 @@ export function createBuildings(ctx) {
         const front = [...p.drawn.values()][0]?.facade;
         if (front) p.record.illustration += ` One front is drawn by hand after photographs. Its main heights are ` +
           `measured (${front.survey || 2024} USGS lidar); its colours, windows, stonework, doors, signs and lights are drawn.`;
+        if (b.row) p.along = b.along;
         planned.push(p);
       }
+      rowFronts(planned);
       // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board. A shop with none
       // gets the name recorded for its building. A name inside a landmark drawn whole must not move to the house next door.
       const free = signs.filter(s => !LETTERED.has(s[4]) && !whole.some(b => b[5].some(poly => inRings(s[0], s[1], poly))));
