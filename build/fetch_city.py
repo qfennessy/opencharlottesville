@@ -7,7 +7,7 @@ import json, os, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 BASE = "https://gisweb.charlottesville.org/arcgis/rest/services/"
-OUT = os.path.join(sys.argv[1], "city")
+OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "raw", "city")
 ONE, TWO, ALL, NEW = "OpenData_1/MapServer/", "OpenData_2/MapServer/", "OpenData/OpenDataLayers/MapServer/", "Public/OpenData_1_UpdateAll/MapServer/"
 # name: (layer, fields, has geometry)
 LAYERS = {

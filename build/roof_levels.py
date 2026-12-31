@@ -17,6 +17,9 @@ import pyproj, shapely
 from scipy import ndimage
 from shapely.geometry import MultiPolygon, Polygon, box
 
+sys.path.insert(0, str(Path(__file__).parent))
+from rules import old_survey_usable, settle_height  # noqa: E402
+
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 OX, OY = 11486000, 3901000
 EPT, DEPTH = "https://usgs-lidar-public.s3.amazonaws.com/VA_ChesapeakeBaySouth_2015/", 14
@@ -278,13 +281,12 @@ def main():
 
     levels, fixed, found = {}, 0, 0
     for row, (when, r) in seen.items():
-        if r is None or when == 2015 and year.get(row, 0) >= 2014:
+        if r is None:
             continue
         g, p = r
         mid, old = float(np.median(p[:, 2])), heights.get(row)
         h = mid - ground(*middle[row])
-        # A City outline with no height is new, so in 2015 something else stood there. So it did where 2024 differs.
-        if when == 2015 and (old is None and city[row] or old and old[2] == 1 and abs(h - old[1]) > 8):
+        if when == 2015 and not old_survey_usable(year.get(row, 0), old, h, city[row]):
             continue
         poly, src = outline[row], 5 if when == 2015 else 1
         parts = split(poly, p, g) if poly.area >= LARGE else None
@@ -293,12 +295,9 @@ def main():
             parts = parts if parts and parts[-1][1] - parts[0][1] >= 25 else None
         if parts:
             levels[row] = [when, [[round(top, 1), [rings(q) for q in polys.geoms]] for polys, top in parts]]
-        if not 7 < h < 300:
-            continue
-        if old is None:
-            heights[row], found = [row, round(h, 1), src, 0, 0], found + 1
-        elif old[2] != 1 and abs(h - old[1]) > max(8, 0.3 * old[1]):
-            heights[row], fixed = [row, round(h, 1), src, old[1], old[2]], fixed + 1
+        new, what = settle_height(row, old, h, src)
+        if new:
+            heights[row], found, fixed = new, found + (what == "found"), fixed + (what == "fixed")
     H["basis"] = "City HeightFt, else USGS lidar, OpenStreetMap or Overture Maps; USGS lidar where it differs by over 8 ft and 30 percent. A changed row ends with the height it replaced and its source"
     H["rows"] = [heights[k] for k in sorted(heights)]
     json.dump(H, open(DATA / "walk/heights.json", "w"), separators=(",", ":"))

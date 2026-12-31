@@ -29,6 +29,10 @@ jobs:
       - run: node charlottesville/walk/bundle.mjs
       - run: node tools/floors.mjs
       - run: python3 -m py_compile build/*.py
+      # The promises about what we publish, and the choices the build makes. A step here, not a job: the rule that protects main names the jobs.
+      - run: node tools/data.mjs
+      - run: node --test tools/*.test.mjs
+      - run: python3 -m unittest discover -s build
 
   browser:
     name: Walk (${{ matrix.name }})

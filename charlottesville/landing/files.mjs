@@ -19,7 +19,7 @@ const LIMITS = ["Facades, windows, doors, wall colours, tree shapes, cars, peopl
   "Along Route 29, in Albemarle County, the records are the State's outlines, parcels and addresses. They give no use, year or height. Nearly one building in four there has no height, and one that changed after the 2015 laser survey may be drawn at its old height."];
 
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
-const DATA = [
+export const DATA = [
   ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; along Route 29, " + VGIN + "; elsewhere outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap rows",
     "Outlines in tenths of a foot from the origin"],
   ["walk/heights.json", "Building heights", CITY + ", USGS lidar, Overture Maps", "https://opendata.charlottesville.org", ODBL, "CC BY 4.0, public domain, and ODbL 1.0 for Overture Maps and OpenStreetMap rows",
@@ -64,6 +64,46 @@ const DATA = [
     "What to add to the surface of terrain.json at the posts between its own, in tenths of a foot. col and row count 25 ft posts from its north-west corner. A row on the 50 ft grid holds only the posts between"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
     "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first. In each row, every value after the first is the difference from the one before it. Far from the walk, only every 400 ft is measured"],
+  ["walk/manifest.json", "The walk's index: places, counts, and the list of files and tiles", CITY + "; " + OSM, REPO, ODBL, "CC BY 4.0 for City records, ODbL 1.0 for OpenStreetMap records",
+    "Points in tenths of a foot from the origin"],
+  ["walk/signs.json", "Business and landmark names for signs", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "rows: east and north in tenths of a foot from the origin, name, kind, OpenStreetMap ID"],
+  ["walk/skyline.json", "A box around each building, for the far view", CITY + "; along Route 29, " + VGIN + "; elsewhere outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap rows",
+    "rows: building, tile, centre, half length and width in feet, angle"],
+  ["city/bridges.json", "Bridge outlines", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Outlines in tenths of a foot from the origin"],
+  ["city/cemeteries.json", "Cemeteries", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Outlines in tenths of a foot from the origin"],
+  ["city/driveways.json", "Driveways and alleys", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Outlines in tenths of a foot from the origin"],
+  ["city/parking.json", "Parking lots", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Outlines in tenths of a foot from the origin"],
+  ["city/parks-rec.json", "City parks", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Outlines in tenths of a foot from the origin"],
+  ["city/ponds.json", "Rivers and ponds", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Outlines in tenths of a foot from the origin"],
+  ["city/walkways.json", "Paved walkways", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Outlines in tenths of a foot from the origin"],
+  ["layers/service-shapes.json", "Railway lines", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Positions in feet from the origin, not tenths"],
+  ["osm/boundary.json", "The city line", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Outlines in tenths of a foot from the origin"],
+  ["osm/crossings.json", "Street crossings", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Points, lines and outlines in tenths of a foot from the origin"],
+  ["osm/parks.json", "Parks, pitches and plazas", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Points, lines and outlines in tenths of a foot from the origin"],
+  ["osm/paths.json", "Paths", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Points, lines and outlines in tenths of a foot from the origin"],
+  ["osm/pools.json", "Swimming pools", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Points, lines and outlines in tenths of a foot from the origin"],
+  ["osm/sand.json", "Sand", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Points, lines and outlines in tenths of a foot from the origin"],
+  ["osm/sidewalks.json", "Sidewalks mapped as lines", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Points, lines and outlines in tenths of a foot from the origin"],
+  ["osm/signals.json", "Traffic signals", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Points, lines and outlines in tenths of a foot from the origin"],
+  ["osm/water.json", "Water and streams", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "Points, lines and outlines in tenths of a foot from the origin"],
 ];
 
 export function siteFiles({root, dist, site, json, esc, n, day}) {
@@ -184,7 +224,7 @@ ${body}
     const s = statSync(resolve(root, "data", p));
     return s.isDirectory() ? readdirSync(resolve(root, "data", p)).reduce((t, f) => t + statSync(resolve(root, "data", p, f)).size, 0) : s.size;
   };
-  const layers = json("maplayers/index.json").layers.map(l => ["maplayers/" + (l.file || (l.folder ? l.folder + "index.json" : l.picture.file)), `${l.title}, a layer of the city map. ${l.note}`, l.source, l.url, l.licence === "CC BY 4.0" ? CC : l.licence_url || null, l.licence,
+  const layers = json("maplayers/index.json").layers.map(l => ["maplayers/" + (l.file || (l.folder ? l.folder + "index.json" : l.picture.file)), `${l.title}, a layer of the city map. ${l.note}`, l.source, l.url, {"CC BY 4.0": CC, "ODbL 1.0": ODBL}[l.licence] || l.licence_url || null, l.licence,
     l.folder ? "Feet from the origin. The list names square WebP pictures in five sizes, in the same folder" : l.picture ? "A picture. west and north are feet from the origin to its top left corner, and each pixel is " + l.picture.cell + " ft" : "Whole feet from the origin. Names, colours and the meaning of each row are in maplayers/index.json"]);
   layers.unshift(["maplayers/index.json", "The layers of the city map: names, colours, notes, sources and what the numbers in each layer's file mean", "Open Charlottesville. Each layer names its own source", REPO, null, "Each layer names its own", "No positions of its own. A row starts with the number of its line in key, and its last facts fill {0}, {1} in say"]);
   const files = [...DATA, ...layers].map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units, bytes: bytes(path),
