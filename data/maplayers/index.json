@@ -259,10 +259,10 @@
    "licence_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0",
    "picture": {
     "file": "land-1985.png",
-    "west": -19500,
+    "west": -23000,
     "north": 46000,
     "cell": 100,
-    "width": 405,
+    "width": 440,
     "height": 680
    }
   },
@@ -310,10 +310,10 @@
    "licence_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0",
    "picture": {
     "file": "land-1995.png",
-    "west": -19500,
+    "west": -23000,
     "north": 46000,
     "cell": 100,
-    "width": 405,
+    "width": 440,
     "height": 680
    }
   },
@@ -361,10 +361,10 @@
    "licence_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0",
    "picture": {
     "file": "land-2005.png",
-    "west": -19500,
+    "west": -23000,
     "north": 46000,
     "cell": 100,
-    "width": 405,
+    "width": 440,
     "height": 680
    }
   },
@@ -412,10 +412,10 @@
    "licence_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0",
    "picture": {
     "file": "land-2015.png",
-    "west": -19500,
+    "west": -23000,
     "north": 46000,
     "cell": 100,
-    "width": 405,
+    "width": 440,
     "height": 680
    }
   },
@@ -463,10 +463,10 @@
    "licence_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-land-cover-annual-nlcd-conus-and-hawaii-land-cover-0",
    "picture": {
     "file": "land-2025.png",
-    "west": -19500,
+    "west": -23000,
     "north": 46000,
     "cell": 100,
-    "width": 405,
+    "width": 440,
     "height": 680
    }
   },

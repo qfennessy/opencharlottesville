@@ -34,6 +34,9 @@ V = {"downtown-mall": ("East Main Street", (-78.48015, 38.03050), (-78.4830, 38.
      "belvedere": (8983, 13293, 45, "Belvedere Boulevard"),
      "monticello": (10505, -9634, 65, "West Lawn"),
      "michie-tavern": (7480, -10040, 235, "Thomas Jefferson Parkway"),
+     "forest-lakes": (15780, 30581, 170, "Amberfield Drive"),
+     "key-west": (14424, 8414, 20, "Blueberry Road"),
+     "farmington": (-14691, 9065, 290, "Farmington Drive"),
      "carter-mountain": (5100, -16450, 256, "service")}
 out = []
 for k, v in V.items():
