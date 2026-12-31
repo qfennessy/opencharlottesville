@@ -1,0 +1,94 @@
+// What is recorded, estimated, drawn or missing: the one list behind the landing page, the walk's "What is
+// real?" list (both filled at build time by landing/build.mjs) and the line on every building card (ui.mjs).
+// The idea of sorting it this way is from Open JP (https://github.com/aatmaj28/open-jp).
+import {FACADES} from "./facades.mjs";
+import {STYLES} from "./style.mjs";
+
+export const WORDS = {recorded: "Recorded", estimated: "Estimated", drawn: "Drawn", missing: "Missing"};
+const MEANING = {
+  recorded: "A public record or a measurement gives it.",
+  estimated: "Worked out or guessed from other facts, by us or by the source.",
+  drawn: "Made up so that it looks like a street. It is evidence of nothing.",
+  missing: "No record, so it is left out or marked.",
+};
+/** A height from this source is an estimate, not a record. */
+export const estimatedHeight = source => source === "Overture Maps height";
+/** How an estimate that the City made itself is marked. */
+export const BY_CITY = "estimated, by the City";
+
+/** The counts in the list, from the data files. json(path) reads one of data/. A height is counted by the source a card names. */
+export function realCounts(json) {
+  const m = json("walk/manifest.json"), heights = json("walk/heights.json"), buildings = m.counts.buildings;
+  const source = new Map(heights.rows.map(([row, , s]) => [row, heights.sources[s]]));
+  const levels = json("walk/levels.json"); // roof levels measured by laser replace the height on record
+  for (const [row, survey] of levels.rows) source.set(row, levels.sources[survey]);
+  const count = test => [...source.values()].filter(test).length;
+  let noCity = 0, noCounty = 0;
+  for (let row = 1; row <= buildings; row++) if (!source.has(row)) row > m.city_rows.buildings ? noCounty++ : noCity++;
+  const roofs = json("walk/roofs.json").rows, decks = json("walk/decks.json").decks;
+  return {
+    buildings, parcels: m.counts.parcels, crowns: m.counts.trees,
+    cityHeights: count(s => s === "City HeightFt"), laserHeights: count(s => /lidar/.test(s)), taggedHeights: count(s => s === "OpenStreetMap height"),
+    estimatedHeights: count(estimatedHeight), noHeight: noCity + noCounty, noCity, noCounty,
+    photoRoofs: roofs.filter(r => r[2] === 1).length, laserRoofs: roofs.filter(r => r[3] && r[6] < 3).length,
+    measuredDecks: decks.filter(d => d.year).length, lineDecks: decks.filter(d => !d.year).length, fronts: FACADES.length,
+  };
+}
+
+function lists(c, n) {
+  return {
+    recorded: [
+      `Outlines of ${n(c.buildings)} buildings and ${n(c.parcels)} parcels`,
+      `${n(c.cityHeights)} building heights from the City, ${n(c.laserHeights)} from laser surveys of 2015 and 2024` +
+        (c.taggedHeights ? `, ${n(c.taggedHeights)} from OpenStreetMap` : ""),
+      `${n(c.photoRoofs)} roof colours measured on the City’s air photo of 2018, and ${n(c.laserRoofs)} roof shapes measured by laser`,
+      "Streets, sidewalks, parks, water and the lie of the land",
+      "Names of shops and landmarks",
+      `${n(c.measuredDecks)} bridge decks measured by laser`,
+      `The Rotunda’s shape, and the main heights of the ${n(c.fronts)} fronts drawn by hand`,
+      "What a building’s card gives from City records, such as year built, zoning, permits, values and sales",
+    ],
+    estimated: [
+      `${n(c.estimatedHeights)} building heights, from Overture Maps`,
+      "A height worked out from the number of storeys, where a building has no height",
+      `${n(c.crowns)} tree crowns: place, height and width read from satellite pictures`,
+      "Street widths, from the number of lanes or the kind of street, where none is mapped",
+      `${n(c.lineDecks)} bridge decks that were not measured: a straight line between their ends`,
+      "Forest, field, pavement and water beyond the city, read from satellite pictures",
+      `Marked “${BY_CITY}”: rooftop solar, and a building use that the assessor imputed`,
+    ],
+    drawn: [
+      "The look of buildings: windows, doors, shopfronts and wall colours",
+      "Roof colours and shapes that were not measured or mapped",
+      `The colours and details of the Rotunda and of the ${n(c.fronts)} fronts drawn by hand`,
+      "Tree shapes, people, cars and buses",
+      "Lamps, benches, café tables, signals, poles and wires",
+      "Sky, light and sounds",
+    ],
+    missing: [
+      `A height for ${n(c.noHeight)} buildings: ${n(c.noCity)} in the city and ${n(c.noCounty)} along Route 29`,
+      "Along Route 29, the year built and use on record: the State gives an outline, a parcel and an address",
+      "Scott Stadium, which is not in the source data",
+      "Buildings torn down: the years panel shows only those that still stand",
+    ],
+  };
+}
+
+/** The four lists as HTML, for both pages. n formats a number. */
+export function realHTML(counts, n) {
+  const all = lists(counts, n);
+  return `<div class="real-lists">` + Object.keys(WORDS).map(k => `<div><h3>${WORDS[k]}</h3><p>${MEANING[k]}</p><ul>${all[k].map(t => `<li>${t}</li>`).join("")}</ul></div>`).join("") +
+    `</div><details class="real-all"><summary>Everything that is drawn, one by one</summary><ul>${STYLES.illustrated.illustrations.map(t => `<li>${t}</li>`).join("")}</ul></details>`;
+}
+
+/** The walk's Display menu note in Illustrated mode. */
+export const DRAWN_NOTE = `<b>${WORDS.drawn}:</b> the sky, light, surfaces, kerbs, wall colours, windows, posts and tree shapes are not records. Choose Geometry to take away what is drawn.`;
+
+/** The line on a building card: {recorded: [], estimated: [], missing: [], drawn: []}. It has to fit one line on a
+    computer, so when something is estimated or missing and something drawn, what is recorded goes unsaid. */
+export function cardLine(parts) {
+  const tight = parts.drawn?.length && (parts.estimated?.length || parts.missing?.length);
+  return Object.keys(WORDS).filter(k => parts[k]?.length && !(tight && k === "recorded"))
+    .sort((a, b) => (a === "drawn") - (b === "drawn"))
+    .map(k => `<b>${WORDS[k]}:</b> ${parts[k].join(", ")}.`).join(" ");
+}
