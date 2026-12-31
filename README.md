@@ -1,6 +1,6 @@
 # Open Charlottesville
 
-A walkable 3D Charlottesville, Virginia, built from open data. See it at [opencharlottesville.org](https://opencharlottesville.org). Walk or bike from the Downtown Mall to the Rotunda, go up Route 29 to the airport, cross town on a map, search for an address, take the train to another city's walk, and tap a building to see its City record. Pick a year to see which of today's buildings were already there.
+A walkable 3D Charlottesville, Virginia, built from open data. See it at [opencharlottesville.org](https://opencharlottesville.org). Walk or bike from the Downtown Mall to the Rotunda, go up Route 29 to the airport, cross the river to Pantops, cross town on a map, search for an address, take the train to another city's walk, and tap a building to see its City record. Pick a year to see which of today's buildings were already there.
 
 This is an independent project. It is not a City of Charlottesville or University of Virginia site, and neither endorses it.
 
@@ -56,7 +56,7 @@ Records and illustration stay apart. **Geometry** mode draws records only. In **
 Known gaps in this first version:
 
 - About 180 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
-- Along Route 29 the records are the State's, which give no use, year or height. About 1,220 of the 5,295 buildings there have no height.
+- In Albemarle County the records are the State's, which give no use, year or height. About 1,520 of the 6,899 buildings there have no height.
 - Scott Stadium is missing from the source data.
 - Tree crowns are estimated from satellite images.
 - The Rotunda is drawn from measurements: the University of Virginia Library's laser scan and USGS lidar. Its colours, glass and column capitals are illustration.
@@ -98,7 +98,7 @@ The repository must allow it to open pull requests: Settings, Actions, General, 
 8. `python3 build/storm_drains.py raw data`
 9. `python3 build/old_map.py raw data` (the map of 1907, about 45 seconds after the download)
 10. `python3 build/air_photo.py raw data` (the air photo of 2018, about 90 seconds), then `python3 build/map_layers.py raw data` (the layers of the city map, about 8 seconds)
-11. `python3 build/fetch_county.py raw`, then `python3 build/county.py raw data` for the area along Route 29 (about 30 seconds after the download). Run it after the steps above: it adds to what they made, and can be run again. Then `python3 build/fine_ground.py raw data` for the ground every 25 ft inside the city, and `python3 build/bridge_decks.py raw data` for the bridges (about 10 seconds), and `python3 build/rail_bridges.py raw data` for the railway (about 10 seconds). Both read the laser surveys of step 5.
+11. `python3 build/fetch_county.py raw`, then `python3 build/county.py raw data` for Route 29, the airport and Pantops (about 30 seconds after the download). Run it after the steps above: it adds to what they made, and can be run again. Then `python3 build/fine_ground.py raw data` for the ground every 25 ft inside the city, and `python3 build/bridge_decks.py raw data` for the bridges (about 10 seconds), and `python3 build/rail_bridges.py raw data` for the railway (about 10 seconds). Both read the laser surveys of step 5.
 12. `python3 build/roof_look.py raw data` for the colour and shape of each roof (about 3 minutes). It reads the laser surveys of steps 5 and 11 and the photo of step 10.
 13. `python3 build/land_cover.py raw data` for the forest, field, pavement and water beyond the city (1 second). Run it after step 11: it reads the county's building outlines.
 14. `python3 build/views.py`
@@ -114,5 +114,5 @@ The grid is EPSG:2284 (US survey feet) minus (11486000, 3901000), stored as inte
 The code keeps the [MIT licence](LICENSE) of Open Cambridge. Data and assets keep their own terms, listed in [SOURCES.md](SOURCES.md). Two to know about:
 
 - City of Charlottesville open data is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit. The exceptions are the bus routes, the 2023 sidewalk survey and the city map layers marked "No licence stated", for which the City states no licence.
-- The State's outlines, parcels and addresses along Route 29 (VGIN) are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- The State's outlines, parcels and addresses in Albemarle County (VGIN) are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - The AI-generated [sound clips](audio/sfx/SOURCES.md) come with a non-commercial condition.

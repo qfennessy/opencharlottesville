@@ -46,7 +46,7 @@ jobs:
           - {name: "desktop, station and Belmont", args: "amtrak-station belmont"}
           # The names are fixed in the rule that protects main, so the Corner and West Main ride along with shorter jobs.
           - {name: "desktop, Route 29", args: "stonefield rio-hill the-corner west-main"}
-          - {name: "desktop, airport", args: "airport rivanna-trail"}
+          - {name: "desktop, airport", args: "airport rivanna-trail pantops"}
           - {name: "phone, Mall and Lawn", args: "--size 390x844 downtown-mall the-lawn"}
           - {name: "phone, station and Belmont", args: "--size 390x844 amtrak-station belmont the-corner west-main"}
           - {name: "records only", args: "--mode geometry downtown-mall amtrak-station"}

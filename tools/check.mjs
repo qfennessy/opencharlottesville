@@ -579,7 +579,7 @@ for (const place of places) {
       });
       if (!painted !== (options.mode === "geometry")) problems.push(`${painted} ground tiles show the national land cover`);
     }
-    if (place === "stonefield") {
+    if (place === "stonefield" || place === "pantops") {
       // Beyond the city line a card gives the State as its source, names the county's parcel, and shows no City facts.
       const card = await page.evaluate(() => {
         for (let u = 0.95; u > 0; u -= 0.1) for (let v = 0.35; v < 0.6; v += 0.05) {
@@ -590,6 +590,19 @@ for (const place of places) {
       });
       for (const words of ["Virginia statewide record, Albemarle County", "Albemarle County parcel", "VGIN"]) if (!card.includes(words)) problems.push(`the county building card does not say "${words}"`);
       if (/City of Charlottesville records|Parcel GPIN|assessor/i.test(card)) problems.push("the county building card names a City record");
+    }
+    if (place === "pantops") {
+      // Free Bridge joins the city and Pantops: the walker is up on it, not down at the river.
+      const [off, air] = await page.evaluate(async () => {
+        const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.name === "US 250;VA 20" && !d.join), k = Math.round((d.over[0] + d.over[1]) / 2), [x, y, z] = d.point(k, 0);
+        const back = modules.movement.position(), out = [];
+        modules.movement.goTo(x, y, Math.atan2(d.dir[k][0], d.dir[k][1]) * 180 / Math.PI);
+        for (let i = 0; i < 200 && Math.abs(ctx.camera.position.y - z - 5.5) > 0.5; i++) await new Promise(r => setTimeout(r, 50));
+        out.push(ctx.camera.position.y - z - 5.5, z - ctx.data.terrain.surface(x, y));
+        modules.movement.goTo(back.x, back.y, back.heading);
+        return out;
+      });
+      if (Math.abs(off) > 0.5 || air < 12) problems.push(`Free Bridge is not walked on its deck: ${off.toFixed(1)} ft off it, and it is ${air.toFixed(1)} ft over the river`);
     }
     if (place === "airport") {
       // The runway is a record, so both modes draw it. The board lists cities that a plane reaches, and stands in Illustrated mode only.

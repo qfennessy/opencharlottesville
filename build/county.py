@@ -30,7 +30,7 @@ RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 SRC = RAW / "county"
 ORIGIN = np.array([11486000, 3901000])
 TILE, HALF = 1000, 2500          # feet: a walk tile, and how far the strip goes to each side of US 29
-PANTOPS = 9000, -6300, 16700, 4400   # feet from the origin: west, south, east, north. The river is its west side.
+PANTOPS = 8000, -6300, 16700, 4400   # feet from the origin: west, south, east, north. The river is its west side.
 ALBEMARLE = "51003"
 CROWNS_X0, CROWNS_Y1 = X0 - 11486000, Y1 - 3901000
 PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446, "route-29"), ("rio-hill", "Rio Hill", -78.47331, 38.08725, "route-29"),
@@ -253,7 +253,7 @@ og = shapely.transform(shapely.from_wkb([r["geometry"] for r in O]), lambda a: n
 ot = shapely.STRtree(og)
 for b in B:
     for i in ot.query(b["g"].representative_point(), "intersects"):
-        if not b["h"] and O[i]["height"]:
+        if not b["h"] and (O[i]["height"] or 0) * 3.28084 >= 3:      # one is given as 0.8 ft
             b.update(h=O[i]["height"] * 3.28084, hs=4)
         if not b["levels"] and O[i]["num_floors"]:
             b["levels"] = O[i]["num_floors"]

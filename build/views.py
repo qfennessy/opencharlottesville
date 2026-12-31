@@ -24,7 +24,9 @@ V = {"downtown-mall": ("East Main Street", (-78.48015, 38.03050), (-78.4830, 38.
      "rivanna-trail": (5750, -8376, 248, "Rivanna Trail"),
      "stonefield": (-695, 10226, 128, "Bond Street"),
      "rio-hill": (4594, 18451, 215, "service"),
-     "airport": (11725, 37400, 305, "Bowen Loop")}
+     "airport": (11725, 37400, 305, "Bowen Loop"),
+     "pantops": (12486, -2407, 232, "service"),
+     "darden-towe": (11325, 1830, 242, "residential")}
 out = []
 for k, v in V.items():
     if len(v) == 4:  # off the streets

@@ -66,8 +66,8 @@ function lists(c, n) {
       "Sky, light and sounds",
     ],
     missing: [
-      `A height for ${n(c.noHeight)} buildings: ${n(c.noCity)} in the city and ${n(c.noCounty)} along Route 29`,
-      "Along Route 29, the year built and use on record: the State gives an outline, a parcel and an address",
+      `A height for ${n(c.noHeight)} buildings: ${n(c.noCity)} in the city and ${n(c.noCounty)} in Albemarle County`,
+      "In Albemarle County, the year built and use on record: the State gives an outline, a parcel and an address",
       "Scott Stadium, which is not in the source data",
       "Buildings torn down: the years panel shows only those that still stand",
     ],
