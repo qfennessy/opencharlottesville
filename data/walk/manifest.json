@@ -126,6 +126,14 @@
    ]
   },
   {
+   "key": "rivanna-trail",
+   "name": "Rivanna Trail",
+   "point": [
+    57502,
+    -83753
+   ]
+  },
+  {
    "key": "stonefield",
    "name": "Stonefield",
    "point": [
@@ -5007,7 +5015,7 @@
   "trees": 49909,
   "signs": 927,
   "north": 13500,
-  "places": 13,
+  "places": 14,
   "cols": 501
  },
  "areas": [
