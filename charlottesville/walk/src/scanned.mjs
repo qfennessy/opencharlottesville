@@ -1,5 +1,5 @@
-// Monticello and the Lawn are drawn from measured drawings instead, in monticello.mjs and lawn.mjs, and Scott Stadium
-// and the Ting Pavilion from lidar, in stadium.mjs and tent.mjs.
+// Monticello and the Lawn are drawn from measured drawings instead, in monticello.mjs and lawn.mjs, and the halls at
+// the south end of the Lawn, Scott Stadium and the Ting Pavilion from lidar, in halls.mjs, stadium.mjs and tent.mjs.
 // Landmarks drawn from the University of Virginia Library's laser scans (CC0), as the Rotunda is (landmarks.mjs):
 // The Haven, Woolen Mills Chapel and the seats of McIntire Amphitheatre.
 //
@@ -12,6 +12,7 @@
 // Interface: SCANNED: struct -> landmark; landmarkGroup(THREE, landmark, record, ground, mats) -> Group;
 // POSTS: ground posts held lower, [x, y, feet] (data.mjs)
 import {MONTICELLO, monticello} from "./monticello.mjs";
+import {HALLS} from "./halls.mjs";
 import {LAWN} from "./lawn.mjs";
 import {STADIUM, stadium, stadiumPosts} from "./stadium.mjs";
 import {TENT, tent} from "./tent.mjs";
@@ -369,6 +370,7 @@ const LIST = [
     note: "From the field to the rail at the top of the upper deck, measured.",
     illustration: "Colours, the number of rows, what is under the upper deck, the posts of the colonnade, and the lines and goal posts on the field."},
   ...LAWN,
+  ...HALLS,
   {...TENT, draw: tent,
     text: "Shape: heights of the cloth and the arch from the USGS lidar of 2024 (public domain), inside the City's outline.",
     note: "From the ground under the tent to the top of the steel arch, measured.",
@@ -397,6 +399,7 @@ export function landmarkGroup(THREE, L, record, ground, mats) {
   record.name = L.name;
   record.measured = {text: L.text || scanText(L.what, `scanned ${L.when}`, L.id)};
   if (L.about) record.measured.about = L.about;
+  if (L.byHand) record.measured.byHand = L.byHand;
   if (L.replaces) Object.assign(record.measured, {height: landmarkHeight(L, ground), note: L.note});
   if (mats && !String(record.illustration || "").includes(L.illustration)) record.illustration = [L.replaces ? "" : record.illustration, L.illustration].filter(Boolean).join(" ");
   return S.group(L.name, record);
