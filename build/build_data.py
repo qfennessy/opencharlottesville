@@ -12,6 +12,8 @@ import numpy as np, pyproj, rasterio, shapely
 from shapely.geometry import Polygon, MultiPolygon, LineString, Point, box
 from shapely.ops import unary_union, polygonize, linemerge
 from scipy import ndimage as ndi
+sys.path.insert(0, str(Path(__file__).parent))
+from rules import keep_tags, tree_over_shed  # noqa: E402
 
 SRC, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 ORIGIN = (11486000, 3901000)
@@ -233,7 +235,7 @@ if ras:
         if len(top) < 4:
             continue
         h = float(np.median(top)) - float(ground(np.array([c.x]), np.array([c.y]))[0])
-        if 6 < h < 260:
+        if 6 < h < 260 and not tree_over_shed(b.get("levels") or 0, b["g"].area, h):
             b["h"], b["hs"] = h, "2024 USGS lidar"
             lid += 1
 if (SRC / "ov.parquet").exists():
@@ -481,8 +483,6 @@ for n in ("asphalt-paint", "open-space", "recreation", "mystic-river", "streams"
     layer(n, [], n)
 
 # ---------- OpenStreetMap layers ----------
-sys.path.insert(0, str(Path(__file__).parent))
-from rules import keep_tags  # noqa: E402
 STREETS = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link"}
 ROADISH = STREETS | {"service", "track", "construction", "road", "busway", "raceway", "proposed"}
 ROADB = ROADS.boundary

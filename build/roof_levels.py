@@ -18,7 +18,7 @@ from scipy import ndimage
 from shapely.geometry import MultiPolygon, Polygon, box
 
 sys.path.insert(0, str(Path(__file__).parent))
-from rules import old_survey_usable, settle_height  # noqa: E402
+from rules import old_survey_usable, settle_height, tree_over_shed  # noqa: E402
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 OX, OY = 11486000, 3901000
@@ -261,6 +261,7 @@ def main():
         return float(ndimage.map_coordinates(V, [[(grid["north"] - y) / grid["step"]], [(x - grid["west"]) / grid["step"]]], order=1, mode="nearest")[0])
     F = json.load(open(DATA / "walk/fronts.json"))
     year = {s[0]: F["parcels"][s[1]][4] or 0 for s in F["structures"] if s[2]}
+    stories = {s[0]: F["parcels"][s[1]][3] or 0 for s in F["structures"]}
     H = json.load(open(DATA / "walk/heights.json"))
     H["sources"] = H["sources"][:5] + [SOURCES[2015]]
     # Back to what build_data.py wrote, for a second run.
@@ -287,6 +288,8 @@ def main():
         mid, old = float(np.median(p[:, 2])), heights.get(row)
         h = mid - ground(*middle[row])
         if when == 2015 and not old_survey_usable(year.get(row, 0), old, h, city[row]):
+            continue
+        if not city[row] and tree_over_shed(stories.get(row, 0), outline[row].area, h):
             continue
         poly, src = outline[row], 5 if when == 2015 else 1
         parts = split(poly, p, g) if poly.area >= LARGE else None

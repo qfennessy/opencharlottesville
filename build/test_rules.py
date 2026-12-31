@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fetch_city import LAYERS  # noqa: E402
-from rules import keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins  # noqa: E402
+from rules import keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, tree_over_shed  # noqa: E402
 from signs import personal  # noqa: E402
 
 PRIVATE = re.compile(r"owner|creator|editor|edited.?(by|user)|contact|phone|e-?mail|applicant|contractor|taxpayer|mailing|inspector|surveyor|staff|description|comment|project_?name", re.I)
@@ -24,6 +24,12 @@ class RoofHeights(unittest.TestCase):
 
     def test_the_2024_survey_is_not_replaced(self):
         self.assertEqual(settle_height(1, [1, 20.0, 1], 45.0, 5), (None, ""))
+
+    def test_a_tree_over_a_shed_is_no_height(self):
+        self.assertTrue(tree_over_shed(1, 164, 81.9))
+        self.assertFalse(tree_over_shed(1, 164, 14))
+        self.assertFalse(tree_over_shed(0, 164, 81.9))   # the map says nothing of its levels: a chimney may be tall
+        self.assertFalse(tree_over_shed(1, 5000, 40))    # a church or a hall
 
     def test_a_height_that_is_no_roof_is_left_out(self):
         self.assertEqual(settle_height(1, None, 6.0, 5), (None, ""))

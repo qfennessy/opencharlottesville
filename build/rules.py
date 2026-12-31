@@ -28,6 +28,12 @@ def settle_height(row, old, h, src):
     return None, ""
 
 
+def tree_over_shed(levels, area, h):
+    """Is a measured height the top of a tree? A small building that is mapped with one level is no tower.
+    levels: from the map, 0 when it says nothing. area in square feet, h in feet."""
+    return 0 < levels <= 1.5 and area < 600 and h > 24
+
+
 # ---------- which outline wins at the city line (county.py) ----------
 def state_outline_wins(fips, county, inside, on_city):
     """Keep one of the State's outlines? Only the county's own, inside the area, where no City building is drawn."""

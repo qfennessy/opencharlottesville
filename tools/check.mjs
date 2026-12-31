@@ -716,6 +716,14 @@ for (const place of places) {
       });
       if (!(Math.abs(got.top - 910.7) < 1.5) || got.records !== 1) problems.push("Monticello is not drawn once from its drawings: " + JSON.stringify(got));
     }
+    if (place === "the-lawn") {
+      // Ten Pavilions and eight rows of rooms, each drawn once, with their roofs at the measured height.
+      const got = await page.evaluate(() => {
+        const {ctx, modules} = cvilleWalk, box = new ctx.THREE.Box3(), top = name => { const g = ctx.world.getObjectByName(name); return g ? Math.round(box.setFromObject(g).max.y) : 0; };
+        return {tops: ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"].map(n => top("Pavilion " + n)), records: modules.buildings.near(-4200, -650, 420).filter(r => /^(Pavilion|Student rooms)/.test(r.name) && r.measured).length};
+      });
+      if (got.records !== 18 || got.tops.some(t => t < 608 || t > 626)) problems.push("the Lawn is not drawn once from its drawings: " + JSON.stringify(got));
+    }
     if (place === "scott-stadium") {
       // The stadium is drawn once, up to its light masts, and the ground under it leaves the field and the seats clear.
       const got = await page.evaluate(() => {
