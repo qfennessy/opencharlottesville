@@ -45,6 +45,7 @@
 //             with a dropped kerb (apronKerbs) on the street side instead of a kerb across the walk.
 //   ramps     a detectable warning panel where a mapped crossing meets a kerb (illustration).
 //   bands     a 2.5 ft brick band inside the kerb of sidewalks 9 ft wide or more (illustration).
+import {createLots} from "./lots.mjs";
 import {AIR_FT, AISLE_FT, isAisle, roadWidth} from "./style.mjs";
 
 export const ILLUSTRATION = {
@@ -996,6 +997,7 @@ export function streetSection(layers, trees = []) {
   const mallGrid = edgeGrid(walks.filter((w, i) => mall[i]));
   out.onMall = (x, y) => mallGrid.within(x * 10, y * 10) >= 0;
   lazy(out, "lotGrid", () => edgeGrid(out.parking));
+  lazy(out, "lots", () => createLots(get("osm:streets"), {inLot: (x, y) => out.lotGrid.within(x * 10, y * 10) >= 0, onWalk: out.onWalk}));
   lazy(out, "markings", () => painted().polys);
   lazy(out, "markingPaint", () => painted().paint);
   lazy(out, "paintPads", () => painted().pads);

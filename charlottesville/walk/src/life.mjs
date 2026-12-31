@@ -38,7 +38,7 @@ const CONSISTS = {
     lead: {length: 21.64 * FT, body: "#80276C", stripe: "#FFD100", tall: 1.36}},
 };
 
-const ROAD_Z = 0.05, WALK_Z = 0.42;
+const ROAD_Z = 0.05, LOT_Z = 0.35, WALK_Z = 0.42; // a parking lot is drawn a little over the street (ground.mjs)
 // The bus model's axles (feet along it from its centre, front toward +z), hub height and tyre radius
 // (viewer/fleet-detail.mjs), and how near the camera its turning wheels are drawn.
 const BUS_LANE_CAR_FT = 3.6;
@@ -682,8 +682,19 @@ export function createLife(ctx) {
         mesh.instanceMatrix.needsUpdate = true;
       }};
   }
+  const treed = new Map(); // the 200 ft squares whose trees are loaded -> their cars that stand on no trunk
+  function lotCars(i, j) {
+    const key = i + "," + j;
+    if (treed.has(key)) return treed.get(key);
+    const cars = data.streets?.lots?.cars(i, j) || [];
+    if (!cars.length) return cars;
+    const trunks = ctx.get("green")?.trunks?.([i * 200 - 10, j * 200 - 10, i * 200 + 210, j * 200 + 210]);
+    if (!trunks) return cars;
+    treed.set(key, cars.filter(c => !trunks.some(t => Math.hypot(t.x - c.x, t.y - c.y) < 12 && bodyGap(c, t.x, t.y) < 1)));
+    return treed.get(key);
+  }
   function buildParked(x, y) {
-    const r = ctx.phone() ? 330 : 560, variants = ctx.phone() ? 6 : 12;
+    const r = ctx.phone() ? 330 : ctx.get("movement").view() === "roof" ? 900 : 560, variants = ctx.phone() ? 6 : 12;
     if (!parkedMeshes) {
       parkedMeshes = Array.from({length: variants}, (_, k) => simpleSet(k, 160));
       if (fineOn()) parkedMeshes.push(...fleet.parked(DETAIL.parked[ctx.phone() ? 1 : 0]).map(s => ({...s, truck: false, fine: true, cap: DETAIL.parked[ctx.phone() ? 1 : 0]})));
@@ -702,7 +713,7 @@ export function createLife(ctx) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     for (let i = Math.floor((x - r) / 200); i <= Math.floor((x + r) / 200); i++)
       for (let j = Math.floor((y - r) / 200); j <= Math.floor((y + r) / 200); j++)
-        for (const c of plan.parkedCells.get(i + "," + j) || []) {
+        for (const c of [...(plan.parkedCells.get(i + "," + j) || []), ...lotCars(i, j)]) {
           const d = Math.hypot(c.x - x, c.y - y);
           // Never park on the walker.
           if (d > r || bodyGap(c, x, y) < BODY_CLEAR) continue;
@@ -716,7 +727,7 @@ export function createLife(ctx) {
           if (occupied(c)) continue;
           // One in seven is a box truck. A box truck is longer than a car: both its ends must be on the
           // carriageway, off the sidewalk.
-          let set = c.seed % 7 === 6 && trucks.length ? trucks[0] : autos[c.seed % autos.length];
+          let set = c.seed % 7 === 6 && !c.lot && trucks.length ? trucks[0] : autos[c.seed % autos.length];
           if (set.truck) {
             if (c.truck === undefined) {
               const ends = [-13, 13].map(d => [c.x + Math.sin(c.h) * d, c.y + Math.cos(c.h) * d]);
@@ -735,7 +746,7 @@ export function createLife(ctx) {
           parkedDrawn.push({x: c.x, y: c.y, h: c.h, half: set.truck ? 13 : 8, angled: !!c.angled});
           onSlope(q, c.x, c.y, c.h);
           const lift = set.fine ? fleet.liftFt : 0; // fine sets exist only while fineOn()
-          set.set(counts[k]++, m.compose(p.set(c.x, ground(c.x, c.y) + ROAD_Z + lift, -c.y), q, one), pick(c.seed).paint);
+          set.set(counts[k]++, m.compose(p.set(c.x, ground(c.x, c.y) + (c.lot ? LOT_Z : ROAD_Z) + lift, -c.y), q, one), pick(c.seed).paint);
         }
     parkedMeshes.forEach((set, k) => set.count(counts[k]));
     parkedAt = [x, y];
