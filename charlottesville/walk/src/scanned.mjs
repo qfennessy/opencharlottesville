@@ -14,6 +14,7 @@
 import {MONTICELLO, monticello} from "./monticello.mjs";
 import {HALLS} from "./halls.mjs";
 import {LAWN} from "./lawn.mjs";
+import {RANGES} from "./ranges.mjs";
 import {STADIUM, stadium, stadiumPosts} from "./stadium.mjs";
 import {TENT, tent} from "./tent.mjs";
 import {eraMaterial} from "./time.mjs";
@@ -371,6 +372,7 @@ const LIST = [
     illustration: "Colours, the number of rows, what is under the upper deck, the posts of the colonnade, and the lines and goal posts on the field."},
   ...LAWN,
   ...HALLS,
+  ...RANGES,
   {...TENT, draw: tent,
     text: "Shape: heights of the cloth and the arch from the USGS lidar of 2024 (public domain), inside the City's outline.",
     note: "From the ground under the tent to the top of the steel arch, measured.",
