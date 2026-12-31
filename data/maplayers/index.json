@@ -903,6 +903,35 @@
    "count": 1629
   },
   {
+   "name": "historic",
+   "group": "Land",
+   "title": "Historic districts",
+   "kind": "areas",
+   "unit": "places",
+   "date": "2026",
+   "key": [
+    [
+     "#c98a2b",
+     "Design control district"
+    ],
+    [
+     "#5a8f7b",
+     "Conservation district"
+    ],
+    [
+     "#8c2f4b",
+     "Protected on its own"
+    ]
+   ],
+   "say": "{0}",
+   "note": "Where the City protects old buildings. A change to the outside of one may need the City's approval first. The rules are lighter in a conservation district. Not legal advice: ask the City before you build.",
+   "source": "City of Charlottesville, Architectural Design Control District Area, Historic Conservation District Area and Individually Protected Property Area",
+   "url": "https://opendata.charlottesville.org/search?q=district",
+   "licence": "CC BY 4.0",
+   "file": "historic.json",
+   "count": 87
+  },
+  {
    "name": "city-land",
    "group": "Land",
    "title": "Land owned by the City",
