@@ -618,9 +618,8 @@ export function createUI(ctx) {
         `<i style="background:${st.name === "geometry" ? "#0d4f6b88" : "#8d8a84"};border:2px solid #0d4f6b"></i>` +
         `A City bridge outline with no such height is drawn on the ground with a dark blue edge.</span></li>`);
     if (st.name === "illustrated")
-      rows.push(`<li><b>Street section *</b><span>Near you: asphalt on OpenStreetMap street centerlines, as wide as OpenStreetMap maps them, or else estimated from their lanes or kind of street,` +
-        ` with City sidewalk and driveway outlines raised as paving, and stone kerbs where a City sidewalk edge ` +
-        `faces a street. Lane paint and kerbs are drawn.</span></li>`);
+      rows.push(`<li><b>Street section *</b><span>Near you: asphalt inside the City's outline of its streets. Where the City has none, asphalt on OpenStreetMap street centerlines, as wide as OpenStreetMap maps them, or else estimated from their lanes or kind of street.` +
+        ` City sidewalk and driveway outlines are raised as paving. Stone kerbs stand where a City sidewalk faces a street, with the strip of grass between them where the two outlines leave one. Lane paint and kerbs are drawn.</span></li>`);
     for (const [k, v] of seen) rows.push(`<li><b>${SOURCES[k]}</b><span>${v.join("")}</span></li>`);
     rows.push(`<li><b>Map</b><span>The round map shows City parcels and buildings, OpenStreetMap street centrelines and the city line. ` +
       `It is drawn from records only.</span></li>`);

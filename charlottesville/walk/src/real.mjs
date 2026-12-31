@@ -64,7 +64,7 @@ function lists(c, n) {
       `${n(c.crowns)} tree crowns: place, height and width read from satellite pictures`,
       `The underside of ${n(c.guessedUnder)} of the bridges between buildings, which the laser did not show`,
       `The walls between ${n(c.homes)} homes that share a building, such as row houses: drawn on the lines between their lots`,
-      "Street widths, from the number of lanes or the kind of street, where none is mapped",
+      "In the county, and on private drives in the city: street widths, from the number of lanes or the kind of street, where none is mapped",
       `${n(c.lineDecks)} bridge decks that were not measured: a straight line between their ends`,
       "Forest, field, pavement and water beyond the city, read from satellite pictures",
       `Marked “${BY_CITY}”: rooftop solar, and a building use that the assessor imputed`,

@@ -116,6 +116,7 @@ async function buildTile(want) {
   const t0 = performance.now();
   const t = {...want, data: tileData, items: data.items.get(want.key) || []};
   if (ctx.state.city && tileData.w) t.items = [...t.items, ...tileData.w.map(f => ({layer: "city:walkways", f}))];
+  if (ctx.state.city && tileData.r) t.items = [...t.items, ...tileData.r.map(f => ({layer: "city:roads", f}))];
   const old = W.tiles.get(want.key);
   const group = old ? old.group : new THREE.Group();
   group.name = "tile " + want.key;
@@ -321,6 +322,9 @@ async function start() {
       modules.travel.arrived(spot.from);
       return faceSpot();
     }
+    // A named place opens at its own view, as when the site starts there, not on the bare point, which may be in a building.
+    const place = m.places.find(p => "#" + p.key === location.hash);
+    if (place) return modules.movement.goPlace(place.point[0] / 10, place.point[1] / 10, place.key === m.start.place ? m.start.heading_deg || 0 : 0);
     const s = readState(location.search, location.hash, m.places, m.start, data.terrain.bounds);
     if (Math.hypot(s.x - ctx.state.x, s.y - ctx.state.y) > 1 || Math.abs(s.heading - ctx.state.heading) > 1) modules.movement.goTo(s.x, s.y, s.heading);
   });
