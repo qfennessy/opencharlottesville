@@ -297,7 +297,7 @@ for e in EL:
     t = tags(e)
     if "building" not in t or e["type"] == "node" or t["building"] in ("no", "roof", "construction", "ruins"):
         continue
-    what = "terminal" if t.get("aeroway") == "terminal" else "cinema" if t.get("amenity") == "cinema" else t["building"]
+    what = "terminal" if t.get("aeroway") == "terminal" else "cinema" if t.get("amenity") == "cinema" else "hotel" if t.get("tourism") in ("hotel", "motel") else t["building"]
     g = osm_area(e)
     if g.area < 100 or not AREA.contains(g.representative_point()):
         continue

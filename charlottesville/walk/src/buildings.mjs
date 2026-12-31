@@ -21,7 +21,7 @@
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
-import {classOf, frontsTable, roofsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
+import {classOf, lotWall, frontsTable, roofsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
@@ -104,11 +104,11 @@ export function createBuildings(ctx) {
   }
   function startRelief(x, y) {
     const r = range();
-    const plans = [], time = ctx.get("time"); // of the chosen year; a building with no year stays plain (time.mjs)
+    const plans = [], away = p => Math.hypot((p.at || p.roof.box).cx - x, (p.at || p.roof.box).cy - y), time = ctx.get("time"); // of the chosen year; a building with no year stays plain (time.mjs)
     for (const w of tilesNear(x, y, r + 60))
       for (const p of plansByTile.get(w.key) || [])
-        if (Math.hypot(p.roof.box.cx - x, p.roof.box.cy - y) < r && !(time.on() && (!time.built(p.row) || time.gone(p.row)))) plans.push(p);
-    plans.sort((a, b) => Math.hypot(a.roof.box.cx - x, a.roof.box.cy - y) - Math.hypot(b.roof.box.cx - x, b.roof.box.cy - y));
+        if (away(p) < r && !(time.on() && (!time.built(p.row) || time.gone(p.row)))) plans.push(p);
+    plans.sort((a, b) => away(a) - away(b));
     relief.job = {gen: reliefSteps(THREE, plans, {eye: [x, y], fine: fine(), mats: walls, sky: windowSky(),
       ground: data.terrain.surface, mobile: ctx.phone()}), x, y, r, t0: performance.now(), work: 0};
     relief.at = [x, y];
@@ -244,13 +244,28 @@ export function createBuildings(ctx) {
         // The Rotunda is drawn from its own scan, and the fronts drawn by hand keep the roof they were fitted to.
         let known = b[1] === ROTUNDA ? null : roofs.get(b[0]);
         if (known && FACADES.some(f => f.row === b[0])) known = {...known, form: ""};
-        const p = plan(b, box, fronts.get(b[0]), ground, index, known);
+        const facts = fronts.get(b[0]), p = plan(b, box, facts, ground, index, known);
         if (!p) {
           rest.push(b);
           continue;
         }
         p.drawn = drawnWalls(p); // first: it may cut a long wall
         p.front = frontWall(p, index);
+        if (p.store) {
+          // Three shops or more that OpenStreetMap maps in it make a row, and so does a smaller building with no name.
+          // Else it is one store. Its front looks at its parking.
+          const inside = signs.filter(s => b[5].some(poly => inRings(s[0], s[1], poly)));
+          if (inside.length < 3 && (p.area >= 30000 || facts?.name)) p.store = "box";
+          p.storeName = (inside.find(s => /^shop=/.test(s[3])) || inside[0] || [])[2] || "";
+          // A name on a City building can be an old one or a person's, so buildingName decides about that below.
+          if (!p.storeName && !/^City/.test(b[1])) p.storeName = facts?.name || "";
+          const lots = data.streets?.parking?.length && data.streets.lotGrid;
+          const at = lots ? lotWall(p, (x, y) => lots.within(x * 10, y * 10) >= 0) : -1;
+          if (at >= 0) p.front = at, p.lot = true;
+          // The middle of a store can be 300 ft from its door, so its front says when it is near enough for its details.
+          const f = p.walls[p.front];
+          if (f) p.at = {cx: (f.x0 + f.x1) / 2, cy: (f.y0 + f.y1) / 2};
+        }
         // Shopfronts go on whole street walls; a facet of a curved run keeps its painted windows.
         // A service station or car wash (assessor Style, fronts.mjs TRADES) gets one too.
         p.shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(wi => !p.walls[wi].facet && !p.drawn.has(wi) && p.walls[wi].len >= 8) : [];
@@ -277,6 +292,7 @@ export function createBuildings(ctx) {
             `"${p.trade.style}"` + (p.tradeSeg ? `; where OpenStreetMap records no business ` +
             `name its board reads "${p.trade.word}", the kind of business and not its name.` : ".");
         }
+        if (p.store) p.record.illustration += p.store === "box" ? " It is drawn as one big store, one storey high" + (p.lot ? ", with its entrance towards the parking." : ".") : " It is drawn as a row of shops, one storey high.";
         if (p.decks) p.record.illustration += " It is drawn with open parking decks, because its recorded use or name says that it is for parking." +
           " Their number is " + (info.stories >= 1 && Math.floor(info.stories) === p.levels ? "recorded." : "estimated from its height.");
         if (info?.astray) p.record.illustration += ` The City records one use, "${info.useDesc}", for the whole parcel. Another building there has it, so this one is drawn without it.`;
@@ -291,7 +307,11 @@ export function createBuildings(ctx) {
       for (const p of planned) {
         const front = [...p.drawn.values()][0]?.facade; // its names are part of the drawing
         if (front) p.record.signs = [...new Set([...signs.filter(s => front.signs.includes(s[4])).map(s => s[2]), ...[...p.signs.values()].map(v => v.name)])];
-        else if (!p.signs.size && /^City/.test(p.record.struct) && buildingName(p)) {
+        else if (!p.signs.size && p.store === "box" && p.storeName && tradeSegment(p, true)) {
+          p.signs.set(tradeSegment(p, true), {name: p.storeName, tag: ""});
+          p.record.signs = [p.storeName];
+          p.record.illustration += ` Its sign shows the name that OpenStreetMap records here (${p.storeName}). It may be out of date.`;
+        } else if (!p.signs.size && /^City/.test(p.record.struct) && buildingName(p)) {
           p.signs.set(tradeSegment(p, true), {name: p.info.name, tag: ""});
           p.record.signs = [p.info.name];
           p.record.illustration += ` Its sign shows the name recorded for this building by the City or OpenStreetMap (${p.info.name}). It may be out of date.`;

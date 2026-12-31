@@ -280,7 +280,10 @@ export function plan(b, box, info, ground, index = null, known = null) {
   if (!shapes.length) return null;
   const main = shapes[0];
   const area = shapes.reduce((a, s) => a + s.area, 0);
-  const decks = parkingDecks(info, area, box.height), cls = decks ? "industrial" : classOf(info, area);
+  const decks = parkingDecks(info, area, box.height);
+  let cls = decks ? "industrial" : classOf(info, area);
+  const store = !decks && storeOf(b, info, cls, area, box.height);
+  if (store) cls = "shop";
   let top = box.top, drawnFrom = 0, shed = false;
   if (box.height === null) {
     // Height not recorded: only the largest structure on its parcel, with assessor storeys, is raised.
@@ -345,6 +348,7 @@ export function plan(b, box, info, ground, index = null, known = null) {
   if (!levels || wallH / levels < 7.6 || wallH / levels > 14.5)
     levels = Math.max(1, Math.round(wallH / (cls === "industrial" && !decks ? 14 : STOREY_FT)));
   if (wallH / levels > 14.5) levels = Math.ceil(wallH / 13);
+  if (store) levels = 1;
   let storey = wallH / levels, groundH = storey;
   if (COMMERCIAL.has(cls)) {
     // A shop or office block: a tall ground storey for the shopfronts, the upper storeys share the rest.
@@ -399,7 +403,41 @@ export function plan(b, box, info, ground, index = null, known = null) {
   }
   return {row: b[0], cls, look, roof: {...roof, rise, box: rbox}, base: box.base, floor, eave, top, levels, storey,
     ground: groundH, wallH, rings, walls, drawnFrom, shed, area, info,
-    decks: decks && levels > 1, trade: decks || info?.astray ? null : tradeOf(info?.useDesc, cls, area), surface: ground};
+    decks: decks && levels > 1, store: store && "row", trade: decks || info?.astray ? null : tradeOf(info?.useDesc, cls, area), surface: ground};
+}
+
+/**
+ * Whether a building is a big store: a shop or a cinema of 14,000 sq ft or more with no second storey on record. It is
+ * drawn one storey high, with no windows but its shopfronts. Its plan says store: "row", for a row of shops, and
+ * buildings.mjs makes it "box", for a single store, where OpenStreetMap maps no such row in it.
+ */
+const STORE_SQFT = 14000;
+function storeOf(b, info, cls, area, height) {
+  if (!info || info.stories >= 1.5 || !(height >= 12 && height <= 70)) return false;
+  if (cls !== "shop" && !/cinema/i.test(info.useDesc || "")) return false;
+  const whole = b.whole ? b.whole.reduce((a, poly) => a + Math.abs(ringSqft(poly[0])), 0) : area;
+  return whole >= STORE_SQFT;
+}
+const ringSqft = r => {
+  let a = 0;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1];
+  return a / 200;
+};
+
+/**
+ * The wall of a big store that looks at its own parking, or -1: `lot(x, y)` says whether a point in feet is on a mapped
+ * lot. The entrance of such a store is there, more often than on the street.
+ */
+export function lotWall(p, lot) {
+  let best = -1, most = 0;
+  p.walls.forEach((w, k) => {
+    if (!w.body || w.inner || w.facet || w.len < 40) return;
+    const mx = (w.x0 + w.x1) / 2, my = (w.y0 + w.y1) / 2;
+    const score = Math.min(w.len, 300) * [30, 60, 90, 130, 170].filter(d => lot(mx + w.nx * d, my + w.ny * d)).length;
+    if (score > most) [most, best] = [score, k];
+  });
+  if (best >= 0) p.walls[best].street = true;
+  return best;
 }
 
 const SILL_FT = 2.5; // the foot of a window over its floor: ground this high against a wall covers no glass
@@ -637,11 +675,16 @@ export function frontSegments(p, w, wi) {
   const L = p.look;
   const seed0 = hash(p.row * 131 + wi * 7 + 3);
   const target = 25 + (seed0 % 16);
-  const m = w.len < 34 ? 1 : Math.max(1, Math.round(w.len / target));
+  let m = w.len < 34 ? 1 : Math.max(1, Math.round(w.len / target));
   // Uneven widths: each cut moves up to a fifth of a segment.
-  const cuts = [0];
+  let cuts = [0];
   for (let i = 1; i < m; i++) cuts.push((i + (((hash(seed0 + i) % 1000) / 1000) - 0.5) * 0.4) * w.len / m);
   cuts.push(w.len);
+  // A single big store has one wide entrance in the middle of its front, and plain walls beside it.
+  const box = p.store === "box", wide = box && wi === p.front ? Math.max(30, Math.min(64, w.len * 0.3)) : 0;
+  if (box) cuts = !wide || w.len < wide + 16 ? [0, w.len] : [0, (w.len - wide) / 2, (w.len + wide) / 2, w.len];
+  if (box) m = cuts.length - 1;
+  const open = i => !box || !!wide && i === (m >> 1);
   const out = [];
   const zG = p.floor + p.ground;
   for (let i = 0; i < m; i++) {
@@ -650,14 +693,14 @@ export function frontSegments(p, w, wi) {
     const foot = p.surface ? groundAlong(p.surface, w, cuts[i], cuts[i + 1]) + 0.35 : p.floor;
     let from = 1, line = zG;
     while (from < p.levels && foot > line - SHOP_FT + 0.8) line = zG + p.storey * from++;
-    const shut = foot > line - SHOP_FT + 0.8;
+    const shut = foot > line - SHOP_FT + 0.8 || !open(i);
     if (shut) [from, line] = [1, zG];
     const floor = shut ? p.floor : Math.min(line - SHOP_FT, foot), room = line - floor, mids = [];
     let shopTop = line;
     if (!shut && room > SHOP_MAX_FT) {
       const n = Math.ceil((room - SHOP_MAX_FT) / 11), h = Math.max(7, Math.min(11, (room - 11) / n));
       shopTop = line - n * h;
-      for (let k = 0; k < n; k++) mids.push({z: shopTop + k * h, h});
+      for (let k = 0; k < n; k++) mids.push({z: shopTop + k * h, h, blank: !!p.store}); // a big store has plain wall there
     }
     const end = i === 0 || i === m - 1;
     const r = h % 100;
@@ -675,6 +718,9 @@ export function frontSegments(p, w, wi) {
       awning: (h >>> 21) % 5 < 2,
       shape: end ? L.shape : ["paired", "single", "modern", "paired"][(h >>> 23) % 4],
     });
+    // The shops of one long building share its wall, its trim and one shop colour.
+    if (p.store) Object.assign(out.at(-1), {finish: L.finish, wall: L.wall, accent: SEG_ACCENT[(L.seed >>> 9) % SEG_ACCENT.length], trim: SEG_TRIM[(L.seed >>> 13) % SEG_TRIM.length],
+      cornice: 1, crown: 0, awning: !box && (L.seed >>> 21) % 5 < 2, parapet: p.roof.form !== "flat" ? 0 : box ? (open(i) ? 4 : 0) : [0, 0, 2.5][(h >>> 19) % 3]});
   }
   return out;
 }
