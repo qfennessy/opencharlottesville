@@ -64,3 +64,5 @@ The Rotunda scan is by Will Rourk, Natalie Chavez, Jie Zhang, Matthew Schneider,
 The Haven, Woolen Mills Chapel and the seats of McIntire Amphitheatre are drawn from the measurements that `build/landmark_scans.py` reads. Their windows and doors were read by eye from pictures of the scans, and they and the colours are illustration. The ground under the seats is lowered where the walk's 25 ft grid would cover the lower steps. The scans are by Will Rourk and others, in the University of Virginia Dataverse at the addresses in the table, and none is in this repository.
 
 The City licences were checked on 2026-12-28 against the City's [catalogue](https://opendata.charlottesville.org/api/feed/dcat-us/1.1.json), by matching the map service layer numbers this project downloaded.
+
+The idea of sorting what is shown into real, estimated, drawn and missing is from the [Open JP](https://github.com/aatmaj28/open-jp#what-is-real-what-is-estimated-what-is-missing) project. No code, words or data were taken from it.

@@ -3,6 +3,7 @@
 import {cpSync, readFileSync, writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {siteFiles} from "./files.mjs";
+import {DRAWN_NOTE, realCounts, realHTML} from "../walk/src/real.mjs";
 
 // The public address, for sharing tags. They need a full address.
 const SITE = "https://opencharlottesville.org";
@@ -18,6 +19,7 @@ export function buildLanding(root, dist) {
   const layer = (set, key) => m[set].layers.find(l => l.key === key).count;
   const extra = siteFiles({root, dist, site: SITE, json, esc, n, day});
   const values = {
+    REAL: realHTML(realCounts(json), n), DRAWN_NOTE,
     SITE, STRUCTURED: extra.home, PLACE_LINKS: extra.placeLinks,
     PLACE_KEYS: JSON.stringify(m.places.map(p => p.key)),
     PLACES: m.places.map(p => `<li><a href="walk/#${esc(p.key)}"><img src="img/${esc(p.key)}.jpg" alt="" width="640" height="400" loading="lazy"><span>${esc(p.name)}</span></a><a class="about" href="places/${esc(p.key)}/" aria-label="Facts about ${esc(p.name)}">Facts</a></li>`).join("\n      "),

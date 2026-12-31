@@ -341,12 +341,12 @@ export const POSTS = [
 const LIST = [
   {...HAVEN, draw: haven, when: "9 October 2024", id: "RU30B5", what: "Walls, roofs, towers and spires",
     note: "From the ground at the front to the tip of the east spire, measured.",
-    illustration: "Only the colours, windows, doors, steps and stone bands of The Haven are illustration. Their places were read by eye from pictures of the scan."},
+    illustration: "Colours, windows, doors, steps and stone bands. Their places were read by eye from pictures of the scan."},
   {...CHAPEL, draw: chapel, when: "29 May 2025", id: "5YHLJK", what: "Walls, roofs, the tower and its spire, and the chimney",
     note: "From the ground at the front to the tip of the spire, without its finial, measured.",
-    illustration: "Only the colours, windows and doors of Woolen Mills Chapel are illustration. Their places were read by eye from pictures of the scan."},
+    illustration: "Colours, windows and doors. Their places were read by eye from pictures of the scan."},
   {...AMPHITHEATRE, draw: amphitheatre, when: "May and June 2019", id: "K0BUXJ", what: "The curved stone seats and the wall behind them",
-    illustration: "On the seats of the amphitheatre only the colours are illustration. The stage building keeps its mapped outline and height."},
+    illustration: "The colours of the amphitheatre’s seats and wall."},
 ];
 export const SCANNED = new Map(LIST.map(l => [l.struct, l]));
 
@@ -364,7 +364,7 @@ export function landmarkGroup(THREE, L, record, ground, mats) {
   L.draw(THREE, S, L, at.up(low) - 0.5, mats);
   record.name = L.name;
   record.measured = {text: scanText(L.what, `scanned ${L.when}`, L.id)};
-  if (L.replaces) Object.assign(record.measured, {height: landmarkHeight(L, ground), note: L.note});
+  if (L.replaces) Object.assign(record.measured, {height: landmarkHeight(L, ground), note: L.note, drawn: ["colours", "windows", "doors"]});
   if (mats && !String(record.illustration || "").includes(L.illustration)) record.illustration = [L.replaces ? "" : record.illustration, L.illustration].filter(Boolean).join(" ");
   return S.group(L.name, record);
 }
