@@ -34,12 +34,19 @@ TILE, HALF = 1000, 2500          # feet: a walk tile, and how far the strip goes
 PANTOPS = 8000, -6300, 16700, 4400   # feet from the origin: west, south, east, north. The river is its west side.
 # South of the city, corner by corner: Old Lynchburg Road, Avon Street Extended, Scottsville Road, and the city line.
 SOUTH = [(-12300, -6900), (-12300, -16300), (-9000, -16300), (-6200, -19400), (-3200, -19400), (-1800, -17300), (900, -16000), (2600, -13200), (3700, -11300), (4400, -8300), (4000, -6000)]
+# West: Redfields, Fontaine Avenue, Ivy Road out to Boar's Head, Old Ivy, Barracks, Georgetown and Hydraulic roads, and the west end of Rio Road.
+WEST = [(-14400, -11500), (-14400, -3000), (-13900, 2200), (-16700, 2600), (-16700, 6900), (-12500, 7200), (-9000, 8200), (-8300, 11400), (-5700, 12600), (-5700, 16300), (-2900, 17600),
+        (0, 19400), (3000, 19400), (1500, 12000), (-2000, 6000), (-7000, 0), (-9000, -6800), (-12000, -7000), (-12000, -11500)]
+# North-east: Rio Road East, Penn Park Road, Dunlora and Belvedere, up to the Rivanna River.
+EAST = [(3500, 10000), (9000, 20300), (13300, 20300), (13300, 8000), (9000, 4000), (6500, 3300), (4500, 5000)]
 ALBEMARLE = "51003"
 CROWNS_X0, CROWNS_Y1 = X0 - 11486000, Y1 - 3901000
 PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446, "route-29"), ("rio-hill", "Rio Hill", -78.47331, 38.08725, "route-29"),
           ("airport", "Charlottesville Airport", -78.44895, 38.13942, "route-29"),
           ("pantops", "Pantops", -78.44600, 38.03000, "pantops"), ("darden-towe", "Darden Towe Park", -78.45000, 38.04170, "pantops"),
-          ("fifth-street-station", "5th Street Station", -78.49902, 38.00982, "south"), ("mill-creek", "Mill Creek", -78.49902, 37.99993, "south")]
+          ("fifth-street-station", "5th Street Station", -78.49902, 38.00982, "south"), ("mill-creek", "Mill Creek", -78.49902, 37.99993, "south"),
+          ("boars-head", "Boar's Head", -78.54119, 38.04877, "west"), ("albemarle-high", "Albemarle High School", -78.50059, 38.07564, "west"),
+          ("belvedere", "Belvedere", -78.45713, 38.07302, "north-east")]
 to_sp = pyproj.Transformer.from_crs(4326, 2284, always_xy=True).transform
 
 
@@ -154,7 +161,12 @@ river = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == "
 east = max(polys(box(*PANTOPS).difference(DONE).difference(river.buffer(1))), key=lambda p: p.area)
 east = max(polys(east.buffer(-60).buffer(60)), key=lambda p: p.area)
 south_side = max(polys(Polygon(SOUTH).difference(DONE).buffer(-60).buffer(60)), key=lambda p: p.area)
-AREAS = [("route-29", "Route 29", STRIP), ("pantops", "Pantops", east), ("south", "5th Street and Avon Street", south_side)]
+rest = lambda corners, *cut: max(polys(shapely.difference(Polygon(corners), unary_union([DONE, *cut])).buffer(-60, join_style="mitre").buffer(60, join_style="mitre")), key=lambda p: p.area)  # noqa: E731
+rivers = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == "way" and tags(e).get("waterway") == "river" and "Rivanna River" in tags(e).get("name", "")])
+west_side = rest(WEST, STRIP, south_side)
+north_east = rest(EAST, STRIP, east, rivers.buffer(1))
+AREAS = [("route-29", "Route 29", STRIP), ("pantops", "Pantops", east), ("south", "5th Street and Avon Street", south_side),
+         ("west", "Ivy Road and Hydraulic Road", west_side), ("north-east", "Rio Road East", north_east)]
 AREA = unary_union([a for _, _, a in AREAS])
 NEAR, OLD = AREA.buffer(500), DONE.buffer(500)          # features reach a little past what is built, as in build_data.py
 OUTSIDE = NEAR.difference(OLD)

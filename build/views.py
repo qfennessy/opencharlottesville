@@ -28,7 +28,10 @@ V = {"downtown-mall": ("East Main Street", (-78.48015, 38.03050), (-78.4830, 38.
      "pantops": (12486, -2407, 232, "service"),
      "darden-towe": (11325, 1830, 242, "residential"),
      "fifth-street-station": (-2902, -9606, 350, "Merchant Walk Avenue"),
-     "mill-creek": (-2480, -13290, 200, "service")}
+     "mill-creek": (-2480, -13290, 200, "service"),
+     "boars-head": (-15066, 4473, 40, "service"),
+     "albemarle-high": (-2950, 14000, 300, "service"),
+     "belvedere": (8983, 13293, 45, "Belvedere Boulevard")}
 out = []
 for k, v in V.items():
     if len(v) == 4:  # off the streets

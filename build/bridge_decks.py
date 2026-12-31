@@ -295,11 +295,16 @@ for n, b in enumerate(found):
         skipped.append((*b["label"], why))
         continue
     # What is left of the step is spread over the first 40 ft.
-    for end, way in ((i, 1), (j, -1)):
-        gap = z[end] - lay[end]
-        for k in range(min(4, j - i)):
-            z[end + way * k] -= gap * (1 - k / 4)
-    z[i:j + 1] = np.maximum(z[i:j + 1], lay[i:j + 1])
+    before = z.copy()
+    for spread in (4, 6, 8):
+        z = before.copy()
+        for end, way in ((i, 1), (j, -1)):
+            gap = z[end] - lay[end]
+            for k in range(min(spread, j - i)):
+                z[end + way * k] -= gap * (1 - k / spread)
+        z[i:j + 1] = np.maximum(z[i:j + 1], lay[i:j + 1])
+        if np.abs(np.diff(z[i:j + 1])).max() / STEP < (0.12 if b["group"] == "street" else 0.16):
+            break
     # Two bridges side by side, one for each direction, share the space between them.
     road = max(road_ft(w["t"]) for w in b["ways"]) if b["group"] == "street" else 0
     # The street is mapped later than some outlines (the Belmont Bridge was built anew), so the deck holds at least the street.
@@ -358,14 +363,29 @@ for w in ways_of("streets", street):
                 continue
             xy = np.array([whole.interpolate(k * STEP).coords[0] for k in range(int(min(whole.length, 200) // STEP) + 1)])
             lay = ground(xy[:, 0], xy[:, 1])
+            # A ramp that leaves almost along the street keeps its height until it is clear of it.
+            clear_of = 0
+            for m in range(1, len(xy) - 2):
+                s = body.project(Point(xy[m]))
+                u = unit(*[np.array(body.interpolate(max(0, s + d)).coords[0]) for d in (-5, 5)])
+                if abs(unit(xy[m - 1], xy[m]) @ u) < 0.8 or not 1 < s < body.length - 1 or body.distance(Point(xy[m])) > r["road"] / 20 + 6:
+                    break
+                clear_of = m
+            if clear_of > 1:
+                along = np.array([np.interp(body.project(Point(q)) / STEP, np.arange(len(z)), z) for q in xy[:clear_of + 1]])
+                top, tail = along[-1], xy[clear_of:]
+                lay_tail = lay[clear_of:]
+            else:
+                along, tail, lay_tail = np.array([top]), xy, lay
             # As short as it can be, with the ground at most 6 in above it and a slope a street can have.
-            fits = [[m for m in range(2, len(xy)) if (lay[:m + 1] - np.linspace(top, lay[m], m + 1)).max() < 0.5 and abs(top - lay[m]) / m / STEP < steep] for steep in (0.09, 0.13)]
-            m = (fits[0] + fits[1] + [len(xy) - 1])[0]
-            line_z = np.maximum(np.linspace(top, lay[m], m + 1), lay[:m + 1])
+            fits = [[m for m in range(2, len(tail)) if (lay_tail[:m + 1] - np.linspace(top, lay_tail[m], m + 1)).max() < 0.5 and abs(top - lay_tail[m]) / m / STEP < steep] for steep in (0.09, 0.13)]
+            m = (fits[0] + fits[1] + [len(tail) - 1])[0]
+            line_z = np.concatenate([along[:-1], np.maximum(np.linspace(top, lay_tail[m], m + 1), lay_tail[:m + 1])])
+            slope, m = abs(top - lay_tail[m]) / m * STEP, m + len(along) - 1
             half = road_ft(w["t"]) / 2
             joins.append(dict(name=w["t"].get("name", ""), kind="street", ways=[], year=STRAIGHT, city=0, road=round(half * 20), walks=[0, 0], piers=[], left=round(half * 10 + 15), right=round(half * 10 + 15),
                               over=[0, -1], join=1, p=np.rint(xy[:m + 1] * 10).astype(int).ravel().tolist(), z=np.rint(line_z * 10).astype(int).tolist()))
-            print(f"join   {w['t'].get('name', w['id'])[:28]:28} comes up {top - lay[0]:.1f} ft to {r['name']} over {m * STEP} ft, slope {abs(top - lay[m]) / m * STEP:.0f}%{'' if any(fits) else ', the best there is'}")
+            print(f"join   {w['t'].get('name', w['id'])[:28]:28} comes up {top - lay[0]:.1f} ft to {r['name']} over {m * STEP} ft, slope {slope:.0f}%{'' if any(fits) else ', the best there is'}")
 rows += joins
 print("left out:", *skipped, sep="\n  ")
 out = OUT / "walk" / "decks.json"

@@ -25,6 +25,9 @@ export const VIEWS = {
   "darden-towe": {x: 11325, y: 1830, heading: 242, street: "residential"},
   "fifth-street-station": {x: -2902, y: -9606, heading: 350, street: "Merchant Walk Avenue"},
   "mill-creek": {x: -2480, y: -13290, heading: 200, street: "service"},
+  "boars-head": {x: -15066, y: 4473, heading: 40, street: "service"},
+  "albemarle-high": {x: -2950, y: 14000, heading: 300, street: "service"},
+  "belvedere": {x: 8983, y: 13293, heading: 45, street: "Belvedere Boulevard"},
 };
 
 export function viewFor(key) {
