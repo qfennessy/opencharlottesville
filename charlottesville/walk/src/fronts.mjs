@@ -142,6 +142,8 @@ export function periodStyle(style) {
 
 /** A name that says a building is a church, and not a street named for one. One name in OpenStreetMap is misspelt. */
 export const CHURCH = /\b(church|chapel|synagogue|chruch)\b(?! (st|street|rd|road|hill|ave|avenue|office|preschool)\b)/i;
+/** A parcel's main building that the City records as a church, or whose name says so. */
+export const isChurch = info => !!info?.main && (/church/i.test(info.useDesc || "") || CHURCH.test(info.name || ""));
 /**
  * The drawing class of a structure: the parcel's front class for its largest structure, otherwise a
  * garage or shed when small, or a house-like secondary building.
@@ -246,7 +248,7 @@ export function lookOf(row, cls, info, known = null) {
 }
 
 // The middle slope of the 6,400 houses here whose roof the laser measured, by the style the assessor records, or with none.
-const housePitch = style => (/^[12]\.5 St|Cape/i.test(style) ? 0.72 : /Attached/i.test(style) ? 0.4 : /Ranch|Split|^1 St/i.test(style) ? 0.42 : /^2 St|Col|Convent|Family/i.test(style) ? 0.57 : 0.5);
+const housePitch = style => /Church/i.test(style) ? 0.7 : (/^[12]\.5 St|Cape/i.test(style) ? 0.72 : /Attached/i.test(style) ? 0.4 : /Ranch|Split|^1 St/i.test(style) ? 0.42 : /^2 St|Col|Convent|Family/i.test(style) ? 0.57 : 0.5);
 
 /**
  * The roof of a house with wings, or null: a ridge for each part (wings.mjs). Where they run is a guess, unless the laser
@@ -254,9 +256,9 @@ const housePitch = style => (/^[12]\.5 St|Cape/i.test(style) ? 0.72 : /Attached/
  */
 export function wingedRoof(main, info, box, measured = null) {
   const style = info?.style || "";
-  if (box.fill > 0.86 || /Built Up|Rubber|Roll/.test(info?.roof || "") || /Modern|Contemp/i.test(style)) return null;
-  const parts = wings(main.pts, box);
-  if (!parts || measured?.tall.length !== parts.length - 1) return parts && {form: "gable", pitch: housePitch(style), box, parts};
+  if (box.fill > 0.86 && !isChurch(info) || /Built Up|Rubber|Roll/.test(info?.roof || "") || /Modern|Contemp/i.test(style)) return null;
+  const parts = wings(main.pts, box, isChurch(info) ? 32 : undefined);
+  if (!parts || measured?.tall.length !== parts.length - 1) return parts && {form: "gable", pitch: housePitch(isChurch(info) ? "Church" : style), box, parts};
   measured.tall.forEach((t, i) => { if (t >= 0) parts[i + 1].tall = t; });
   return {form: "gable", from: measured.from, pitch: measured.pitch, box, parts};
 }
@@ -335,7 +337,7 @@ export function plan(b, box, info, ground, index = null, known = null) {
   const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground, inner);
   const low1 = Math.max(box.base + 0.3, (street ? street.lo : Math.min(hiGround, loGround + 2.5)) + low);
   let floor, roof = b.whole ? {form: "flat", box: obb} : knownRoof(shed && !known?.form ? null : known, cls, info, obb, look.seed); // a measured level is flat
-  if (cls === "house" && !b.whole && !known?.form && shapes.length === 1 && !main.holes) roof = wingedRoof(main, info, obb, known?.wings) || roof;
+  if ((cls === "house" || cls === "civic" && isChurch(info)) && !b.whole && !known?.form && shapes.length === 1 && !main.holes) roof = wingedRoof(main, info, obb, known?.wings) || roof;
   const rbox = roof.box, span = roof.parts ? roof.parts[0].half : rbox.W; // from the main ridge to the eave
   if (look.kind === "wood") {
     floor = Math.max(box.base + 0.3, hiGround + low);

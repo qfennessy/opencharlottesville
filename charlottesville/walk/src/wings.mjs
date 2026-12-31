@@ -22,7 +22,7 @@ function lines(values) {
   return groups.map((g, i) => (i === 0 ? g[0] : i === groups.length - 1 ? g[g.length - 1] : g.reduce((s, x) => s + x, 0) / g.length));
 }
 
-export function wings(pts, box) {
+export function wings(pts, box, wide = WIDE) {
   const at = pts.map(([x, y]) => [(x - box.cx) * box.ax + (y - box.cy) * box.ay, -(x - box.cx) * box.ay + (y - box.cy) * box.ax]);
   const L = [lines(at.map(p => p[0])), lines(at.map(p => p[1]))], [A, B] = L, n = A.length - 1, m = B.length - 1;
   if (n < 1 || m < 1 || n * m > 400) return null;
@@ -88,6 +88,6 @@ export function wings(pts, box) {
     } else if (main) p.tall = Math.min(0.97, p.half / main.half);
     parts.push(p);
   }
-  if (!parts.length || parts[0].half > WIDE || covered < cells * 0.86) return null;
+  if (!parts.length || parts[0].half > wide || covered < cells * 0.86) return null;
   return parts;
 }

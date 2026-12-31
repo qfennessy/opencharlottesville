@@ -39,6 +39,10 @@ test("ridges that the laser confirms take its slope and heights, and one it did 
   const seen = wingedRoof(main, null, L, known([60]));
   assert.deepEqual([seen.from, seen.pitch, seen.parts[1].tall], ["lidar 2024", 0.43, 0.6]);
   assert.equal(wingedRoof(main, null, L, known([-1])).parts[1].tall, guess.parts[1].tall);
+  // A church may be wider than a house, and has a ridge even with no wing.
+  const nave = {pts: [[0, 0], [90, 0], [90, 56], [0, 56]]}, whole = {...box, fill: 1};
+  assert.equal(wingedRoof(nave, null, whole), null);
+  assert.equal(wingedRoof(nave, {main: true, name: "Example Baptist Church"}, whole).parts.length, 1);
   // Made for other parts than these: not used, and not called measured.
   assert.equal(wingedRoof(main, null, L, known([60, 40])).from, undefined);
 });
