@@ -207,11 +207,16 @@ export function shellMeshes(THREE, plans, mats, name = "") {
   function drawnFront({facade: f, first}) {
     if (!first) return;
     const paint = cur.col;
-    for (const [finish, tone, out, outline] of f.fields) {
+    // A fifth value makes it a side wall behind the front: `out` is then feet along the front, the outline is in feet
+    // back from the face, and -1 turns it to the left, 1 to the right.
+    for (const [finish, tone, out, outline, side] of f.fields) {
       cur.col = new THREE.Color(tone);
-      const at = ([x, y]) => [f.x0 - f.ny * x + f.nx * out, f.y0 + f.nx * x + f.ny * out, f.pavement + y];
-      for (const t of THREE.ShapeUtils.triangulateShape(outline.map(([x, y]) => new THREE.Vector2(x, y)), []))
-        tri(get("plain:" + finish), t.map(i => at(outline[i])), t.map(i => [outline[i][0] / 8.1, outline[i][1] / 10.5]));
+      const place = (x, z, y) => [f.x0 - f.ny * x + f.nx * z, f.y0 + f.nx * x + f.ny * z, f.pavement + y];
+      const at = ([x, y]) => side ? place(out, -x, y) : place(x, out, y);
+      for (const t of THREE.ShapeUtils.triangulateShape(outline.map(([x, y]) => new THREE.Vector2(x, y)), [])) {
+        const v = side < 0 ? [t[0], t[2], t[1]] : t;
+        tri(get("plain:" + finish), v.map(i => at(outline[i])), v.map(i => [outline[i][0] / 8.1, outline[i][1] / 10.5]));
+      }
     }
     cur.col = paint;
   }
