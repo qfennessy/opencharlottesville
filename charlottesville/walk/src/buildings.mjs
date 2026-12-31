@@ -23,6 +23,7 @@ import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
 import {churchGroup, churchWalls} from "./churches.mjs";
 import {steepleGroup, steeplesTable} from "./steeples.mjs";
+import {skywalkGroup} from "./skywalks.mjs";
 import {classOf, lotWall, frontsTable, roofsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
@@ -238,7 +239,7 @@ export function createBuildings(ctx) {
     const group = new THREE.Group(), fronted = [];
     let planned = [];
     // A landmark drawn whole from its scan (scanned.mjs) takes the place of its building's shape.
-    const whole = rows.filter(b => SCANNED.get(b[1])?.replaces), others = rows.filter(b => !whole.includes(b) && !COVERED.has(b[1]));
+    const whole = rows.filter(b => SCANNED.get(b[1])?.replaces), others = rows.filter(b => !whole.includes(b) && !COVERED.has(b[1]) && b[5].length);
     let rest = others;
     if (style.name === "illustrated" && fronts) {
       walls ??= createWallMaterials(THREE, ctx.renderer);
@@ -283,7 +284,7 @@ export function createBuildings(ctx) {
           }
         const info = p.info;
         p.record = {row: b[0], struct: b[1], imageryDate: b[2], imagery: b[3], type: b[4], ...box,
-          bbox: [bx0, by0, bx1, by1], rings: b[5], whole: b.whole, address: info && info.address || "",
+          bbox: [bx0, by0, bx1, by1], rings: b[5], whole: b.full || b.whole, address: info && info.address || "",
           ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-storey garage or shed" : "",
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
@@ -354,7 +355,7 @@ export function createBuildings(ctx) {
       b.mesh.castShadow = b.mesh.receiveShadow = true;
       group.add(...[b.mesh, b.windows, b.outlines].filter(Boolean));
       // The assessor site address of a structure's rank 1 parcel titles its card (a record, both modes).
-      if (fronts) b.records.forEach((r, i) => Object.assign(r, {address: fronts.get(r.row)?.address || "", name: fronts.get(r.row)?.name || "", whole: rest[i].whole, ...heightRecord(rest[i])}));
+      if (fronts) b.records.forEach((r, i) => Object.assign(r, {address: fronts.get(r.row)?.address || "", name: fronts.get(r.row)?.name || "", whole: rest[i].full || rest[i].whole, ...heightRecord(rest[i])}));
       const round = b.records.find(r => r.struct === ROTUNDA);
       if (round) group.add(rotunda(THREE, round, ground, style.name === "illustrated"));
       recs = recs.concat(b.records);
@@ -373,7 +374,15 @@ export function createBuildings(ctx) {
       const L = SCANNED.get(record.struct);
       if (L && !L.replaces) group.add(landmarkGroup(THREE, L, record, ground, wallsFor(style)));
     }
+    // A bridge that is all of its building has no walls on the ground: its record is made as any building's is, and is nowhere in the way.
+    for (const b of rows.filter(b => !b[5].length)) {
+      const made = buildingMeshes(THREE, {...t.data, b: [Object.assign([...b.slice(0, 5), b.full, ...b.slice(6)])]}, data.heights, ground, style, materials);
+      for (const m of [made.mesh, made.windows, made.outlines]) m?.geometry.dispose();
+      recs = recs.concat(Object.assign(made.records[0], {address: fronts?.get(b[0])?.address || "", name: fronts?.get(b[0])?.name || "", whole: b.full, rings: [], ...heightRecord(b)}));
+    }
     for (const row of new Set(recs.map(r => r.row))) {
+      const over = data.skywalks?.bridges.get(row);
+      if (over) group.add(skywalkGroup(THREE, over, recs.find(r => r.row === row), wallsFor(style), planned.find(p => p.record.row === row)?.look));
       const s = steeples.get(row), of = s && recs.filter(r => r.row === row); // the highest part, where a church has several roof levels
       if (s) group.add(steepleGroup(THREE, s, of.reduce((a, b) => (b.top > a.top ? b : a)), ground, wallsFor(style), planned.find(p => p.record.row === row)?.look));
     }

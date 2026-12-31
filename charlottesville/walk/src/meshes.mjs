@@ -25,7 +25,7 @@ function area(r) {
  */
 export function roofParts(b, levels) {
   const l = !b.top && levels?.get(b[0]);
-  return l ? l.parts.map(([top, polys], k) => Object.assign([...b.slice(0, 5), polys, ...b.slice(6)], {top, whole: b[5], part: k, levels: l})) : [b];
+  return l ? l.parts.map(([top, polys], k) => Object.assign([...b.slice(0, 5), polys, ...b.slice(6)], {top, whole: b[5], full: b.full, part: k, levels: l})) : [b];
 }
 
 /** The box a structure is drawn as, in feet: base, top and whether its height is mapped. */

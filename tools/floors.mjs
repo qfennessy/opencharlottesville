@@ -13,6 +13,7 @@ import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlot
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
 import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
 import {steeplesTable} from "../charlottesville/walk/src/steeples.mjs";
+import {opened, skywalksTable} from "../charlottesville/walk/src/skywalks.mjs";
 import {streetSection} from "../charlottesville/walk/src/streets.mjs";
 import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
@@ -28,6 +29,8 @@ const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.u
 const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), POSTS).surface;
 const heights = new Map(read("data/walk/heights.json").rows.map(([row, ft]) => [row, {ft}]));
 const levels = new Map(read("data/walk/levels.json").rows.map(([row, , parts]) => [row, {parts}]));
+const skywalks = skywalksTable(read("data/walk/skywalks.json"));
+for (const [row, parts] of skywalks.levels) if (levels.has(row)) levels.set(row, {parts});
 const raw = {};
 for (const r of manifest.osm.layers) if (r.key !== "boundary") raw["osm:" + r.key] = read(r.path).features;
 for (const r of manifest.city.layers) raw["city:" + r.key] = read(r.path).features;
@@ -45,6 +48,15 @@ function ringDistance(q, x, y) {
   }
   return inside ? 0 : best;
 }
+const ringArea = q => { // of a flat ring in tenths of a foot, in square feet
+  let a = 0;
+  for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) a += q[j] * q[i + 1] - q[i] * q[j + 1];
+  return a / 200;
+};
+const toSegment = (x, y, ax, ay, bx, by) => {
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + t * dx - x, ay + t * dy - y);
+};
 const roofDoc = read("data/walk/roofs.json"), roofs = roofsTable(roofDoc), roofFaults = [], rows = new Set();
 let measuredDrawn = 0, measuredPitched = 0, wingsDrawn = 0;
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
@@ -80,7 +92,7 @@ function drawn(b, p) {
 }
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
-    for (const b of tile.b.flatMap(b => roofParts(b, levels))) {
+    for (const b of opened(tile.b, skywalks).flatMap(b => roofParts(b, levels))) {
       const s = !rows.has(b[0]) && steeples.get(b[0]);
       if (s) {
         // It stands on its church, over the ground there, and each part of it is above the one before.
@@ -90,6 +102,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
         steeples.delete(b[0]);
       }
       rows.add(b[0]);
+      if (!b[5].length) continue; // a bridge that is all of its building
       // As buildings.mjs does it: the fronts drawn by hand keep the roof they were fitted to.
       let known = roofs.get(b[0]);
       if (known && FACADES.some(f => f.row === b[0])) known = {...known, form: ""};
@@ -272,7 +285,42 @@ console.log(wrong.length ? `FAIL ${wrong.length} faults in the bridges` : `ok   
 // The Rivanna Trail is walked from end to end, 4 ft at a time: every step on the ground or on a bridge's deck,
 // with no jump in height, inside no building, and inside the ground that was surveyed.
 const trail = trailIndex(read("data/walk/trail.json")), trod = [], grid = read("data/layers/terrain.json").grid;
-const walls = createWalls(readdirSync(new URL("../data/walk/tiles", import.meta.url)).flatMap(f => Object.values(read("data/walk/tiles/" + f)).flatMap(t => footprintsOf(t.b.filter(b => !trail.covers.has(b[0]))))));
+const walls = createWalls(readdirSync(new URL("../data/walk/tiles", import.meta.url)).flatMap(f => Object.values(read("data/walk/tiles/" + f)).flatMap(t => footprintsOf(opened(t.b, skywalks).filter(b => !trail.covers.has(b[0]))))));
+
+// A street in the city runs through no building, and a bridge between two buildings leaves room under it (build/skywalks.py).
+const skyFaults = [], bridged = [...skywalks.bridges.values()].flat();
+for (const f of raw["osm:streets"]) if (f.kind === "line" && !f.c && !["service", "track"].includes(f.tags.highway)) for (const l of f.g) for (let k = 0; k + 3 < l.length; k += 2) {
+  const [x0, y0, x1, y1] = l.slice(k, k + 4).map(v => v / 10), n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4);
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+    if (!walls.inside(x, y) || skyFaults.some(q => Math.hypot(q.x - x, q.y - y) < 150)) continue;
+    skyFaults.push({x, y, what: `${f.tags.name || f.tags.highway} runs through a building at ${Math.round(x)},${Math.round(y)}: is it a bridge that build/skywalks.py should list?`});
+  }
+}
+for (const {over, under, roof, outline} of bridged) {
+  const high = Math.max(...outline.flat().flatMap(r => Array.from({length: r.length / 2}, (_, k) => ground(r[2 * k] / 10, r[2 * k + 1] / 10))));
+  if (!(roof - under > 3 && roof - under < 40)) skyFaults.push({what: `the bridge over ${over} has no believable height`});
+  if (under - high < 9) skyFaults.push({what: `the bridge over ${over} leaves only ${(under - high).toFixed(1)} ft under it`});
+}
+for (const f of skyFaults) console.log("FAIL", f.what);
+if (!skyFaults.length) console.log(`ok   ${bridged.length} bridges between buildings have open air under them, and no street in the city runs through a building`);
+
+// "Condominium" on a record says who owns a building, not what it is: none on the Downtown Mall is drawn as a house (build/rules.py).
+const mall = raw["osm:streets"].filter(f => f.kind === "line" && f.tags.highway === "pedestrian").flatMap(f => f.g), mallFaults = [];
+let onMall = 0;
+for (const f of readdirSync(new URL("../data/walk/tiles", import.meta.url))) for (const t of Object.values(read("data/walk/tiles/" + f))) for (const b of t.b) {
+  const info = fronts.get(b[0]), area = b[5].reduce((a, [q]) => a + Math.abs(ringArea(q)), 0);
+  if (!info || area < 300 || b[0] > manifest.city_rows.buildings) continue;
+  if (/condo/i.test(info.useDesc) && info.main && info.front === "house" && area >= 3000) mallFaults.push(`building ${b[0]}, a condominium of ${Math.round(area)} sq ft, would be drawn as a house`);
+  const near = mall.some(l => l.some((_, k) => !(k % 2) && k + 3 < l.length && b[5].some(([q]) => q.some((_, j) => !(j % 2) && toSegment(q[j], q[j + 1], l[k], l[k + 1], l[k + 2], l[k + 3]) < 400))));
+  if (!near) continue;
+  onMall++;
+  if (info.front === "house") mallFaults.push(`building ${b[0]} on a street for walkers would be drawn as a house`);
+}
+for (const f of mallFaults) console.log("FAIL", f);
+if (onMall < 50) mallFaults.push(0), console.log("FAIL only", onMall, "buildings found on the Downtown Mall");
+if (!mallFaults.length) console.log(`ok   none of the ${onMall} buildings on the Downtown Mall and the city's other streets for walkers is drawn as a house`);
+
 const EDGE = 50;
 let steps = 0, onDecks = 0;
 trail.stretches.forEach((stretch, i) => {
@@ -321,4 +369,4 @@ if (byHouse) coverFaults.push(`${byHouse} squares would colour the ground by a b
 if (shown < 5000 || [1, 2].some(k => painted.filter(v => v === k).length < 2000)) coverFaults.push(`only ${shown} squares of land cover are shown to the walker`);
 for (const f of coverFaults) console.log("FAIL", f);
 if (!coverFaults.length) console.log(`ok   ${painted.length} squares of land cover beyond the city, ${shown} of them near enough to no building to show on foot`);
-process.exit(leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);
+process.exit(skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);

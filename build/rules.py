@@ -42,6 +42,28 @@ def in_city(rows):
     return lambda row: row <= rows["buildings"] or first <= row <= last
 
 
+# ---------- how a condominium is drawn (county.py) ----------
+SHOPS = re.compile(r"^(shop=|amenity=(restaurant|cafe|fast_food|bar|pub|bank|ice_cream|pharmacy|theatre|cinema)$)")
+
+
+def condominium(use, area, height, mapped):
+    """The drawing class of a building that the City records as a condominium, or None for any other. Condominium says who
+    owns it, not what it is: a house, a tower of flats, or shops on the Mall. area (sq ft) and height (ft, 0 if none) are
+    of the largest building on its record, and mapped holds OpenStreetMap's tags of the businesses in it."""
+    if not re.search(r"\bcondo", use or "", re.I):
+        return None
+    if any(SHOPS.match(t) for t in mapped):
+        return "shop"
+    if re.search(r"commercial", use, re.I):
+        return "office"
+    return "apartment" if area >= 3000 or height > 40 else "house"
+
+
+def unit_storeys(use, storeys, height):
+    """The storeys on a condominium's record are often those of one home in it: 0 when they cannot fill the height."""
+    return 0 if re.search(r"\bcondo", use or "", re.I) and storeys and height > 18 * storeys else storeys
+
+
 # ---------- which outline wins at the city line (county.py) ----------
 def state_outline_wins(fips, county, inside, on_city):
     """Keep one of the State's outlines? Only the county's own, inside the area, where no City building is drawn."""

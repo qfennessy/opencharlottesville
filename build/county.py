@@ -23,7 +23,7 @@ from shapely.ops import nearest_points, polygonize, unary_union
 
 sys.path.insert(0, str(Path(__file__).parent))
 import roof_levels as roofs  # noqa: E402
-from rules import in_city, mapped_outline, state_outline_wins, tree_over_shed  # noqa: E402
+from rules import condominium, in_city, mapped_outline, state_outline_wins, tree_over_shed, unit_storeys  # noqa: E402
 from fetch_county import X0, Y1  # noqa: E402  the corner of chm.npy
 from signs import kind as sign_kind, personal  # noqa: E402
 
@@ -452,6 +452,21 @@ lots = [(Polygon(np.reshape(r[0], (-1, 2)) / 10).buffer(0), p[0]) for q in PACKS
 lt, own = shapely.STRtree([g for g, _ in lots]), [(Point(x / 10, y / 10), n, k) for n, x, y, k in ADDR["addresses"]]
 ct, biggest, theirs = shapely.STRtree([q for q, _, _ in own]), collections.Counter(), {}
 size = {b[0]: sum(Polygon(np.reshape(r[0], (-1, 2)) / 10).area for r in b[5]) for q in PACKS.values() for t in q.values() for b in t["b"]}
+# A condominium is drawn by its size and by the businesses in it, because that word on a record says only who owns it.
+condos, feet = collections.defaultdict(list), {r[0]: r[1] for r in H["rows"]}
+for row, k, _, _ in F["structures"]:
+    if "condo" in F["uses"][F["parcels"][k][7]].lower():
+        condos[k].append(row)
+if condos:
+    want = {row for rows in condos.values() for row in rows}
+    shape = {b[0]: shapely.union_all([Polygon(np.reshape(r[0], (-1, 2)) / 10).buffer(4) for r in b[5]]) for q in PACKS.values() for t in q.values() for b in t["b"] if b[0] in want}
+    stood, tagged = [Point(x / 10, y / 10) for x, y, *_ in SIGNS["signs"]], [s[3] for s in SIGNS["signs"]]
+    sg = shapely.STRtree(stood)
+    for k, rows in condos.items():
+        lot, big = F["parcels"][k], max(rows, key=lambda r: size.get(r, 0))
+        lot[6] = F["fronts"].index(condominium(F["uses"][lot[7]], size.get(big, 0), feet.get(big, 0), [tagged[j] for r in rows if r in shape for j in sg.query(shape[r], "intersects")]))
+        lot[3] = unit_storeys(F["uses"][lot[7]], lot[3], feet.get(big, 0))
+    print("condominiums drawn as", collections.Counter(F["fronts"][F["parcels"][k][6]] for k in condos))
 for row, k, first, _ in F["structures"]:
     lot = F["parcels"][k]
     biggest[lot[0]] = max(biggest[lot[0]], size.get(row, 0))

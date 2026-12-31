@@ -32,7 +32,7 @@ export function realCounts(json) {
     estimatedHeights: count(estimatedHeight), noHeight: noCity + noCounty, noCity, noCounty,
     photoRoofs: roofs.filter(r => r[2] === 1 || r[2] === 3).length, laserRoofs: roofs.filter(r => r[3] && r[6] < 3).length + wings.length,
     measuredDecks: decks.filter(d => d.year).length, lineDecks: decks.filter(d => !d.year).length, fronts: FACADES.length,
-    steeples: json("walk/steeples.json").rows.length,
+    steeples: json("walk/steeples.json").rows.length, skywalks: json("walk/skywalks.json").bridges.length, guessedUnder: json("walk/skywalks.json").bridges.filter(b => !b[5]).length,
   };
 }
 
@@ -47,6 +47,7 @@ function lists(c, n) {
       "Names of shops and landmarks",
       `${n(c.measuredDecks)} bridge decks measured by laser`,
       `${n(c.steeples)} church steeples, their height and simple shape measured by laser`,
+      `${n(c.skywalks)} bridges between buildings, over a street or a walkway: places from OpenStreetMap, roofs measured by laser`,
       "The seats of Scott Stadium, their slope and height",
       "The tent of the Ting Pavilion and the arch over it, measured by laser",
       "The Albemarle County Courthouse, from measured drawings of 1976, with its cupola measured by laser",
@@ -61,6 +62,7 @@ function lists(c, n) {
       `${n(c.estimatedHeights)} building heights, from Overture Maps`,
       "A height worked out from the number of storeys, where a building has no height",
       `${n(c.crowns)} tree crowns: place, height and width read from satellite pictures`,
+      `The underside of ${n(c.guessedUnder)} of the bridges between buildings, which the laser did not show`,
       "Street widths, from the number of lanes or the kind of street, where none is mapped",
       `${n(c.lineDecks)} bridge decks that were not measured: a straight line between their ends`,
       "Forest, field, pavement and water beyond the city, read from satellite pictures",
