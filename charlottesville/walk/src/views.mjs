@@ -22,7 +22,7 @@ export const VIEWS = {
   "stonefield": {x: -695, y: 10226, heading: 128, street: "Bond Street"},
   "rio-hill": {x: 4594, y: 18451, heading: 215, street: "service"},
   "airport": {x: 11725, y: 37400, heading: 305, street: "Bowen Loop"},
-  "pantops": {x: 12486, y: -2407, heading: 232, street: "service"},
+  "pantops": {x: 12486, y: -2407, heading: 100, street: "service"},
   "darden-towe": {x: 11325, y: 1830, heading: 242, street: "residential"},
   "fifth-street-station": {x: -2902, y: -9606, heading: 350, street: "Merchant Walk Avenue"},
   "mill-creek": {x: -2480, y: -13290, heading: 200, street: "service"},
