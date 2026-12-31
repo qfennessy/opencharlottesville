@@ -6,9 +6,10 @@ import {cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} fro
 import {dirname, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {buildLanding} from "../landing/build.mjs";
-import {STEPS_OVER, inSteps} from "./src/steps.mjs";
+import {STEPS_OVER, TABLES, inColumns, inSteps} from "./src/steps.mjs";
 import {steepRows} from "./src/geo.mjs";
 import {crownSquares} from "./src/green-plan.mjs";
+import {bucket} from "./src/geo.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, "../.."), dist = resolve(root, "dist"), walk = resolve(dist, "walk");
 const viewer = resolve(root, "viewer");
@@ -36,6 +37,24 @@ for (const {path} of [...manifest.osm.layers, ...manifest.city.layers]) {
   if (text.length > STEPS_OVER) writeFileSync(resolve(walk, path), JSON.stringify(inSteps(JSON.parse(text))));
 }
 writeFileSync(resolve(walk, "data/layers/terrain.json"), JSON.stringify(steepRows(JSON.parse(read("data/layers/terrain.json")))));
+// The long tables by columns.
+for (const f of new Set(TABLES.map(t => t[0]))) {
+  const doc = JSON.parse(read(`data/walk/${f}.json`));
+  for (const [, key, steps] of TABLES.filter(t => t[0] === f)) doc[key] = inColumns(doc[key], steps);
+  writeFileSync(resolve(walk, `data/walk/${f}.json`), JSON.stringify(doc));
+}
+// The City's paved walkways go into the walk tiles ("w": id, rings in steps), so a visitor downloads only those near them.
+{
+  const doc = JSON.parse(read("data/city/walkways.json")), near = bucket(doc.features, new Map(), "w"), sent = new Map(inSteps(doc).features.map(f => [f.id, f.g])), left = new Set(sent.keys());
+  for (const f of readdirSync(resolve(root, "data/walk/tiles"))) {
+    const pack = JSON.parse(read("data/walk/tiles/" + f));
+    for (const [key, t] of Object.entries(pack)) if (near.has(key)) {
+      t.w = near.get(key).map(({f: {id}}) => (left.delete(id), [id, sent.get(id)]));
+    }
+    writeFileSync(resolve(walk, "data/walk/tiles", f), JSON.stringify(pack));
+  }
+  if (left.size) throw new Error(left.size + " walkways are in no walk tile");
+}
 // The tree crowns by squares, which the walk loads as the walker comes near (green.mjs). canopy.json stays, whole.
 mkdirSync(resolve(walk, "data/walk/crowns"));
 for (const [name, doc] of crownSquares(JSON.parse(read("data/walk/canopy.json")), readdirSync(resolve(root, "data/walk/tiles")).map(f => f.replace(".json", ""))))

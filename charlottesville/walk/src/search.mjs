@@ -5,6 +5,8 @@
 // medford_walk/feel.py), loaded the first time the box is used.
 //
 // Interface: createSearch(ctx) -> {find(text, limit) -> Promise<[{kind, name, detail, x, y, loc?}]>, warm(), addressOf(loc) -> Promise<name or null>}
+import {fromSteps} from "./steps.mjs";
+
 const ROOT = "";
 const ABBR = {street: "st", avenue: "av", ave: "av", road: "rd", place: "pl", court: "ct", terrace: "ter", parkway: "py",
   pkwy: "py", drive: "dr", lane: "ln", square: "sq", boulevard: "blvd", highway: "hwy", circle: "cir", north: "n", south: "s",
@@ -15,7 +17,7 @@ export const norm = s => String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").sp
 async function getJSON(path) {
   const res = await fetch(ROOT + path);
   if (!res.ok) throw new Error(path + " " + res.status);
-  return res.json();
+  return fromSteps(await res.json());
 }
 
 // Each street name once, at the middle vertex of its longest mapped piece.

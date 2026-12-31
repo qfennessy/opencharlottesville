@@ -7,7 +7,7 @@
 //   data.load()                   manifest and terrain; sets data.manifest, data.terrain, data.viewerTerrain
 //   data.loadLayers(city)         every layer; sets data.layers, data.items, data.heights, data.trees,
 //                                 data.stations, data.boundary, data.streets and data.nav
-//   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts}
+//   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts, w: the City's walkways}
 //   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
 //   data.radius(mode)             loading radius in feet
 import {shapeOf, sizeOf} from "./drains.mjs";
@@ -17,7 +17,7 @@ import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.m
 import {deckIndex} from "./decks.mjs";
 import {coverGrid} from "./cover.mjs";
 import {streetSection} from "./streets.mjs";
-import {fromSteps} from "./steps.mjs";
+import {fromSteps, placed} from "./steps.mjs";
 import {trailIndex} from "./trail.mjs";
 
 const ROOT = "";
@@ -126,7 +126,7 @@ export function createData(ctx) {
       bucket(d.stops.map(s => ({g: s.point.map(v => Math.round(v * 10)), stop: s})), items, "mbta:stops");
     }));
     if (city && m.city) {
-      tasks.push(...m.city.layers.map(async ref => {
+      tasks.push(...m.city.layers.filter(ref => ref.key !== "walkways").map(async ref => { // those come with the walk tiles
         const features = (await getJSON(ref.path)).features;
         if (ref.key === "bridges") for (const f of features) f.deck = under(decks, f.g);
         raw["city:" + ref.key] = features;
@@ -162,6 +162,7 @@ export function createData(ctx) {
     const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, getJSON("data/walk/" + entry.file))).get(entry.file).then(pack => {
       // A footbridge of the Rivanna Trail that the City outlines as a structure is not raised as a building (build/trail.py).
       const t = pack[key], over = data.trail?.covers;
+      if (t?.w) t.w = t.w.map(([id, g]) => ({id, kind: "polygon", p: {Type: "WALKWAY"}, g: placed(g)}));
       return t && over?.size ? {...t, b: t.b.filter(b => !over.has(b[0]))} : t;
     }) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
     data.tiles.set(key, p);

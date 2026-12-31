@@ -115,6 +115,7 @@ async function buildTile(want) {
   if (ctx.state.mode !== mode || !W.ready) return;
   const t0 = performance.now();
   const t = {...want, data: tileData, items: data.items.get(want.key) || []};
+  if (ctx.state.city && tileData.w) t.items = [...t.items, ...tileData.w.map(f => ({layer: "city:walkways", f}))];
   const old = W.tiles.get(want.key);
   const group = old ? old.group : new THREE.Group();
   group.name = "tile " + want.key;

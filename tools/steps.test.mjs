@@ -2,7 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {fromSteps, inSteps} from "../charlottesville/walk/src/steps.mjs";
+import {TABLES, fromSteps, inColumns, inSteps} from "../charlottesville/walk/src/steps.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 
@@ -19,6 +19,14 @@ test("a file with plain positions is left alone, also the terrain, which has ste
   const plain = {features: [{g: [[10, 20, 30, 40]]}]}, terrain = {differences: 1, values: [[5, 1, 1]]};
   assert.equal(fromSteps(plain), plain);
   assert.equal(fromSteps(terrain), terrain);
+});
+
+test("every long table comes back unchanged from its columns", () => {
+  for (const [file, key, steps] of TABLES) {
+    const doc = read(`data/walk/${file}.json`), sent = JSON.parse(JSON.stringify({...doc, [key]: inColumns(doc[key], steps)}));
+    assert.ok(sent[key].columns.length);
+    assert.deepEqual(fromSteps(sent)[key], doc[key], file);
+  }
 });
 
 test("points, lines and outlines with holes", () => {
