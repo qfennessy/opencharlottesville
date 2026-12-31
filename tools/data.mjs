@@ -49,7 +49,7 @@ for (const f of files) {
 const {DATA} = await import(pathToFileURL(join(root, "charlottesville/landing/files.mjs")));
 const layers = docs.get("maplayers/index.json").layers;
 const listed = [...DATA.map(([path, , source, , url, terms]) => ({path, source, url, terms})),
-  ...layers.map(l => ({path: "maplayers/" + (l.file || l.folder || l.picture?.file), source: l.source, url: l.licence_url || (l.licence === "CC BY 4.0" ? l.licence : null), terms: l.licence})),
+  ...layers.map(l => ({path: "maplayers/" + (l.file || l.folder || l.picture?.file), source: l.source, url: l.licence_url || (["CC BY 4.0", "ODbL 1.0"].includes(l.licence) ? l.licence : null), terms: l.licence})),
   {path: "maplayers/index.json", source: "each layer", url: null, terms: "each layer names its own"}];
 // A path that ends in / stands for its folder, and so does a list of tiles or pictures: homes/0.json and */1907/index.json.
 const folder = p => p.endsWith("/") ? p : /^(walk\/homes|oldmap\/\d+)\//.test(p) ? p.replace(/[^/]+$/, "") : null;
