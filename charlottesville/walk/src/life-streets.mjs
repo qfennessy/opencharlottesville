@@ -201,7 +201,7 @@ export function driveGraph(streets) {
     if (c === "service" && SERVICE_SKIP.test(t.service || "")) continue;
     if (t.area === "yes") continue;
     const oneway = t.oneway === "yes" || t.oneway === "1" || t.junction === "roundabout" ? 1 : t.oneway === "-1" ? -1 : 0;
-    for (const line of lines(f.g)) if (line.length >= 4) ways.push({t, c, width, oneway, line});
+    for (const line of lines(f.g)) if (line.length >= 4) ways.push({t, c, width, oneway, line, beyond: !!f.c});
   }
   const uses = new Map();
   for (const {line} of ways)
@@ -229,7 +229,7 @@ export function driveGraph(streets) {
       for (let i = 0; i < piece.length; i++) pts[i] = piece[i] / 10;
       const m = measure(pts);
       if (m.len < 1) continue;
-      const e = {id: edges.length, name: w.t.name || "", cls: w.c, rank: RANK[w.c], width: w.width, oneway: w.oneway,
+      const e = {id: edges.length, name: w.t.name || "", cls: w.c, rank: RANK[w.c], width: w.width, oneway: w.oneway, beyond: w.beyond, // the city line
         lanes: parseInt(w.t.lanes) || 0, a: node(piece[0], piece[1]), b: node(piece[piece.length - 2], piece[piece.length - 1]), ...m};
       edges.push(e);
       nodes[e.a].edges.push(e.id);
@@ -624,13 +624,14 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
     // Lamps: davit lamps on both sides of a main street, wooden utility poles on one side of a side street.
     if (lamper) lamps.push(...lamper.edge(e));
     // Parked cars along the kerb.
-    if (PARK_CLASSES.has(e.cls) && e.width >= 22 && e.len > 40) {
+    // In the county the houses have driveways, so few cars stand on a side street, and none on a through road.
+    if (PARK_CLASSES.has(e.cls) && e.width >= 22 && e.len > 40 && !(e.beyond && e.rank >= 2)) {
       const both = e.width >= 30 && !e.oneway;
       // On a one-way street park on the right; on a two-way street on one side or, when wide, both.
       const sides = both ? [1, -1] : e.oneway ? [e.oneway] : [hash(e.id, 11) < 0.5 ? 1 : -1];
       const s0 = junctionClear(e, e.a) + 12, s1 = e.len - junctionClear(e, e.b) - 12;
       for (const side of sides) {
-        const busy = e.rank >= 2 ? 0.62 : 0.48;
+        const busy = e.beyond ? 0.14 : e.rank >= 2 ? 0.62 : 0.48;
         for (let s = s0 + 11; s < s1 - 9; s += 21.5) {
           if (hash(e.id, s, side) > busy) continue;
           along(e, s, p);
@@ -652,7 +653,7 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
           // Park facing the direction of travel on that side.
           const dir = side === 1 ? 1 : -1;
           const h = Math.atan2(p.dx * dir, p.dy * dir) + (hash(e.id, s, 5) - 0.5) * 0.03;
-          parked.push({x, y, h, seed: Math.floor(hash(e.id, s, side, 9) * 1e6)});
+          parked.push({x, y, h, seed: Math.floor(hash(e.id, s, side, 9) * 1e6), kerb: true});
         }
       }
     }
