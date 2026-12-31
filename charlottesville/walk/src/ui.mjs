@@ -62,14 +62,22 @@ export function createUI(ctx) {
       closeMenus();
       hideInfo();
     };
-    $("#placeList").replaceChildren(...m.places.map(p => {
+    const button = p => {
       const b = document.createElement("button");
       b.type = "button";
       b.innerHTML = `${esc(p.name)} <span aria-hidden="true">→</span>`;
       b.dataset.key = p.key;
       b.addEventListener("click", () => go(p.key));
       return b;
-    }));
+    };
+    // The city's own places first, then those in the county round it.
+    const list = (name, places) => {
+      const box = document.createElement("div"), h = document.createElement("h3");
+      h.textContent = name;
+      box.append(h, ...places.map(button));
+      return box;
+    };
+    $("#placeList").replaceChildren(list("In the city", m.places.filter(p => !p.area)), list("Around the city", m.places.filter(p => p.area)));
   }
 
   // Go to something the search or the city map found: {kind: "Address" | "Place" | "Street", name, x, y}.
@@ -409,7 +417,10 @@ export function createUI(ctx) {
     const next = m.places[(m.places.indexOf(best) + (d < NEAR_PLACE ? 1 : 0)) % m.places.length];
     const place = d < NEAR_PLACE ? best.name : "", name = mv().street(), phone = innerWidth < 791;
     const street = name && name !== place && (mv().away() > OFF_STREET ? "Near " : "") + (phone ? shortName(name) : name);
-    const key = [place, street, next.key].join(">");
+    // Away from every place the line below the street, or the bar itself where the street has no name, says city or county.
+    const at = mv().position(), inCity = !data.boundary?.length || inRings(at.x * 10, at.y * 10, data.boundary);
+    const land = place ? "" : !inCity ? "Albemarle County" : street ? "" : "Charlottesville";
+    const key = [place, street, land, next.key].join(">");
     if (key === near) return;
     near = key;
     // The Places menu marks the place you are in.
@@ -419,7 +430,8 @@ export function createUI(ctx) {
       b.lastElementChild.textContent = here ? "✓" : "→";
     }
     // Some drives and paths have no name: then the place stands alone.
-    $("#vicinity").innerHTML = street || place ? `<b>${esc(street || place)}</b>${street && place ? `<small>${esc(place)}</small>` : ""}` : "";
+    const below = street ? place || land : "";
+    $("#vicinity").innerHTML = `<b>${esc(street || place || land)}</b>${below ? `<small>${esc(below)}</small>` : ""}`;
     $("#vicinity").title = name;
     $("#nextPlace").innerHTML = esc(next.name) + " <span aria-hidden=\"true\">→</span>";
     $("#nextPlace").title = "Go to " + next.name;
