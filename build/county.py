@@ -23,7 +23,7 @@ from shapely.ops import nearest_points, polygonize, unary_union
 
 sys.path.insert(0, str(Path(__file__).parent))
 import roof_levels as roofs  # noqa: E402
-from rules import mapped_outline, state_outline_wins, tree_over_shed  # noqa: E402
+from rules import in_city, mapped_outline, state_outline_wins, tree_over_shed  # noqa: E402
 from fetch_county import X0, Y1  # noqa: E402  the corner of chm.npy
 from signs import kind as sign_kind, personal  # noqa: E402
 
@@ -143,6 +143,7 @@ END.setdefault("cols", 501)
 END.setdefault("rows", 481)      # 13500 to -10500 ft, every 50
 END.setdefault("west", -11500)
 N0 = END["buildings"]
+END.pop("left_out", 0)
 F.update(parcels=F["parcels"][:END["fronts"]], styles=F["styles"][:END["styles"]], uses=F["uses"][:END["uses"]], structures=[s for s in F["structures"] if s[0] <= N0])
 H["rows"] = [r for r in H["rows"] if r[0] <= N0]
 SKY["rows"], ADDR["addresses"], CANOPY["rows"], SIGNS["signs"] = SKY["rows"][:END["skyline"]], ADDR["addresses"][:END["addresses"]], CANOPY["rows"][:END["trees"]], SIGNS["signs"][:END["signs"]]
@@ -317,18 +318,45 @@ for b in sorted(extra, key=lambda b: -b["g"].area):     # OpenStreetMap maps som
         taken.append(b["g"])
         B.append(b)
 print("buildings", n_state, "from the State +", len(B) - n_state, "from OpenStreetMap")
+n_county = len(B)
+
+# In the city, the City's outlines leave out some buildings that stand: parking decks, a school, storage buildings, sheds.
+# left_out.json has a spot in each. The outline comes from OpenStreetMap, or else from Overture Maps.
+import pyarrow.parquet as pq  # noqa: E402
+OV = pq.read_table(SRC / "ov.parquet", columns=["id", "height", "num_floors", "geometry"]).to_pylist()
+og = shapely.transform(shapely.from_wkb([r["geometry"] for r in OV]), lambda a: np.column_stack(to_sp(a[:, 0], a[:, 1])) - ORIGIN)
+ot = shapely.STRtree(og)
+EB = [e for e in EL if "building" in tags(e) and e["type"] != "node"]
+eg = [osm_area(e) for e in EB]
+et = shapely.STRtree(eg)
+for spot in json.load(open(Path(__file__).with_name("left_out.json")))["spots"]:
+    q, found = Point(spot), None
+    for i in et.query(q, "within"):
+        if not stands(eg[i], before, 0.4):
+            e, t = EB[i], tags(EB[i])
+            found = dict(g=eg[i], id=f"OpenStreetMap {e['type']}/{e['id']}", kind="OpenStreetMap building outline", name=t.get("name", ""), osm="parking" if t.get("amenity") == "parking" else t["building"],
+                         tag="amenity" if t["building"] != "parking" and t.get("amenity") == "parking" else "", levels=number(t.get("building:levels")), h=number(t.get("height")) * 3.28084, hs=3 if number(t.get("height")) else 0)
+    for i in ot.query(q, "within"):
+        if not found and not stands(og[i], before, 0.4):
+            found = dict(g=og[i], id=f"Overture Maps {OV[i]['id']}", kind="Overture Maps building outline", name="", osm="", levels=0, h=0, hs=0)
+    if not found:
+        print("left out: no outline at", spot)
+        continue
+    g = found["g"].difference(unary_union([before.geometries[i] for i in before.query(found["g"], "intersects")]).buffer(0.2))
+    g = MultiPolygon([p for p in polys(g) if p.area > 100])
+    if g.is_empty or any(g.intersection(b["g"]).area > 0.25 * g.area for b in B[n_county:]):
+        print("left out: covered at", spot)
+        continue
+    B.append(dict(found, g=g, city=True))
+print("buildings that the City leaves out", len(B) - n_county)
 
 # Heights. The laser survey measures the roof itself, so it goes first.
 roofs.SURVEY = SRC / "lidar2015.npz"
 P15 = roofs.Points(*roofs.survey2015(np.concatenate([shapely.get_coordinates(b["g"]) for b in B])))
-for b in B:
-    r = roofs.roof(b["g"], P15)
-    if r:
-        c = np.mean([c for p in b["g"].geoms for c in np.asarray(p.exterior.coords)[:-1]], 0)
-        h = float(np.median(r[1][:, 2])) - float(drawn([c[0]], [c[1]])[0])
-        if 7 < h < 300 and not tree_over_shed(b["levels"], b["g"].area, h):
-            b.update(h=h, hs=5)
-# The survey of 2024 goes before it, wherever a square of it was read (county_survey.py).
+roofs.SURVEY = RAW / "lidar2015.npz"
+C15 = roofs.Points(*roofs.survey2015(np.empty((0, 2))))
+
+
 def under_trees(poly, points):
     """The height above sea level of a roof under trees. The laser cannot pass a roof, so the lowest points inside the outline
     lie on it. On 8,000 roofs that stand clear, this is within 3 ft of the usual way 99 times in 100."""
@@ -348,9 +376,20 @@ def under_trees(poly, points):
     return float(np.median(up))
 
 
+for b in B:
+    r = b.get("city") and roofs.roof(b["g"], C15) or roofs.roof(b["g"], P15)
+    top = float(np.median(r[1][:, 2])) if r else b.get("city") and under_trees(b["g"], C15)
+    if top:
+        c = np.mean([c for p in b["g"].geoms for c in np.asarray(p.exterior.coords)[:-1]], 0)
+        h = top - float(drawn([c[0]], [c[1]])[0])
+        if 7 < h < 300 and not tree_over_shed(b["levels"], b["g"].area, h):
+            b.update(h=h, hs=5)
+# The survey of 2024 goes before it, wherever a square of it was read (county_survey.py).
 if SURVEY24:
     P24, new = roofs.Points(np.concatenate([d["p"] for d in SURVEY24]), np.concatenate([d["c"] for d in SURVEY24])), collections.Counter()
     for b in B:
+        if b.get("city") and b["hs"] == 5:
+            continue
         r = roofs.roof(b["g"], P24)
         top = float(np.median(r[1][:, 2])) if r else under_trees(b["g"], P24)
         if top:
@@ -360,16 +399,15 @@ if SURVEY24:
                 new["found" if not b["h"] or b["hs"] != 5 else "changed" if abs(h - b["h"]) > 8 else "same"] += 1
                 b.update(h=h, hs=1)
     print("survey of 2024:", dict(new))
-import pyarrow.parquet as pq  # noqa: E402
-O = [r for r in pq.read_table(SRC / "ov.parquet", columns=["height", "num_floors", "geometry"]).to_pylist() if r["height"] or r["num_floors"]]
-og = shapely.transform(shapely.from_wkb([r["geometry"] for r in O]), lambda a: np.column_stack(to_sp(a[:, 0], a[:, 1])) - ORIGIN)
-ot = shapely.STRtree(og)
 for b in B:
     for i in ot.query(b["g"].representative_point(), "intersects"):
-        if not b["h"] and (O[i]["height"] or 0) * 3.28084 >= 3:      # one is given as 0.8 ft
-            b.update(h=O[i]["height"] * 3.28084, hs=4)
-        if not b["levels"] and O[i]["num_floors"]:
-            b["levels"] = O[i]["num_floors"]
+        if not b["h"] and (OV[i]["height"] or 0) * 3.28084 >= 3:      # one is given as 0.8 ft
+            b.update(h=OV[i]["height"] * 3.28084, hs=4)
+        if not b["levels"] and OV[i]["num_floors"]:
+            b["levels"] = OV[i]["num_floors"]
+# A parking deck that is level with the street on one side has no height over the ground in its middle. It stays a parking lot.
+B = [b for b in B if b["h"] or not b.get("city")]
+print("buildings that the City leaves out, with a height", len(B) - n_county)
 print("heights", collections.Counter(H["sources"][b["hs"]] or "none" for b in B))
 
 # ---------- parcels and addresses ----------
@@ -408,6 +446,23 @@ for i, b in enumerate(B):
     inside = sorted((spots[j][0] for j in st.query(b["g"], "intersects")), key=number)
     # The address point in the outline, or the only one of the lot for the lot's largest building. Never a guess between two.
     b["addr"] = inside[0] if inside else at[owner[i]][0] if owner[i] and main[owner[i]] == i and len(at[owner[i]]) == 1 else titled(b.get("addr", ""))
+
+# The lot, the use and the address of a building that the City leaves out come from the City's own parcels and address points.
+lots = [(Polygon(np.reshape(r[0], (-1, 2)) / 10).buffer(0), p[0]) for q in PACKS.values() for t in q.values() for p in t["p"] if p[2] != "TAX" for r in p[3]]
+lt, own = shapely.STRtree([g for g, _ in lots]), [(Point(x / 10, y / 10), n, k) for n, x, y, k in ADDR["addresses"]]
+ct, biggest, theirs = shapely.STRtree([q for q, _, _ in own]), collections.Counter(), {}
+size = {b[0]: sum(Polygon(np.reshape(r[0], (-1, 2)) / 10).area for r in b[5]) for q in PACKS.values() for t in q.values() for b in t["b"]}
+for row, k, first, _ in F["structures"]:
+    lot = F["parcels"][k]
+    biggest[lot[0]] = max(biggest[lot[0]], size.get(row, 0))
+    if first:
+        theirs[lot[0]] = F["fronts"][lot[6]]
+for i, b in enumerate(B[n_county:], n_county):
+    on = collections.Counter()
+    for j in lt.query(b["g"], "intersects"):
+        on[lots[j][1]] += lots[j][0].intersection(b["g"]).area
+    owner[i] = max(on, key=on.get) if on else ""
+    b.update(first=not owner[i] or b["g"].area > biggest[owner[i]], front=owner[i] and theirs.get(owner[i]), addr=min((own[j][1] for j in ct.query(b["g"], "intersects")), key=number, default=""))
 ADDR["addresses"] += [[n, round(q.x * 10), round(q.y * 10), k] for n, q, k in spots]
 dump("walk/addresses.json", ADDR)
 
@@ -428,11 +483,11 @@ def index(table, v):
 for i, b in enumerate(B):
     area, k = b["g"].area, owner[i]
     land = min(((USE[j][0].area, USE[j][1]) for j in ut.query(b["g"].representative_point(), "intersects")), default=(0, ""))[1]
-    cls = "outbuilding" if area < 500 else KIND.get(b["osm"]) or ("house" if b.get("museum") else "shop" if land == "retail" else "office" if land == "commercial" else "industrial" if land == "industrial"
+    cls = "outbuilding" if area < 500 else KIND.get(b["osm"]) or b.get("front") or ("house" if b.get("museum") else "shop" if land == "retail" else "office" if land == "commercial" else "industrial" if land == "industrial"
                                                                  else "house" if area < 4500 else "apartment" if land == "residential" else "other")
     F["parcels"].append([k, "", index(F["styles"], "Church" if b["osm"] in ("church", "chapel") else ""), b["levels"], 0, 0, F["fronts"].index(cls),
-                         index(F["uses"], f"OpenStreetMap {dict(terminal='aeroway', cinema='amenity').get(b['osm'], 'building')}={b['osm']}" if b["osm"] not in ("", "yes") else ""), b["addr"], "", "", b["name"]])
-    F["structures"].append([N0 + i + 1, len(F["parcels"]) - 1, int(not k or main[k] == i or b["osm"] in ("house", "terrace", "apartments", "retail")), 100])
+                         index(F["uses"], f"OpenStreetMap {b.get('tag') or dict(terminal='aeroway', cinema='amenity').get(b['osm'], 'building')}={b['osm']}" if b["osm"] not in ("", "yes") else ""), b["addr"], "", "", b["name"]])
+    F["structures"].append([N0 + i + 1, len(F["parcels"]) - 1, int(b["first"] if b.get("city") else not k or main[k] == i or b["osm"] in ("house", "terrace", "apartments", "retail")), 100])
 dump("walk/fronts.json", F)
 H["rows"] += [[N0 + i + 1, round(b["h"], 1), b["hs"]] for i, b in enumerate(B) if b["h"]]
 dump("walk/heights.json", H)
@@ -628,7 +683,7 @@ print("trees", len(crowns))
 for key, name, lon, lat, area in PLACES:
     x, y = to_sp(lon, lat)
     M["places"].append(dict(key=key, name=name, point=[round((x - ORIGIN[0]) * 10), round((y - ORIGIN[1]) * 10)], area=area))
-M["city_rows"] = END
+M["city_rows"] = dict(END, left_out=[N0 + n_county + 1, N0 + len(B)])
 M["areas"] = [dict(key=k, name=n, county="Albemarle County", bounds=[round(v) for v in a.bounds], outline=[flat(a.simplify(20).exterior.coords)]) for k, n, a in AREAS]
 M["tiles"] = [dict(tile=t["tile"], file="tiles/" + name) for name, pack in sorted(PACKS.items()) for t in pack.values()]
 M["tiles"].sort(key=lambda t: t["tile"])

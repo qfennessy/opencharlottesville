@@ -10,7 +10,7 @@
  "unit": "0.1 US survey foot",
  "tile_ft": 1000,
  "counts": {
-  "buildings": 34090,
+  "buildings": 34411,
   "parcels": 30808,
   "tiles": 1538,
   "trees": 242199
@@ -11303,7 +11303,11 @@
   "places": 15,
   "cols": 501,
   "rows": 481,
-  "west": -11500
+  "west": -11500,
+  "left_out": [
+   34091,
+   34411
+  ]
  },
  "areas": [
   {

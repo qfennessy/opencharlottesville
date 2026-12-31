@@ -854,7 +854,7 @@ const GARAGE = /\b(garage|parking|parking (deck|structure))$/i;
 /** Whether a building is drawn as open parking decks: the City's use or OpenStreetMap says so, or its name does. */
 export function parkingDecks(info, area, height) {
   if (!info || info.astray || info.front === "house" || !(height > 16)) return false;
-  return /^Parking Structure$|building=parking$/.test(info.useDesc) ? area > 6000 : GARAGE.test(info.name) && area > 15000;
+  return /^Parking Structure$|(building|amenity)=parking$/.test(info.useDesc) ? area > 6000 : GARAGE.test(info.name) && area > 15000;
 }
 
 /** One wall of parking decks, for the shell and for the sign near the walker: {decks, way}. Each deck is {z, h}, and

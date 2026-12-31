@@ -808,7 +808,9 @@ export function createUI(ctx) {
     return row("Roof shape", shape) + row("Roof colour", colour);
   }
   // A building beyond the city line has a row after the city's own (build/county.py).
-  const beyond = row => row > (data.manifest.city_rows?.buildings ?? Infinity);
+  // The last rows are in the city again: buildings that the City's outlines leave out.
+  const leftOut = row => row >= (data.manifest.city_rows?.left_out?.[0] ?? Infinity);
+  const beyond = row => row > (data.manifest.city_rows?.buildings ?? Infinity) && !leftOut(row);
   // The card's one line: what of this building is recorded, estimated, missing and drawn (real.mjs).
   function realLine(rec, storeys) {
     const drawing = ctx.style().name === "illustrated", tall = rec.height !== null && rec.height !== undefined;
@@ -841,7 +843,7 @@ export function createUI(ctx) {
     const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
     const area = areaOf(rec.whole || rec.rings);
     // [gauntlet buildings] Illustrated fronts: what is drawn from the assessor record, and what is illustration.
-    const assessor = f && !beyond(rec.row) ? `<dt>Assessor (parcel ${esc(f.loc)})</dt><dd>${esc(f.style || "no style")}` +
+    const assessor = f && !beyond(rec.row) && !leftOut(rec.row) ? `<dt>Assessor (parcel ${esc(f.loc)})</dt><dd>${esc(f.style || "no style")}` +
       `${f.stories ? ", " + f.stories + " storeys" : ""}${f.year ? ", built " + f.year : ""}` +
       `${f.use ? "; " + esc(f.use) : ""}${f.main ? "" : ". Not the largest structure on the parcel."}</dd>` : "";
     const illustrated = rec.illustration ? `<dt>Drawn</dt><dd>${esc(rec.illustration)}</dd>` : "";
@@ -850,7 +852,7 @@ export function createUI(ctx) {
     // otherwise the parcel, renamed once the address list is in. [gauntlet feel r3] IDs sit in Record details.
     const title = rec.name ? esc(rec.name) : rec.address ? esc(titleCase(rec.address)) : loc ? "Structure on parcel " + esc(loc) : "Structure";
     showInfo(`<h2 id="infoTitle">${title}</h2>` +
-      `<p class="sub">${f && !f.main ? "One of several structures on its parcel" : "Structure"} · ${/^OpenStreetMap/.test(rec.struct) ? "OpenStreetMap record" : /^VGIN/.test(rec.struct) ? "Virginia statewide record, Albemarle County" : "City of Charlottesville records"}</p>` +
+      `<p class="sub">${f && !f.main ? "One of several structures on its parcel" : "Structure"} · ${/^OpenStreetMap/.test(rec.struct) ? "OpenStreetMap record" : /^Overture/.test(rec.struct) ? "Overture Maps record" : /^VGIN/.test(rec.struct) ? "Virginia statewide record, Albemarle County" : "City of Charlottesville records"}</p>` +
       `<p class="real">${realLine(rec, storeys)}</p>` +
       `<dl class="facts">` +
       row("Use", f && f.use ? esc(useOf(f.use)) : "") +
@@ -875,9 +877,9 @@ export function createUI(ctx) {
       ${loc ? `<dt>${county ? "Albemarle County parcel" : "Parcel GPIN"}</dt><dd>${esc(loc)}</dd>` : ""}
       <dt>Outline</dt><dd>${esc(rec.type)}</dd>
       ${rec.measured?.about ? `<dt>History</dt><dd>${esc(rec.measured.about)}</dd>` : ""}${rec.measured ? `<dt>Measured shape</dt><dd>${esc(rec.measured.text)}</dd>` : ""}${assessor}${illustrated}</dl>
-      <p class="small">${county ? "The State's outline gives no use, storeys, year or height. A use or a name comes from OpenStreetMap." :
+      <p class="small">${leftOut(rec.row) ? "The City's outlines leave this building out. Its shape comes from another map, and it was checked by eye on the air photo of 2025." : county ? "The State's outline gives no use, storeys, year or height. A use or a name comes from OpenStreetMap." :
         "Use, style, walls, roof, storeys and year come from the City assessor record of the parcel the building stands on;"}
-      ${county ? "The" : "the"} footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
+      ${county || leftOut(rec.row) ? "The" : "the"} footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
     if (loc) parcelFacts().then(d => {
       const box = $("#parcelFacts");
       if (d && box && ctx.W.selected === rec) box.innerHTML = factsHTML(d, d.parcels[loc]);

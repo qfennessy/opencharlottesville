@@ -24,7 +24,7 @@ export function realCounts(json) {
   for (const [row, survey] of levels.rows) source.set(row, levels.sources[survey]);
   const count = test => [...source.values()].filter(test).length;
   let noCity = 0, noCounty = 0;
-  for (let row = 1; row <= buildings; row++) if (!source.has(row)) row > m.city_rows.buildings ? noCounty++ : noCity++;
+  for (let row = 1; row <= buildings; row++) if (!source.has(row)) row > m.city_rows.buildings && !(row >= m.city_rows.left_out?.[0]) ? noCounty++ : noCity++;
   const {rows: roofs, wings} = json("walk/roofs.json"), decks = json("walk/decks.json").decks;
   return {
     buildings, parcels: m.counts.parcels, crowns: m.counts.trees,

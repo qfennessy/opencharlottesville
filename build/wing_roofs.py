@@ -13,6 +13,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import roof_levels as roofs  # noqa: E402  (reads <raw> <data> from the command line)
 from roof_look import CLOSE, ERROR, NEWER_2015, SHARE  # noqa: E402
+from rules import in_city  # noqa: E402
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 POINTS, MAIN, OWN = 40, 25, 8        # laser points on the house, on its main part, and on a wing whose height is kept
@@ -67,7 +68,7 @@ def ridges(house, points):
 
 def main():
     houses = json.loads(subprocess.run(["node", str(Path(__file__).with_name("wing_parts.mjs")), str(DATA)], capture_output=True, check=True).stdout)
-    city = json.load(open(DATA / "walk/manifest.json"))["city_rows"]["buildings"]
+    city = in_city(json.load(open(DATA / "walk/manifest.json"))["city_rows"])
     load = lambda f: (lambda d: roofs.Points(d["p"], d["c"]))(np.load(f))  # noqa: E731
     old = {True: load(RAW / "lidar2015.npz"), False: load(RAW / "county/lidar2015.npz")}
     squares = [np.load(f) for f in sorted((RAW / "county24").glob("*.npz"))]
@@ -75,7 +76,7 @@ def main():
     out = []
     for h in houses:
         x, y = h["box"][:2]
-        inside = h["row"] <= city
+        inside = city(h["row"])
         late = new is not None and not inside and len(new.near((x - 20, y - 20, x + 20, y + 20))[0]) > 200
         if not late and h["year"] >= NEWER_2015:
             continue
