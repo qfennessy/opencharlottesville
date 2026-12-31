@@ -775,6 +775,8 @@ for (const place of places) {
     }
     if (place === "downtown-mall") {
       // The steeple of First United Methodist Church, up to its measured tip, on the record of its church.
+      // Wait for it: on a slow machine the walk still counts as settled before the tiles are asked for.
+      await page.waitForFunction(() => cvilleWalk.modules.buildings.near(2520, -1420, 60).some(r => r.steeple) && cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 500}).catch(() => {});
       const got = await page.evaluate(() => {
         const {ctx, modules} = cvilleWalk, tops = [];
         ctx.world.traverse(o => { if (o.name === "Steeple") tops.push(new ctx.THREE.Box3().setFromObject(o).max.y); });
