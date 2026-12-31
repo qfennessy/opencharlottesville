@@ -17,7 +17,7 @@
 // Bike rides the street at Cambridge's cruising speed (viewer/bike.mjs, 12 mph) at a cyclist's eye height.
 //
 // Interface: createMovement(ctx) -> {frame(dt), goTo(x, y, heading), goStreet(x, y), goPlace(x, y, heading),
-//   goAddress(x, y), goSpot(x, y, h) -> bool, setWalking(on), walking(), stepBy(feet), reverse(), lookAhead(), pace(), setPace(p),
+//   goAddress(x, y, from), goSpot(x, y, h) -> bool, setWalking(on), walking(), stepBy(feet), reverse(), lookAhead(), pace(), setPace(p),
 //   junctions(), chooseTurn(item), jumpTurn(), clearTurn(), turn(), street(), position(), inside(x, y), trail(), nextStretch(),
 //   setCapture(on), view(), setView("street" | "roof"), riding(), setRiding(on)}
 // Events emitted: walking (bool), moved, street (name), pace (pace), turn (item | null), notice (text),
@@ -348,13 +348,13 @@ export function createMovement(ctx) {
     return true;
   }
   // An address: the nearest street, turned to face the parcel's label point.
-  function goAddress(x, y) {
+  function goAddress(x, y, from = null) { // from: stand on the street here rather than the nearest one
     clearTurn();
     ctx.emit("jump");
     setWalking(false);
     onTrail = false;
     const n = nav();
-    const road = n ? n.nearest(x, y) : null;
+    const road = n ? n.nearest(from?.x ?? x, from?.y ?? y) : null;
     if (!road || road.dist > SNAP) return goTo(x, y, yaw / RAD);
     pos = road;
     foot = null;

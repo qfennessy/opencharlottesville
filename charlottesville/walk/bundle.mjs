@@ -42,6 +42,35 @@ for (const f of readdirSync(resolve(root, "data/walk/tiles")))
       if (out.length >= 6) rows.push(b[0]), rings.push(out);
     }
 writeFileSync(resolve(walk, "data/walk/outlines.json"), JSON.stringify({unit: "feet, each point as a step from the last; rows: the building of each ring", rows, rings}));
+// The index of Find homes (find.mjs), from the published home facts: one row for each city parcel that holds one home.
+// A parcel with several homes or property records is left out, so no figures pass for one home's.
+{
+  const load = f => JSON.parse(read("data/walk/" + f)), m = load("manifest.json"), fronts = load("fronts.json");
+  const id = fronts.parcels, built = fronts.parcel_fields.indexOf("year_built"), city = m.city_rows?.buildings ?? Infinity;
+  const onParcel = new Map(), point = new Map();
+  for (const [row, p] of fronts.structures) if (row <= city) {
+    const key = id[p][0];
+    if (!onParcel.has(key)) onParcel.set(key, {year: id[p][built], rows: []});
+    onParcel.get(key).rows.push(row);
+  }
+  for (const [address, x, y, loc] of load("addresses.json").addresses) if (!point.has(loc)) point.set(loc, [address, x, y]);
+  const found = [];
+  let left = 0, seen = "", value = 0;
+  for (let n = 0; n < 64; n++) {
+    const file = load(`homes/${n}.json`);
+    seen = file.read;
+    for (const [gpin, p] of Object.entries(file.parcels)) {
+      if (p.units || p.homes) left++;
+      // An address names a home and places it. The few homes with none are left out too.
+      if (!p.home || p.units || !point.has(gpin)) continue;
+      const at = point.get(gpin), here = onParcel.get(gpin), year = p.value ? p.value[0] + p.value.length - 2 : 0;
+      value = Math.max(value, year);
+      found.push([gpin, ...at, p.home[0], p.home[4], here?.year || null, p.value?.at(-1) ?? null, p.sales?.[0]?.[0] ?? null, here?.rows || []]);
+    }
+  }
+  writeFileSync(resolve(walk, "data/walk/find.json"), JSON.stringify({read: seen, value_year: value, left_out: left,
+    fields: "gpin, address, east, north (tenths of a foot), bedrooms, finished sq ft, year built, City value in hundreds of dollars, last dated sale, building rows", rows: found}));
+}
 buildLanding(root, dist);
 console.log("dist/walk/app.js " + result.outputFiles[0].text.length + " bytes");
 if (process.argv.includes("--inputs")) console.log(Object.keys(result.metafile.inputs).join("\n"));
