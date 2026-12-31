@@ -27,9 +27,9 @@ import {generateTreeSteps, greenery} from "../../../viewer/green.js";
 import {tilesNear} from "./geo.mjs";
 import {canopyLight} from "../../../viewer/avenue-verge.mjs";
 import {finishNow} from "../../../viewer/slices.mjs";
-import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
+import {BUDGET, FAR, STRIDE, addTo, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, toSquare, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
 
-const CANOPY = "data/walk/canopy.json";
+const CROWNS = "data/walk/crowns/"; // data/walk/canopy.json in squares (bundle.mjs)
 
 export const LABELS = {
   wood: "tree trunks and branches: City trunk diameter and lidar height as recorded; branching and the stem below the crown illustrated",
@@ -45,15 +45,15 @@ export const LABELS = {
 
 export function createGreen(ctx) {
   const {THREE, data} = ctx;
-  let canopy = null, lidar = 0, marks = null, warmed = 0, warmMs = 0, compiling = false, table = [], grid = null, boxes = null, walkGrid = null, streetGrid = null, block = null, job = null, stats = null;
+  let lidar = 0, marks = null, warmed = 0, warmMs = 0, compiling = false, table = [], grid = null, boxes = null, walkGrid = null, streetGrid = null, block = null, job = null, stats = null;
   const budget = () => (ctx.phone() ? BUDGET.phone : BUDGET.desktop);
 
   function index() {
     table = treeTable(data.trees || []);
-    lidar = canopy ? joinCanopy(table, canopy, (canopyDoc && canopyDoc.city_clear) || []) : 0;
-    // A crown over a raised bridge stands beside or below it: it would come up through the deck.
-    if (data.decks) table = table.filter(t => !data.decks.at(t.x, t.y, 3).some(h => h.air > 2)).map((t, i) => Object.assign(t, {i}));
+    table = clear(table).map((t, i) => Object.assign(t, {i}));
     grid = gridOf(table);
+    lidar = 0;
+    for (const s of squares.values()) if (s.rows) plant(s.rows);
     const lawns = (data.streets && data.streets.lawns) || [];
     boxes = lawns.map(p => {
       const ring = Array.isArray(p[0]) ? p[0] : p;
@@ -72,6 +72,44 @@ export function createGreen(ctx) {
     driveAt = null;
     pathAt = null;
   }
+  // A crown over a raised bridge stands beside or below it: it would come up through the deck.
+  const clear = list => (data.decks ? list.filter(t => !data.decks.at(t.x, t.y, 3).some(h => h.air > 2)) : list);
+  // The crowns of one square go after the trees there are, so the numbers by which a drawn block knows its trees hold.
+  function plant(rows) {
+    const from = table.length;
+    joinCanopy(table, rows);
+    const added = clear(table.splice(from));
+    for (const t of added) t.i = table.push(t) - 1;
+    addTo(grid, added);
+    lidar += added.length;
+  }
+  // The squares near a point: asked for once each, and planted as they come.
+  const squares = new Map(), names = [...new Set(data.manifest.tiles.map(t => t.file.match(/-?\d+_-?\d+/)[0]))];
+  const reach = () => (ctx.phone() ? FAR.phone : FAR.desktop).to + STRIDE + 200;
+  function ask(x, y) {
+    if (typeof fetch === "undefined") return true;
+    let all = true;
+    for (const name of names) {
+      if (toSquare(name, x, y) > reach()) continue;
+      if (!squares.has(name)) {
+        const s = {rows: null, done: false};
+        squares.set(name, s);
+        fetch(CROWNS + name + ".json").then(async res => {
+          if (!res.ok) throw new Error(name + " " + res.status);
+          s.rows = canopyRows(await res.json());
+          if (!grid) return; // index() plants it
+          plant(s.rows);
+          if (toSquare(name, x, y) > reach() - 200) return dropMarks();
+          if (job) job.late = true; // its trees were chosen without these
+          if (block) block.stale = true;
+          dropMarks();
+        }).catch(err => console.warn("The tree crowns of a square could not load: " + err.message)).finally(() => (s.done = true));
+      }
+      all &&= squares.get(name).done;
+    }
+    return all;
+  }
+  const here = () => ask(ctx.camera.position.x, -ctx.camera.position.z);
   // The carriageway the ground draws around (x, y), fitted to the kerbs (streets.mjs fitRoads), as a lookup.
   let roadAt = () => false;
   function carriageway(x, y, r) {
@@ -396,7 +434,7 @@ export function createGreen(ctx) {
       for (const f of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]]) ix.push(i + f[0], i + f[1], i + f[2], i + f[0], i + f[2], i + f[3]);
     };
     for (const t of trees) {
-      const y = data.terrain.surface(t.x, t.y) + 0.3, a = (t.i * 2.399) % Math.PI, ux = Math.cos(a), uz = Math.sin(a);
+      const y = data.terrain.surface(t.x, t.y) + 0.3, a = (seed(t) * 2.399) % Math.PI, ux = Math.cos(a), uz = Math.sin(a);
       for (const side of [-1, 1]) box(t.x + ux * side * 1.1, y, -t.y + uz * side * 1.1, 0.14, 5.6, 0.14);
       box(t.x, y + 4.2, -t.y, Math.abs(ux) * 2.2 + 0.08, 0.12, Math.abs(uz) * 2.2 + 0.08);
     }
@@ -444,7 +482,7 @@ export function createGreen(ctx) {
     yield;
     if (!list.length) return [];
     const kit = farTemplates(), groups = kit.map(() => []);
-    for (const t of list) groups[t.form === "cone" ? 2 : ((t.i * 2654435761) >>> 0) % 2].push(t);
+    for (const t of list) groups[t.form === "cone" ? 2 : ((seed(t) * 2654435761) >>> 0) % 2].push(t);
     const out = [];
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
     const yAxis = new THREE.Vector3(0, 1, 0);
@@ -456,7 +494,7 @@ export function createGreen(ctx) {
       const meshes = tmp.children.map(m => new THREE.InstancedMesh(m.geometry, m.material, list.length));
       const [wood, leaves] = meshes[0].material.userData.crownSun ? [meshes[1], meshes[0]] : meshes;
       for (let n = 0; n < list.length; n++) {
-        const t = list[n], h = t.h || 38, w = t.w || 28, hash = ((t.i * 2654435761) >>> 0) / 4294967296;
+        const t = list[n], h = t.h || 38, w = t.w || 28, hash = ((seed(t) * 2654435761) >>> 0) / 4294967296;
         // The crown fills crownBase..h (lidar) and its width; the trunk runs up into it.
         const base = Math.min(13, Math.max(4.5, (k.cone ? 0.12 : 0.26) * h));
         const sy = (h - base) / (k.y1 - k.y0), sxz = w / k.w, gy = data.terrain.surface(t.x, t.y);
@@ -473,7 +511,7 @@ export function createGreen(ctx) {
           wood.setMatrixAt(n, mat);
         }
         // Each crown its own tone, as near (green-plan fit): a little lighter or darker, warmer or cooler.
-        const lum = 0.86 + 0.24 * hash, warm = 0.1 * (((t.i * 40503) >>> 0) % 1000 / 1000 - 0.5);
+        const lum = 0.86 + 0.24 * hash, warm = 0.1 * (((seed(t) * 40503) >>> 0) % 1000 / 1000 - 0.5);
         leaves.setColorAt(n, c.setRGB(lum * (1 + warm), lum, lum * (1 - warm)));
         if (n % 600 === 599) yield;
       }
@@ -557,6 +595,9 @@ export function createGreen(ctx) {
       `</p>` + (sized && sized.replace("as detected.</p>", "as detected; the crown found within 20 ft of this record.</p>")) + `<p>Illustration: ${t.height ? "the branches" : "the height, branches"} and leaves are drawn, not recorded; the crown follows a ${esc(t.habit)} habit for the species.</p>`};
   }
 
+  // What only varies the look of a tree comes from where it stands, not from when its square was loaded.
+  const seed = t => (Math.round(t.x * 10) * 31 + Math.round(t.y * 10)) & 0xffff;
+
   let blob = null;
   // Geometry mode: the lidar crowns as neutral grey markers (a record), rebuilt on the same stride.
   function markers() {
@@ -591,6 +632,7 @@ export function createGreen(ctx) {
   }
 
   function frame() {
+    const near = ctx.ready() && here();
     if (ctx.state.mode !== "illustrated") {
       if (ctx.ready() && grid && lidar) markers();
       return;
@@ -610,6 +652,7 @@ export function createGreen(ctx) {
       return;
     }
     const x = ctx.camera.position.x, y = -ctx.camera.position.z;
+    if (!block && !near) return; // the first block waits for its trees, so it is built once
     if (!job && (!block || block.stale || Math.hypot(x - block.x, y - block.y) > STRIDE)) job = {x, y, it: build(x, y), t0: performance.now(), work: 0};
     if (!job || compiling) return;
     const t = performance.now(), until = t + (ctx.phone() ? 3 : 4);
@@ -627,7 +670,7 @@ export function createGreen(ctx) {
         compiling = false;
         if (job !== done) return release(value.group);
         const old = block;
-        block = {x: done.x, y: done.y, group: value.group, tiles: value.tiles};
+        block = {x: done.x, y: done.y, group: value.group, tiles: value.tiles, stale: done.late};
         ctx.world.add(value.group);
         if (old) release(old.group);
         finish(done, value);
@@ -662,18 +705,6 @@ export function createGreen(ctx) {
     index();
   });
 
-  // The lidar crowns load once; until they arrive (or if the file is missing) only City trees are drawn.
-  let canopyDoc = null, canopyDone = typeof fetch === "undefined";
-  if (!canopyDone)
-    fetch(CANOPY).then(async res => {
-      if (!res.ok) throw new Error(CANOPY + " " + res.status);
-      canopyDoc = await res.json();
-      canopy = canopyRows(canopyDoc);
-      drop();
-      dropMarks();
-      index();
-    }).catch(err => console.warn("The lidar tree crowns could not load: " + err.message)).finally(() => (canopyDone = true));
-
   return {
     frame,
     mode() {
@@ -685,11 +716,10 @@ export function createGreen(ctx) {
       index();
     },
     /** True once the trees around the walker are drawn (always true in geometry mode or with no records). */
-    settled: () => canopyDone && (ctx.state.mode !== "illustrated" || !table.length || (!!block && !job && !compiling)),
-    stats: () => ({...stats, building: !!job, records: table.length, lidarRecords: lidar, canopyLoaded: !!canopy,
-      missingTiles: canopyDoc ? (canopyDoc.missing || []).length : null, markers: marks ? marks.mesh.count : 0}),
-    /** Where trunks stand in a box [x0, y0, x1, y1] (feet), or null until the crowns are loaded. */
-    trunks: ([x0, y0, x1, y1]) => canopyDone ? table.filter(t => t.x > x0 && t.x < x1 && t.y > y0 && t.y < y1) : null,
+    settled: () => here() && (ctx.state.mode !== "illustrated" || !table.length || (!!block && !block.stale && !job && !compiling)),
+    stats: () => ({...stats, building: !!job, records: table.length, lidarRecords: lidar, squares: squares.size, markers: marks ? marks.mesh.count : 0}),
+    /** Where trunks stand in a box [x0, y0, x1, y1] (feet), or null until the crowns there are loaded. */
+    trunks: ([x0, y0, x1, y1]) => ask((x0 + x1) / 2, (y0 + y1) / 2) && grid ? table.filter(t => t.x > x0 && t.x < x1 && t.y > y0 && t.y < y1) : null,
     record,
     inspect,
   };

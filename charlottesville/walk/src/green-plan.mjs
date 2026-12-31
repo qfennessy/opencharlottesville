@@ -63,6 +63,10 @@ export function gridOf(items, cell = 250) {
   }
   return {cell, cells};
 }
+/** Adds items to a grid that is already made. */
+export function addTo(grid, items) {
+  for (const [k, c] of gridOf(items, grid.cell).cells) grid.cells.has(k) ? grid.cells.get(k).push(...c) : grid.cells.set(k, c);
+}
 export function around(grid, x, y, r) {
   const {cell, cells} = grid, out = [];
   for (let i = Math.floor((x - r) / cell); i <= Math.floor((x + r) / cell); i++)
@@ -428,6 +432,31 @@ export function roadPits(trees, streets) {
 }
 
 // ---------- lidar crowns (round 2) ----------
+
+/**
+ * The crowns by squares, so that a visitor downloads only those near them: {name of a file of walk tiles: {columns}}.
+ * A file of walk tiles holds 4 by 4 tiles. A crown just outside every one goes to the nearest. bundle.mjs writes them.
+ */
+export const SQUARE_FT = 4000;
+export const squareOf = name => name.match(/-?\d+/g).map(v => v * SQUARE_FT);
+/** Feet from a point to a square, 0 inside it. */
+export const toSquare = (name, x, y) => {
+  const [w, s] = squareOf(name);
+  return Math.hypot(Math.max(w - x, 0, x - w - SQUARE_FT), Math.max(s - y, 0, y - s - SQUARE_FT));
+};
+export function crownSquares(doc, names) {
+  const known = new Set(names), out = new Map(names.map(n => [n, []]));
+  const [e, n] = doc.columns;
+  let x = 0, y = 0;
+  e.forEach((dx, i) => {
+    x += dx;
+    y += n[i];
+    const own = Math.floor(x / 10 / SQUARE_FT) + "_" + Math.floor(y / 10 / SQUARE_FT);
+    out.get(known.has(own) ? own : names.reduce((a, b) => (toSquare(b, x / 10, y / 10) < toSquare(a, x / 10, y / 10) ? b : a)))
+      .push([x, y, ...doc.columns.slice(2).map(c => c[i])]);
+  });
+  return new Map([...out].map(([name, rows]) => [name, {columns: doc.columns.map((_, k) => rows.map((r, i) => (k < 2 && i ? r[k] - rows[i - 1][k] : r[k])))}]));
+}
 
 /** Rows of data/walk/canopy.json in feet: {x, y, h, w, city}. "columns" (build/county.py) hold east and north as steps from the tree before. */
 export function canopyRows(doc) {
