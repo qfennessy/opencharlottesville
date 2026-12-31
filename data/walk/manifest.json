@@ -134,6 +134,14 @@
    ]
   },
   {
+   "key": "scott-stadium",
+   "name": "Scott Stadium",
+   "point": [
+    -70353,
+    -19744
+   ]
+  },
+  {
    "key": "stonefield",
    "name": "Stonefield",
    "point": [
@@ -11292,7 +11300,7 @@
   "trees": 49909,
   "signs": 927,
   "north": 13500,
-  "places": 14,
+  "places": 15,
   "cols": 501,
   "rows": 481,
   "west": -11500

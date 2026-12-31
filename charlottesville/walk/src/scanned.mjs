@@ -1,4 +1,4 @@
-// Monticello is drawn from measured drawings instead, in monticello.mjs.
+// Monticello is drawn from measured drawings instead, in monticello.mjs, and Scott Stadium from lidar, in stadium.mjs.
 // Landmarks drawn from the University of Virginia Library's laser scans (CC0), as the Rotunda is (landmarks.mjs):
 // The Haven, Woolen Mills Chapel and the seats of McIntire Amphitheatre.
 //
@@ -11,6 +11,7 @@
 // Interface: SCANNED: struct -> landmark; landmarkGroup(THREE, landmark, record, ground, mats) -> Group;
 // POSTS: ground posts held lower, [x, y, feet] (data.mjs)
 import {MONTICELLO, monticello} from "./monticello.mjs";
+import {STADIUM, stadium, stadiumPosts} from "./stadium.mjs";
 import {eraMaterial} from "./time.mjs";
 
 const METRE = 3.280833, DEG = Math.PI / 180;
@@ -341,6 +342,7 @@ export const POSTS = [
   [-4825, -1050, 536.7], [-4725, -1000, 537.4], [-4750, -1000, 537.4], [-4650, -1125, 537.4], [-4650, -1050, 537.4],
   [-4700, -1000, 537.6], [-4775, -1000, 537.4], [-4850, -1075, 537.6], [-4650, -1150, 538.6], [-4650, -1025, 540.6],
   [-4675, -1000, 541.2], [-4825, -1025, 540.5],
+  ...stadiumPosts(),
 ];
 
 // ---------- in the walk ----------
@@ -357,6 +359,10 @@ const LIST = [
     about: "Thomas Jefferson's home, on a plantation where more than 400 people were enslaved in his lifetime, as the Thomas Jefferson Foundation counts them. They worked in the rooms under the two terraces and along Mulberry Row.",
     note: "From the lawn at the East Front to the top of the dome, from the measured drawings.",
     illustration: "Colours, and the pattern of the railings. Windows and doors stand where the drawings have them."},
+  {...STADIUM, draw: stadium,
+    text: "Shape: heights from the USGS lidar of 2015 (public domain), along the aisles that OpenStreetMap maps. Work done since 2015 is not in it.",
+    note: "From the field to the rail at the top of the upper deck, measured.",
+    illustration: "Colours, the number of rows, what is under the upper deck, the posts of the colonnade, and the lines and goal posts on the field."},
   {...AMPHITHEATRE, draw: amphitheatre, when: "May and June 2019", id: "K0BUXJ", what: "The curved stone seats and the wall behind them",
     illustration: "The colours of the amphitheatre’s seats and wall."},
 ];
