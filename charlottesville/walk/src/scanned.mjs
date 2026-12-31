@@ -364,7 +364,7 @@ export function landmarkGroup(THREE, L, record, ground, mats) {
   L.draw(THREE, S, L, at.up(low) - 0.5, mats);
   record.name = L.name;
   record.measured = {text: scanText(L.what, `scanned ${L.when}`, L.id)};
-  if (L.replaces) Object.assign(record.measured, {height: landmarkHeight(L, ground), note: L.note, drawn: ["colours", "windows", "doors"]});
+  if (L.replaces) Object.assign(record.measured, {height: landmarkHeight(L, ground), note: L.note});
   if (mats && !String(record.illustration || "").includes(L.illustration)) record.illustration = [L.replaces ? "" : record.illustration, L.illustration].filter(Boolean).join(" ");
   return S.group(L.name, record);
 }

@@ -796,7 +796,7 @@ export function createUI(ctx) {
   // The card's one line: what of this building is recorded, estimated, missing and drawn (real.mjs).
   function realLine(rec, storeys) {
     const drawing = ctx.style().name === "illustrated", tall = rec.height !== null && rec.height !== undefined;
-    if (rec.measured?.height) return cardLine({recorded: ["shape", "height"], drawn: drawing ? rec.measured.drawn || ["colours", "glass"] : []});
+    if (rec.measured?.height) return cardLine({recorded: ["shape", "height"], drawn: drawing ? ["colours", "glass"] : []});
     const height = tall ? (estimatedHeight(rec.heightSource) ? "estimated" : "recorded") : storeys && drawing ? "estimated" : "missing";
     const drawn = !drawing ? [] : height !== "missing" ? (facadeOf(rec.row) ? ["the whole front"] : ["windows", "doors"]) : rec.drawnAs ? ["a shed or garage"] : [];
     const parts = {recorded: ["outline"], estimated: [], missing: [], drawn};
