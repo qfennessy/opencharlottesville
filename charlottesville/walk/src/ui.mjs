@@ -564,7 +564,7 @@ export function createUI(ctx) {
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
     const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses in Albemarle County: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights, the decks of bridges and the railway: USGS 3DEP lidar, 2015 and 2024", "Shapes of the Rotunda, The Haven, Woolen Mills Chapel and McIntire Amphitheatre: University of Virginia Library laser scans (CC0) and USGS lidar", "Shape of Monticello: Historic American Buildings Survey, National Park Service (Library of Congress, no known restrictions). The people enslaved there: Thomas Jefferson Foundation",
-      "Roof colours: City of Charlottesville, 2018 color air photo (CC BY 4.0). Roof shapes: USGS 3DEP lidar, 2015 and 2024. Some roof shapes and colours, and some brick walls: OpenStreetMap (ODbL)",
+      "Roof colours: City of Charlottesville, 2018 color air photo (CC BY 4.0), and US Department of Agriculture, National Agriculture Imagery Program, 2025. Roof shapes: USGS 3DEP lidar, 2015 and 2024. Some roof shapes and colours, and some brick walls: OpenStreetMap (ODbL)",
       "Fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: heights from USGS 3DEP lidar, 2015 and 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0), Artaxerxes (CC BY-SA 3.0 and 4.0) and Smash the Iron Cage (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
@@ -800,7 +800,8 @@ export function createUI(ctx) {
         drawing && k.pitch - r.pitch > 0.1 ? " Drawn less steep, to stay within the recorded height." : "") + "</small>";
     else shape = guess(`Drawn: ${words(r.drawn).toLowerCase()}. Not measured.`);
     const colour = k?.colour ? `<i style="display:inline-block;width:.8em;height:.8em;margin-right:.4em;border:1px solid #0006;background:${k.colour}"></i>` +
-      `<small>${k.colourFrom === "photo" ? "Measured on the City's air photo of 2018 (CC BY 4.0). One colour for the whole roof." : "From OpenStreetMap."}</small>` : guess("Drawn. Not measured.");
+      `<small>${{"photo 2018": "Measured on the City's air photo of 2018 (CC BY 4.0). One colour for the whole roof.",
+        "photo 2025": "Measured on the air photo of summer 2025 by the US Department of Agriculture. One colour for the whole roof, its tone matched to the City's photo of 2018.", osm: "From OpenStreetMap."}[k.colourFrom]}</small>` : guess("Drawn. Not measured.");
     return row("Roof shape", shape) + row("Roof colour", colour);
   }
   // A building beyond the city line has a row after the city's own (build/county.py).

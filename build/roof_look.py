@@ -2,8 +2,10 @@
 
 Writes data/walk/roofs.json, one row for each building with something known about its roof:
 - Colour: the middle colour inside the outline on the City's 2018 air photo (CC BY 4.0, the pictures build/air_photo.py
-  keeps), away from its edges, shade and trees (the City's land cover of 2025). Inside the city only. A building of 2018
-  or later, or one mostly under trees, is left out.
+  keeps), away from its edges, shade and trees (the City's land cover of 2025). In the county, and in the city for a
+  building of 2018 or later or one mostly under trees then, on the photo of June 2025 (fetch_naip.py), whose infrared
+  tells leaves from roofs. That photo is much paler, so its colours are brought to the City photo's by the roofs that
+  both show. A roof mostly under trees on both is left out.
 - Shape: flat, gable or hip, with the direction of the ridge and the slope, fitted to the USGS lidar of 2015 (2024 where
   roof_levels.py uses it). Only a close fit is kept. A building newer than the survey is left out.
 - OpenStreetMap: roof:shape and roof:colour where its outline matches, and whether it is tagged as brick.
@@ -204,6 +206,69 @@ class Photo:
         return "".join(f"{int(v):02x}" for v in np.median(rgb, 0)), ""
 
 
+class Naip:
+    """The photo of June 2025, one square of walk tiles at a time (fetch_naip.py)."""
+    LEAF = 0.12     # a pixel with more infrared than this, against its red, is a leaf or grass: 9 in 10 known roofs are under it
+
+    def __init__(self, B, heights):
+        self.of, by = {}, {}
+        for row, (g, _) in B.items():
+            by.setdefault((int(g.centroid.x // 4000), int(g.centroid.y // 4000)), []).append(row)
+        for at, rows in by.items():
+            path = RAW / "naip2025" / "{}_{}.tif".format(*at)
+            if not path.exists():
+                continue
+            ds = rasterio.open(path)
+            im, cell = ds.read().astype("f4"), ds.transform.a
+            leaf = (im[3] - im[0]) / np.maximum(im[3] + im[0], 1) > self.LEAF
+            for row in rows:
+                self.of[row] = self.look(B[row][0], heights.get(row, 15), im, leaf, ds.transform.c - OX, ds.transform.f - OY, cell)
+
+    @staticmethod
+    def look(poly, height, im, leaf, west, north, cell):
+        for margin in (min(max(3, 0.12 * height), 10), 2.0, 1.0):
+            inner = poly.buffer(-margin)
+            if inner.is_empty:
+                continue
+            x0, y0, x1, y1 = inner.bounds
+            C, R = np.meshgrid(np.arange(int((x0 - west) // cell), int((x1 - west) // cell) + 1), np.arange(int((north - y1) // cell), int((north - y0) // cell) + 1))
+            inside = shapely.contains_xy(inner, west + (C + 0.5) * cell, north - (R + 0.5) * cell)
+            C, R = C[inside], R[inside]
+            if len(C) >= 20:
+                break
+        else:
+            return None, "too small"
+        if R.min() < 0 or C.min() < 0 or R.max() >= im.shape[1] or C.max() >= im.shape[2] or not im[:3, R, C].any(0).all():
+            return None, "outside the photo"
+        open_ = ~leaf[R, C]
+        if open_.mean() < 0.5:
+            return None, "under trees"
+        rgb = im[:3, R, C].T[open_]
+        light = rgb @ [0.3, 0.59, 0.11]
+        lit = light >= 0.55 * np.percentile(light, 70)
+        return np.median(rgb[lit] if lit.mean() > 0.55 else rgb, 0), ""
+
+    def match(self, known):
+        """Set how a colour here reads on the City's photo, from the roofs with a colour there: the same share of roofs is darker."""
+        rows = [r for r in known if self.of.get(r, (None,))[0] is not None]
+        here = np.array([self.of[r][0] for r in rows])
+        there = np.array([[int(known[r][i:i + 2], 16) for i in (0, 2, 4)] for r in rows])
+        q = np.linspace(1, 99, 15)
+        self.scale = [(np.concatenate([[0], np.percentile(here[:, k], q), [256]]), np.concatenate([[0], np.percentile(there[:, k], q), [256]])) for k in range(3)]
+        off = np.abs(np.column_stack([np.interp(here[:, k], *self.scale[k]) for k in range(3)]) - there)
+        print(len(rows), "roofs on both photos; half of the colours are within", np.median(off, 0).round().astype(int), "of 255")
+
+    def colour(self, row):
+        seen, why = self.of.get(row, (None, "outside the photo"))
+        if seen is None:
+            return None, why
+        rgb = np.array([np.interp(seen[k], *self.scale[k]) for k in range(3)])
+        # The photo burns out a white roof, so what tint is left there is noise: near white, all three go to their mean.
+        burnt = np.clip((seen.min() - 225) / 20, 0, 1)
+        rgb += (rgb.mean() - rgb) * burnt
+        return "".join(f"{int(min(255, v)):02x}" for v in rgb), ""
+
+
 # ---------- OpenStreetMap ----------
 
 def tagged():
@@ -281,7 +346,7 @@ def main():
         new = H["sources"].index("2024 USGS lidar")
         at.update({r[0]: (2024, P) for r in H["rows"] if r[0] > city_rows and r[2] == new})
 
-    photo = Photo()
+    photo, naip = Photo(), Naip(B, heights)
     out, debug = [], {}
     for row, (poly, struct) in sorted(B.items()):
         t = tags.get(row, {})
@@ -314,7 +379,7 @@ def main():
         colour, colour_from = None, 0
         if row <= city_rows:
             if built >= NEWER_PHOTO:
-                d["colour"] = "newer than the photo"
+                why = "newer than the photo"
             else:
                 colour, why = photo.colour(poly, heights.get(row, 15))
                 # Where the laser saw no roof either, a leaf-green or unmeasured spot may be a tree or bare ground.
@@ -322,8 +387,8 @@ def main():
                     r, g, b = (int(colour[i:i + 2], 16) for i in (0, 2, 4))
                     if row not in heights or g >= r and g - b > 8:
                         colour, why = None, "no roof to be sure of"
-                colour_from = 1 if colour else 0
-                d["colour"] = colour or why
+            colour_from = 1 if colour else 0
+            d["colour"] = colour or why
         said = colour_of(t.get("roof:colour", ""))
         if said:
             d["tagged_colour"] = said
@@ -333,15 +398,28 @@ def main():
         if form or colour or brick:
             out.append([row, colour or "", colour_from, form, pitch, angle, shape_from, brick])
 
-    measured = sum(1 for r in out if r[2] == 1), sum(1 for r in out if r[6] in (1, 2))
-    doc = dict(source="Colours: City of Charlottesville, 2018 color air photo (CC BY 4.0). Shapes: USGS 3DEP lidar, 2015 and 2024 (public domain). "
+    # The photo of 2025 comes last, when the roofs that both photos show are known. It goes before a tag, too.
+    naip.match({r[0]: r[1] for r in out if r[2] == 1})
+    have = {r[0]: r for r in out}
+    for row in B:
+        r = have.get(row) or [row, "", 0, 0, 0, 0, 0, 0]
+        if r[2] == 1 or row not in heights:      # with no height it is not drawn
+            continue
+        colour, why = naip.colour(row)
+        debug[row]["colour2025"] = colour or why
+        if colour:
+            have[row] = [row, colour, 3, *r[3:]]
+    out = [have[row] for row in sorted(have)]
+
+    measured = sum(1 for r in out if r[2] in (1, 3)), sum(1 for r in out if r[6] in (1, 2))
+    doc = dict(source="Colours: City of Charlottesville, 2018 color air photo (CC BY 4.0), and USDA National Agriculture Imagery Program, June and July 2025 (public domain). Shapes: USGS 3DEP lidar, 2015 and 2024 (public domain). "
                "Tags: OpenStreetMap contributors (ODbL)", buildings=len(B),
-               fields=["row", "colour", "colour from: 1 photo, 2 OpenStreetMap", "shape: 1 flat, 2 gable, 3 hip", "rise per 100 across", "ridge, degrees from east",
+               fields=["row", "colour", "colour from: 1 City photo of 2018, 2 OpenStreetMap, 3 USDA photo of 2025", "shape: 1 flat, 2 gable, 3 hip", "rise per 100 across", "ridge, degrees from east",
                        "shape from: 1 2015 lidar, 2 2024 lidar, 3 OpenStreetMap", "OpenStreetMap: brick"], rows=out)
     json.dump(doc, open(DATA / "walk/roofs.json", "w"), separators=(",", ":"))
     if DEBUG:
         json.dump(debug, open(DEBUG, "w"), default=float)
-    print(len(out), "rows;", measured[0], "colours from the photo,", measured[1], "shapes from the laser of", len(B), "buildings")
+    print(len(out), "rows;", measured[0], "colours from the photos,", sum(1 for r in out if r[2] == 3), "of them from 2025,", measured[1], "shapes from the laser of", len(B), "buildings")
     print("shapes", {FORMS[k]: sum(1 for r in out if r[3] == k and r[6] in (1, 2)) for k in (1, 2, 3)})
 
 
