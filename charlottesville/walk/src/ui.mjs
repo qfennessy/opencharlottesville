@@ -80,12 +80,16 @@ export function createUI(ctx) {
     $("#placeList").replaceChildren(list("In the city", m.places.filter(p => !p.area)), list("Around the city", m.places.filter(p => p.area)));
   }
 
-  // Go to something the search or the city map found: {kind: "Address" | "Place" | "Street", name, x, y}.
+  // Go to something the search or the city map found: {kind: "Address" | "Place" | "Shop" | "Street", name, x, y}.
   function goFound(it) {
     closeTurns();
     if (it.kind === "Address") {
       mv().goAddress(it.x, it.y);
       return showAddress(it);
+    }
+    if (it.kind === "Shop") {
+      mv().goAddress(it.x, it.y);
+      return showShop(it);
     }
     if (it.kind === "Place") mv().goPlace(it.x, it.y, 0);
     else mv().goStreet(it.x, it.y);
@@ -100,7 +104,7 @@ export function createUI(ctx) {
     const show = () => {
       if (document.activeElement !== q) q.value = "";
     };
-    const hint = () => { q.placeholder = innerWidth < 1400 && innerWidth > 790 ? "Search" : innerWidth < 791 ? "Street, place or address" : "Search a street, place or address"; };
+    const hint = () => { q.placeholder = innerWidth < 1400 && innerWidth > 790 ? "Search" : innerWidth < 791 ? "Street, shop or address" : "Search a street, place, shop or address"; };
     addEventListener("resize", hint);
     hint();
     function render() {
@@ -109,14 +113,14 @@ export function createUI(ctx) {
         b.type = "button";
         b.setAttribute("role", "option");
         b.setAttribute("aria-selected", String(k === active));
-        b.innerHTML = `<span>${esc(it.name)}</span><small>${it.kind}</small>`;
+        b.innerHTML = `<span>${esc(it.name)}</span><small>${esc(it.detail || it.kind)}</small>`;
         b.addEventListener("pointerdown", e => e.preventDefault());
         b.addEventListener("click", () => choose(it));
         return b;
       }));
       if (!items.length && q.value.trim().length > 1) {
         const p = document.createElement("p");
-        p.textContent = "No Charlottesville street, place or address matches.";
+        p.textContent = "No Charlottesville street, place, shop or address matches.";
         list.replaceChildren(p);
       }
     }
@@ -918,6 +922,15 @@ export function createUI(ctx) {
       from the nearest mapped street.</dd></dl>
       <p class="small">${county ? "Address from Virginia's statewide address points." : "Address from the City parcel table."} The point is not a surveyed door; parcel lines are for planning only.</p>`);
     // The next move closes it, as with any other record.
+    setTimeout(() => ctx.W.selected && (ctx.W.selected.keep = false), 600);
+  }
+
+  function showShop(it) {
+    ctx.W.selected = {address: it.name, keep: true};
+    showInfo(`<h2>${esc(it.name)}</h2><dl>
+      <dt>What</dt><dd>${esc(it.detail || it.what)}</dd>
+      <dt>Where</dt><dd>You face the point where OpenStreetMap puts it, from the nearest mapped street.</dd></dl>
+      <p class="small">Name and kind from <a href="https://www.openstreetmap.org/${esc(it.osm)}" target="_blank" rel="noopener">OpenStreetMap</a>. A business may have moved or closed since. Tap the building for its own records.</p>`);
     setTimeout(() => ctx.W.selected && (ctx.W.selected.keep = false), 600);
   }
 
