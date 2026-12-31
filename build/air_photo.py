@@ -15,11 +15,12 @@ from PIL import Image
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject
 from shapely.geometry import Polygon, box
+import squares
 
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2]) / "maplayers/photo-2018"
 URL = "https://gisweb.charlottesville.org/arcgis/rest/services/aerials_2018_world_mercator_expanded/MapServer/tile/6/{}/{}"
 ORIGIN, WORLD, RES, PX = (11486000, 3901000), 20037508.342787, 0.5971642832953534, 256  # level 6: about 1.5 ft on the ground
-SIDE, SIZES = 512, (2, 4, 8, 16, 32)
+SIZES = 2, 4, 8, 16, 32
 
 ring = max(json.load(open(RAW / "city" / "boundary.json"))[0]["geometry"]["rings"], key=len)
 city = Polygon(ring)
@@ -63,24 +64,4 @@ for band in range(3):
 out[3] = rasterio.features.rasterize([city], shape, transform=to, default_value=255)
 whole = Image.fromarray(out.transpose(1, 2, 0))
 
-OUT.mkdir(parents=True, exist_ok=True)
-for f in OUT.glob("*.webp"):
-    f.unlink()
-levels, jobs = [], []
-for k, feet in enumerate(SIZES):
-    level = whole if not k else whole.resize((int(whole.width * fine / feet), int(whole.height * fine / feet)), Image.LANCZOS, reducing_gap=3)
-    names = []
-    for row in range(-(-level.height // SIDE)):
-        for col in range(-(-level.width // SIDE)):
-            tile = level.crop((col * SIDE, row * SIDE, (col + 1) * SIDE, (row + 1) * SIDE))
-            if tile.getchannel("A").getextrema()[1]:
-                names.append(f"{col}-{row}")
-                jobs.append((tile, OUT / f"{k}-{col}-{row}.webp"))
-    levels.append(dict(feet=feet, tiles=names))
-with ThreadPoolExecutor(8) as pool:
-    list(pool.map(lambda j: j[0].save(j[1], quality=48, alpha_quality=50, method=5), jobs))
-(OUT / "index.json").write_text(json.dumps(dict(
-    schema=1, source="City of Charlottesville, 2018 color air photo (CC BY 4.0)",
-    grid="feet from the origin. The picture n-col-row.webp of levels[n] starts at west + col * side * feet, north - row * side * feet",
-    west=west - ORIGIN[0], north=north - ORIGIN[1], side=SIDE, levels=levels), separators=(",", ":")))
-print(len(jobs), "pictures,", round(sum(p.stat().st_size for _, p in jobs) / 1e6, 1), "MB")
+squares.write(OUT, whole, west - ORIGIN[0], north - ORIGIN[1], SIZES, "City of Charlottesville, 2018 color air photo (CC BY 4.0)")
