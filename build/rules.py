@@ -119,3 +119,20 @@ def permit(a):
     if m and m.group(1) in WORK and a["Status"] != "CANCELLED" and a["AppliedDate"]:
         return a["AppliedDate"], WORK[m.group(1)], a["Status"], a["PermitNumber"]
     return None
+
+
+# ---------- trees from the laser surveys (lidar_trees.py) ----------
+# The year a crown's height comes from. 0 is the satellite height map. A row of canopy.json names one by its place here.
+SURVEYS = (0, 2015, 2025)
+
+
+def crown_survey(have2025, have2015):
+    """Which place in SURVEYS speaks for a spot: the newest survey that was read there, else the satellite."""
+    return 2 if have2025 else 1 if have2015 else 0
+
+
+def tree_point(long, middle, short):
+    """Does a laser point lie in a tree? The three numbers are how far its nearest points spread along their own three axes
+    (variances, longest first). A wire or a pole spreads along one, a roof, wall or car roof along two, leaves and twigs
+    along all three. Plain numbers or numpy arrays."""
+    return (short > 0.045 * long) & (middle > 0.18 * long)

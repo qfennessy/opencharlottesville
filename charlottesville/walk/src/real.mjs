@@ -27,7 +27,7 @@ export function realCounts(json) {
   for (let row = 1; row <= buildings; row++) if (!source.has(row)) row > m.city_rows.buildings && !(row >= m.city_rows.left_out?.[0]) ? noCounty++ : noCity++;
   const {rows: roofs, wings} = json("walk/roofs.json"), decks = json("walk/decks.json").decks;
   return {
-    buildings, parcels: m.counts.parcels, crowns: m.counts.trees,
+    buildings, parcels: m.counts.parcels, crowns: m.counts.trees, laserCrowns: m.counts.trees_laser || 0,
     cityHeights: count(s => s === "City HeightFt"), laserHeights: count(s => /lidar/.test(s)), taggedHeights: count(s => s === "OpenStreetMap height"),
     estimatedHeights: count(estimatedHeight), noHeight: noCity + noCounty, noCity, noCounty,
     photoRoofs: roofs.filter(r => r[2] === 1 || r[2] === 3).length, laserRoofs: roofs.filter(r => r[3] && r[6] < 3).length + wings.length,
@@ -46,6 +46,7 @@ function lists(c, n) {
       "Streets, sidewalks, parks, water and the lie of the land",
       "Names of shops and landmarks",
       `${n(c.measuredDecks)} bridge decks measured by laser`,
+      `${n(c.laserCrowns)} tree crowns: place, height and width measured in laser surveys of 2015 and 2025`,
       `${n(c.steeples)} church steeples, their height and simple shape measured by laser`,
       `${n(c.skywalks)} bridges between buildings, over a street or a walkway: places from OpenStreetMap, roofs measured by laser`,
       "The seats of Scott Stadium, their slope and height",
@@ -61,7 +62,7 @@ function lists(c, n) {
     estimated: [
       `${n(c.estimatedHeights)} building heights, from Overture Maps`,
       "A height worked out from the number of storeys, where a building has no height",
-      `${n(c.crowns)} tree crowns: place, height and width read from satellite pictures`,
+      `${n(c.crowns - c.laserCrowns)} tree crowns where no laser survey was read: place, height and width read from satellite pictures`,
       `The underside of ${n(c.guessedUnder)} of the bridges between buildings, which the laser did not show`,
       `The walls between ${n(c.homes)} homes that share a building, such as row houses: drawn on the lines between their lots`,
       "Street widths, from the number of lanes or the kind of street, where none is mapped",

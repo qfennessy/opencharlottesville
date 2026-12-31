@@ -553,7 +553,7 @@ export function createUI(ctx) {
     const sw = (c, text, line) => `<span><i class="${line ? "line" : ""}" style="background:${c}"></i>${text}</span>`;
     key.innerHTML = `<b>Records only</b>` +
       sw(st.building.wall, "building, recorded height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
-      sw("#a9aba4", "detected tree crown") +
+      sw("#a9aba4", "tree crown, from laser or satellite") +
       sw(color("osm:streets"), "street centreline", 1) + (city ? sw(color("city:sidewalks"), "City sidewalk") : "") +
       sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1) + (city ? sw(color("city:storm-drains"), "storm drain") : "");
   }
@@ -567,7 +567,7 @@ export function createUI(ctx) {
       "Roof colours: City of Charlottesville, 2018 color air photo (CC BY 4.0), and US Department of Agriculture, National Agriculture Imagery Program, 2025. Roof shapes: USGS 3DEP lidar, 2015 and 2024. Some roof shapes and colours, and some brick walls: OpenStreetMap (ODbL)",
       "Fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: heights from USGS 3DEP lidar, 2015 and 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0), Artaxerxes (CC BY-SA 3.0 and 4.0) and Smash the Iron Cage (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
-      "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
+      "Tree crowns: USGS 3DEP lidar of 2015 and 2025 (public domain), and where no survey was read Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
       "Forest, field, pavement and water beyond the city: U.S. Geological Survey, Annual NLCD Collection 1, 2025 (public domain)", "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
       ...[...new Set(LAYERS.map(l => `City map layers: ${l.source} (${l.licence})`))],
