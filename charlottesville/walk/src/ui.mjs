@@ -12,6 +12,8 @@
 //   addSwitch({id, label, title, checked, onChange}) -> input, notice(text, ms)}
 import {frameStats, inRings, parcelsAt, tileKey, tileOf} from "./geo.mjs";
 import {SOURCES} from "./style.mjs";
+import {facadeOf} from "./facades.mjs";
+import {BY_CITY, cardLine, estimatedHeight} from "./real.mjs";
 import {createCityMap} from "./citymap.mjs";
 import {LAYERS} from "./maplayers.mjs";
 import {createMinimap} from "./minimap.mjs";
@@ -481,6 +483,11 @@ export function createUI(ctx) {
       label.insertAdjacentHTML("afterbegin", `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`);
       $("#lightBar").append(label);
     } else $("#lightBar").hidden = true;
+    $("#realClose").addEventListener("click", () => $("#realDialog").close());
+    $("#realGeometry").addEventListener("click", () => {
+      $("#realDialog").close();
+      switchMode(ctx.state.mode === "geometry" ? "illustrated" : "geometry");
+    });
     $("#art").addEventListener("click", () => switchMode("illustrated"));
     $("#mode").addEventListener("click", () => switchMode("geometry"));
     $("#info").addEventListener("click", e => {
@@ -551,7 +558,8 @@ export function createUI(ctx) {
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `City of Charlottesville layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
       (city ? `<span class="notice">${m.city.notice}</span>` : `<span>City of Charlottesville layers ${m.city ? "off" : "not in this build"}</span>`) +
-      `<span class="illus">Illustrated where no record</span><button type="button" id="allSources">Sources</button>`;
+      `<button type="button" id="whatIsReal">What is real?</button><button type="button" id="allSources">Sources</button>`;
+    $("#whatIsReal").onclick = openReal;
     $("#allSources").onclick = () => {
       $("#display").open = true;
       $("#legend").open = true;
@@ -564,6 +572,14 @@ export function createUI(ctx) {
     $("#city").checked = !!city;
     $("#city").disabled = !m.city;
     $("#city-label").title = m.city ? m.city.notice : "This build has no City of Charlottesville layer (--no-city).";
+  }
+
+  // "What is real?": the list from real.mjs, written into the page at build time, and the way into Geometry.
+  function openReal() {
+    closeMenus();
+    mv().setWalking(false);
+    $("#realGeometry").textContent = ctx.state.mode === "geometry" ? "Back to Illustrated" : "See it in Geometry mode";
+    $("#realDialog").showModal();
   }
 
   function legend() {
@@ -582,18 +598,18 @@ export function createUI(ctx) {
       `a pale low marker with a dark outline in Geometry. Its height is unknown.</span></li>`];
     if (state.city && data.manifest.city)
       rows.push(`<li><b>Bridges</b><span>${st.name === "geometry" ? '<i style="background:#b9a7d0"></i>' : ""}a bridge that OpenStreetMap maps, or a stretch of the City's railway line above the drawn ground, at the height the USGS lidar of 2015 and 2024 measured. ` +
-        (st.name === "geometry" ? "A bridge that was not measured stays on the ground. " : "Where it was not measured, a straight line between its ends. Its thickness, sides, rails, piers, walls, banks and paint are illustration. ") +
+        (st.name === "geometry" ? "A bridge that was not measured stays on the ground. " : "Where it was not measured, a straight line between its ends. Its thickness, sides, rails, piers, walls, banks and paint are drawn. ") +
         `<i style="background:${st.name === "geometry" ? "#0d4f6b88" : "#8d8a84"};border:2px solid #0d4f6b"></i>` +
         `A City bridge outline with no such height is drawn on the ground with a dark blue edge.</span></li>`);
     if (st.name === "illustrated")
-      rows.push(`<li><b>Street section *</b><span>Near you: asphalt on OpenStreetMap street centerlines widened to the width measured on the City road outline or a class ` +
-        `default, City sidewalk and driveway outlines raised as paving, and stone kerbs where a City sidewalk edge ` +
-        `faces a street. Lane paint and kerbs are illustration.</span></li>`);
+      rows.push(`<li><b>Street section *</b><span>Near you: asphalt on OpenStreetMap street centerlines, as wide as OpenStreetMap maps them, or else estimated from their lanes or kind of street,` +
+        ` with City sidewalk and driveway outlines raised as paving, and stone kerbs where a City sidewalk edge ` +
+        `faces a street. Lane paint and kerbs are drawn.</span></li>`);
     for (const [k, v] of seen) rows.push(`<li><b>${SOURCES[k]}</b><span>${v.join("")}</span></li>`);
     rows.push(`<li><b>Map</b><span>The round map shows City parcels and buildings, OpenStreetMap street centrelines and the city line. ` +
       `It is drawn from records only.</span></li>`);
     $("#legend-list").innerHTML = rows.join("") +
-      (st.name === "illustrated" ? `<li class="note">* illustration: ${st.illustrations.join(", ")}.</li>` : "");
+      (st.name === "illustrated" ? `<li class="note">* drawn: ${st.illustrations.join(", ")}.</li>` : "");
   }
 
   let statusAt = 0;
@@ -671,7 +687,7 @@ export function createUI(ctx) {
   };
   function useOf(use) {
     const m = /^\s*imputed\s*-\s*(.*)$/i.exec(use || "");
-    return m ? plain(m[1]) + " (imputed by the assessor)" : plain(use || "");
+    return m ? plain(m[1]) + ` (${BY_CITY})` : plain(use || "");
   }
   // Footprint area of a record's outline (rings in tenths of a foot): outer ring less its holes.
   function areaOf(rings) {
@@ -704,7 +720,7 @@ export function createUI(ctx) {
       row("Neighborhood", esc(p.hood || "")) + row("Zoning", esc(p.zone || "")) +
       row("Entrance corridor", esc(p.corridor || "")) + row("Elementary zone", esc(p.school || "")) + row("Voting precinct", esc(p.precinct || "")) +
       row("Tree cover, 2025", p.canopy === undefined ? "" : p.canopy + "% of the parcel") + row("Flood map", flood) +
-      row("Rooftop solar", p.solar ? `About ${p.solar.toLocaleString("en-US")} kWh a year, the City's estimate for all roofs on the parcel` : "") +
+      row("Rooftop solar", p.solar ? `About ${p.solar.toLocaleString("en-US")} kWh a year, ${BY_CITY}, for all roofs on the parcel` : "") +
       row("Green building", p.green ? list(p.green.map(g => `${esc(g[0])}: ${esc(g[1])}`)) : "") +
       `</dl><p class="small">City of Charlottesville records for the parcel, not only this building. Not an official zoning or flood determination.</p></details>` +
       (n ? `<details class="fold"><summary>Building permits (${n})</summary>${list(latest.map(x => `${esc(x[2])}: ${esc(x[0])}, ${esc(x[1].toLowerCase())}, ${esc(x[3])}`))}` +
@@ -762,17 +778,27 @@ export function createUI(ctx) {
     const slope = v => `rising ${Math.max(1, Math.round(v * 12))} in 12`;
     let shape;
     if (r.levels) shape = "Flat parts, at the roof levels measured by laser";
-    else if (k?.form && k.shapeFrom === "osm") shape = `${words(k.form)}<br><small>From OpenStreetMap.${drawing && r.drawn !== "flat" ? " Its slope is a guess." : ""}</small>`;
+    else if (k?.form && k.shapeFrom === "osm") shape = `${words(k.form)}<br><small>From OpenStreetMap.${drawing && r.drawn !== "flat" ? " Its slope is drawn." : ""}</small>`;
     else if (k?.form) shape = `${words(k.form)}${k.pitch ? ", " + slope(k.pitch) : ""}<br><small>Measured: USGS lidar, ${k.shapeFrom.slice(-4)}.` +
       (drawing && k.form !== r.drawn ? ` Drawn ${r.drawn === "flat" ? "flat" : "as a " + r.drawn}, because this outline or height cannot carry it.` :
         drawing && k.pitch - r.pitch > 0.1 ? " Drawn less steep, to stay within the recorded height." : "") + "</small>";
-    else shape = guess(`${words(r.drawn)}, a guess`);
+    else shape = guess(`Drawn: ${words(r.drawn).toLowerCase()}. Not measured.`);
     const colour = k?.colour ? `<i style="display:inline-block;width:.8em;height:.8em;margin-right:.4em;border:1px solid #0006;background:${k.colour}"></i>` +
-      `<small>${k.colourFrom === "photo" ? "Measured on the City's air photo of 2018 (CC BY 4.0). One colour for the whole roof." : "From OpenStreetMap."}</small>` : guess("A guess");
+      `<small>${k.colourFrom === "photo" ? "Measured on the City's air photo of 2018 (CC BY 4.0). One colour for the whole roof." : "From OpenStreetMap."}</small>` : guess("Drawn. Not measured.");
     return row("Roof shape", shape) + row("Roof colour", colour);
   }
   // A building beyond the city line has a row after the city's own (build/county.py).
   const beyond = row => row > (data.manifest.city_rows?.buildings ?? Infinity);
+  // The card's one line: what of this building is recorded, estimated, missing and drawn (real.mjs).
+  function realLine(rec, storeys) {
+    const drawing = ctx.style().name === "illustrated", tall = rec.height !== null && rec.height !== undefined;
+    if (rec.measured) return cardLine({recorded: ["shape", "height"], drawn: drawing ? ["colours", "glass"] : []});
+    const height = tall ? (estimatedHeight(rec.heightSource) ? "estimated" : "recorded") : storeys && drawing ? "estimated" : "missing";
+    const drawn = !drawing ? [] : height !== "missing" ? (facadeOf(rec.row) ? ["the whole front"] : ["windows", "doors"]) : rec.drawnAs ? ["a shed or garage"] : [];
+    const parts = {recorded: ["outline"], estimated: [], missing: [], drawn};
+    parts[height].push("height");
+    return cardLine(parts);
+  }
   function showBuilding(rec) {
     const m = data.manifest;
     // Recorded height, or (Illustrated, buildings piece) the assessor storeys it is drawn from as illustration.
@@ -781,16 +807,15 @@ export function createUI(ctx) {
     if (rec.measured)
       h = `${rec.measured.height} ft<small>From the Lawn to the tip of the skylight, measured. The terraces beside it are about ${Math.round(rec.height)} ft. Source: 2015 USGS lidar.</small>`;
     else if (rec.height !== null && rec.height !== undefined)
-      h = `${rec.height.toFixed(rec.levels ? 0 : 1)} ft<small>${rec.levels ? `This part only. The building has ${rec.levels} roof levels, measured by laser from the air. ` : ""}Source: ${esc(rec.heightSource)}.` +
+      h = `${rec.height.toFixed(rec.levels ? 0 : 1)} ft${estimatedHeight(rec.heightSource) ? " <b>estimated</b>" : ""}<small>${rec.levels ? `This part only. The building has ${rec.levels} roof levels, measured by laser from the air. ` : ""}Source: ${esc(rec.heightSource)}.` +
         `${rec.was ? ` ${rec.wasSource === "City HeightFt" ? "The City records" : esc(rec.wasSource) + ":"} ${rec.was} ft${rec.levels ? " for the whole building" : ""}.` : ""}</small>`;
     else if (storeys && ctx.style().name === "illustrated")
-      h = `<span class="illus">Height not recorded; drawn from ${storeys} storeys as illustration.</span>` +
+      h = `<span class="illus">Estimated from ${storeys} storeys. No height is on record.</span>` +
         `<small>Storeys: City assessor or OpenStreetMap record. In Geometry it stays a low marker.</small>`;
     // [gauntlet buildings] a small outbuilding with no height and no storeys, drawn as a shed or garage
     else if (rec.drawnAs && ctx.style().name === "illustrated")
-      h = `<span class="illus">Height not recorded and no assessor storeys; drawn as ${esc(rec.drawnAs)} as illustration.</span>` +
-        `<small>In Geometry it stays a low marker.</small>`;
-    else h = "Height not recorded. Drawn as a low marker. No height is invented.";
+      h = `<span class="illus">Missing. Drawn as ${esc(rec.drawnAs)}.</span><small>No storeys are on record either. In Geometry it stays a low marker.</small>`;
+    else h = "Missing. Drawn as a low marker.";
     const f = rec.front;
     const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
     const area = areaOf(rec.whole || rec.rings);
@@ -798,19 +823,20 @@ export function createUI(ctx) {
     const assessor = f && !beyond(rec.row) ? `<dt>Assessor (parcel ${esc(f.loc)})</dt><dd>${esc(f.style || "no style")}` +
       `${f.stories ? ", " + f.stories + " storeys" : ""}${f.year ? ", built " + f.year : ""}` +
       `${f.use ? "; " + esc(f.use) : ""}${f.main ? "" : ". Not the largest structure on the parcel."}</dd>` : "";
-    const illustrated = rec.illustration ? `<dt>Illustration</dt><dd>${esc(rec.illustration)}</dd>` : "";
+    const illustrated = rec.illustration ? `<dt>Drawn</dt><dd>${esc(rec.illustration)}</dd>` : "";
     const loc = parcelOf(rec), county = beyond(rec.row);
     // [gauntlet buildings] The rank 1 parcel's assessor site address titles the card when there is one;
     // otherwise the parcel, renamed once the address list is in. [gauntlet feel r3] IDs sit in Record details.
     const title = rec.name ? esc(rec.name) : rec.address ? esc(titleCase(rec.address)) : loc ? "Structure on parcel " + esc(loc) : "Structure";
     showInfo(`<h2 id="infoTitle">${title}</h2>` +
       `<p class="sub">${f && !f.main ? "One of several structures on its parcel" : "Structure"} · ${/^OpenStreetMap/.test(rec.struct) ? "OpenStreetMap record" : /^VGIN/.test(rec.struct) ? "Virginia statewide record, Albemarle County" : "City of Charlottesville records"}</p>` +
+      `<p class="real">${realLine(rec, storeys)}</p>` +
       `<dl class="facts">` +
       row("Use", f && f.use ? esc(useOf(f.use)) : "") +
       row("Style", f && f.style ? esc(plain(f.style)) : "") +
       // [gauntlet buildings] a front steered by the recorded use (fronts.mjs TRADES)
       row("Front", f && f.trade && ctx.style().name === "illustrated" ?
-        `<span class="illus">Drawn as a ${esc(f.trade)} because the City records its use as ${esc(f.use)}. The drawing is illustration.</span>` : "") +
+        `<span class="illus">Drawn as a ${esc(f.trade)}, because the City records its use as ${esc(f.use)}.</span>` : "") +
       row("Address", rec.name && rec.address ? esc(titleCase(rec.address)) : "") +
       row("Walls", rec.walls ? esc(plain(rec.walls)) : rec.roof?.known?.brick ? "Brick<small> (OpenStreetMap)</small>" : "") +
       row("Roof", rec.roofCover ? esc(plain(rec.roofCover)) : "") +
@@ -854,7 +880,7 @@ export function createUI(ctx) {
       <dt>Parcel</dt><dd>${lots.length ? `<ul>${lots.join("")}</ul>` : "No parcel here (street, water or outside the area with records)."}</dd></dl>
       <p class="small">Parcel lines are for planning, not legal or surveyed boundaries.</p>` +
       // [integration r1] A tap on an illustrated object (a lamp, a car, a person, paving) names it before the ground under it.
-      (illustration ? `<p class="small illus">You tapped ${esc(illustration)}: illustration, not a record. The record below is the ground under it.</p>` : ""));
+      (illustration ? `<p class="small illus">You tapped ${esc(illustration)}: drawn, not a record. The record below is the ground under it.</p>` : ""));
   }
 
   function showAddress(it) {
@@ -946,7 +972,7 @@ export function createUI(ctx) {
       if (o.userData.kind === "travel") return ctx.get("travel").open();
       else if (o.userData.transit) {
         ctx.W.selected = {transit: true};
-        return showInfo(`<h2>CAT bus${o.userData.route ? ", route " + esc(o.userData.route) : ""}</h2><p>Illustration. The route is the City's map of a Charlottesville Area Transit route. ` +
+        return showInfo(`<h2>CAT bus${o.userData.route ? ", route " + esc(o.userData.route) : ""}</h2><p>Drawn. The route is the City's map of a Charlottesville Area Transit route. ` +
           `The bus, its place and its timing are drawn, not live.</p>`);
       }
     const drain = ctx.get("drains").pick(cx, cy, hit);
@@ -991,6 +1017,8 @@ export function createUI(ctx) {
     credits,
     legend,
     pick,
+    // Open one building's card (tools/check.mjs).
+    card: rec => showBuilding(ctx.W.selected = rec),
     addSwitch,
     cityMap: () => cityMap,
     notice,

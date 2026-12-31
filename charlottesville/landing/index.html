@@ -51,7 +51,7 @@
   <section class="hero">
     <figure>
       <img src="img/hero.jpg" alt="The brick Downtown Mall between shopfronts and tall brick buildings, drawn in 3D" width="1600" height="1000" fetchpriority="high">
-      <figcaption>The walk on the Downtown Mall. Facades, windows, people, tree shapes, lamps and café tables are illustration.</figcaption>
+      <figcaption>The walk on the Downtown Mall. Facades, windows, people, tree shapes, lamps and café tables are drawn.</figcaption>
     </figure>
     <div class="pitch">
       <h1>Walk any street in Charlottesville.</h1>
@@ -67,7 +67,7 @@
     <ul class="places">
       {{PLACES}}
     </ul>
-    <p class="hint">Pictures are from the walk. Facades, tree shapes, cars, people and street furniture are illustration.</p>
+    <p class="hint">Pictures are from the walk. Facades, tree shapes, cars, people and street furniture are drawn.</p>
   </section>
 
   <section class="wrap" aria-labelledby="do">
@@ -90,7 +90,7 @@
       <article>
         <img src="img/geometry.jpg" alt="The same Downtown Mall view as plain shapes, with no windows, people or street details" width="960" height="600" loading="lazy">
         <h3>Take the drawing away</h3>
-        <p>Geometry mode removes everything invented and leaves the shapes the data gives.</p>
+        <p>Geometry mode removes everything drawn and leaves the shapes the data gives.</p>
         <a href="walk/?mode=geometry#downtown-mall">See the records alone</a>
       </article>
     </div>
@@ -100,7 +100,7 @@
       <a href="walk/?survey=1#court-square">See the sidewalks at Court Square</a>
     </div>
     <p class="also">You can also cross town with a tap on the city map, lay flood areas, trees or summer heat over that map, search for an address, ride a bike, or change the light. Press Years to see which of today’s buildings stood in 1920, or to colour the city by age. On the city map, press 1907 map and drag the line to compare then with now.</p>
-    <p class="hint">The first two pictures include illustrated facades, trees and people.</p>
+    <p class="hint">Facades, trees and people in the first two pictures are drawn.</p>
   </section>
 
   <section id="records" class="wrap">
@@ -126,7 +126,7 @@
           <tr><th scope="row">Tree crowns</th><td>{{CROWNS}}</td><td>Estimated from satellite images: <a href="https://registry.opendata.aws/dataforgood-fb-forests/">Meta and World Resources Institute, Canopy Height Maps v2</a>, 2026, imagery © 2016 Vantor. Checked against the City’s 2025 land cover, except along Route 29.</td><td>CC BY 4.0</td></tr>
           <tr><th scope="row">Trees mapped one by one</th><td>{{OSM_TREES}}</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a></td><td>ODbL</td></tr>
           <tr><th scope="row">Bus routes and stops</th><td>{{ROUTES}} routes, {{STOPS}} stops</td><td><a href="https://opendata.charlottesville.org">City of Charlottesville Open Data</a>. A map, not live positions.</td><td>Stops CC BY 4.0. None stated for routes.</td></tr>
-          <tr><th scope="row">Ground beyond the city</th><td>Forest, field, pavement and water, in squares about 100 ft wide</td><td>U.S. Geological Survey, <a href="https://www.usgs.gov/centers/eros/science/annual-nlcd">Annual National Land Cover Database</a>, 2025. The colours are illustration</td><td>Public domain</td></tr>
+          <tr><th scope="row">Ground beyond the city</th><td>Forest, field, pavement and water, in squares about 100 ft wide</td><td>U.S. Geological Survey, <a href="https://www.usgs.gov/centers/eros/science/annual-nlcd">Annual National Land Cover Database</a>, 2025. The colours are drawn</td><td>Public domain</td></tr>
           <tr><th scope="row">Bridges</th><td>Streets and paths over railways, roads and rivers, and the railway over streets</td><td>Places from OpenStreetMap and the City's rail lines, heights from <a href="https://www.usgs.gov/3d-elevation-program">USGS lidar</a> of 2015 and 2024, widths from City of Charlottesville outlines. A bridge that was not measured is a straight line between its ends</td><td>ODbL, public domain, CC BY 4.0</td></tr>
           <tr><th scope="row">Shape of the ground</th><td>Whole city, Route 29 and the airport</td><td><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></td><td>Public domain</td></tr>
           <tr><th scope="row">Other cities to visit</th><td>Those whose owners joined</td><td><a href="https://github.com/mjspeck/open-city-travel">Open City Travel</a>, a list shared by city projects</td><td>CC0</td></tr>
@@ -148,26 +148,10 @@
   </section>
 
   <section class="wrap" aria-labelledby="real">
-    <h2 id="real">What is real and what is drawn</h2>
-    <div class="split">
-      <div>
-        <h3>From records</h3>
-        <p>Where buildings stand and how tall most of them are. Parcels, streets, sidewalks, parks, water and the lie of the land. Everything on a building’s card.</p>
-      </div>
-      <div>
-        <h3>Illustration</h3>
-        <p>Facades, windows, doors, wall colours, tree shapes, cars, people and sounds. They make it feel like a street. They are not evidence of anything.</p>
-      </div>
-      <div>
-        <h3>Known gaps</h3>
-        <ul>
-          <li>About 180 buildings in the city, many around the University, have no recorded height. Along Route 29, nearly one in four has none. More than half of those are small, under 800 square feet.</li>
-          <li>Along Route 29 the State’s records give an outline, a parcel and an address. They give no year built or use, and the tree heights are from 2016.</li>
-          <li>Scott Stadium is missing from the source data.</li>
-          <li>The Rotunda’s shape is measured, but its colours, glass and column capitals are drawn.</li>
-        </ul>
-      </div>
-    </div>
+    <h2 id="real">What is real?</h2>
+    <p class="lead">The walk and each building’s card use the same four words. <a href="walk/?mode=geometry#downtown-mall">Geometry mode</a> takes away what is drawn.</p>
+    {{REAL}}
+    <p class="hint">The idea of sorting it this way is from <a href="https://github.com/aatmaj28/open-jp#what-is-real-what-is-estimated-what-is-missing">Open JP</a>. The words here are our own.</p>
   </section>
 
   <section id="similar" class="wrap">

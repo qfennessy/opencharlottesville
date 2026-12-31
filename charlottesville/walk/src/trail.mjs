@@ -42,7 +42,7 @@ export function createTrail(ctx) {
 
   const card = () => `<h2>Rivanna Trail</h2><p>A loop of paths round Charlottesville. This line is where OpenStreetMap maps it, which can be wrong or out of date.</p>` +
     `<p>${ACCESS} Check ${link} before you go.</p>` +
-    (ctx.state.mode === "geometry" ? "" : `<p class="small illus">The width and colour of the trail are illustration.</p>`);
+    (ctx.state.mode === "geometry" ? "" : `<p class="small illus">The width and colour of the trail are drawn.</p>`);
 
   /** The parts of the trail whose middle lies in this tile. */
   function tile(t) {

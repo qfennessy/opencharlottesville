@@ -249,6 +249,7 @@ W.stats = () => ({mode: ctx.state.mode, city: ctx.state.city, tiles: W.tiles.siz
 Object.assign(W, {setMode, setCity, camera, scene, ctx, modules,
   goTo: (x, y, h) => modules.movement.goTo(x, y, h),
   pick: (x, y) => modules.ui.pick(x, y),
+  card: rec => modules.ui.card(rec),
   inside: (x, y) => modules.movement.inside(x, y),
   nearbyStructures: (x, y) => modules.buildings.near(x, y, 60)});
 

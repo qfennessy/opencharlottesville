@@ -125,8 +125,8 @@ const ILLUSTRATED = {
     // integration r3: a no-height marker in Illustrated is a neutral, ground-seated pad, not a bright slab
     roof: "#77706a", edge: "#5e5750", slab: "#8f8a80", slabRoof: "#a19b90", slabEdge: "#4b4336",
   },
-  illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures", "street widths",
-    "the thickness, sides, rails, piers and paint of bridges, the steel, stone walls and banks of the railway, and the height of a bridge that was not measured", "kerb lines and height", "paint line width", "parking bays beside the mapped aisles along Route 29", "the departures boards at the Amtrak station and the airport",
+  illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures",
+    "the thickness, sides, rails, piers and paint of bridges, the steel, stone walls and banks of the railway", "kerb lines and height", "paint line width", "parking bays beside the mapped aisles along Route 29", "the departures boards at the Amtrak station and the airport",
     // [gauntlet buildings] fronts drawn from the assessor record
     "roof forms and covers that are not measured or tagged (the card says which)", "eaves, rakes and cornices", "paint colours, and wall finishes where the assessor records none",
     "window bays and rhythm, glass, its reflections and rooms",
@@ -135,7 +135,6 @@ const ILLUSTRATED = {
     "open decks on parking garages, and roll-up doors on repair garages and fire stations (the kind of building is recorded)",
     "sign lettering: typeface and colours (the names are recorded in OpenStreetMap or by the City)",
     "the fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: colours, windows, stonework, doors, signs and lights, drawn after photographs (their main heights are measured)",
-    "height of a structure with none recorded, drawn from its parcel's assessor storeys",
     "a small outbuilding with no height or storeys, drawn as a one-storey garage or shed",
     // --- green.mjs (trees): what of a tree is drawn rather than recorded ---
     "tree branches, leaves and the stem below the crown (the canopy height map gives only the place, height and width)",

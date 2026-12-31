@@ -12,7 +12,7 @@ const REPO = "https://github.com/qfennessy/opencharlottesville";
 const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opendatacommons.org/licenses/odbl/1-0/", PUBLIC = "https://www.usa.gov/government-works";
 const VGIN = "Virginia Geographic Information Network (VGIN)";
 const CITY = "City of Charlottesville Open Data", OSM = "OpenStreetMap contributors";
-const LIMITS = ["Facades, windows, doors, wall colours, tree shapes, cars, people and sounds are illustration, not records. Many roofs have a measured colour or shape. The rest are a guess, and each building's card says which.",
+const LIMITS = ["Facades, windows, doors, wall colours, tree shapes, cars, people and sounds are drawn, not records. Many roofs have a measured colour or shape. The rest are drawn, and each building's card says which.",
   "The sidewalk survey is from June to August 2023. Later repairs are not shown, and nothing here says that a route is accessible.",
   "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
   "Years built are the City assessor's, and many old ones look like round guesses. Buildings that were torn down are missing.",
@@ -209,7 +209,7 @@ ${body}
 <p class="lead">${trail ? `Follow the Rivanna Trail round ${where}, one mapped stretch at a time.` : `Stand on the street at ${esc(name)} in ${where}, and walk or bike from there to anywhere in the city.`}</p>
 <p><a class="go" href="../../walk/#${esc(p.key)}">Walk here in 3D</a></p>
 <img src="../../img/${esc(p.key)}.jpg" alt="${esc(p.name)} in the 3D walk" width="640" height="400">
-<p class="hint">The picture is from the walk. Facades, tree shapes, cars and people are illustration.</p>
+<p class="hint">The picture is from the walk. Facades, tree shapes, cars and people are drawn.</p>
 <h2>Within ${NEAR} ft</h2>
 <div class="scroll"><table><tbody>${rows.join("\n")}</tbody></table></div>
 <p class="hint">From ${county ? "the State (VGIN)" : "the City of Charlottesville"}, OpenStreetMap and USGS, put together on ${day(m.snapshot)}. Buildings that were torn down are missing${county ? ". The State gives no year built or use" : ", and many old years look like round guesses"}.</p>

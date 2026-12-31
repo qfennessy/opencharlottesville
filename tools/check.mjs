@@ -20,7 +20,31 @@ const {server, origin} = await serve();
 const browser = await chromium.launch({...(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: "chrome"}),
   args: process.env.GPU ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]}); // GPU=1: much faster on a Mac, and not what GitHub does
 await mkdir(options.out, {recursive: true});
-let failed = 0;
+let failed = 0, listed = [];
+// The lists of what is real (walk/src/real.mjs), as text.
+const realLists = (page, at) => page.locator(at + " li, " + at + " p").allTextContents();
+/** Opens the cards of each kind of building now loaded: the line on each says what is estimated or missing, uses
+    "Drawn" only where something is, and takes one line on a computer and two at most on a phone. */
+const cards = page => page.evaluate(() => {
+  const {modules, ctx, card} = cvilleWalk, p = modules.movement.position(), drawing = ctx.state.mode === "illustrated", seen = new Set(), bad = [];
+  let estimated = 0;
+  for (const rec of modules.buildings.near(p.x, p.y, 2500)) {
+    const kind = [rec.heightSource, rec.height === null, !!rec.drawnFrom, !!rec.drawnAs, !!rec.measured, !!rec.levels].join();
+    if (seen.has(kind)) continue;
+    seen.add(kind);
+    card(rec);
+    const line = document.querySelector("#info p.real"), text = line.textContent, box = line.getBoundingClientRect();
+    const lines = Math.round(box.height / parseFloat(getComputedStyle(line).lineHeight));
+    const overture = rec.heightSource === "Overture Maps height", height = document.querySelector("#info dl.height").textContent;
+    if (overture) estimated++;
+    if (overture && (!/Estimated: height/.test(text) || !/ft estimated/.test(height))) bad.push("an Overture height is not called estimated: " + text);
+    if (rec.height === null && !(rec.drawnFrom && drawing) && !/Missing: height/.test(text)) bad.push("a missing height is not said: " + text);
+    if (!drawing && /Drawn:/.test(text)) bad.push("Geometry says something is drawn: " + text);
+    if (lines > (innerWidth < 791 ? 2 : 1) || box.bottom > document.querySelector("#info").getBoundingClientRect().bottom) bad.push(`the card's line takes ${lines} lines: ${text}`);
+  }
+  document.querySelector("#info .close").click();
+  return {bad, estimated, kinds: seen.size};
+});
 async function open() {
   const page = await browser.newPage({viewport: {width, height}, hasTouch: width < 600}), problems = [];
   page.setDefaultTimeout(30000 * SLOW);
@@ -43,6 +67,8 @@ async function report(name, page, problems) {
   await page.waitForFunction(() => [...document.images].every(i => i.complete && i.naturalWidth), null, {timeout: 10000 * SLOW}).catch(() => problems.push("a picture did not load"));
   if (asked.some(p => p.startsWith("/walk/"))) problems.push("the landing page loaded part of the walk");
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push("the landing page scrolls sideways");
+  listed = await realLists(page, ".real-lists");
+  if (listed.join() === "" || (await page.locator(".real-lists h3").allTextContents()).join() !== "Recorded,Estimated,Drawn,Missing") problems.push("the landing page does not give the four lists of what is real");
   await page.evaluate(() => scrollTo({top: 0, behavior: "instant"}));
   await page.screenshot({path: join(options.out, `landing-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
   // The walk is not needed to check where a link goes, so it is not loaded.
@@ -225,7 +251,18 @@ for (const place of places) {
       });
       if (!/^Near ./.test(off)) problems.push(`the place bar says "${off}" away from the street, not "Near"`);
     }
+    const read = await cards(page);
+    problems.push(...read.bad);
+    if (!read.kinds) problems.push("no building card could be opened");
     if (place === "downtown-mall") {
+      if (!read.estimated) problems.push("no building with an Overture height near the Downtown Mall to check");
+      // "What is real?" is in view with no menu open, and gives the landing page's lists.
+      await page.locator("#whatIsReal").click({trial: true});
+      await page.locator("#whatIsReal").click();
+      const here = await realLists(page, "#realDialog .real-lists");
+      if (!await page.locator("#realDialog").isVisible() || !here.length || (listed.length && here.join() !== listed.join())) problems.push("the walk's What is real? is not the landing page's list");
+      await page.screenshot({path: join(options.out, `real-${options.size}.jpg`), type: "jpeg", quality: 80});
+      await page.locator("#realClose").click();
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
       if (await sound() !== "false") problems.push("sound is on at a first visit");
