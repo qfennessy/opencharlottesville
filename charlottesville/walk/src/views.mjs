@@ -23,6 +23,8 @@ export const VIEWS = {
   "airport": {x: 11725, y: 37400, heading: 305, street: "Bowen Loop"},
   "pantops": {x: 12486, y: -2407, heading: 232, street: "service"},
   "darden-towe": {x: 11325, y: 1830, heading: 242, street: "residential"},
+  "fifth-street-station": {x: -2902, y: -9606, heading: 350, street: "Merchant Walk Avenue"},
+  "mill-creek": {x: -2480, y: -13290, heading: 200, street: "service"},
 };
 
 export function viewFor(key) {

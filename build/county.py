@@ -1,8 +1,9 @@
 """Add the walk beyond the city line, after build_data.py and roof_levels.py: python3 build/county.py <raw> <data>
 
-There are two areas. One is a strip half a mile to each side of US 29 (Seminole Trail), from the city line to Airport
-Road, then Airport Road and the Charlottesville-Albemarle Airport. The other is Pantops, across the Rivanna River along
-US 250, with Darden Towe Park. The city's own records are not changed: new rows go after the city's, and the manifest keeps where the city's
+There are three areas. One is a strip half a mile to each side of US 29 (Seminole Trail), from the city line to Airport
+Road, then Airport Road and the Charlottesville-Albemarle Airport. One is Pantops, across the Rivanna River along
+US 250, with Darden Towe Park. One is the south side: 5th Street Station, Mill Creek, and the neighborhoods along Avon
+Street and Old Lynchburg Road. The city's own records are not changed: new rows go after the city's, and the manifest keeps where the city's
 end, so running this again gives the same answer. New map features and parcels carry a mark ("c", or the type TAX).
 
 - Building outlines, parcels and addresses: VGIN, Virginia's statewide layers (CC0). They have no height, storeys,
@@ -31,11 +32,14 @@ SRC = RAW / "county"
 ORIGIN = np.array([11486000, 3901000])
 TILE, HALF = 1000, 2500          # feet: a walk tile, and how far the strip goes to each side of US 29
 PANTOPS = 8000, -6300, 16700, 4400   # feet from the origin: west, south, east, north. The river is its west side.
+# South of the city, corner by corner: Old Lynchburg Road, Avon Street Extended, Scottsville Road, and the city line.
+SOUTH = [(-12300, -6900), (-12300, -16300), (-9000, -16300), (-6200, -19400), (-3200, -19400), (-1800, -17300), (900, -16000), (2600, -13200), (3700, -11300), (4400, -8300), (4000, -6000)]
 ALBEMARLE = "51003"
 CROWNS_X0, CROWNS_Y1 = X0 - 11486000, Y1 - 3901000
 PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446, "route-29"), ("rio-hill", "Rio Hill", -78.47331, 38.08725, "route-29"),
           ("airport", "Charlottesville Airport", -78.44895, 38.13942, "route-29"),
-          ("pantops", "Pantops", -78.44600, 38.03000, "pantops"), ("darden-towe", "Darden Towe Park", -78.45000, 38.04170, "pantops")]
+          ("pantops", "Pantops", -78.44600, 38.03000, "pantops"), ("darden-towe", "Darden Towe Park", -78.45000, 38.04170, "pantops"),
+          ("fifth-street-station", "5th Street Station", -78.49902, 38.00982, "south"), ("mill-creek", "Mill Creek", -78.49902, 37.99993, "south")]
 to_sp = pyproj.Transformer.from_crs(4326, 2284, always_xy=True).transform
 
 
@@ -117,16 +121,18 @@ END = M.get("city_rows") or dict(buildings=M["counts"]["buildings"], parcels=M["
                                  skyline=len(SKY["rows"]), addresses=len(ADDR["addresses"]), trees=len(CANOPY["rows"]), signs=len(SIGNS["signs"]),
                                  north=TERRAIN["grid"]["north"], cols=TERRAIN["grid"]["cols"], places=len(M["places"]))
 END.setdefault("cols", 501)
+END.setdefault("rows", 481)      # 13500 to -10500 ft, every 50
+END.setdefault("west", -11500)
 N0 = END["buildings"]
 F.update(parcels=F["parcels"][:END["fronts"]], styles=F["styles"][:END["styles"]], uses=F["uses"][:END["uses"]], structures=[s for s in F["structures"] if s[0] <= N0])
 H["rows"] = [r for r in H["rows"] if r[0] <= N0]
 SKY["rows"], ADDR["addresses"], CANOPY["rows"], SIGNS["signs"] = SKY["rows"][:END["skyline"]], ADDR["addresses"][:END["addresses"]], CANOPY["rows"][:END["trees"]], SIGNS["signs"][:END["signs"]]
 g = TERRAIN["grid"]
-cut = round((g["north"] - END["north"]) / g["step"])
+cut, side = round((g["north"] - END["north"]) / g["step"]), round((END["west"] - g["west"]) / g["step"])
 if TERRAIN.pop("differences", 0):
     TERRAIN["values"] = np.cumsum(TERRAIN["values"], 1).tolist()
-TERRAIN["values"] = [r[:END["cols"]] for r in TERRAIN["values"][cut:]]
-g.update(north=END["north"], rows=g["rows"] - cut, cols=END["cols"])
+TERRAIN["values"] = [r[side:side + END["cols"]] for r in TERRAIN["values"][cut:cut + END["rows"]]]
+g.update(west=END["west"], north=END["north"], rows=END["rows"], cols=END["cols"])
 M["places"] = M["places"][:END["places"]]
 PACKS = {}
 for f in sorted((DATA / "walk/tiles").glob("*.json")):
@@ -147,7 +153,8 @@ STRIP = max(polys(STRIP.buffer(-60).buffer(60)), key=lambda p: p.area)
 river = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == "way" and tags(e).get("waterway") == "river" and tags(e).get("name") == "Rivanna River"])
 east = max(polys(box(*PANTOPS).difference(DONE).difference(river.buffer(1))), key=lambda p: p.area)
 east = max(polys(east.buffer(-60).buffer(60)), key=lambda p: p.area)
-AREAS = [("route-29", "Route 29", STRIP), ("pantops", "Pantops", east)]
+south_side = max(polys(Polygon(SOUTH).difference(DONE).buffer(-60).buffer(60)), key=lambda p: p.area)
+AREAS = [("route-29", "Route 29", STRIP), ("pantops", "Pantops", east), ("south", "5th Street and Avon Street", south_side)]
 AREA = unary_union([a for _, _, a in AREAS])
 NEAR, OLD = AREA.buffer(500), DONE.buffer(500)          # features reach a little past what is built, as in build_data.py
 OUTSIDE = NEAR.difference(OLD)
@@ -156,7 +163,7 @@ for a in (AREA, NEAR, OLD, OUTSIDE):
 for _, n, a in AREAS:
     print(n, round(a.area / 27878400, 2), "sq mi", [round(v) for v in a.bounds])
 
-# ---------- terrain: the same grid, further north and east ----------
+# ---------- terrain: the same grid, larger on every side ----------
 def covers(what, west, south, east, north):
     """Past the edge of a download the nearest value would be read, and it would look like a real one."""
     x0, y0, x1, y1 = AREA.buffer(500).bounds + np.tile(ORIGIN, 2)
@@ -177,22 +184,26 @@ north = math.ceil((AREA.bounds[3] + 2500) / 500) * 500
 old = np.array(TERRAIN["values"], float) / 10
 seam = np.abs(ground(g["west"] + np.arange(END["cols"]) * step, np.full(END["cols"], END["north"])) - old[0])
 print("terrain seam, ft: median", round(float(np.median(seam)), 2), "worst", round(float(seam.max()), 2))
-cols = max(END["cols"], math.ceil((AREA.bounds[2] + 2500 - g["west"]) / 500) * round(500 / step) + 1)
+west = min(END["west"], math.floor((AREA.bounds[0] - 2500) / 500) * 500)
+side = round((END["west"] - west) / step)
+cols = max(side + END["cols"], math.ceil((AREA.bounds[2] + 2500 - west) / 500) * round(500 / step) + 1)
 extra = round((north - END["north"]) / step)
-X, Y = np.meshgrid(g["west"] + np.arange(cols) * step, north - np.arange(extra + len(old)) * step)
+south = min(END["north"] - (len(old) - 1) * step, math.floor((AREA.bounds[1] - 2500) / 500) * 500)
+X, Y = np.meshgrid(west + np.arange(cols) * step, north - np.arange(round((north - south) / step) + 1) * step)
+own = np.s_[extra:extra + len(old), side:side + old.shape[1]]          # the city's own posts are kept as they are
 # Far from the walk only the far hills show. A post every 400 ft, joined by straight lines, keeps the file small.
 coarse = round(400 / step)
 far = shapely.distance(AREA.union(DONE).simplify(50), shapely.points(X, Y)) > 4000
 Z = ground(X, Y)
-Z[-len(old):, :old.shape[1]] = old
-assert Y.min() + ORIGIN[1] > t0.f + t0.e * dem.shape[0], "the terrain download does not reach the city's south edge: change Y0 in fetch_county.py"
+Z[own] = old
+assert Y.min() + ORIGIN[1] > t0.f + t0.e * dem.shape[0], "the terrain download does not reach the south edge: change Y0 in fetch_county.py"
 r, c = np.indices(Z.shape) / coarse
 smooth = ndi.map_coordinates(Z[::coarse, ::coarse], [r, c], order=1, mode="nearest")
 added = np.ones(Z.shape, bool)
-added[-len(old):, :old.shape[1]] = False
+added[own] = False
 Z = np.where(far & added, smooth, Z)
 whole = np.rint(Z * 10).astype(int)
-g.update(north=north, rows=len(whole), cols=cols)
+g.update(west=west, north=north, rows=len(whole), cols=cols)
 TERRAIN["min_ft"], TERRAIN["max_ft"] = round(float(Z.min()), 1), round(float(Z.max()), 1)
 # After the first of a row, each value is the difference from the one before it: half the size to download.
 TERRAIN["values"], TERRAIN["differences"] = np.diff(whole, axis=1, prepend=0).tolist(), 1
@@ -208,7 +219,7 @@ for f in json.load(open(SRC / "buildings.json")):
         continue
     B.append(dict(g=g, id=f"VGIN {f['a']['OBJECTID']}", kind="Virginia statewide building outline (VGIN)", name="", osm="", levels=0, h=0, hs=0))
 place = lambda b: next((k for k, (_, _, a) in enumerate(AREAS) if a.contains(b["g"].representative_point())), 0)  # noqa: E731
-B.sort(key=lambda b: (place(b), *np.round(b["g"].bounds, 1)))   # the State's row numbers change with each release
+B.sort(key=lambda b: (place(b), *np.round(b["g"].bounds, 1)))   # the State's own numbers change with each release
 n_state = len(B)
 tree = shapely.STRtree([b["g"] for b in B])
 extra = []
@@ -216,7 +227,7 @@ for e in EL:
     t = tags(e)
     if "building" not in t or e["type"] == "node" or t["building"] in ("no", "roof", "construction", "ruins"):
         continue
-    what = "terminal" if t.get("aeroway") == "terminal" else t["building"]
+    what = "terminal" if t.get("aeroway") == "terminal" else "cinema" if t.get("amenity") == "cinema" else t["building"]
     g = osm_area(e)
     if g.area < 100 or not AREA.contains(g.representative_point()):
         continue
@@ -301,9 +312,9 @@ dump("walk/addresses.json", ADDR)
 # ---------- fronts: what OpenStreetMap says a building is, and how it is drawn ----------
 USE = [(osm_area(e), tags(e)["landuse"]) for e in EL if tags(e).get("landuse") in ("retail", "commercial", "industrial", "residential") and e["type"] != "node"]
 ut = shapely.STRtree([u[0] for u in USE])
-KIND = dict(shop="retail supermarket kiosk", office="commercial office", industrial="industrial warehouse garages parking hangar", outbuilding="shed garage carport service greenhouse",
+KIND = dict(shop="retail supermarket kiosk", office="commercial office", industrial="industrial warehouse garages parking hangar cinema", outbuilding="shed garage carport service greenhouse",
             civic="university college school church public civic hospital library chapel fire_station government terminal", apartment="dormitory apartments hotel residential", house="house detached terrace semidetached_house")
-KIND = {w: k for k, v in KIND.items() for w in v.split()}
+KIND = {w: k for k, v in KIND.items() for w in v.split()}      # a cinema is a tall hall with few windows, as a warehouse is
 
 
 def index(table, v):
@@ -318,7 +329,7 @@ for i, b in enumerate(B):
     cls = "outbuilding" if area < 500 else KIND.get(b["osm"]) or ("shop" if land == "retail" else "office" if land == "commercial" else "industrial" if land == "industrial"
                                                                  else "house" if area < 4500 else "apartment" if land == "residential" else "other")
     F["parcels"].append([k, "", index(F["styles"], "Church" if b["osm"] in ("church", "chapel") else ""), b["levels"], 0, 0, F["fronts"].index(cls),
-                         index(F["uses"], f"OpenStreetMap {'aeroway' if b['osm'] == 'terminal' else 'building'}={b['osm']}" if b["osm"] not in ("", "yes") else ""), b["addr"], "", "", b["name"]])
+                         index(F["uses"], f"OpenStreetMap {dict(terminal='aeroway', cinema='amenity').get(b['osm'], 'building')}={b['osm']}" if b["osm"] not in ("", "yes") else ""), b["addr"], "", "", b["name"]])
     F["structures"].append([N0 + i + 1, len(F["parcels"]) - 1, int(not k or main[k] == i or b["osm"] in ("house", "terrace", "apartments", "retail")), 100])
 dump("walk/fronts.json", F)
 H["rows"] += [[N0 + i + 1, round(b["h"], 1), b["hs"]] for i, b in enumerate(B) if b["h"]]

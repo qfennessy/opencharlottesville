@@ -1,6 +1,7 @@
 """Download the records for the walk beyond the city line: python3 build/fetch_county.py <raw>
 
-The areas are Pantops, and the strip along US 29 from the city line to the Charlottesville-Albemarle Airport (AREAS in build/county.py).
+The areas are Pantops, the strip along US 29 from the city line to the Charlottesville-Albemarle Airport, and the
+neighborhoods south of the city along 5th Street, Avon Street and Old Lynchburg Road (AREAS in build/county.py).
 - Buildings, parcels and address points: Virginia Geographic Information Network (VGIN), statewide base layers.
   VGIN publishes the datasets under CC0 1.0 (items ITEMS below). Its download files use a compressed format that free
   tools cannot open, so this asks VGIN's own live service for the same layers. Only the fields in ASKED are asked for:
@@ -13,8 +14,8 @@ import json, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 import fetch_other as other
 
-BOX = (-78.515, 38.004, -78.425, 38.160)                 # west, south, east, north
-X0, Y0, X1, Y1 = 11474000, 3890000, 11507000, 3947000    # the added terrain and trees, in EPSG:2284, US survey feet
+BOX = (-78.545, 37.965, -78.425, 38.160)                 # west, south, east, north
+X0, Y0, X1, Y1 = 11470000, 3874000, 11507000, 3947000    # the added terrain and trees, in EPSG:2284, US survey feet
 VGIN = "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VA_Base_Layers/"
 ITEMS = dict(buildings="994d0afa44c046498f9774613671ce9a", parcels="29627d7c051a47dc8ce71b4484531ab3", addresses="8105f26377d2495f8eb8aeed0794fe7c")
 ASKED = dict(buildings=("VA_Building_Footprints", "OBJECTID,BUILDINGCLASS,LASTUPDATE,FIPS"),
