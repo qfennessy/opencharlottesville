@@ -21,7 +21,7 @@ const LIMITS = ["Facades, windows, doors, wall colours, tree shapes, cars, peopl
 
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
 export const DATA = [
-  ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; in Albemarle County, " + VGIN + "; elsewhere outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap rows",
+  ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; in Albemarle County, " + VGIN + "; elsewhere outside the city, and where the City leaves a building out, " + OSM + " and Overture Maps", "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap and Overture Maps rows",
     "Outlines in tenths of a foot from the origin. b: buildings. p: parcels. w: the City's paved walkways, each an ID and its rings, where every point after the first is the step from the one before it"],
   ["walk/heights.json", "Building heights", CITY + ", USGS lidar, Overture Maps", "https://opendata.charlottesville.org", ODBL, "CC BY 4.0, public domain, and ODbL 1.0 for Overture Maps and OpenStreetMap rows",
     "rows: building, height in feet above its ground, source"],

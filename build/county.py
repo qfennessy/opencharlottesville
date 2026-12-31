@@ -334,7 +334,7 @@ for spot in json.load(open(Path(__file__).with_name("left_out.json")))["spots"]:
     for i in et.query(q, "within"):
         if not stands(eg[i], before, 0.4):
             e, t = EB[i], tags(EB[i])
-            found = dict(g=eg[i], id=f"OpenStreetMap {e['type']}/{e['id']}", kind="OpenStreetMap building outline", name=t.get("name", ""), osm="parking" if t.get("amenity") == "parking" else t["building"],
+            found = dict(g=eg[i], id=f"OpenStreetMap {e['type']}/{e['id']}", kind="OpenStreetMap building outline", name=t.get("name", ""), osm="parking" if t.get("amenity") == "parking" else t["building"], shop="shop" in t or t.get("amenity") in ("bank", "fuel", "car_wash"),
                          tag="amenity" if t["building"] != "parking" and t.get("amenity") == "parking" else "", levels=number(t.get("building:levels")), h=number(t.get("height")) * 3.28084, hs=3 if number(t.get("height")) else 0)
     for i in ot.query(q, "within"):
         if not found and not stands(og[i], before, 0.4):
@@ -462,7 +462,7 @@ for i, b in enumerate(B[n_county:], n_county):
     for j in lt.query(b["g"], "intersects"):
         on[lots[j][1]] += lots[j][0].intersection(b["g"]).area
     owner[i] = max(on, key=on.get) if on else ""
-    b.update(first=not owner[i] or b["g"].area > biggest[owner[i]], front=owner[i] and theirs.get(owner[i]), addr=min((own[j][1] for j in ct.query(b["g"], "intersects")), key=number, default=""))
+    b.update(first=not owner[i] or b["g"].area > biggest[owner[i]], front="shop" if b.get("shop") else owner[i] and theirs.get(owner[i]), addr=min((own[j][1] for j in ct.query(b["g"], "intersects")), key=number, default=""))
 ADDR["addresses"] += [[n, round(q.x * 10), round(q.y * 10), k] for n, q, k in spots]
 dump("walk/addresses.json", ADDR)
 
