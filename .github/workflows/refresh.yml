@@ -109,7 +109,7 @@ jobs:
           base=$(gh api "$R/git/commits/$GITHUB_SHA" --jq .tree.sha)
           new=$(jq -n --arg base "$base" --argjson tree "$tree" '{base_tree: $base, tree: $tree}' | gh api "$R/git/trees" --input - --jq .sha)
           commit=$(jq -n --arg message "City records read on $(date -u +%F)" --arg tree "$new" --arg head "$head" --arg main "$GITHUB_SHA" \
-            '{message: $message, tree: $tree, parents: ([$head, $main] | map(select(. != "")) | unique)}' | gh api "$R/git/commits" --input - --jq .sha)
+            '{message: $message, tree: $tree, parents: (if $head == "" or $head == $main then [$main] else [$head, $main] end)}' | gh api "$R/git/commits" --input - --jq .sha)
           if [ -n "$head" ]; then
             gh api -X PATCH "$R/git/refs/heads/$BRANCH" -f sha="$commit" -F force=false > /dev/null
           else
