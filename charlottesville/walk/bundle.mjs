@@ -7,6 +7,8 @@ import {dirname, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {buildLanding} from "../landing/build.mjs";
 import {STEPS_OVER, inSteps} from "./src/steps.mjs";
+import {steepRows} from "./src/geo.mjs";
+import {crownSquares} from "./src/green-plan.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, "../.."), dist = resolve(root, "dist"), walk = resolve(dist, "walk");
 const viewer = resolve(root, "viewer");
@@ -33,6 +35,11 @@ for (const {path} of [...manifest.osm.layers, ...manifest.city.layers]) {
   const text = read(path);
   if (text.length > STEPS_OVER) writeFileSync(resolve(walk, path), JSON.stringify(inSteps(JSON.parse(text))));
 }
+writeFileSync(resolve(walk, "data/layers/terrain.json"), JSON.stringify(steepRows(JSON.parse(read("data/layers/terrain.json")))));
+// The tree crowns by squares, which the walk loads as the walker comes near (green.mjs). canopy.json stays, whole.
+mkdirSync(resolve(walk, "data/walk/crowns"));
+for (const [name, doc] of crownSquares(JSON.parse(read("data/walk/canopy.json")), readdirSync(resolve(root, "data/walk/tiles")).map(f => f.replace(".json", ""))))
+  writeFileSync(resolve(walk, `data/walk/crowns/${name}.json`), JSON.stringify(doc));
 // The building outlines of the city map (citymap.mjs), from the walk tiles: whole feet, each point as a step from the last.
 const rings = [], rows = [];
 for (const f of readdirSync(resolve(root, "data/walk/tiles")))

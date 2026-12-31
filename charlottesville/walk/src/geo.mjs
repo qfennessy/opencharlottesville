@@ -8,11 +8,24 @@ export const EYE_FT = 5.5;
 export const SLAB_FT = 1.5;
 
 /**
+ * The ground as the site sends it (bundle.mjs): each value is how much its step from the west differs from the same
+ * step in the row before, an eighth less to download. flatRows() gives the steps of data/layers/terrain.json back.
+ */
+export function steepRows(json) {
+  return {...json, differences: 2, values: json.values.map((row, r) => (r ? row.map((v, c) => v - json.values[r - 1][c]) : row))};
+}
+export function flatRows(json) {
+  let last = null;
+  return {...json, differences: 1, values: json.values.map(row => (last = last ? row.map((v, c) => v + last[c]) : row))};
+}
+
+/**
  * A terrain sampler over data/layers/terrain.json. Heights in feet NAVD88. `fine` (terrain-fine.json, build/fine_ground.py)
  * adds the posts halfway between, inside the city. Elsewhere those lie on the coarse surface, so there is one grid and no seam.
  */
 export function terrain(json, fine = null, lower = []) {
   let g = json.grid, rows = json.values.length, cols = json.values[0].length, v = new Float32Array(rows * cols);
+  if (json.differences === 2) json = flatRows(json);
   // With "differences" each value after the first of a row is the step from the one before it (build/county.py).
   json.values.forEach((row, r) => {
     let sum = 0;

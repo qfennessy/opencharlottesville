@@ -68,7 +68,7 @@ export const DATA = [
   ["layers/terrain-fine.json", "Height of the ground on a 25 ft grid, inside the city", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
     "What to add to the surface of terrain.json at the posts between its own, in tenths of a foot. col and row count 25 ft posts from its north-west corner. A row on the 50 ft grid holds only the posts between"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
-    "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first. In each row, every value after the first is the difference from the one before it. Far from the walk, only every 400 ft is measured"],
+    "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first. In the north row, every value after the first is the difference from the one before it. In every other row a value is how much that difference is more than the one straight above it. Far from the walk, only every 400 ft is measured"],
   ["walk/manifest.json", "The walk's index: places, counts, and the list of files and tiles", CITY + "; " + OSM, REPO, ODBL, "CC BY 4.0 for City records, ODbL 1.0 for OpenStreetMap records",
     "Points in tenths of a foot from the origin"],
   ["walk/signs.json", "Business and landmark names for signs", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
