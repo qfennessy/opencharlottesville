@@ -12,7 +12,7 @@ const REPO = "https://github.com/qfennessy/opencharlottesville";
 const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opendatacommons.org/licenses/odbl/1-0/", PUBLIC = "https://www.usa.gov/government-works";
 const VGIN = "Virginia Geographic Information Network (VGIN)";
 const CITY = "City of Charlottesville Open Data", OSM = "OpenStreetMap contributors";
-const LIMITS = ["Facades, windows, doors, wall colours, tree shapes, cars, people and sounds are drawn, not records. Many roofs have a measured colour or shape. The rest are drawn, and each building's card says which.",
+const LIMITS = ["Facades, windows, doors, wall colours, tree shapes, cars, people and sounds are drawn, not records. Many roofs have a measured colour or shape. The rest are drawn, and some heights are estimates. Each building's card says which.",
   "The sidewalk survey is from June to August 2023. Later repairs are not shown, and nothing here says that a route is accessible.",
   "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
   "Years built are the City assessor's, and many old ones look like round guesses. Buildings that were torn down are missing.",
