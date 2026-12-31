@@ -563,7 +563,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses in Albemarle County: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights, the decks of bridges and the railway: USGS 3DEP lidar, 2015 and 2024", "Shapes of the Rotunda, The Haven, Woolen Mills Chapel and McIntire Amphitheatre: University of Virginia Library laser scans (CC0) and USGS lidar",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses in Albemarle County: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights, the decks of bridges and the railway: USGS 3DEP lidar, 2015 and 2024", "Shapes of the Rotunda, The Haven, Woolen Mills Chapel and McIntire Amphitheatre: University of Virginia Library laser scans (CC0) and USGS lidar", "Shape of Monticello: Historic American Buildings Survey, National Park Service (Library of Congress, no known restrictions)",
       "Roof colours: City of Charlottesville, 2018 color air photo (CC BY 4.0). Roof shapes: USGS 3DEP lidar, 2015 and 2024. Some roof shapes and colours, and some brick walls: OpenStreetMap (ODbL)",
       "Fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: heights from USGS 3DEP lidar, 2015 and 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0), Artaxerxes (CC BY-SA 3.0 and 4.0) and Smash the Iron Cage (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
@@ -869,7 +869,7 @@ export function createUI(ctx) {
       <dt>Snapshot and row</dt><dd>${esc(m.snapshot)}, row ${rec.row}</dd>
       ${loc ? `<dt>${county ? "Albemarle County parcel" : "Parcel GPIN"}</dt><dd>${esc(loc)}</dd>` : ""}
       <dt>Outline</dt><dd>${esc(rec.type)}</dd>
-      ${rec.measured ? `<dt>Measured shape</dt><dd>${esc(rec.measured.text)}</dd>` : ""}${assessor}${illustrated}</dl>
+      ${rec.measured?.about ? `<dt>History</dt><dd>${esc(rec.measured.about)}</dd>` : ""}${rec.measured ? `<dt>Measured shape</dt><dd>${esc(rec.measured.text)}</dd>` : ""}${assessor}${illustrated}</dl>
       <p class="small">${county ? "The State's outline gives no use, storeys, year or height. A use or a name comes from OpenStreetMap." :
         "Use, style, walls, roof, storeys and year come from the City assessor record of the parcel the building stands on;"}
       ${county ? "The" : "the"} footprint is the outline's area. Records can be out of date or wrong.</p></details>`);

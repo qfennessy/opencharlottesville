@@ -1,3 +1,4 @@
+// Monticello is drawn from measured drawings instead, in monticello.mjs.
 // Landmarks drawn from the University of Virginia Library's laser scans (CC0), as the Rotunda is (landmarks.mjs):
 // The Haven, Woolen Mills Chapel and the seats of McIntire Amphitheatre.
 //
@@ -9,12 +10,13 @@
 //
 // Interface: SCANNED: struct -> landmark; landmarkGroup(THREE, landmark, record, ground, mats) -> Group;
 // POSTS: ground posts held lower, [x, y, feet] (data.mjs)
+import {MONTICELLO, monticello} from "./monticello.mjs";
 import {eraMaterial} from "./time.mjs";
 
-const FT = 3.280833, DEG = Math.PI / 180;
+const METRE = 3.280833, DEG = Math.PI / 180;
 
 /** A landmark's own frame on the walk. `at` is in feet, `front` in degrees from east towards north, `zero` the height of its up = 0. */
-function frame({at, front, zero}) {
+function frame({at, front, zero}, FT = METRE) {
   const c = Math.cos(front * DEG), s = Math.sin(front * DEG);
   const xy = (a, b) => [at[0] + FT * (c * a + s * b), at[1] + FT * (s * a - c * b)];
   return {
@@ -33,10 +35,14 @@ function frame({at, front, zero}) {
  */
 function shapes(THREE, at) {
   const by = new Map();
-  const face = (material, corners) => {
+  const face = (material, corners, from = null) => { // `from`: a point behind the face, which then looks away from it
     let out = by.get(material);
     if (!out) by.set(material, out = {pos: [], uv: [], col: []});
     const p = corners.map(c => at.world(...c));
+    if (from) {
+      const [o, u, v, w] = [p[0], p[1], p[2], at.world(...from)].map(q => new THREE.Vector3(...q));
+      if (u.sub(o).cross(v.sub(o)).dot(w.sub(o)) > 0) p.reverse();
+    }
     // On the picture: along the face's level direction, and up it, in feet.
     const n = new THREE.Vector3(...p[1]).sub(new THREE.Vector3(...p[0])).cross(new THREE.Vector3(...p[2]).sub(new THREE.Vector3(...p[0]))).normalize();
     const along = new THREE.Vector3(-n.z, 0, n.x);
@@ -54,24 +60,25 @@ function shapes(THREE, at) {
   };
   /** Walls and a flat top on a footprint of [a, b] corners. */
   const prism = (wall, foot, lo, hi, top = wall) => {
+    const from = [...[0, 1].map(i => foot.reduce((s, p) => s + p[i], 0) / foot.length), (lo + hi) / 2];
     foot.forEach((p, k) => {
       const q = foot[(k + 1) % foot.length];
-      face(wall, [[...p, lo], [...q, lo], [...q, hi], [...p, hi]]);
+      face(wall, [[...p, lo], [...q, lo], [...q, hi], [...p, hi]], from);
     });
-    if (top) face(top, foot.map(p => [...p, hi]));
+    if (top) face(top, foot.map(p => [...p, hi]), from);
   };
   const box = (wall, a0, a1, b0, b1, lo, hi, top) => prism(wall, [[a0, b0], [a1, b0], [a1, b1], [a0, b1]], lo, hi, top);
   /** A pitched roof on a box: its ridge runs along `axis`, from u0 to u1, over v0 to v1. */
   const gable = (axis, roof, wall, u0, u1, v0, v1, eave, ridge, mid = (v0 + v1) / 2) => {
-    const P = (u, v, z) => (axis === "a" ? [u, v, z] : [v, u, z]);
-    for (const v of [v0, v1]) face(roof, [P(u0, v, eave), P(u1, v, eave), P(u1, mid, ridge), P(u0, mid, ridge)]);
-    for (const u of [u0, u1]) face(wall, [P(u, v0, eave), P(u, v1, eave), P(u, mid, ridge)]);
+    const P = (u, v, z) => (axis === "a" ? [u, v, z] : [v, u, z]), from = P((u0 + u1) / 2, mid, eave);
+    for (const v of [v0, v1]) face(roof, [P(u0, v, eave), P(u1, v, eave), P(u1, mid, ridge), P(u0, mid, ridge)], from);
+    for (const u of [u0, u1]) face(wall, [P(u, v0, eave), P(u, v1, eave), P(u, mid, ridge)], from);
   };
   /** A pointed roof: a square one, or with `sides` corners around the middle. */
   const spire = (material, a, b, half, lo, hi, sides = 4) => {
     const r = half / Math.cos(Math.PI / sides);
     const ring = Array.from({length: sides}, (_, k) => [a + r * Math.cos((2 * k + 1) * Math.PI / sides), b + r * Math.sin((2 * k + 1) * Math.PI / sides), lo]);
-    ring.forEach((p, k) => face(material, [p, ring[(k + 1) % sides], [a, b, hi]]));
+    ring.forEach((p, k) => face(material, [p, ring[(k + 1) % sides], [a, b, hi]], [a, b, lo]));
   };
   /**
    * A window or door on a wall. `side` is the way the wall faces ("a+", "a-", "b+", "b-"), `plane` where it stands,
@@ -112,13 +119,13 @@ function shapes(THREE, at) {
  * Materials by name. Each is [illustrated colour, records colour, picture]: with a picture, Illustrated uses the
  * walk's own brick, shingles or trim (walls.mjs), tinted by the colour, so a landmark is drawn like its neighbours.
  */
-function paints(THREE, mats, colours) {
+function paints(THREE, mats, colours, more = {}) {
   const out = {};
   for (const [key, [hex, plain, picture]] of Object.entries(colours)) {
     if (mats && picture) {
       const mat = picture === "brick" ? mats.plain("brick") : mats[picture], c = new THREE.Color(hex);
       out[key] = {mat, tint: [c.r, c.g, c.b]};
-    } else out[key] = eraMaterial(new THREE.MeshLambertMaterial({color: mats ? hex : plain, side: THREE.DoubleSide}));
+    } else out[key] = eraMaterial(new THREE.MeshLambertMaterial({color: mats ? hex : plain, side: THREE.DoubleSide, ...more}));
   }
   return out;
 }
@@ -345,25 +352,35 @@ const LIST = [
   {...CHAPEL, draw: chapel, when: "29 May 2025", id: "5YHLJK", what: "Walls, roofs, the tower and its spire, and the chimney",
     note: "From the ground at the front to the tip of the spire, without its finial, measured.",
     illustration: "Colours, windows and doors. Their places were read by eye from pictures of the scan."},
+  {...MONTICELLO, draw: monticello,
+    text: "Shape: Historic American Buildings Survey, measured drawings HABS VA-241, National Park Service, 1989 to 1992 (Library of Congress, no known restrictions), placed on the walk with the USGS lidar of 2024.",
+    about: "Thomas Jefferson's home, on a plantation where more than 400 people were enslaved in his lifetime, as the Thomas Jefferson Foundation counts them. They worked in the rooms under the two terraces and along Mulberry Row.",
+    note: "From the lawn at the East Front to the top of the dome, from the measured drawings.",
+    illustration: "Colours, and the pattern of the railings. Windows and doors stand where the drawings have them."},
   {...AMPHITHEATRE, draw: amphitheatre, when: "May and June 2019", id: "K0BUXJ", what: "The curved stone seats and the wall behind them",
     illustration: "The colours of the amphitheatre’s seats and wall."},
 ];
 export const SCANNED = new Map(LIST.map(l => [l.struct, l]));
+/** Buildings that are part of a landmark's drawing, so they are not drawn or listed again. */
+export const COVERED = new Set(LIST.flatMap(l => l.covers || []));
+const unit = L => L.unit || METRE;
 
 /** Feet from the ground in front to the top, for a landmark that replaces its building. */
 export function landmarkHeight(L, ground) {
-  return Math.round(L.frame.zero + FT * L.top - ground(...frame(L.frame).xy(...L.stand)));
+  return Math.round(L.frame.zero + unit(L) * L.top - ground(...frame(L.frame, unit(L)).xy(...L.stand)));
 }
 
 /** `mats` are the walk's wall materials (walls.mjs) in Illustrated, and null in Geometry. */
 export function landmarkGroup(THREE, L, record, ground, mats) {
-  const at = frame(L.frame), S = shapes(THREE, at);
+  const at = frame(L.frame, unit(L)), S = shapes(THREE, at);
   // Walls and steps go down to a little under the lowest ground round them.
   let low = Infinity;
-  for (let a = -36; a <= 36; a += 3) for (let b = -36; b <= 36; b += 3) if (Math.hypot(a, b) < (L.replaces ? 22 : 35)) low = Math.min(low, ground(...at.xy(a, b)));
-  L.draw(THREE, S, L, at.up(low) - 0.5, mats);
+  const reach = L.reach || (L.replaces ? 22 : 35), step = L.reach ? 10 : 3;
+  for (let a = -reach; a <= reach; a += step) for (let b = -reach; b <= reach; b += step) if (L.reach || Math.hypot(a, b) < reach) low = Math.min(low, ground(...at.xy(a, b)));
+  L.draw(THREE, S, L, at.up(low) - 0.5, mats, paints);
   record.name = L.name;
-  record.measured = {text: scanText(L.what, `scanned ${L.when}`, L.id)};
+  record.measured = {text: L.text || scanText(L.what, `scanned ${L.when}`, L.id)};
+  if (L.about) record.measured.about = L.about;
   if (L.replaces) Object.assign(record.measured, {height: landmarkHeight(L, ground), note: L.note});
   if (mats && !String(record.illustration || "").includes(L.illustration)) record.illustration = [L.replaces ? "" : record.illustration, L.illustration].filter(Boolean).join(" ");
   return S.group(L.name, record);
@@ -373,7 +390,7 @@ export function landmarkGroup(THREE, L, record, ground, mats) {
 export function landmarkFaults(rows, ground) {
   const faults = [];
   for (const L of SCANNED.values()) {
-    const at = frame(L.frame), b = rows.find(r => r[1] === L.struct);
+    const at = frame(L.frame, unit(L)), b = rows.find(r => r[1] === L.struct);
     if (!b) {
       faults.push(`${L.name}: no building ${L.struct}`);
       continue;
@@ -382,7 +399,7 @@ export function landmarkFaults(rows, ground) {
     const away = Math.hypot(mid[0] - L.frame.at[0], mid[1] - L.frame.at[1]);
     if (away > 80) faults.push(`${L.name}: its building is ${Math.round(away)} ft from where it was measured`);
     if (L.replaces) {
-      const off = ground(...at.xy(...L.stand)) - (L.frame.zero + FT * L.foot);
+      const off = ground(...at.xy(...L.stand)) - (L.frame.zero + unit(L) * L.foot);
       if (Math.abs(off) > 4) faults.push(`${L.name}: the ground at its front is ${off.toFixed(1)} ft from the measured ground`);
       continue;
     }
@@ -391,9 +408,9 @@ export function landmarkFaults(rows, ground) {
       const t = -off * DEG, xy = r => at.xy(r * Math.cos(t), r * Math.sin(t));
       L.tops.forEach((top, i) => {
         const mid = (L.radii[i] + L.radii[i + 1]) / 2;
-        over = Math.max(over, ground(...xy(mid)) - (L.frame.zero + FT * top));
+        over = Math.max(over, ground(...xy(mid)) - (L.frame.zero + METRE * top));
       });
-      under = Math.max(under, L.frame.zero + FT * L.lawn - ground(...xy(L.radii[0] - 2)));
+      under = Math.max(under, L.frame.zero + METRE * L.lawn - ground(...xy(L.radii[0] - 2)));
     }
     if (over > 0) faults.push(`${L.name}: the ground covers a step by ${over.toFixed(1)} ft`);
     if (under > 2) faults.push(`${L.name}: the lawn is ${under.toFixed(1)} ft under the foot of the steps`);

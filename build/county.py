@@ -39,6 +39,8 @@ WEST = [(-14400, -11500), (-14400, -3000), (-13900, 2200), (-16700, 2600), (-167
         (0, 19400), (3000, 19400), (1500, 12000), (-2000, 6000), (-7000, 0), (-9000, -6800), (-12000, -7000), (-12000, -11500)]
 # North-east: Rio Road East, Penn Park Road, Dunlora and Belvedere, up to the Rivanna River.
 EAST = [(3500, 10000), (9000, 20300), (13300, 20300), (13300, 8000), (9000, 4000), (6500, 3300), (4500, 5000)]
+# South-east: Broadway Street, Michie Tavern, Monticello and its trail, and the orchard on Carter Mountain.
+HILLS = [(4000, -4500), (11000, -4500), (16700, -5500), (16700, -8300), (12900, -8300), (12900, -13000), (8800, -13000), (6500, -18200), (3500, -18200), (500, -16500), (2000, -11000)]
 ALBEMARLE = "51003"
 CROWNS_X0, CROWNS_Y1 = X0 - 11486000, Y1 - 3901000
 PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446, "route-29"), ("rio-hill", "Rio Hill", -78.47331, 38.08725, "route-29"),
@@ -46,7 +48,9 @@ PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446, "route-29"), ("rio-hi
           ("pantops", "Pantops", -78.44600, 38.03000, "pantops"), ("darden-towe", "Darden Towe Park", -78.45000, 38.04170, "pantops"),
           ("fifth-street-station", "5th Street Station", -78.49902, 38.00982, "south"), ("mill-creek", "Mill Creek", -78.49902, 37.99993, "south"),
           ("boars-head", "Boar's Head", -78.54119, 38.04877, "west"), ("albemarle-high", "Albemarle High School", -78.50059, 38.07564, "west"),
-          ("belvedere", "Belvedere", -78.45713, 38.07302, "north-east")]
+          ("belvedere", "Belvedere", -78.45713, 38.07302, "north-east"),
+          ("monticello", "Monticello", -78.45236, 38.01032, "monticello"),
+          ("carter-mountain", "Carter Mountain Orchard", -78.47462, 37.98862, "monticello")]
 to_sp = pyproj.Transformer.from_crs(4326, 2284, always_xy=True).transform
 
 
@@ -165,8 +169,9 @@ rest = lambda corners, *cut: max(polys(shapely.difference(Polygon(corners), unar
 rivers = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == "way" and tags(e).get("waterway") == "river" and "Rivanna River" in tags(e).get("name", "")])
 west_side = rest(WEST, STRIP, south_side)
 north_east = rest(EAST, STRIP, east, rivers.buffer(1))
+hills = rest(HILLS, east, south_side)
 AREAS = [("route-29", "Route 29", STRIP), ("pantops", "Pantops", east), ("south", "5th Street and Avon Street", south_side),
-         ("west", "Ivy Road and Hydraulic Road", west_side), ("north-east", "Rio Road East", north_east)]
+         ("west", "Ivy Road and Hydraulic Road", west_side), ("north-east", "Rio Road East", north_east), ("monticello", "Monticello and Broadway Street", hills)]
 AREA = unary_union([a for _, _, a in AREAS])
 NEAR, OLD = AREA.buffer(500), DONE.buffer(500)          # features reach a little past what is built, as in build_data.py
 OUTSIDE = NEAR.difference(OLD)
