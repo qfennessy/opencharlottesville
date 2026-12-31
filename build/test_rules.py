@@ -68,6 +68,13 @@ class Fields(unittest.TestCase):
         for name, (_, fields, _) in LAYERS.items():
             self.assertEqual([f for f in fields.split(",") if PRIVATE.search(f)], [], name)
 
+    def test_the_layers_of_the_weekly_refresh_name_their_fields(self):
+        words = (Path(__file__).parent.parent / ".github/workflows/refresh.yml").read_text()
+        asked = re.search(r'fetch_city\.py "\$RUNNER_TEMP/raw" ([a-z0-9 ]+)', words).group(1).split()
+        self.assertEqual(len(asked), 16)
+        for name in asked:
+            self.assertNotIn("*", LAYERS[name][1], name)
+
     def test_a_person_s_name_is_not_a_sign(self):
         self.assertTrue(personal("Mary Smith"))
         self.assertTrue(personal("Dr. Jane Roe", "amenity=dentist"))
