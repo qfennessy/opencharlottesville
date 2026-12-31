@@ -15,6 +15,20 @@
    "licence": "CC BY 4.0"
   },
   {
+   "name": "photo-2025",
+   "group": "From the air",
+   "title": "Air photo, 2025",
+   "kind": "squares",
+   "folder": "photo-2025/",
+   "date": "2025",
+   "key": [],
+   "note": "Taken in June and July 2025, when the trees were in full leaf. It covers the whole walk, also in the county. Less sharp than the photo of 2018.",
+   "source": "US Department of Agriculture, National Agriculture Imagery Program",
+   "url": "https://www.fsa.usda.gov/programs-and-services/aerial-photography/imagery-programs/naip-imagery/",
+   "licence": "Public domain",
+   "licence_url": "https://www.fsa.usda.gov/programs-and-services/aerial-photography/imagery-programs/naip-imagery/"
+  },
+  {
    "name": "trees",
    "group": "Shade, heat and water",
    "title": "Tree cover, 2025",
