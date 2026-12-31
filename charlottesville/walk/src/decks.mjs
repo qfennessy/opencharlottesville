@@ -437,12 +437,12 @@ export function createDecks(ctx) {
     const top = Math.max(...d.air), name = d.name || (d.kind === "path" ? "Footbridge" : "Bridge");
     if (d.kind === "rail") return `<h2>${d.name ? "Railway over " + esc(d.name) : "Railway bank"}</h2><dl><dt>Height</dt><dd>${d.year ? `up to ${Math.round(top)} ft above the ground as drawn, from the ${esc(data.decks.sources[d.year])}`
       : `not measured. It is drawn as ${esc(data.decks.sources[""])}, up to ${Math.round(top)} ft above the ground below`}</dd><dt>Place</dt><dd>City of Charlottesville rail line</dd></dl>` +
-      (ctx.state.mode === "geometry" ? "" : `<p class="small illus">${d.name ? "The steel, the stone walls, the banks" : "The bank"} and the track are illustration.</p>`);
-    if (d.join) return `<h2>${esc(name)}</h2><p>This street comes up to a bridge here. The ground survey leaves the slope out, so it is drawn as a straight line. That is illustration, not a record.</p>`;
+      (ctx.state.mode === "geometry" ? "" : `<p class="small illus">${d.name ? "The steel, the stone walls, the banks" : "The bank"} and the track are drawn.</p>`);
+    if (d.join) return `<h2>${esc(name)}</h2><p>This street comes up to a bridge here. The ground survey leaves the slope out, so the slope is estimated as a straight line. It is not a record.</p>`;
     return `<h2>${esc(name)}${d.name && !/bridge/i.test(name) ? ", bridge" : ""}</h2><dl><dt>Height</dt><dd>${d.year ? `up to ${Math.round(top)} ft above the ground below, from the ${esc(data.decks.sources[d.year])}`
       : `not measured. It is drawn as ${esc(data.decks.sources[""])}, up to ${Math.round(top)} ft above the ground below`}</dd>` +
       `<dt>Place</dt><dd>OpenStreetMap</dd><dt>Width</dt><dd>${d.city ? "City of Charlottesville bridge outline" : "not recorded; drawn from the kind of street or path"}</dd></dl>` +
-      (ctx.state.mode === "geometry" ? "" : `<p class="small illus">The thickness, sides, rails, piers and paint are illustration.</p>`);
+      (ctx.state.mode === "geometry" ? "" : `<p class="small illus">The thickness, sides, rails, piers and paint are drawn.</p>`);
   }
 
   /** The parts of each deck whose middle lies in this tile. */
