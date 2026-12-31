@@ -130,6 +130,7 @@ const ILLUSTRATED = {
     // [gauntlet buildings] fronts drawn from the assessor record
     "roof forms and covers that are not measured or tagged (the card says which)", "eaves, rakes and cornices", "paint colours, and wall finishes where the assessor records none",
     "window bays and rhythm, glass, its reflections and rooms",
+    "windows of the bridges between buildings",
     "doors, side entries, stoops, porches, porticoes, lanterns, foundations and bay windows",
     "shopfronts, shop doors, window displays, awnings, sign boards and their lamps (on buildings recorded or taken as shops, offices, repair garages or fire stations)",
     "open decks on parking garages, and roll-up doors on repair garages and fire stations (the kind of building is recorded)",

@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fetch_city import LAYERS  # noqa: E402
-from rules import in_city, keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, tree_over_shed  # noqa: E402
+from rules import condominium, unit_storeys, in_city, keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, tree_over_shed  # noqa: E402
 from signs import personal  # noqa: E402
 
 PRIVATE = re.compile(r"owner|creator|editor|edited.?(by|user)|contact|phone|e-?mail|applicant|contractor|taxpayer|mailing|inspector|surveyor|staff|description|comment|project_?name", re.I)
@@ -18,6 +18,23 @@ class CityRows(unittest.TestCase):
 
     def test_without_left_out_buildings(self):
         self.assertEqual([r for r in range(1, 42) if in_city({"buildings": 10})(r)], [*range(1, 11)])
+
+
+class Condominiums(unittest.TestCase):
+    def test_shops_on_the_mall_are_no_house(self):
+        self.assertEqual(condominium("Condominium", 6527, 34, ["office=company", "shop=interior_decoration"]), "shop")
+        self.assertEqual(condominium("Condominium (Commercial)", 13908, 56, ["amenity=restaurant"]), "shop")
+
+    def test_the_rest_goes_by_use_and_size(self):
+        self.assertEqual(condominium("Condominium (Commercial)", 9198, 70, []), "office")
+        self.assertEqual(condominium("Condominium", 15633, 50, []), "apartment")
+        self.assertEqual(condominium("Condominium", 1200, 20, ["office=company"]), "house")
+        self.assertIsNone(condominium("Single Family", 6943, 20, []))
+
+    def test_the_storeys_of_one_home_are_not_the_tower_s(self):
+        self.assertEqual(unit_storeys("Condominium", 1.0, 76), 0)
+        self.assertEqual(unit_storeys("Condominium", 2.0, 25), 2.0)
+        self.assertEqual(unit_storeys("Office Building", 1.0, 76), 1.0)
 
 
 class RoofHeights(unittest.TestCase):

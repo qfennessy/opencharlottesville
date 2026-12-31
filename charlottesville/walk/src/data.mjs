@@ -19,6 +19,7 @@ import {coverGrid} from "./cover.mjs";
 import {streetSection} from "./streets.mjs";
 import {fromSteps, placed} from "./steps.mjs";
 import {trailIndex} from "./trail.mjs";
+import {opened, skywalksTable} from "./skywalks.mjs";
 
 const ROOT = "";
 
@@ -64,7 +65,7 @@ export function createData(ctx) {
   const packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
-    layers: {}, items: new Map(), heights: null, levels: null, decks: null, trees: [], drains: [], stations: [], transit: {}, boundary: null,
+    layers: {}, items: new Map(), heights: null, levels: null, skywalks: null, decks: null, trees: [], drains: [], stations: [], transit: {}, boundary: null,
     streets: null, nav: null, trail: null, tiles: new Map(),
   };
 
@@ -81,7 +82,7 @@ export function createData(ctx) {
   data.loadLayers = async city => {
     const m = data.manifest;
     const items = new Map(), raw = {};
-    let boundary = null, stations = [], heights = null, levels = null, trees = [], drains = [];
+    let boundary = null, stations = [], heights = null, levels = null, skywalks = null, trees = [], drains = [];
     // The bridges come first: what lies on one is marked with its deck, so the ground does not draw it in the cut below.
     const deckDoc = await getJSON("data/walk/decks.json"), decks = deckIndex(deckDoc, data.terrain.surface), deckOf = new Map(decks.list.flatMap(d => d.ways.map(id => [id, d])));
     decks.sources = deckDoc.sources;
@@ -135,6 +136,8 @@ export function createData(ctx) {
       tasks.push(getJSON(m.city.heights.path).then(d => (heights = new Map(d.rows.map(([row, ft, src, was, wasSrc]) =>
         [row, {ft, source: d.sources[src], was: was || 0, wasSource: d.sources[wasSrc] || ""}])))));
       tasks.push(getJSON(m.city.heights.levels).then(d => (levels = new Map(d.rows.map(([row, survey, parts]) => [row, {source: d.sources[survey], parts}])))));
+      tasks.push(getJSON("data/walk/skywalks.json").then(d => (skywalks = skywalksTable(d)))
+        .catch(err => console.warn("Bridges between buildings not loaded; they are drawn down to the ground.", err)));
       tasks.push(getJSON(m.city.trees.path).then(d => {
         trees = treeRecords(d);
         bucket(trees.map(t => ({g: [t.x * 10, t.y * 10], kind: t.kind, tree: t})), items, "city:trees");
@@ -150,7 +153,9 @@ export function createData(ctx) {
       }));
     }
     await Promise.all(tasks);
-    Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, decks, trees, drains});
+    // Under a bridge between two buildings there is open air, also in the measured roof levels (skywalks.mjs).
+    for (const [row, parts] of skywalks?.levels || []) if (levels?.has(row)) levels.set(row, {...levels.get(row), parts});
+    Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, skywalks, decks, trees, drains});
     data.streets = streetSection(raw, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
     return data;
@@ -163,7 +168,7 @@ export function createData(ctx) {
       // A footbridge of the Rivanna Trail that the City outlines as a structure is not raised as a building (build/trail.py).
       const t = pack[key], over = data.trail?.covers;
       if (t?.w) t.w = t.w.map(([id, g]) => ({id, kind: "polygon", p: {Type: "WALKWAY"}, g: placed(g)}));
-      return t && over?.size ? {...t, b: t.b.filter(b => !over.has(b[0]))} : t;
+      return t ? {...t, b: opened(over?.size ? t.b.filter(b => !over.has(b[0])) : t.b, data.skywalks)} : t;
     }) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
     data.tiles.set(key, p);
     return p;

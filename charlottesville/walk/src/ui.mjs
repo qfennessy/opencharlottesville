@@ -865,6 +865,7 @@ export function createUI(ctx) {
       row("Roof", rec.roofCover ? esc(plain(rec.roofCover)) : "") +
       roofRows(rec, row) +
       row("Steeple", rec.steeple ? `${rec.steeple.feet} ft to its tip<br><small>Measured: USGS lidar, ${rec.steeple.survey}. A simple shape fitted to the points.</small>` : "") +
+      (rec.skywalks || []).map(s => row("Bridge", `Over ${esc(s.over)}<br><small>Place: OpenStreetMap. Roof: USGS lidar, 2015. Underside ${s.measured ? "measured too" : "estimated"}.</small>`)).join("") +
       row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
       row("Built", f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :
         ctx.get("time").on() ? "No year on record" : "") +
