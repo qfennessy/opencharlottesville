@@ -43,6 +43,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - Don't copy code from The Grounds (AGPL-3.0).
 - Other cities' walks: follow `docs/shared-city-list.md`. Change only our own file in the shared list, and get the owner's yes before linking to a city.
 - The page loads nothing from other sites. Keep it that way.
+- Google Street View is for looking only. Never take a measurement, a name or a picture from it for the walk. This binds helpers too.
 - Coordinates are EPSG:2284 US survey feet minus (11486000, 3901000), stored as integers in tenths of a foot. The layers of the city map (`data/maplayers/`) use whole feet.
 
 ## Done
@@ -90,6 +91,8 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - The Rivanna Trail (issue #53): `build/trail.py` orders the OpenStreetMap paths that carry its name into 21 stretches (16.5 mi), from a list chosen by hand in the script, and `trail.mjs` draws them and gives them their own street graph, so Walk stays on the trail. A card on the trail says where the stretch ends and jumps to the next one. **Never draw or walk a line across a gap, and never say a stretch is open or accessible**: the trail crosses private land by permission. Spurs and the River North paths are left out. The Foundation's site refused automated visits: don't fetch it. `tools/floors.mjs` walks every stretch.
 
 - What is real (issue #61): four words, Recorded, Estimated, Drawn and Missing. `walk/src/real.mjs` holds the one list behind the landing page, the walk's "What is real?" and each building card's line, with counts from the data at build time. Say "drawn", not "illustration", to a visitor. A street width from its lanes is estimated. The City's own estimates say "estimated, by the City". The City's value for tax is never called an estimate. Change the list there when the walk gains something.
+
+- Ways out of the walk (`report.mjs`, above the Turn button): "Street photo" opens Google Street View from the nearest point on the street, at street level only, and "Spotted a mistake?" opens a filled-in GitHub issue or email. A report carries the spot, the street and the card's address or record numbers, never anything about a person. Its link ends `&from=report`, which opens on the exact spot, off the street too.
 
 ## Known gaps
 - Most L-shaped and dormered roofs have no close fit and keep the guess. Buildings along Route 29 have no roof colour, because the photo stops at the city line. A colour can be wrong where bare trees hid a roof in 2018, or a building was not yet up and has no year on record.

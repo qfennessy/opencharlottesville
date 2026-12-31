@@ -116,6 +116,10 @@
   </div>
 </div>
 <div id="junction">
+  <div id="helpers" class="card" role="group" aria-label="Street photo, and report a mistake">
+    <a id="photo" target="_blank" rel="noopener" title="Opens Google Street View in a new tab. Google picks the nearest photo, which can be old, some way off or indoors. Look, but take no measurements, names or pictures from it for the walk.">Street photo ↗</a><button id="reportOpen" type="button" aria-haspopup="dialog">Spotted a mistake?</button>
+    <p id="photoSays"></p>
+  </div>
   <section id="trail" class="card" aria-label="Rivanna Trail" hidden>
     <b></b>
     <p id="trailSays" role="status"></p>
@@ -216,6 +220,19 @@
     <p>This link uses latitude and longitude, so other city projects can make one too.</p>
     <p class="spotRow"><button id="spotLink" type="button">Copy a link to this spot</button> <span id="spotSaid" role="status"></span></p>
     <p class="small">The departures boards outside the Amtrak station and the airport are drawn. They show no train or flight times. The cities are from <a href="https://github.com/mjspeck/open-city-travel" target="_blank" rel="noopener">Open City Travel</a> (CC0).</p>
+  </div>
+</dialog>
+<dialog id="report" aria-labelledby="reportTitle">
+  <div class="cityTop">
+    <h2 id="reportTitle">Spotted a mistake?</h2>
+    <button id="reportClose" type="button" aria-label="Close">×</button>
+  </div>
+  <div class="travelBody">
+    <p>Tell us what is wrong and how you know. A person checks each report before anything changes.</p>
+    <p id="reportWhat" class="small"></p>
+    <p><b>GitHub issues are public.</b> Leave faces, number plates and private spaces out of photos.</p>
+    <p class="reportWays"><a id="reportIssue" class="pine" target="_blank" rel="noopener">Open a GitHub issue ↗</a><a id="reportMail" href="mailto:qfennessy@gmail.com" target="_blank" rel="noopener">Email instead</a></p>
+    <p class="small">Email if you would rather keep yours private, or have no GitHub account.</p>
   </div>
 </dialog>
 <div id="cover">
