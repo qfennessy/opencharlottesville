@@ -19,6 +19,7 @@ import {drapeTile} from "./drape.mjs";
 import {paintTile} from "./paint.mjs";
 import {groundMesh, overlayMeshes} from "./meshes.mjs";
 import {tileKey, tilesNear} from "./geo.mjs";
+import {roadSurface} from "./roads.mjs";
 import {cutterIndex, edgeGrid, offRoadSteps, polygonsOf, ringArea} from "./streets.mjs";
 
 const STRIDE = 155; // ft the walker may move before the block is rebuilt, as in viewer/walk-visibility.mjs
@@ -139,7 +140,7 @@ export function createGround(ctx) {
   // asphalt, concrete), and leaves out the parcel lines the block does not draw, so the ground does not
   // change colour where the block ends.
   const FAR = {"osm:parks": "#6f914f", "city:parks-rec": "#6f914f", "city:open-space": "#6b8c51", "city:cemeteries": "#749455",
-    "city:recreation": "#789757", "osm:streets": "#77797c", "city:driveways": "#77797c", "city:parking": "#77797c", "osm:parking": "#77797c", "osm:aeroway": "#77797c", "city:walkways": "#b7b1a4", "city:sidewalks": "#b7b1a4",
+    "city:recreation": "#789757", "osm:streets": "#77797c", "city:roads": "#77797c", "city:driveways": "#77797c", "city:parking": "#77797c", "osm:parking": "#77797c", "osm:aeroway": "#77797c", "city:walkways": "#b7b1a4", "city:sidewalks": "#b7b1a4",
     "osm:sidewalks": "#b7b1a4", "osm:paths": "#8f8a80", "osm:crossings-line": "#dcd8cc"};
   let far = null;
   const farStyle = st => {
@@ -184,10 +185,12 @@ export function createGround(ctx) {
     }));
     parcels.set(t.key, t.data.p);
     walkways.set(t.key, (ctx.state.city && t.data.w) || []);
+    if (illustrated) surface().set(t.key, (ctx.state.city && t.data.r) || []);
     group.userData.dispose = () => {
       footprints.delete(t.key);
       parcels.delete(t.key);
       walkways.delete(t.key);
+      if (illustrated) surface().drop(t.key);
     };
     if (t.level === 3) {
       const d = drapeTile(t.i, t.j, t.items, t.data.p, st, data.terrain, triangulate, toRGBA);
@@ -202,6 +205,11 @@ export function createGround(ctx) {
   // Footprint rings of loaded tiles, for the contact shade along walls, and the parts of parcels whose
   // assessed use is commercial or industrial (data/medford/walk/ground/parcel-ground.json), paved as lots.
   const footprints = new Map(), parcels = new Map(), walkways = new Map();
+  const flatTriangles = (ring, holes) => {
+    const pts = r => Array.from({length: r.length / 2}, (_, k) => ({x: r[2 * k], y: r[2 * k + 1]})), a = pts(ring), hs = holes.map(pts), all = [...a, ...hs.flat()];
+    return triangulate(a, hs).map(t => t.flatMap(i => [all[i].x, all[i].y]));
+  };
+  const surface = () => (data.streets.surface ??= roadSurface(flatTriangles));
   let pavedLots = new Set();
   fetch("data/walk/parcel-ground.json").then(r => (r.ok ? r.json() : {paved: []}))
     .then(d => (pavedLots = new Set(d.paved))).catch(() => {}).finally(() => (lotsLoaded = true));
@@ -408,6 +416,16 @@ export function createGround(ctx) {
     yield;
     yield* lay(roads, road, 0);
     yield* lay(s.paintPads || [], road, 0);
+    // Along the City's own edge of a street: the kerb, the grass behind it, or a shoulder (roads.mjs).
+    const walkGrid = s.walkGrid?.(), beside = s.surface?.edges(x, y, r, walkGrid, (px, py) => s.driveGrid?.within(px, py) >= 0 || s.lotGrid.within(px, py) >= 0);
+    yield;
+    yield* lay(beside?.verges || [], grass, 0.25);
+    for (const [ax, ay, bx, by, cx, cy, dx, dy] of beside?.shoulders || []) {
+      if (!inKnife(ax, ay)) grass.quad([ax / 10, ay / 10, -0.03], [bx / 10, by / 10, -0.03], [cx / 10, cy / 10, 0.22], [dx / 10, dy / 10, 0.22], white);
+      if (++n % 300 === 0 || ctx.get("pace").due()) yield;
+    }
+    for (const [ax, ay, bx, by, cx, cy, dx, dy] of beside?.mouths || [])
+      if (!inKnife(ax, ay)) road.quad([ax / 10, ay / 10, 0.02], [bx / 10, by / 10, 0.02], [cx / 10, cy / 10, 0.34], [dx / 10, dy / 10, 0.34], white);
     yield* lay(s.parking, road, 0.325);
     yield* lay(s.drives, road, 0.33);
     yield* lay(s.gravel || [], walk, 0.335, white, null, KIND.loose);
@@ -536,12 +554,15 @@ export function createGround(ctx) {
     }
     solid.paint = false;
     const kerbs = [];
-    near(s.curbs, x, y, r, l => kerbs.push(...offBridge(l)));
+    const atRoad = l => (s.surface ? s.surface.atRoad(l) : [l]);
+    near(s.curbs, x, y, r, l => kerbs.push(...atRoad(l).flatMap(offBridge)));
+    for (const l of beside?.kerbs || []) kerbs.push(...offBridge(l));
     for (let i = 0; i < kerbs.length; i++) {
       curb(solid, kerbs[i]);
       if (i % 64 === 63 || ctx.get("pace").due()) yield; // light builder
     }
-    near(s.apronKerbs || [], x, y, r, l => offBridge(l).forEach(o => lowKerb(solid, o, DROP + 0.04))); // [ground r4] a real drop
+    near(s.apronKerbs || [], x, y, r, l => atRoad(l).flatMap(offBridge).forEach(o => lowKerb(solid, o, DROP + 0.04))); // [ground r4] a real drop
+    for (const l of beside?.drops || []) offBridge(l).forEach(o => lowKerb(solid, o, DROP + 0.04));
     for (const l of aprons) curb(solid, l);
     const g = new THREE.Group();
     g.name = "street section";

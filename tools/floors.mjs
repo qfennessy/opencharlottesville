@@ -8,14 +8,14 @@ import {createRequire} from "node:module";
 import {terrain} from "../charlottesville/walk/src/geo.mjs";
 import {drawnWalls, FACADES} from "../charlottesville/walk/src/facades.mjs";
 import {landmarkFaults, POSTS, SCANNED} from "../charlottesville/walk/src/scanned.mjs";
-import {driveGraph, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
+import {driveGraph, drivewayIndex, furniturePlan, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
 import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlottesville/walk/src/shopstreets.mjs";
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
 import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
 import {steeplesTable} from "../charlottesville/walk/src/steeples.mjs";
 import {opened, skywalksTable} from "../charlottesville/walk/src/skywalks.mjs";
 import {homeBox, homesOf, rowFronts, rowsTable} from "../charlottesville/walk/src/rowhouses.mjs";
-import {streetSection} from "../charlottesville/walk/src/streets.mjs";
+import {edgeGrid, streetSection} from "../charlottesville/walk/src/streets.mjs";
 import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
 import {deckIndex} from "../charlottesville/walk/src/decks.mjs";
@@ -233,7 +233,8 @@ for (const f of moved) console.log("FAIL", f);
 if (!moved.length) console.log(`ok   ${SCANNED.size} landmarks drawn from laser scans find their buildings and ground`);
 
 // The furniture of the Corner and West Main stands on the sidewalk and leaves the path that people walk down open.
-const graph = driveGraph(read("data/osm/streets.json").features), walks = polygonIndex(read("data/city/sidewalks.json").features), blocked = [];
+const sidesDoc = read("data/walk/road-sides.json"), roadSides = new Map(Object.entries(sidesDoc.sides).map(([id, s]) => ["way/" + id, s]));
+const graph = driveGraph(read("data/osm/streets.json").features, roadSides), walks = polygonIndex(read("data/city/sidewalks.json").features), blocked = [];
 const pieces = graph.edges.filter(shopStreet).flatMap(e => [1, -1].flatMap(side =>
   shopStreetPlan(graph, [{e, side}], {walks, names: read("data/walk/signs.json").signs.map(s => [s[0] / 10, s[1] / 10, s[2], s[3]])}).map(o => ({...o, e, side}))));
 const HALF = {cafe: 3.75, table: 1, planter: 1.65, bench: 1.1, bin: 1.1, rack: 0.7, meter: 0.3, newsbox: 0.8, mailbox: 1, board: 0.95};
@@ -245,6 +246,21 @@ for (const o of pieces) {
 for (const o of blocked.slice(0, 20)) console.log("FAIL", o.kind, "is in the way or off the sidewalk on", o.e.name, "at", Math.round(o.x) + "," + Math.round(o.y));
 const eating = pieces.filter(o => o.kind === "cafe" || o.kind === "table").length, few = pieces.length < 150 || eating < 15;
 console.log(blocked.length || few ? `FAIL ${blocked.length} of ${pieces.length} pieces of street furniture are in the way or off the sidewalk` : `ok   ${pieces.length} pieces of furniture on the Corner and West Main (${eating} tables) leave the sidewalk open`);
+
+// The City's outline of its streets holds the streets that OpenStreetMap maps, and cars parked beside one stand on it, not on the grass.
+const roadGrid = edgeGrid(read("data/city/roads.json").features.map(f => f.g)), onRoad = (x, y) => roadGrid.within(x * 10, y * 10) >= 0, roadFaults = [];
+const ways = new Map(raw["osm:streets"].filter(f => !f.c).map(f => [f.id, f])), lost2 = [...roadSides].filter(([id, s]) => s.some((l, k) => {
+  const f = ways.get(id), g = f && (typeof f.g[0] === "number" ? [f.g] : f.g)[k];
+  let long = 0;
+  for (let i = 2; i < (g?.length || 0); i += 2) long += Math.hypot(g[i] - g[i - 2], g[i + 1] - g[i - 1]) / 10;
+  return Math.abs(l.length / 2 - long / sidesDoc.step_ft) > 1.5;
+}));
+if (lost2.length) roadFaults.push(`${lost2.length} streets have changed since data/walk/road-sides.json was made: run build/road_edges.py`);
+const kerbside = furniturePlan(graph, {walks, drives: drivewayIndex(raw["city:driveways"]), lamps: false}).parked.map(c => ({...c, u: Math.sin(c.h), v: Math.cos(c.h)}))
+  .filter(c => [-8, 0, 8].some(d => onRoad(c.x + c.u * d, c.y + c.v * d))), astray = kerbside.filter(c => !onRoad(c.x, c.y)); // h is clockwise from north
+if (kerbside.length < 8000 || astray.length > kerbside.length / 100) roadFaults.push(`${astray.length} of ${kerbside.length} cars parked beside a City street stand off its pavement, such as at ${astray.slice(0, 3).map(c => Math.round(c.x) + "," + Math.round(c.y)).join(" ")}`);
+for (const f of roadFaults) console.log("FAIL", f);
+if (!roadFaults.length) console.log(`ok   ${roadSides.size} streets have the City's own edges, and ${kerbside.length - astray.length} of ${kerbside.length} cars parked beside them stand on the pavement`);
 
 // A bridge meets the ground at both ends, is no steeper than a street, and leaves room for what passes below it.
 // A railway bridge clears the street, the track never jumps or dips where the walk goes, and no street that crosses on the level is walled off.
@@ -386,4 +402,4 @@ if (byHouse) coverFaults.push(`${byHouse} squares would colour the ground by a b
 if (shown < 5000 || [1, 2].some(k => painted.filter(v => v === k).length < 2000)) coverFaults.push(`only ${shown} squares of land cover are shown to the walker`);
 for (const f of coverFaults) console.log("FAIL", f);
 if (!coverFaults.length) console.log(`ok   ${painted.length} squares of land cover beyond the city, ${shown} of them near enough to no building to show on foot`);
-process.exit(homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);
+process.exit(roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);

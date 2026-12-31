@@ -21,6 +21,7 @@ import {createNPC, npcSpeed} from "../../../viewer/street-people.mjs";
 import {busGeometry, railGeometry} from "../../../viewer/fleet-detail.mjs";
 import {lengthFt, loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
+import {sideAt} from "./roads.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {EATS, mallEdges, mallPlan} from "./mall.mjs";
@@ -207,7 +208,7 @@ export function createLife(ctx) {
 
   function makePlan() {
     const layers = data.layers;
-    const g = driveGraph(layers["osm:streets"] || []);
+    const g = driveGraph(layers["osm:streets"] || [], data.sides);
     // Furniture keeps clear of the line Walk follows (data.nav), so the walker never passes through a post.
     // [integration r4] Nor does a signal post, lamp or fitting stand in a painted crossing (ground's full-width
     // crosswalks, out to a foot past each kerb end and a foot and a half either side of the paint).
@@ -981,6 +982,8 @@ export function createLife(ctx) {
     if (kerbs.size > 4000) kerbs.clear();
     const tx = p.dx * dir, ty = p.dy * dir;
     const side = sign => {
+      const own = sideAt(e.sides, e.from + param, sign * dir);
+      if (own > 4 && own < e.width / 2 + 16) return own;
       if (!plan.walks) return e.width / 2;
       for (let off = Math.max(5, e.width * 0.22); off <= e.width / 2 + 2; off += 1)
         if (plan.walks.hit(p.x + ty * sign * off, p.y - tx * sign * off, 0)) return off;

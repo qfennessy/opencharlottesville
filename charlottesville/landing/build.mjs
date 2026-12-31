@@ -3,6 +3,7 @@
 import {cpSync, readFileSync, writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {siteFiles} from "./files.mjs";
+import {ringArea} from "../walk/src/streets.mjs";
 import {DRAWN_NOTE, realCounts, realHTML} from "../walk/src/real.mjs";
 
 // The public address, for sharing tags. They need a full address.
@@ -14,6 +15,8 @@ export function buildLanding(root, dist) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
   const n = v => v.toLocaleString("en-US");
   const day = s => new Date(s).toLocaleDateString("en-US", {year: "numeric", month: "long", day: "numeric", timeZone: "UTC"});
+  // Tenths of a foot; the first ring is the outline and the others are holes.
+  const acres = features => features.reduce((sum, f) => sum + f.g.reduce((a, r, k) => a + (k ? -1 : 1) * Math.abs(ringArea(r)), 0), 0) / 100 / 43560;
   const m = json("walk/manifest.json"), routes = json("layers/bus-routes.json");
   const survey = json("walk/sidewalk-survey.json");
   const layer = (set, key) => m[set].layers.find(l => l.key === key).count;
@@ -26,6 +29,7 @@ export function buildLanding(root, dist) {
     SNAPSHOT: day(m.snapshot), OSM_DATE: day(m.osm.extract_timestamp),
     BUILDINGS: n(m.counts.buildings), PARCELS: n(m.counts.parcels), CROWNS: n(m.counts.trees),
     ADDRESSES: n(json("walk/addresses.json").addresses.length), OSM_TREES: n(json("city/trees.json").trees.length), STORM_DRAINS: n(json("city/storm-drains.json").rows.length),
+    STREETACRES: n(Math.round(acres(json("city/roads.json").features))),
     SIDEWALKS: n(layer("city", "sidewalks")), STREETS: n(layer("osm", "streets")),
     RAMPS: n(survey.ramps.length), SIDEWALK_POINTS: n(survey.points.length),
     MAP_LAYERS: json("maplayers/index.json").layers.map(l => `<tr><th scope="row">${esc(l.title)}</th><td>${l.count ? n(l.count) + " " + esc(l.unit) : "Whole city"}</td><td><a href="${esc(l.url)}">${esc(l.source)}</a>. On the city map.</td><td>${esc(l.licence)}</td></tr>`).join("\n          "),

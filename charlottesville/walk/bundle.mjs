@@ -55,6 +55,20 @@ for (const f of new Set(TABLES.map(t => t[0]))) {
   }
   if (left.size) throw new Error(left.size + " walkways are in no walk tile");
 }
+// So does the City's outline of its streets ("r"), which comes in squares of 250 ft: each goes with the tile it is in.
+{
+  const doc = JSON.parse(read("data/city/roads.json")), near = new Map(), sent = inSteps(doc).features;
+  doc.features.forEach((f, k) => {
+    const xs = f.g[0].filter((_, i) => !(i & 1)), ys = f.g[0].filter((_, i) => i & 1), mid = v => Math.floor((Math.min(...v) + Math.max(...v)) / 2 / 10000), key = mid(xs) + "_" + mid(ys);
+    near.has(key) ? near.get(key).push(sent[k].g) : near.set(key, [sent[k].g]);
+  });
+  for (const f of readdirSync(resolve(walk, "data/walk/tiles"))) {
+    const at = resolve(walk, "data/walk/tiles", f), pack = JSON.parse(readFileSync(at, "utf8"));
+    for (const [key, t] of Object.entries(pack)) if (near.has(key)) (t.r = near.get(key)), near.delete(key);
+    writeFileSync(at, JSON.stringify(pack));
+  }
+  if (near.size) throw new Error("pieces of road in no walk tile: " + [...near.keys()]);
+}
 // The tree crowns by squares, which the walk loads as the walker comes near (green.mjs). canopy.json stays, whole.
 mkdirSync(resolve(walk, "data/walk/crowns"));
 for (const [name, doc] of crownSquares(JSON.parse(read("data/walk/canopy.json")), readdirSync(resolve(root, "data/walk/tiles")).map(f => f.replace(".json", ""))))
