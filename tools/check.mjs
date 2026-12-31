@@ -18,7 +18,7 @@ const SLOW = Number(process.env.SLOW) || 1;
 
 const {server, origin} = await serve();
 const browser = await chromium.launch({...(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: "chrome"}),
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]});
+  args: process.env.GPU ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]}); // GPU=1: much faster on a Mac, and not what GitHub does
 await mkdir(options.out, {recursive: true});
 let failed = 0;
 async function open() {
@@ -423,6 +423,57 @@ for (const place of places) {
         if (!await page.locator("#travel").isVisible()) problems.push("a tap on the airport's departures board opens nothing");
         else await page.locator("#travelClose").click();
       }
+    }
+    if (place === "rivanna-trail") {
+      // The walker starts on the trail, Walk stays on it, and the card carries them over the gap to the next stretch.
+      const here = () => page.evaluate(() => {
+        const mv = cvilleWalk.modules.movement, p = mv.position(), t = mv.trail();
+        return {street: mv.street(), stretch: t?.stretch, onStreet: p.onStreet, off: cvilleWalk.ctx.data.trail.nav.nearest(p.x, p.y).dist,
+          feet: cvilleWalk.camera.position.y - 5.5 - cvilleWalk.ctx.data.terrain.surface(p.x, p.y), x: p.x, y: p.y};
+      });
+      const settle = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const start = await here();
+      if (start.stretch !== 0 || start.street !== "Rivanna Trail" || start.off > 4) problems.push("does not start on the trail: " + JSON.stringify(start));
+      await page.evaluate(() => { for (let i = 0; i < 20; i++) cvilleWalk.modules.movement.stepBy(28); });
+      // The eye climbs a slope over a few frames, so give it time before measuring.
+      await page.waitForFunction(() => {
+        const p = cvilleWalk.modules.movement.position();
+        return Math.abs(cvilleWalk.camera.position.y - 5.5 - cvilleWalk.ctx.data.terrain.surface(p.x, p.y)) < 1;
+      }, null, {timeout: 10000 * SLOW}).catch(() => {});
+      await settle();
+      const walked = await here();
+      if (walked.stretch !== 0 || walked.off > 6 || Math.abs(walked.feet) > 3 || Math.hypot(walked.x - start.x, walked.y - start.y) < 100) problems.push("Walk leaves the trail: " + JSON.stringify(walked));
+      // To the end of the stretch: it stops there.
+      await page.evaluate(() => cvilleWalk.modules.movement.stepBy(1e6));
+      await page.waitForFunction(() => /stretch ends here/.test(document.querySelector("#trailSays").textContent), null, {timeout: 10000 * SLOW}).catch(() => problems.push("the end of a stretch is not said"));
+      if (!await page.locator("#trail a[href='https://www.rivannatrails.org']").isVisible()) problems.push("the trail card has no link to the Foundation's map");
+      if (await page.locator("#nextTurn").isVisible()) problems.push("the Turn button shows on the trail");
+      await page.screenshot({path: join(options.out, `trail-end-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+      await page.locator("#trailNext").click();
+      await settle();
+      const next = await here();
+      if (next.stretch !== 1 || next.off > 4 || Math.abs(next.feet) > 3) problems.push("Next stretch does not reach the next stretch: " + JSON.stringify(next));
+      // Turned round, the same button goes back over the gap.
+      await page.evaluate(() => cvilleWalk.modules.movement.reverse());
+      await page.locator("#trailNext").click();
+      await settle();
+      const back = await here();
+      if (back.stretch !== 0 || back.off > 4) problems.push("Next stretch does not go back the way it came: " + JSON.stringify(back));
+      await page.evaluate(() => cvilleWalk.modules.movement.reverse());
+      await page.locator("#trailNext").click();
+      await settle();
+      // A link copied on the trail opens on the trail.
+      const link = await page.evaluate(() => cvilleWalk.ctx.link());
+      await page.evaluate(() => cvilleWalk.modules.movement.goPlace(2591, -2218, 0));
+      await page.evaluate(l => cvilleWalk.modules.movement.goTo(...l, 0), [next.x, next.y]);
+      await settle();
+      if ((await here()).stretch !== 1 || !link) problems.push("going back to a spot on the trail lands off it");
+      await page.locator("#map").click();
+      await page.waitForFunction(() => document.querySelector("#cityLayer").value === "rivanna-trail" && cvilleWalk.modules.maplayers.loaded(), null, {timeout: 15000 * SLOW}).catch(() => problems.push("the city map does not show the trail"));
+      await page.locator("#cityOut").click();
+      await page.waitForTimeout(1500);
+      await page.screenshot({path: join(options.out, `trail-map-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+      await page.locator("#cityClose").click();
     }
     if (place === "rotunda") {
       // The measured Rotunda stands on its terraces in both modes, and its record says so.
