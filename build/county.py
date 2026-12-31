@@ -219,6 +219,44 @@ smooth = ndi.map_coordinates(Z[::coarse, ::coarse], [r, c], order=1, mode="neare
 added = np.ones(Z.shape, bool)
 added[own] = False
 Z = np.where(far & added, smooth, Z)
+# Where the ground was moved after 2015, for a shopping centre or a street of new houses, the survey of 2024 has it. A
+# change under 1 ft is left out, and from 3 ft it counts in full. It fades out over 150 ft towards the city line.
+SURVEY24 = [np.load(f) for f in sorted((RAW / "county24").glob("*.npz"))]
+MOVED = np.zeros(Z.shape)
+if SURVEY24:
+    total, count = np.zeros((len(Z) * step // 10, cols * step // 10)), np.zeros((len(Z) * step // 10, cols * step // 10))
+    low = north - (len(Z) - 1) * step
+    for d in SURVEY24:                       # cells of 10 ft, from the south-west corner of the grid
+        a, b = d["at"][1] - low // 10, d["at"][0] - west // 10
+        h, w = d["count"].shape
+        a0, b0, a1, b1 = max(a, 0), max(b, 0), min(a + h, total.shape[0]), min(b + w, total.shape[1])
+        total[a0:a1, b0:b1] += d["total"][a0 - a:a1 - a, b0 - b:b1 - b]
+        count[a0:a1, b0:b1] += d["count"][a0 - a:a1 - a, b0 - b:b1 - b]
+    # Two cells each way from every post.
+    around = lambda v: ndi.uniform_filter(np.pad(v, 2), 4, mode="constant", origin=0)[2:-2, 2:-2][::step // 10, ::step // 10] * 16  # noqa: E731
+    n, t = around(count)[::-1], around(total)[::-1]
+    n, t = (np.pad(v, ((max(0, len(Z) - len(v)), 0), (0, max(0, cols - v.shape[1]))))[-len(Z):, :cols] for v in (n, t))
+    seen = n >= 4
+    D = np.where(seen, t / np.maximum(n, 1) - ground(X, Y), 0)
+    # Under a new roof there is no ground to see: it is as high as beside it. Past the last square read, nothing is known.
+    known = np.pad(ndi.binary_closing(np.pad(seen, 8), np.ones((3, 3)), 6), 1)[9:-9, 9:-9]
+    D = np.where(known, D[tuple(ndi.distance_transform_edt(~seen, return_distances=False, return_indices=True))], 0)
+    D *= np.clip(ndi.distance_transform_edt(known) / 3, 0, 1)
+    part, _ = ndi.label(np.abs(D) > 1)       # a post or two on their own are a ditch or a wall that one survey hit and the other missed
+    D[(np.bincount(part.ravel()) < 4)[part] | (np.abs(D) > 60)] = 0
+    inside = shapely.contains_xy(AREA.buffer(200), X, Y)
+    fade = np.zeros(Z.shape)
+    fade[inside] = np.clip(shapely.distance(DONE, shapely.points(X[inside], Y[inside])) / 150, 0, 1)
+    MOVED = D * np.clip((np.abs(D) - 1) / 2, 0, 1) * fade
+    Z = np.where((fade > 0) & (np.abs(MOVED) > 0.05) | (fade == 1) & ~far, ground(X, Y) + MOVED, Z)
+    print("ground moved since 2015:", int((np.abs(MOVED) > 1).sum()), "posts of", int((seen & inside).sum()), "seen, by", round(float(MOVED.min()), 1), "to", round(float(MOVED.max()), 1), "ft")
+
+
+def drawn(x, y):
+    """The ground as the walk draws it: the survey of 2015, and what was moved since."""
+    return ground(x, y) + ndi.map_coordinates(MOVED, [(north - np.asarray(y)) / step, (np.asarray(x) - west) / step], order=1, mode="nearest")
+
+
 whole = np.rint(Z * 10).astype(int)
 g.update(west=west, north=north, rows=len(whole), cols=cols)
 TERRAIN["min_ft"], TERRAIN["max_ft"] = round(float(Z.min()), 1), round(float(Z.max()), 1)
@@ -272,9 +310,21 @@ for b in B:
     r = roofs.roof(b["g"], P15)
     if r:
         c = np.mean([c for p in b["g"].geoms for c in np.asarray(p.exterior.coords)[:-1]], 0)
-        h = float(np.median(r[1][:, 2])) - float(ground([c[0]], [c[1]])[0])
+        h = float(np.median(r[1][:, 2])) - float(drawn([c[0]], [c[1]])[0])
         if 7 < h < 300:
             b.update(h=h, hs=5)
+# The survey of 2024 goes before it, wherever a square of it was read (county_survey.py).
+if SURVEY24:
+    P24, new = roofs.Points(np.concatenate([d["p"] for d in SURVEY24]), np.concatenate([d["c"] for d in SURVEY24])), collections.Counter()
+    for b in B:
+        r = roofs.roof(b["g"], P24)
+        if r:
+            c = np.mean([c for p in b["g"].geoms for c in np.asarray(p.exterior.coords)[:-1]], 0)
+            h = float(np.median(r[1][:, 2])) - float(drawn([c[0]], [c[1]])[0])
+            if 7 < h < 300:
+                new["found" if not b["h"] or b["hs"] != 5 else "changed" if abs(h - b["h"]) > 8 else "same"] += 1
+                b.update(h=h, hs=1)
+    print("survey of 2024:", dict(new))
 import pyarrow.parquet as pq  # noqa: E402
 O = [r for r in pq.read_table(SRC / "ov.parquet", columns=["height", "num_floors", "geometry"]).to_pylist() if r["height"] or r["num_floors"]]
 og = shapely.transform(shapely.from_wkb([r["geometry"] for r in O]), lambda a: np.column_stack(to_sp(a[:, 0], a[:, 1])) - ORIGIN)
