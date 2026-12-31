@@ -28,6 +28,7 @@ import {createDecks} from "./decks.mjs";
 import {createDrains} from "./drains.mjs";
 import {createTrail} from "./trail.mjs";
 import {createTravel} from "./travel.mjs";
+import {createReport} from "./report.mjs";
 import {createSurvey} from "./survey.mjs";
 import {createOldMap} from "./oldmap.mjs";
 import {createMapLayers} from "./maplayers.mjs";
@@ -276,6 +277,7 @@ async function start() {
   modules.drains = createDrains(ctx);
   modules.trail = createTrail(ctx);
   modules.travel = createTravel(ctx);
+  modules.report = createReport(ctx);
   modules.survey = createSurvey(ctx);
   modules.time = createTime(ctx);
   modules.oldmap = createOldMap(ctx);
@@ -289,15 +291,18 @@ async function start() {
   modules.survey.wire();
   modules.travel.wire();
   modules.time.wire();
+  modules.report.wire();
   // "Open in the Walk" from the parcel map or the atlas: stand on the nearest street, facing the spot, as
   // an address search does. The streets come with the layers, so a link that arrives first waits for them.
   // A link from another city's walk (#at=) waits for them too.
   let layersIn = false, target = readTarget(location.hash), spot = readAt(location.hash);
   const faceSpot = () => {
     if (!spot || !layersIn) return;
-    const {x, y, heading} = spot, first = m.places.find(p => p.key === m.start.place);
+    const {x, y, heading, from} = spot, first = m.places.find(p => p.key === m.start.place);
     spot = null;
-    if (onGround(data.terrain.bounds, x, y) && modules.movement.goSpot(x, y, heading)) return;
+    // A mistake report's link (report.mjs) stands exactly on the spot, off the street too. Another city's goes to the street.
+    const exact = from === "report";
+    if (onGround(data.terrain.bounds, x, y) && (exact ? (modules.movement.goTo(x, y, heading), true) : modules.movement.goSpot(x, y, heading))) return;
     modules.movement.goPlace(first.point[0] / 10, first.point[1] / 10, m.start.heading_deg);
     modules.ui.notice("That spot is outside the city drawn here, so you are on the " + first.name + ".", 8000);
   };

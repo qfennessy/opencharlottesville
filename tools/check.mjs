@@ -611,6 +611,54 @@ for (const place of places) {
       if (!/^\W*Curb ramp[^]*Slope along the ramp/.test(ramp || "")) problems.push("no curb ramp card: " + (ramp || "none in view").slice(0, 60));
       await page.screenshot({path: join(options.out, `ramp-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     }
+    // The two ways out of the walk (report.mjs). Their addresses are read, never opened.
+    const out = await page.evaluate(() => {
+      const {ctx, modules} = cvilleWalk, photo = document.querySelector("#photo"), press = e => photo.dispatchEvent(new Event(e));
+      document.querySelector("#info .close")?.click(); // no card
+      press("focus");
+      const pano = new URL(photo.href || location.href), [lat, lon] = (pano.searchParams.get("viewpoint") || "").split(",").map(Number);
+      document.querySelector("#reportOpen").click();
+      const issue = new URL(document.querySelector("#reportIssue").href), mail = document.querySelector("#reportMail").href;
+      const open = document.querySelector("#report").open, spot = /#at=(-?[\d.]+),(-?[\d.]+),(\d+)/.exec(issue.searchParams.get("body"));
+      document.querySelector("#reportClose").click();
+      const box = document.querySelector("#helpers").getBoundingClientRect(), covered = [...document.querySelectorAll("#photo,#reportOpen")].some(e => {
+        const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return !e.contains(hit);
+      });
+      modules.movement.setView("roof");
+      const above = {href: photo.getAttribute("href"), disabled: photo.getAttribute("aria-disabled"), says: document.querySelector("#photoSays").textContent};
+      modules.movement.setView("street");
+      return {pano: pano.href, lat, lon, heading: Number(pano.searchParams.get("heading")), want: Math.round(ctx.state.heading) % 360, rel: photo.rel + " " + photo.target,
+        issue: issue.origin + issue.pathname, title: issue.searchParams.get("title"), mail, open, body: issue.searchParams.get("body"), spot: spot && spot.slice(1).map(Number), covered, inside: box.left >= 0 && box.right <= innerWidth, above};
+    });
+    if (!out.pano.startsWith("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=") || !(out.lat > 37.9 && out.lat < 38.2 && out.lon > -78.6 && out.lon < -78.3) ||
+      out.heading !== out.want || out.rel !== "noopener _blank") problems.push("the street photo link is wrong: " + out.pano);
+    if (!out.open || out.issue !== "https://github.com/qfennessy/opencharlottesville/issues/new" || !/^Mistake near ./.test(out.title) || !out.spot || !/&from=report\n/.test(out.body) || !out.mail.startsWith("mailto:qfennessy@gmail.com?subject=") || !out.mail.includes("%23at%3D"))
+      problems.push("the mistake report is wrong: " + JSON.stringify([out.issue, out.title, out.spot, out.mail]));
+    if (out.covered || !out.inside) problems.push("the Street photo and mistake buttons are covered or off the screen");
+    if (out.above.href !== null || out.above.disabled !== "true" || !/Street view/.test(out.above.says)) problems.push("the street photo link is not off above the roofs: " + JSON.stringify(out.above));
+    if (out.spot) {
+      // The link in the report puts the walker back on that spot, facing the same way. A card's records come along.
+      const back = await page.evaluate(async ([lat, lon, heading]) => {
+        const {modules, ctx} = cvilleWalk, before = modules.movement.position(), frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        modules.movement.goPlace(2591, -2218, 0);
+        location.hash = `#at=${lat},${lon},${heading}&from=report`;
+        await frame();
+        await frame();
+        const now = modules.movement.position();
+        let body = "";
+        for (let u = 0.9; u > 0 && !body; u -= 0.1) for (let v = 0.35; v < 0.6 && !body; v += 0.05) {
+          cvilleWalk.pick(innerWidth * u, innerHeight * v);
+          if (ctx.W.selected?.row === undefined) continue;
+          document.querySelector("#reportOpen").click();
+          body = new URL(document.querySelector("#reportIssue").href).searchParams.get("body");
+          document.querySelector("#reportClose").click();
+        }
+        return {off: Math.hypot(now.x - before.x, now.y - before.y), turned: Math.abs(((ctx.state.heading - heading + 540) % 360) - 180), body};
+      }, out.spot);
+      if (back.off > 12 || back.turned > 1) problems.push(`the link in a report lands ${Math.round(back.off)} ft off and turned ${Math.round(back.turned)} degrees`);
+      if (back.body && !/\nCard: .*(Structure: |GPIN: |parcel: )/.test(back.body)) problems.push("a report with a building's card open does not name its record: " + back.body);
+    }
   } catch (e) {
     problems.push(e.message.split("\n")[0]);
   }
