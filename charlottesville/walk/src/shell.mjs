@@ -74,6 +74,18 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     }
   }
 
+  // A big store's plain wall: a darker course at its foot, a band under the roof and shallow piers.
+  function storeWall(w, u0, u1, z0, z1, paint) {
+    const tb = get("trim"), was = cur.col;
+    cur.col = new THREE.Color(paint).multiplyScalar(0.72);
+    prism(tb, w, u0, u1, z0 - 1, z0 + 3.2, 0.18, "ftse");
+    prism(tb, w, u0, u1, z1 - 4.6, z1 - 3.4, 0.14, "ftb");
+    cur.col = new THREE.Color(paint).multiplyScalar(0.88);
+    const n = Math.round((u1 - u0) / 34);
+    for (let k = 1; k < n; k++) prism(tb, w, u0 + (u1 - u0) * k / n - 1.1, u0 + (u1 - u0) * k / n + 1.1, z0 + 3.2, z1 - 0.4, 0.3, "fse");
+    cur.col = was;
+  }
+
   // A shop or office street wall as a row of storefront buildings (fronts.mjs frontSegments): each
   // with its own finish and tone, shop colour, upper windows, cornice profile and parapet step, a
   // storefront cornice over the shops and a pier between buildings.
@@ -102,12 +114,13 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       const {n, slot} = segBays(sg);
       const upper = "mask:" + sg.finish + ":" + shape, over = zBody - line > 0.5;
       for (const r of sg.mids) // storeys between the shop and the building's own, where the street is far below its floor
-        wallQuad(get(upper), w, sg.u0, sg.u1, r.z, r.z, r.z + r.h, r.z + r.h, (u, z) => [(u - sg.u0 - SEG_INSET) / slot, (z - r.z) / r.h]);
+        wallQuad(get(r.blank ? "plain:" + sg.finish : upper), w, sg.u0, sg.u1, r.z, r.z, r.z + r.h, r.z + r.h, (u, z) => [(u - sg.u0 - SEG_INSET) / slot, (z - r.z) / r.h]);
       if (over)
         wallQuad(get(upper), w, sg.u0, sg.u1, line, line, zBody, zBody, (u, z) => [(u - sg.u0 - SEG_INSET) / slot, (z - line) / p.storey]);
       const top = tops[i];
       if (top > zBody + 0.02)
         wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, zBody, zBody, top, top, (u, z) => [u / 8.1, (z - line) / p.storey]);
+      if (p.store && sg.shut && len > 12) storeWall(w, sg.u0, sg.u1, sg.floor, top, sg.wall);
       // Storefront cornice between the shops and the storeys over them.
       cur.col = stone;
       if (zBody - shopTop > 0.5) prism(tb, w, sg.u0, sg.u1, shopTop - 0.55, shopTop + 0.2, 0.85, "ftb");
@@ -229,7 +242,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     t.set(L.trim);
     cur = {col: c.clone(), frame: t.clone(), base: p.base, eaveRel: p.eave - p.base,
       interior: (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ? 0 : 2) + ((p.row * 0.618) % 1) * 0.4,
-      cx: p.roof.box.cx, cy: p.roof.box.cy};
+      cx: (p.at || p.roof.box).cx, cy: (p.at || p.roof.box).cy};
     const paint = cur.col, trimCol = cur.frame;
     const footing = new THREE.Color(masonry ? "#b9a99a" : L.finish === "block" ? "#a8a39a" : "#9d978d");
     const zG = p.floor + p.ground, zBody = zG + (p.levels - 1) * p.storey;
@@ -252,7 +265,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       cur.col = paint;
       const top0 = w.z0, top1 = w.z1;
       const B = w.body ? bays(w) : null;
-      if (w.body && (B.n > 0 || shop)) {
+      if (w.body && (B.n > 0 || shop) && (shop || !p.store)) { // a big store has no windows
         const {slot, inset} = B;
         const off = w.run ? w.run[0] : 0;
         const bu = u => (u - inset + off) / slot;
@@ -308,6 +321,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         cur.col = paint;
       } else {
         wallQuad(get("plain:" + L.finish), w, 0, w.len, foot, foot, top0, top1, (u, z) => [u / 8.1, (z - p.floor) / 10.5]);
+        if (p.store && w.body && !w.inner && w.len > 12 && !w.facet) storeWall(w, 0, w.len, p.floor, Math.min(top0, top1), L.wall);
         if (wood && w.len >= 6) {
           cur.col = trimCol;
           prism(get("trim"), w, 0, 0.5, p.floor - 0.2, Math.min(top0, top1, zBody), 0.12, "fs");

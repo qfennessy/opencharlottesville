@@ -85,7 +85,7 @@ export function* reliefSteps(THREE, plans, opts) {
     }
     p.walls.forEach((w, wi) => {
       // A facet of a curved run keeps its painted windows (shell.mjs); no relief bays there.
-      if (!w.body || w.facet || p.drawn?.has(wi)) return; // a front drawn by hand: facades.mjs
+      if (!w.body || w.facet || p.drawn?.has(wi) || p.store && !shopWalls.has(wi)) return; // a front drawn by hand: facades.mjs
       const mx = (w.x0 + w.x1) / 2, my = (w.y0 + w.y1) / 2;
       const dist = Math.hypot(mx - eye[0], my - eye[1]);
       const ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
@@ -304,7 +304,7 @@ export function* reliefSteps(THREE, plans, opts) {
           const {n: un, slot: us} = segBays(sg);
           const ustyle = {kind: skind, style: L.style, year: L.year, trim: sg.trim, accent: sg.accent, front: false,
             levels: p.levels};
-          const upper = sg.mids.map((r, k) => ({z: r.z, sh: r.h, level: k + 20}));
+          const upper = sg.mids.filter(r => !r.blank).map((r, k) => ({z: r.z, sh: r.h, level: k + 20}));
           for (let level = sg.from; level < p.levels; level++) upper.push({z: p.floor + levelZ(p, level), sh: storeyH(p, level), level});
           for (const {z, sh, level} of upper) {
             bz = z;

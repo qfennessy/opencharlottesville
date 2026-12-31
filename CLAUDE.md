@@ -105,6 +105,8 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 - What is real (issue #61): four words, Recorded, Estimated, Drawn and Missing. `walk/src/real.mjs` holds the one list behind the landing page, the walk's "What is real?" and each building card's line, with counts from the data at build time. Say "drawn", not "illustration", to a visitor. A street width from its lanes is estimated. The City's own estimates say "estimated, by the City". The City's value for tax is never called an estimate. Change the list there when the walk gains something.
 
+- Big stores: a shop or cinema of 14,000 sq ft or more with no second storey on record (`storeOf` in `fronts.mjs`) is one storey high with plain walls. With three or more shops mapped inside it is a row, else one store (`p.store = "box"`) with one wide entrance on the side of its parking (`lotWall`), and the sign has the name OpenStreetMap gives. Its details show by the distance to its front (`p.at`), not to its middle.
+
 - Ways out of the walk (`report.mjs`, above the Turn button): "Street photo" opens Google Street View from the nearest point on the street, at street level only, and "Spotted a mistake?" opens a filled-in GitHub issue or email. A report carries the spot, the street and the card's address or record numbers, never anything about a person. Its link ends `&from=report`, which opens on the exact spot, off the street too.
 
 ## Known gaps
@@ -120,7 +122,7 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 - About 180 buildings have no height. Most were built since 2015 or stand under trees.
 - `build/roof_levels.py` reads the 2015 USGS lidar for the whole city, and any 2024 tile in `raw/laz24/`. It writes `data/walk/levels.json` (large buildings cut into parts by roof level) and changes a height only when it is over 8 ft and 30 percent off. Run it after `build_data.py`. One 2024 tile, over the Downtown Mall, is used (`python3 build/fetch_other.py raw downtown`). The rest of that survey is not read, so a building altered between 2015 and 2024 may be drawn at its old height.
 - 138 buildings in the city and 86 in the county (`build/county_levels.py`, after `county.py` and before `roof_look.py`) are cut into parts. A roof level is a flat part of at least 700 sq ft, about 9 ft from the next. Smaller towers, spires and pitched wings are left out, and so are buildings under 2,500 sq ft.
-- A building has one floor level, but each wall comes down to its own ground (`wallRows` and `frontSegments` in `fronts.mjs`), so a street wall has no tall blank stone under its windows. A wood house keeps up to 7 ft of plain foundation. `tools/floors.mjs` checks this. 292 stretches of shop wall stay plain, because no storey leaves room for a shopfront.
+- A building has one floor level, but each wall comes down to its own ground (`wallRows` and `frontSegments` in `fronts.mjs`), so a street wall has no tall blank stone under its windows. A wood house keeps up to 7 ft of plain foundation. `tools/floors.mjs` checks this. 326 stretches of shop wall stay plain, because no storey leaves room for a shopfront.
 - A roof is drawn at its recorded height above the middle of the building. On a steep site with a low height, the uphill wall is mostly under the ground: about 60 buildings show less than 4 ft of it, and 6 none.
 - Scott Stadium is missing. John Paul Jones Arena may lack a height.
 - The query in `fetch_other.py osm` has not been run successfully: the public servers refused the build machine. The saved extract works.
