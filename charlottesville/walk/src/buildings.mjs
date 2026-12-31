@@ -21,6 +21,7 @@
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
+import {steepleGroup, steeplesTable} from "./steeples.mjs";
 import {classOf, lotWall, frontsTable, roofsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
@@ -36,6 +37,7 @@ const FRONTS = "data/walk/fronts.json";
 // Business names recorded in OpenStreetMap (medford_walk/signs.py), lettered on the nearest sign board.
 const SIGNS = "data/walk/signs.json";
 const ROOFS = "data/walk/roofs.json";
+const STEEPLES = "data/walk/steeples.json";
 
 export function createBuildings(ctx) {
   const {THREE, data} = ctx;
@@ -62,7 +64,7 @@ export function createBuildings(ctx) {
   for (const m of Object.values(materials)) eraMaterial(m).userData.shared = true;
   let walls = null;
   const byTile = new Map(), plansByTile = new Map();
-  let fronts = null, index = null, roofs = new Map();
+  let fronts = null, index = null, roofs = new Map(), steeples = new Map();
   let signs = [];
   const gunzip = async res => {
     if (!res.ok) throw new Error(res.url + " " + res.status);
@@ -73,6 +75,8 @@ export function createBuildings(ctx) {
       .catch(err => console.warn("Fronts not loaded; drawing plain structures.", err)),
     fetch(ROOFS).then(gunzip).then(doc => (roofs = roofsTable(fromSteps(doc))))
       .catch(err => console.warn("Roof colours and shapes not loaded; drawing guesses.", err)),
+    fetch(STEEPLES).then(gunzip).then(doc => (steeples = steeplesTable(doc)))
+      .catch(err => console.warn("Steeples not loaded; churches stay without them.", err)),
     fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Sign names not loaded; sign boards stay plain.", err)),
   ]);
@@ -363,6 +367,10 @@ export function createBuildings(ctx) {
     for (const record of recs) {
       const L = SCANNED.get(record.struct);
       if (L && !L.replaces) group.add(landmarkGroup(THREE, L, record, ground, wallsFor(style)));
+    }
+    for (const row of new Set(recs.map(r => r.row))) {
+      const s = steeples.get(row), of = s && recs.filter(r => r.row === row); // the highest part, where a church has several roof levels
+      if (s) group.add(steepleGroup(THREE, s, of.reduce((a, b) => (b.top > a.top ? b : a)), ground, wallsFor(style), planned.find(p => p.record.row === row)?.look));
     }
     group.userData.records = recs;
     byTile.set(t.key, recs);

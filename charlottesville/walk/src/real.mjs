@@ -32,6 +32,7 @@ export function realCounts(json) {
     estimatedHeights: count(estimatedHeight), noHeight: noCity + noCounty, noCity, noCounty,
     photoRoofs: roofs.filter(r => r[2] === 1 || r[2] === 3).length, laserRoofs: roofs.filter(r => r[3] && r[6] < 3).length,
     measuredDecks: decks.filter(d => d.year).length, lineDecks: decks.filter(d => !d.year).length, fronts: FACADES.length,
+    steeples: json("walk/steeples.json").rows.length,
   };
 }
 
@@ -45,6 +46,7 @@ function lists(c, n) {
       "Streets, sidewalks, parks, water and the lie of the land",
       "Names of shops and landmarks",
       `${n(c.measuredDecks)} bridge decks measured by laser`,
+      `${n(c.steeples)} church steeples, their height and simple shape measured by laser`,
       "The seats of Scott Stadium, their slope and height",
       "The tent of the Ting Pavilion and the arch over it, measured by laser",
       "The walls and roofs of the three halls at the south end of the Lawn: outlines from OpenStreetMap, heights measured by laser",
