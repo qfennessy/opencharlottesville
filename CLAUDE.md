@@ -137,6 +137,8 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 - Parked cars (illustration): in the county none stand on a through road and few on a side street, because houses there have driveways. Everywhere a car stands at the kerb only within 110 ft of a building (`byBuilding` in `life.mjs`). `beyond` marks a street past the city line in `driveGraph`.
 
+- Car models (illustration): six types in `cars.mjs`. The pickup, minivan and open two-seater are our own (`charlottesville/cars/`), built in Blender with blender-vehicles; its README says how. Our models are generic: no maker's name, badge or traced car. Up close a parked car is the full model, from 170 to 420 ft (100 to 200 on a phone) a lighter one, and beyond that a simple one. Moving cars past 170 ft are still simple ones. `MIX` sets how often each type stands on a street, and is a guess. Plates are plain, without a state's name.
+
 - Parking lots (`lots.mjs`, illustration): stalls of 9 by 18 ft on both sides of each aisle that OpenStreetMap maps, 58,000 in all, with a car in 4 of 10. They keep off other lanes, sidewalks, buildings and ground that is not a mapped lot. They are worked out only near the walker. `ground.mjs` paints the lines and `life.mjs` places the cars.
 
 - Big stores: a shop or cinema of 14,000 sq ft or more with no second storey on record (`storeOf` in `fronts.mjs`) is one storey high with plain walls. With three or more shops mapped inside it is a row, else one store (`p.store = "box"`) with one wide entrance on the side of its parking (`lotWall`), and the sign has the name OpenStreetMap gives. Its details show by the distance to its front (`p.at`), not to its middle.
