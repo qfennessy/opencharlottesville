@@ -2,7 +2,7 @@
 
 The survey of 2015 is older than many county buildings. This one is Virginia Central 2024 (USGS 3DEP, public domain), in
 squares of 1 km, about 140 MB each. The server sends about 120 KB a second to each reader, so a square takes 20 minutes,
-and four come at a time. Squares with the most buildings that have no height come first. Files go to raw/county24, and one
+and three come at a time. Squares with the most buildings that have no height come first. Files go to raw/county24, and one
 that is already there is kept, so this can be stopped and started again.
 """
 import json, sys, time, urllib.error, urllib.request
@@ -53,9 +53,12 @@ def fetch(name):
                 print(name, whole, time.strftime("%H:%M"), flush=True)
                 return
         except urllib.error.HTTPError as e:
-            if e.code in (403, 404, 429):
+            if e.code in (403, 404):
                 print(name, "refused:", e.code, flush=True)
                 return
+            if e.code == 429:      # too many requests: wait as long as the server asks, or ten minutes
+                wait = e.headers.get("Retry-After") or ""
+                time.sleep(int(wait) if wait.isdigit() else 600)
         except OSError:
             pass
         time.sleep(10)
@@ -65,5 +68,5 @@ if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     names = squares()[:int(sys.argv[3]) if len(sys.argv) > 3 else None]
     print(len(names), "squares", flush=True)
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(3) as pool:
         list(pool.map(fetch, names))

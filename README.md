@@ -59,7 +59,7 @@ Known gaps in this first version:
 
 - About 180 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
 - The City's outlines leave out some buildings that stand, such as part of Walker Upper Elementary School, parking decks and storage buildings. 320 of them, each over 600 sq ft, come from OpenStreetMap and Overture Maps instead. Smaller ones are still missing, and so are parking decks that are level with the street on one side.
-- In Albemarle County the records are the State's, which give no use, year or height. About 3,200 of the 20,410 buildings there have no height yet.
+- In Albemarle County the records are the State's, which give no use, year or height. About 2,500 of the 20,440 buildings there have no height yet.
 - Old Cabell Hall, Rouss Hall and Cocke Hall, at the south end of the Lawn, have mapped outlines and measured roofs. Their columns, windows and doors are drawn. So it is with Memorial Gymnasium and John Paul Jones Arena.
 - The Albemarle County Courthouse comes from measured drawings of 1976. The windows and doors of the court offices beside it are drawn.
 - Inge's Store on West Main Street, the filling station at Fry's Spring, the Carter-Gilmer House, the Farm and the old county jail come from measured drawings of 1979 to 1996, and are drawn as they stood then. The garage doors of the station are drawn.
