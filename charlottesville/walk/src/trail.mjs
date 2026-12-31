@@ -48,7 +48,7 @@ export function createTrail(ctx) {
   function tile(t) {
     if (!data.trail) return null;
     const x0 = t.i * TILE_FT, y0 = t.j * TILE_FT, half = WIDE[ctx.state.mode] / 2, pos = [], ix = [];
-    const decks = data.decks;
+    const decks = ctx.get("decks"); // only the bridges drawn in this mode: Geometry leaves out those no survey measured
     for (const stretch of data.trail.stretches) {
       const {line} = stretch;
       for (let k = 2; k < line.length; k += 2) {

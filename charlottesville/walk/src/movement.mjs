@@ -557,7 +557,8 @@ export function createMovement(ctx) {
     clearTurn();
     ctx.emit("jump");
     setWalking(false);
-    pos = {i: t.next, d: on ? 0 : ctx.data.trail.stretches[t.next].feet + 1e4, dir: pos.dir}; // the navigator clamps d to the length
+    const end = ctx.data.trail.nav.advance({i: t.next, d: 0, dir: 1}, 1e9).d; // nothing joins a stretch, so this stops at its far end
+    pos = {i: t.next, d: on ? 0 : end, dir: pos.dir};
     foot = null;
     onLine();
     turnToPath();

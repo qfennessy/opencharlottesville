@@ -457,8 +457,19 @@ for (const place of places) {
       await page.evaluate(() => cvilleWalk.modules.movement.reverse());
       await page.locator("#trailNext").click();
       await settle();
-      const back = await here();
+      const back = await here(), over = await page.evaluate(() => cvilleWalk.modules.movement.trail());
       if (back.stretch !== 0 || back.off > 4) problems.push("Next stretch does not go back the way it came: " + JSON.stringify(back));
+      if (over && over.left > (await page.evaluate(() => cvilleWalk.ctx.data.trail.stretches[0].feet)) + 5) problems.push("gone back, the card gives more trail ahead than the stretch has: " + Math.round(over.left));
+      if (options.mode === "geometry") {
+        // Stretch 15 crosses a footbridge that no survey measured. Geometry leaves the bridge out, so the trail is drawn across.
+        const drawn = await page.evaluate(() => {
+          const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.ways.includes("way/673198809")), [x, y] = d.point((d.n - 1) / 2, 0);
+          const g = modules.trail.tile({i: Math.floor(x / 1000), j: Math.floor(y / 1000)}), p = g?.geometry.attributes.position;
+          for (let i = 0; p && i < p.count; i += 4) if (Math.hypot((p.getX(i) + p.getX(i + 2)) / 2 - x, -(p.getZ(i) + p.getZ(i + 2)) / 2 - y) < 8) return true;
+          return !!d.year;
+        });
+        if (!drawn) problems.push("the trail has a hole at a bridge that Geometry does not draw");
+      }
       await page.evaluate(() => cvilleWalk.modules.movement.reverse());
       await page.locator("#trailNext").click();
       await settle();
