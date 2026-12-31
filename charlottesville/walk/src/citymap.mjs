@@ -669,14 +669,14 @@ export function createCityMap(ctx, {find, go, goHome}) {
       b.setAttribute("role", "option");
       b.setAttribute("aria-selected", String(i === active));
       name.textContent = it.name;
-      kind.textContent = it.kind;
+      kind.textContent = it.detail || it.kind;
       b.append(name, kind);
       b.addEventListener("click", () => take(it));
       return b;
     }));
     if (!found.length && field.value.trim().length > 1) {
       const p = document.createElement("p");
-      p.textContent = "No Charlottesville street, place or address matches.";
+      p.textContent = "No Charlottesville street, place, shop or address matches.";
       list.replaceChildren(p);
     }
   }

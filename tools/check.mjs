@@ -335,6 +335,18 @@ for (const place of places) {
       if (!await page.locator("#realDialog").isVisible() || !here.length || (listed.length && here.join() !== listed.join())) problems.push("the walk's What is real? is not the landing page's list");
       await page.screenshot({path: join(options.out, `real-${options.size}.jpg`), type: "jpeg", quality: 80});
       await page.locator("#realClose").click();
+      // A shop is found by its name, and choosing it leads there and opens what is known of it.
+      const back = await page.evaluate(() => ({...cvilleWalk.ctx.state}));
+      await page.locator("#search").fill("mudhouse");
+      await page.waitForFunction(() => /Mudhouse[\s\S]*Cafe, /.test(document.querySelector("#results").innerText), null, {timeout: 8000 * SLOW}).catch(() => problems.push("the search does not find a shop by its name"));
+      await page.screenshot({path: join(options.out, `search-${options.size}.jpg`), type: "jpeg", quality: 80});
+      await page.locator("#search").press("Enter");
+      await page.waitForTimeout(800);
+      const shop = await page.evaluate(() => ({card: document.querySelector("#info").innerText, x: cvilleWalk.ctx.state.x, y: cvilleWalk.ctx.state.y}));
+      if (!/Mudhouse[\s\S]*Cafe, /.test(shop.card) || !/OpenStreetMap/.test(shop.card) || Math.hypot(shop.x - 1948, shop.y + 1950) > 200) problems.push("choosing a shop does not lead to it: " + JSON.stringify(shop));
+      await page.screenshot({path: join(options.out, `shop-${options.size}.jpg`), type: "jpeg", quality: 80});
+      await page.evaluate(b => cvilleWalk.modules.movement.goTo(b.x, b.y, b.heading), back);
+      await page.waitForTimeout(800);
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
       if (await sound() !== "false") problems.push("sound is on at a first visit");
