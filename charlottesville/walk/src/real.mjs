@@ -45,6 +45,7 @@ function lists(c, n) {
       `${n(c.photoRoofs)} roof colours measured on air photos of 2018 and 2025, and ${n(c.laserRoofs)} roof shapes measured by laser`,
       "Streets, sidewalks, parks, water and the lie of the land",
       "Names of shops and landmarks",
+      "Bus stops, and the scheduled times of Charlottesville Area Transit at each, from its published timetable. They are not live",
       `${n(c.measuredDecks)} bridge decks measured by laser`,
       `${n(c.steeples)} church steeples, their height and simple shape measured by laser`,
       `${n(c.skywalks)} bridges between buildings, over a street or a walkway: places from OpenStreetMap, roofs measured by laser`,

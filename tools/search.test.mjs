@@ -1,0 +1,30 @@
+// The shop search (charlottesville/walk/src/search.mjs) on the published names.
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {test} from "node:test";
+import {norm, rankShops, shopIndex, streetBy, trade} from "../charlottesville/walk/src/search.mjs";
+
+const shops = shopIndex(JSON.parse(readFileSync(new URL("../data/walk/signs.json", import.meta.url))).signs), mall = {x: 2000, y: -2000};
+const find = (text, limit = 8) => rankShops(shops, norm(text), limit, mall);
+
+test("a shop is found by its name, the nearest first", () => {
+  assert.equal(find("Mudhouse")[0].name, "Mudhouse");
+  const all = find("starbucks", 50), far = all.map(s => Math.hypot(s.x - mall.x, s.y - mall.y));
+  assert.ok(all.length > 5 && all.every(s => s.name === "Starbucks") && far.every((d, k) => !k || d >= far[k - 1]));
+});
+test("a shop is found by what it is, after those with the word in their name", () => {
+  assert.ok(find("gas station").every(s => s.what === "Gas station"));
+  const got = find("coffee", 60), last = got.findLastIndex(s => /coffee/i.test(s.name)), first = got.findIndex(s => !/coffee/i.test(s.name));
+  assert.ok(first > 0 && last < first, "names first");
+});
+test("nonsense finds nothing, and an empty shop is not offered", () => {
+  assert.equal(find("zzqx").length, 0);
+  assert.equal(shopIndex([[0, 0, "Old name", "shop=vacant", "node/1"]]).length, 0);
+});
+test("every kind of business has a plain word", () => {
+  for (const s of shops) assert.match(s.what, /^[A-Z][A-Za-z -]+$/, s.name + ": " + s.what);
+  assert.equal(trade("office=architect")[0], "Architect office");
+});
+test("the street beside a shop is the nearest one with a name", () => {
+  assert.equal(streetBy([["", [0, 0, 100, 0]], ["Far Street", [0, 900, 100, 900]], ["Near Street", [0, 100, 100, 100]]], 5, 2), "Near Street");
+});

@@ -1,10 +1,11 @@
-// Place, street and address search for the Medford Walk.
+// Place, street, shop and address search for the Medford Walk.
 // Places: the walk manifest (OpenStreetMap place points). Streets: the names on the street graph
 // (data.streets.paths), each found at the middle of its longest piece. Addresses: MassGIS parcel site
 // addresses with their label points (data/walk/addresses.json, built by
-// medford_walk/feel.py), loaded the first time the box is used.
+// medford_walk/feel.py), loaded the first time the box is used. Shops: the businesses that OpenStreetMap maps
+// (data/walk/signs.json, the names on the shop signs), found by name or by what they are ("coffee").
 //
-// Interface: createSearch(ctx) -> {find(text, limit) -> Promise<[{kind, name, detail, x, y, loc?}]>, warm(), addressOf(loc) -> Promise<name or null>}
+// Interface: createSearch(ctx) -> {find(text, limit) -> Promise<[{kind, name, detail?, x, y, loc?, osm?}]>, warm(), addressOf(loc) -> Promise<name or null>}
 import {fromSteps} from "./steps.mjs";
 
 const ROOT = "";
@@ -37,6 +38,55 @@ export function streetIndex(paths) {
   });
 }
 
+// What a business is, in plain words, by its OpenStreetMap tag, and other words a visitor may type for it.
+const TRADE = {"amenity=cafe": ["Cafe", "coffee"], "amenity=fast_food": ["Fast food", "restaurant"], "amenity=fuel": ["Gas station", "gas fuel"],
+  "amenity=doctors": ["Doctor", "medical"], "amenity=clinic": ["Clinic", "medical doctor"], "amenity=veterinary": ["Vet", "animal"], "amenity=pub": ["Pub", "bar"],
+  "amenity=arts_centre": ["Arts center", ""], "amenity=community_centre": ["Community center", ""], "amenity=townhall": ["Government office", "city hall"],
+  "amenity=pharmacy": ["Pharmacy", "drugstore"], "amenity=cinema": ["Movie theater", "cinema"], "amenity=theatre": ["Theater", ""], "amenity=childcare": ["Child care", ""],
+  "shop=supermarket": ["Supermarket", "grocery"], "shop=convenience": ["Convenience store", ""], "shop=clothes": ["Clothing store", "clothes"], "shop=hairdresser": ["Hair salon", "barber"],
+  "shop=beauty": ["Beauty salon", ""], "shop=car_repair": ["Car repair", "garage mechanic"], "shop=car": ["Car dealer", ""], "shop=car_parts": ["Car parts", ""], "shop=tyres": ["Tire shop", ""],
+  "shop=books": ["Bookstore", "books"], "shop=chemist": ["Drugstore", "pharmacy"], "shop=dry_cleaning": ["Dry cleaner", ""], "shop=doityourself": ["Hardware store", ""],
+  "shop=hardware": ["Hardware store", ""], "shop=alcohol": ["Liquor store", ""], "shop=wine": ["Wine shop", ""], "shop=mobile_phone": ["Phone store", ""], "shop=bicycle": ["Bike shop", "bicycle"],
+  "shop=yes": ["Shop", ""], "shop=e-cigarette": ["Vape shop", ""], "shop=second_hand": ["Second-hand shop", "thrift"], "shop=charity": ["Thrift shop", ""], "shop=jewelry": ["Jewelry store", ""],
+  "shop=shoes": ["Shoe store", ""], "shop=furniture": ["Furniture store", ""], "shop=optician": ["Eye care", "optician glasses"], "shop=pet": ["Pet store", ""], "shop=storage_rental": ["Storage", ""],
+  "leisure=fitness_centre": ["Gym", "fitness"], "leisure=sports_centre": ["Sports center", "gym"], "tourism=guest_house": ["Guest house", "hotel inn"], "craft=brewery": ["Brewery", "beer"],
+  "office=company": ["Office", ""], "office=yes": ["Office", ""], "office=government": ["Government office", ""], "office=estate_agent": ["Real estate office", ""], "office=lawyer": ["Law office", "lawyer"]};
+export function trade(tag) {
+  const [key, value = ""] = tag.split(";")[0].split("="), word = value.replace(/_/g, " ");
+  return TRADE[tag] || [(word[0] || "").toUpperCase() + word.slice(1) + (key === "office" ? " office" : ""), ""];
+}
+/** The businesses to find, from the rows of signs.json: [x, y, name, tag, osm], in tenths of a foot. */
+export function shopIndex(signs) {
+  return signs.filter(s => s[3] !== "shop=vacant").map(([x, y, name, tag, osm]) => {
+    const [what, also] = trade(tag);
+    return {kind: "Shop", name, key: norm(name), what, also: norm(what + " " + also), x: x / 10, y: y / 10, osm};
+  });
+}
+/** The businesses that match, best and then nearest first. A word for the trade counts when it is typed whole or nearly. */
+export function rankShops(shops, q, limit, at) {
+  const words = q.split(" ");
+  return shops.map(s => {
+    const k = s.key, whole = k.split(" ");
+    const score = k === q ? 4 : k.startsWith(q) ? 3 : words.every(w => whole.some(t => t.startsWith(w))) ? 2
+      : q.length > 2 && words.every(w => s.also.split(" ").some(t => t.startsWith(w))) ? 1 : 0;
+    return {s, score, d: Math.hypot(s.x - at.x, s.y - at.y)};
+  }).filter(o => o.score).sort((a, b) => b.score - a.score || a.d - b.d).slice(0, limit).map(o => ({...o.s, score: o.score}));
+}
+/** The name of the nearest named street, or "". */
+export function streetBy(paths, x, y) {
+  let best = 1e9, name = "";
+  for (const p of paths) {
+    const l = p[1];
+    if (!p[0] || !l) continue;
+    for (let k = 2; k < l.length; k += 2) {
+      const ax = l[k - 2] / 10, ay = l[k - 1] / 10, dx = l[k] / 10 - ax, dy = l[k + 1] / 10 - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+      if (d < best) [best, name] = [d, p[0]];
+    }
+  }
+  return name;
+}
+
 export function rank(items, q, limit) {
   const words = q.split(" ");
   const out = [];
@@ -53,7 +103,7 @@ export function rank(items, q, limit) {
 }
 
 export function createSearch(ctx) {
-  let streets = null, streetsFor = null, addresses = null, loading = null;
+  let streets = null, streetsFor = null, addresses = null, loading = null, shops = null, asking = null;
   const places = () => ctx.data.manifest.places.map(p => ({kind: "Place", name: p.name, key: norm(p.name),
     x: p.point[0] / 10, y: p.point[1] / 10, place: p.key}));
   function loadAddresses() {
@@ -65,6 +115,13 @@ export function createSearch(ctx) {
     });
     return loading;
   }
+  function loadShops() {
+    if (!asking) asking = getJSON("data/walk/signs.json").then(d => (shops = shopIndex(d.signs))).catch(err => {
+      console.warn("shop list unavailable", err);
+      asking = null;
+    });
+    return asking;
+  }
   async function find(text, limit = 8) {
     const q = norm(text);
     if (!q) return [];
@@ -74,8 +131,12 @@ export function createSearch(ctx) {
       streetsFor = paths;
     }
     const numbered = /^\d/.test(q);
-    if (numbered || q.length > 2) await loadAddresses();
-    const head = numbered ? [] : [...rank(places(), q, 3), ...rank(streets, q, 5)];
+    await Promise.all([(numbered || q.length > 2) && loadAddresses(), q.length > 1 && loadShops()]);
+    const named = numbered ? [] : [...rank(places(), q, 3), ...rank(streets, q, 5)];
+    // A business whose name begins with what was typed goes before a street that only holds the word.
+    const sold = rankShops(shops || [], q, limit, ctx.get("movement").position()).map(s => ({...s, detail: [s.what, streetBy(paths, s.x, s.y)].filter(Boolean).join(", ")}));
+    const first = sold.filter(s => s.score > 2), begins = it => it.key.startsWith(q);
+    const head = [...named.filter(begins), ...first, ...named.filter(it => !begins(it)), ...sold.filter(s => s.score <= 2)];
     return [...head, ...rank(addresses || [], q, limit - head.length)].slice(0, limit);
   }
   // The site address of a parcel (MassGIS LOC_ID), for the inspector's heading; null if it has none.
@@ -89,5 +150,5 @@ export function createSearch(ctx) {
     }
     return byLoc.get(loc) || null;
   }
-  return {find, warm: loadAddresses, addressOf};
+  return {find, warm: () => (loadShops(), loadAddresses()), addressOf};
 }

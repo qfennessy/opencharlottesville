@@ -2281,6 +2281,8 @@ export function createLife(ctx) {
     liveDrawn,
     audible,
     stopAt,
+    // Every bus stop pole as planned (busstops.mjs): {id, name, x, y, ...}.
+    stopPoles: () => (ensure() ? [...plan.stopsByTile.values()].flat() : []),
     stats:() => ({fg: [fgTries, fgMade], hidden: hiddenNow, laneSeen, ms: timing.length ? [0, 1, 2].map(k => +(timing.reduce((a, t) => a + t[k], 0) / timing.length).toFixed(2)) : null,
       live: {on: liveOn, buses: [...liveNow.values()].filter(o => o.kind === "bus").length, trains: [...liveNow.values()].filter(o => o.kind === "rail").length,
         ids: [...liveNow.keys()]},

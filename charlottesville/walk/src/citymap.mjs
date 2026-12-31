@@ -458,7 +458,11 @@ export function createCityMap(ctx, {find, go, goHome}) {
   }
   /** What the layer on show records where the map was tapped. */
   function sayRecord(px, py) {
-    $("#cityRecord").textContent = ctx.get("maplayers").at(...toFeet(px, py), FINGER / 2 / k, 1 / k);
+    const layers = ctx.get("maplayers"), at = toFeet(px, py), said = layers.at(...at, FINGER / 2 / k, 1 / k), record = $("#cityRecord");
+    record.textContent = said;
+    // A bus stop also gets its next buses (busstops.mjs), once the timetable is here.
+    if (said && layers.current()?.name === "bus-times") ctx.get("busstops").mapText(...at, Math.max(FINGER / 2, 7) / k)
+      .then(next => next && record.textContent === said && (record.textContent = said + "\n\n" + next), () => {});
   }
   function pickAt(clientX, clientY) {
     const b = canvas.getBoundingClientRect(), px = clientX - b.left, py = clientY - b.top;
@@ -669,14 +673,14 @@ export function createCityMap(ctx, {find, go, goHome}) {
       b.setAttribute("role", "option");
       b.setAttribute("aria-selected", String(i === active));
       name.textContent = it.name;
-      kind.textContent = it.kind;
+      kind.textContent = it.detail || it.kind;
       b.append(name, kind);
       b.addEventListener("click", () => take(it));
       return b;
     }));
     if (!found.length && field.value.trim().length > 1) {
       const p = document.createElement("p");
-      p.textContent = "No Charlottesville street, place or address matches.";
+      p.textContent = "No Charlottesville street, place, shop or address matches.";
       list.replaceChildren(p);
     }
   }

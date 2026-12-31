@@ -26,6 +26,7 @@ import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
 import {createDecks} from "./decks.mjs";
 import {createDrains} from "./drains.mjs";
+import {createBusStops} from "./busstops.mjs";
 import {createTrail} from "./trail.mjs";
 import {createTravel} from "./travel.mjs";
 import {createReport} from "./report.mjs";
@@ -278,6 +279,7 @@ async function start() {
   modules.sound = W.sound = createSound(ctx);
   modules.ui = createUI(ctx);
   modules.drains = createDrains(ctx);
+  modules.busstops = createBusStops(ctx);
   modules.trail = createTrail(ctx);
   modules.travel = createTravel(ctx);
   modules.report = createReport(ctx);
