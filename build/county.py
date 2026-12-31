@@ -1,7 +1,8 @@
 """Add the walk beyond the city line, after build_data.py and roof_levels.py: python3 build/county.py <raw> <data>
 
-The area is a strip half a mile to each side of US 29 (Seminole Trail), from the city line to Airport Road, then
-Airport Road and the Charlottesville-Albemarle Airport. The city's own records are not changed: new rows go after the city's, and the manifest keeps where the city's
+There are two areas. One is a strip half a mile to each side of US 29 (Seminole Trail), from the city line to Airport
+Road, then Airport Road and the Charlottesville-Albemarle Airport. The other is Pantops, across the Rivanna River along
+US 250, with Darden Towe Park. The city's own records are not changed: new rows go after the city's, and the manifest keeps where the city's
 end, so running this again gives the same answer. New map features and parcels carry a mark ("c", or the type TAX).
 
 - Building outlines, parcels and addresses: VGIN, Virginia's statewide layers (CC0). They have no height, storeys,
@@ -29,10 +30,12 @@ RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 SRC = RAW / "county"
 ORIGIN = np.array([11486000, 3901000])
 TILE, HALF = 1000, 2500          # feet: a walk tile, and how far the strip goes to each side of US 29
+PANTOPS = 8000, -6300, 16700, 4400   # feet from the origin: west, south, east, north. The river is its west side.
 ALBEMARLE = "51003"
 CROWNS_X0, CROWNS_Y1 = X0 - 11486000, Y1 - 3901000
-PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446), ("rio-hill", "Rio Hill", -78.47331, 38.08725),
-          ("airport", "Charlottesville Airport", -78.44895, 38.13942)]
+PLACES = [("stonefield", "Stonefield", -78.4919, 38.06446, "route-29"), ("rio-hill", "Rio Hill", -78.47331, 38.08725, "route-29"),
+          ("airport", "Charlottesville Airport", -78.44895, 38.13942, "route-29"),
+          ("pantops", "Pantops", -78.44600, 38.03000, "pantops"), ("darden-towe", "Darden Towe Park", -78.45000, 38.04170, "pantops")]
 to_sp = pyproj.Transformer.from_crs(4326, 2284, always_xy=True).transform
 
 
@@ -139,13 +142,19 @@ US29 = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == "w
 road = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == "way" and tags(e).get("name") == "Airport Road" and tags(e).get("highway")])
 field = unary_union([osm_area(e) for e in EL if tags(e).get("aeroway") == "aerodrome"])
 turn = nearest_points(US29, road)[0].y          # where Airport Road leaves US 29
-AREA = unary_union([US29.intersection(box(-20000, -20000, 20000, turn)).buffer(HALF), road.buffer(1500), field.buffer(300)]).difference(DONE)
-AREA = max(polys(AREA.buffer(-60).buffer(60)), key=lambda p: p.area)
+STRIP = unary_union([US29.intersection(box(-20000, -20000, 20000, turn)).buffer(HALF), road.buffer(1500), field.buffer(300)]).difference(DONE)
+STRIP = max(polys(STRIP.buffer(-60).buffer(60)), key=lambda p: p.area)
+river = unary_union([LineString(sp(e["geometry"])) for e in EL if e["type"] == "way" and tags(e).get("waterway") == "river" and tags(e).get("name") == "Rivanna River"])
+east = max(polys(box(*PANTOPS).difference(DONE).difference(river.buffer(1))), key=lambda p: p.area)
+east = max(polys(east.buffer(-60).buffer(60)), key=lambda p: p.area)
+AREAS = [("route-29", "Route 29", STRIP), ("pantops", "Pantops", east)]
+AREA = unary_union([a for _, _, a in AREAS])
 NEAR, OLD = AREA.buffer(500), DONE.buffer(500)          # features reach a little past what is built, as in build_data.py
 OUTSIDE = NEAR.difference(OLD)
 for a in (AREA, NEAR, OLD, OUTSIDE):
     shapely.prepare(a)
-print("area", round(AREA.area / 27878400, 2), "sq mi", [round(v) for v in AREA.bounds])
+for _, n, a in AREAS:
+    print(n, round(a.area / 27878400, 2), "sq mi", [round(v) for v in a.bounds])
 
 # ---------- terrain: the same grid, further north and east ----------
 def covers(what, west, south, east, north):
@@ -176,10 +185,7 @@ coarse = round(400 / step)
 far = shapely.distance(AREA.union(DONE).simplify(50), shapely.points(X, Y)) > 4000
 Z = ground(X, Y)
 Z[-len(old):, :old.shape[1]] = old
-# South of the download the east edge of the city's grid is carried on.
-south_of = Y + ORIGIN[1] < t0.f + t0.e * dem.shape[0]
-south_of[:, :old.shape[1]] = False
-Z[south_of] = np.repeat(Z[:, old.shape[1] - 1:old.shape[1]], cols, 1)[south_of]
+assert Y.min() + ORIGIN[1] > t0.f + t0.e * dem.shape[0], "the terrain download does not reach the city's south edge: change Y0 in fetch_county.py"
 r, c = np.indices(Z.shape) / coarse
 smooth = ndi.map_coordinates(Z[::coarse, ::coarse], [r, c], order=1, mode="nearest")
 added = np.ones(Z.shape, bool)
@@ -201,7 +207,8 @@ for f in json.load(open(SRC / "buildings.json")):
     if g.is_empty or not state_outline_wins(f["a"]["FIPS"], ALBEMARLE, AREA.contains(g.representative_point()), stands(g, before, 0.25)):
         continue
     B.append(dict(g=g, id=f"VGIN {f['a']['OBJECTID']}", kind="Virginia statewide building outline (VGIN)", name="", osm="", levels=0, h=0, hs=0))
-B.sort(key=lambda b: tuple(np.round(b["g"].bounds, 1)))   # the State's row numbers change with each release
+place = lambda b: next((k for k, (_, _, a) in enumerate(AREAS) if a.contains(b["g"].representative_point())), 0)  # noqa: E731
+B.sort(key=lambda b: (place(b), *np.round(b["g"].bounds, 1)))   # the State's row numbers change with each release
 n_state = len(B)
 tree = shapely.STRtree([b["g"] for b in B])
 extra = []
@@ -246,7 +253,7 @@ og = shapely.transform(shapely.from_wkb([r["geometry"] for r in O]), lambda a: n
 ot = shapely.STRtree(og)
 for b in B:
     for i in ot.query(b["g"].representative_point(), "intersects"):
-        if not b["h"] and O[i]["height"]:
+        if not b["h"] and (O[i]["height"] or 0) * 3.28084 >= 3:      # one is given as 0.8 ft
             b.update(h=O[i]["height"] * 3.28084, hs=4)
         if not b["levels"] and O[i]["num_floors"]:
             b["levels"] = O[i]["num_floors"]
@@ -505,11 +512,11 @@ dump("walk/canopy.json", dict(columns=[np.diff(e, prepend=0).tolist(), np.diff(n
 print("trees", len(crowns))
 
 # ---------- the manifest ----------
-for key, name, lon, lat in PLACES:
+for key, name, lon, lat, area in PLACES:
     x, y = to_sp(lon, lat)
-    M["places"].append(dict(key=key, name=name, point=[round((x - ORIGIN[0]) * 10), round((y - ORIGIN[1]) * 10)], area="route-29"))
+    M["places"].append(dict(key=key, name=name, point=[round((x - ORIGIN[0]) * 10), round((y - ORIGIN[1]) * 10)], area=area))
 M["city_rows"] = END
-M["areas"] = [dict(key="route-29", name="Route 29", county="Albemarle County", bounds=[round(v) for v in AREA.bounds], outline=[flat(AREA.simplify(20).exterior.coords)])]
+M["areas"] = [dict(key=k, name=n, county="Albemarle County", bounds=[round(v) for v in a.bounds], outline=[flat(a.simplify(20).exterior.coords)]) for k, n, a in AREAS]
 M["tiles"] = [dict(tile=t["tile"], file="tiles/" + name) for name, pack in sorted(PACKS.items()) for t in pack.values()]
 M["tiles"].sort(key=lambda t: t["tile"])
 M["counts"].update(buildings=N0 + len(B), parcels=END["parcels"] + len(P), tiles=len(M["tiles"]), trees=len(CANOPY["rows"]))

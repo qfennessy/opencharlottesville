@@ -21,6 +21,8 @@ export const VIEWS = {
   "stonefield": {x: -695, y: 10226, heading: 128, street: "Bond Street"},
   "rio-hill": {x: 4594, y: 18451, heading: 215, street: "service"},
   "airport": {x: 11725, y: 37400, heading: 305, street: "Bowen Loop"},
+  "pantops": {x: 12486, y: -2407, heading: 232, street: "service"},
+  "darden-towe": {x: 11325, y: 1830, heading: 242, street: "residential"},
 };
 
 export function viewFor(key) {

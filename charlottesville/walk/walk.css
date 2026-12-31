@@ -98,8 +98,8 @@ body[data-mode=geometry] #lightBar{display:none}
 #info p.small{margin-top:10px}
 #info .what{font-size:14px;font-weight:600;color:#3d5a55;margin:-4px 0 6px}
 #info .sub{font-size:12.5px;color:#52716b;margin:-6px 0 10px}
-/* The card's line of what is real (real.mjs). It reaches a little into the card's padding, to stay on one line. */
-#info p.real{font-size:12px;line-height:1.35;margin:-4px -8px 8px}#info .real b{font-weight:650}
+/* The card's line of what is real (real.mjs). It reaches a little into the card's right padding, to stay on one line. */
+#info p.real{font-size:12px;line-height:1.35;margin:-4px -8px 8px 0}#info .real b{font-weight:650}
 #info .act{margin:0 0 10px}#info a.primary{display:block;text-align:center;text-decoration:none;background:var(--pine);color:#fff;border-radius:10px;padding:9px 12px;font-weight:650}
 #info dl.facts{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:5px;border-top:1px solid var(--edge);padding-top:8px}
 #info dl.facts dt{margin:0;font-size:12.5px}#info dl.facts dd{margin:0;text-align:right}

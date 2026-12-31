@@ -3,7 +3,7 @@
 // that invents anything carries `illustration`, and geometry mode may hold none.
 
 export const SOURCES = {
-  MassGIS: "City of Charlottesville structures and parcels; along Route 29, Virginia statewide outlines and parcels (VGIN); OpenStreetMap buildings outside the city",
+  MassGIS: "City of Charlottesville structures and parcels; in Albemarle County, Virginia statewide outlines and parcels (VGIN); OpenStreetMap buildings outside the city",
   City: "City of Charlottesville Open Data (CC BY 4.0; bus routes: no licence listed)",
   OSM: "(c) OpenStreetMap contributors",
   MBTA: "City of Charlottesville GIS: CAT routes, stops and rail lines",
@@ -126,7 +126,7 @@ const ILLUSTRATED = {
     roof: "#77706a", edge: "#5e5750", slab: "#8f8a80", slabRoof: "#a19b90", slabEdge: "#4b4336",
   },
   illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures",
-    "the thickness, sides, rails, piers and paint of bridges, the steel, stone walls and banks of the railway", "kerb lines and height", "paint line width", "parking bays beside the mapped aisles along Route 29", "the departures boards at the Amtrak station and the airport",
+    "the thickness, sides, rails, piers and paint of bridges, the steel, stone walls and banks of the railway", "kerb lines and height", "paint line width", "parking bays beside the mapped aisles in Albemarle County", "the departures boards at the Amtrak station and the airport",
     // [gauntlet buildings] fronts drawn from the assessor record
     "roof forms and covers that are not measured or tagged (the card says which)", "eaves, rakes and cornices", "paint colours, and wall finishes where the assessor records none",
     "window bays and rhythm, glass, its reflections and rooms",

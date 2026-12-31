@@ -17,6 +17,7 @@ import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.m
 import {deckIndex} from "./decks.mjs";
 import {coverGrid} from "./cover.mjs";
 import {streetSection} from "./streets.mjs";
+import {fromSteps} from "./steps.mjs";
 import {trailIndex} from "./trail.mjs";
 
 const ROOT = "";
@@ -24,7 +25,7 @@ const ROOT = "";
 async function getJSON(path) {
   const res = await fetch(ROOT + path);
   if (!res.ok) throw new Error(path + " " + res.status);
-  return res.json();
+  return fromSteps(await res.json());
 }
 
 /**

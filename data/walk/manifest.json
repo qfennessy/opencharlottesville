@@ -10,10 +10,10 @@
  "unit": "0.1 US survey foot",
  "tile_ft": 1000,
  "counts": {
-  "buildings": 18976,
-  "parcels": 18053,
-  "tiles": 658,
-  "trees": 81125
+  "buildings": 20580,
+  "parcels": 19437,
+  "tiles": 742,
+  "trees": 91792
  },
  "start": {
   "place": "downtown-mall",
@@ -159,6 +159,24 @@
     374512
    ],
    "area": "route-29"
+  },
+  {
+   "key": "pantops",
+   "name": "Pantops",
+   "point": [
+    124714,
+    -23963
+   ],
+   "area": "pantops"
+  },
+  {
+   "key": "darden-towe",
+   "name": "Darden Towe Park",
+   "point": [
+    113169,
+    18638
+   ],
+   "area": "pantops"
   }
  ],
  "osm": {
@@ -169,58 +187,58 @@
   "layers": [
    {
     "path": "data/osm/streets.json",
-    "bytes": 1617321,
+    "bytes": 1825293,
     "key": "streets",
-    "count": 8012,
+    "count": 8996,
     "label": "Streets"
    },
    {
     "path": "data/osm/sidewalks.json",
-    "bytes": 836860,
+    "bytes": 958821,
     "key": "sidewalks",
-    "count": 4441,
+    "count": 5032,
     "label": "Mapped sidewalks"
    },
    {
     "path": "data/osm/paths.json",
-    "bytes": 470311,
+    "bytes": 507380,
     "key": "paths",
-    "count": 2867,
+    "count": 3022,
     "label": "Paths"
    },
    {
     "path": "data/osm/crossings.json",
-    "bytes": 826205,
+    "bytes": 922627,
     "key": "crossings",
-    "count": 5431,
+    "count": 6007,
     "label": "Crossings"
    },
    {
     "path": "data/osm/signals.json",
-    "bytes": 20917,
+    "bytes": 23705,
     "key": "signals",
-    "count": 215,
+    "count": 242,
     "label": "Traffic signals"
    },
    {
     "path": "data/osm/parks.json",
-    "bytes": 132422,
+    "bytes": 142084,
     "key": "parks",
-    "count": 545,
+    "count": 588,
     "label": "Parks and plazas"
    },
    {
     "path": "data/osm/water.json",
-    "bytes": 142268,
+    "bytes": 170542,
     "key": "water",
-    "count": 465,
+    "count": 629,
     "label": "Water"
    },
    {
     "path": "data/osm/pools.json",
-    "bytes": 13163,
+    "bytes": 14540,
     "key": "pools",
-    "count": 58,
+    "count": 63,
     "label": "Pools"
    },
    {
@@ -241,8 +259,8 @@
     "path": "data/osm/parking.json",
     "key": "parking",
     "label": "Parking lots outside the city",
-    "bytes": 41294,
-    "count": 149
+    "bytes": 55237,
+    "count": 199
    },
    {
     "path": "data/osm/aeroway.json",
@@ -3767,6 +3785,13 @@
   {
    "tile": [
     9,
+    -2
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    9,
     -1
    ],
    "file": "tiles/2_-1.json"
@@ -3991,6 +4016,13 @@
   {
    "tile": [
     10,
+    -7
+   ],
+   "file": "tiles/2_-2.json"
+  },
+  {
+   "tile": [
+    10,
     -6
    ],
    "file": "tiles/2_-2.json"
@@ -4013,6 +4045,20 @@
    "tile": [
     10,
     -3
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    10,
+    -2
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    10,
+    -1
    ],
    "file": "tiles/2_-1.json"
   },
@@ -4236,6 +4282,76 @@
   {
    "tile": [
     11,
+    -7
+   ],
+   "file": "tiles/2_-2.json"
+  },
+  {
+   "tile": [
+    11,
+    -6
+   ],
+   "file": "tiles/2_-2.json"
+  },
+  {
+   "tile": [
+    11,
+    -5
+   ],
+   "file": "tiles/2_-2.json"
+  },
+  {
+   "tile": [
+    11,
+    -4
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    11,
+    -3
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    11,
+    -2
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    11,
+    -1
+   ],
+   "file": "tiles/2_-1.json"
+  },
+  {
+   "tile": [
+    11,
+    0
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    11,
+    1
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    11,
+    2
+   ],
+   "file": "tiles/2_0.json"
+  },
+  {
+   "tile": [
+    11,
     3
    ],
    "file": "tiles/2_0.json"
@@ -4432,6 +4548,76 @@
   {
    "tile": [
     12,
+    -7
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    12,
+    -6
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    12,
+    -5
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    12,
+    -4
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    12,
+    -3
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    12,
+    -2
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    12,
+    -1
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    12,
+    0
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    12,
+    1
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    12,
+    2
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    12,
     3
    ],
    "file": "tiles/3_0.json"
@@ -4607,6 +4793,90 @@
   {
    "tile": [
     13,
+    -7
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    13,
+    -6
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    13,
+    -5
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    13,
+    -4
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    13,
+    -3
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    13,
+    -2
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    13,
+    -1
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    13,
+    0
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    13,
+    1
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    13,
+    2
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    13,
+    3
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    13,
+    4
+   ],
+   "file": "tiles/3_1.json"
+  },
+  {
+   "tile": [
+    13,
     26
    ],
    "file": "tiles/3_6.json"
@@ -4726,6 +4996,90 @@
   {
    "tile": [
     14,
+    -7
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    14,
+    -6
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    14,
+    -5
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    14,
+    -4
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    14,
+    -3
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    14,
+    -2
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    14,
+    -1
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    14,
+    0
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    14,
+    1
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    14,
+    2
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    14,
+    3
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    14,
+    4
+   ],
+   "file": "tiles/3_1.json"
+  },
+  {
+   "tile": [
+    14,
     28
    ],
    "file": "tiles/3_7.json"
@@ -4810,6 +5164,90 @@
   {
    "tile": [
     15,
+    -7
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    15,
+    -6
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    15,
+    -5
+   ],
+   "file": "tiles/3_-2.json"
+  },
+  {
+   "tile": [
+    15,
+    -4
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    15,
+    -3
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    15,
+    -2
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    15,
+    -1
+   ],
+   "file": "tiles/3_-1.json"
+  },
+  {
+   "tile": [
+    15,
+    0
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    15,
+    1
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    15,
+    2
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    15,
+    3
+   ],
+   "file": "tiles/3_0.json"
+  },
+  {
+   "tile": [
+    15,
+    4
+   ],
+   "file": "tiles/3_1.json"
+  },
+  {
+   "tile": [
+    15,
     29
    ],
    "file": "tiles/3_7.json"
@@ -4873,6 +5311,90 @@
   {
    "tile": [
     16,
+    -7
+   ],
+   "file": "tiles/4_-2.json"
+  },
+  {
+   "tile": [
+    16,
+    -6
+   ],
+   "file": "tiles/4_-2.json"
+  },
+  {
+   "tile": [
+    16,
+    -5
+   ],
+   "file": "tiles/4_-2.json"
+  },
+  {
+   "tile": [
+    16,
+    -4
+   ],
+   "file": "tiles/4_-1.json"
+  },
+  {
+   "tile": [
+    16,
+    -3
+   ],
+   "file": "tiles/4_-1.json"
+  },
+  {
+   "tile": [
+    16,
+    -2
+   ],
+   "file": "tiles/4_-1.json"
+  },
+  {
+   "tile": [
+    16,
+    -1
+   ],
+   "file": "tiles/4_-1.json"
+  },
+  {
+   "tile": [
+    16,
+    0
+   ],
+   "file": "tiles/4_0.json"
+  },
+  {
+   "tile": [
+    16,
+    1
+   ],
+   "file": "tiles/4_0.json"
+  },
+  {
+   "tile": [
+    16,
+    2
+   ],
+   "file": "tiles/4_0.json"
+  },
+  {
+   "tile": [
+    16,
+    3
+   ],
+   "file": "tiles/4_0.json"
+  },
+  {
+   "tile": [
+    16,
+    4
+   ],
+   "file": "tiles/4_1.json"
+  },
+  {
+   "tile": [
+    16,
     30
    ],
    "file": "tiles/4_7.json"
@@ -4925,6 +5447,90 @@
     37
    ],
    "file": "tiles/4_9.json"
+  },
+  {
+   "tile": [
+    17,
+    -7
+   ],
+   "file": "tiles/4_-2.json"
+  },
+  {
+   "tile": [
+    17,
+    -6
+   ],
+   "file": "tiles/4_-2.json"
+  },
+  {
+   "tile": [
+    17,
+    -5
+   ],
+   "file": "tiles/4_-2.json"
+  },
+  {
+   "tile": [
+    17,
+    -4
+   ],
+   "file": "tiles/4_-1.json"
+  },
+  {
+   "tile": [
+    17,
+    -3
+   ],
+   "file": "tiles/4_-1.json"
+  },
+  {
+   "tile": [
+    17,
+    -2
+   ],
+   "file": "tiles/4_-1.json"
+  },
+  {
+   "tile": [
+    17,
+    -1
+   ],
+   "file": "tiles/4_-1.json"
+  },
+  {
+   "tile": [
+    17,
+    0
+   ],
+   "file": "tiles/4_0.json"
+  },
+  {
+   "tile": [
+    17,
+    1
+   ],
+   "file": "tiles/4_0.json"
+  },
+  {
+   "tile": [
+    17,
+    2
+   ],
+   "file": "tiles/4_0.json"
+  },
+  {
+   "tile": [
+    17,
+    3
+   ],
+   "file": "tiles/4_0.json"
+  },
+  {
+   "tile": [
+    17,
+    4
+   ],
+   "file": "tiles/4_1.json"
   },
   {
    "tile": [
@@ -5251,6 +5857,119 @@
      104200,
      -31008,
      92567
+    ]
+   ]
+  },
+  {
+   "key": "pantops",
+   "name": "Pantops",
+   "county": "Albemarle County",
+   "bounds": [
+    8205,
+    -6300,
+    16700,
+    4400
+   ],
+   "outline": [
+    [
+     82064,
+     -28568,
+     82123,
+     -26668,
+     83439,
+     -23546,
+     84207,
+     -15675,
+     84722,
+     -13759,
+     87424,
+     -9755,
+     93123,
+     -4741,
+     96626,
+     -732,
+     99282,
+     3167,
+     101400,
+     7821,
+     102306,
+     13855,
+     102050,
+     18818,
+     99112,
+     26966,
+     99609,
+     31037,
+     100146,
+     32379,
+     102527,
+     33448,
+     104836,
+     33413,
+     109395,
+     32947,
+     114543,
+     31482,
+     116170,
+     31682,
+     120880,
+     33793,
+     123288,
+     43537,
+     123757,
+     43989,
+     166400,
+     44000,
+     166864,
+     43781,
+     167000,
+     -62400,
+     166781,
+     -62864,
+     107668,
+     -62957,
+     105865,
+     -60525,
+     102825,
+     -58376,
+     100530,
+     -57294,
+     100236,
+     -55340,
+     104478,
+     -44561,
+     105219,
+     -41170,
+     106003,
+     -39387,
+     107299,
+     -31465,
+     103790,
+     -26931,
+     102684,
+     -25780,
+     100559,
+     -24365,
+     97925,
+     -24321,
+     96189,
+     -24686,
+     92961,
+     -26010,
+     89411,
+     -29613,
+     88204,
+     -31696,
+     85823,
+     -33251,
+     84443,
+     -33096,
+     83355,
+     -32109,
+     82441,
+     -30240,
+     82064,
+     -28568
     ]
    ]
   }

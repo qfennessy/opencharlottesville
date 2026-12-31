@@ -16,11 +16,11 @@ const LIMITS = ["Facades, windows, doors, wall colours, tree shapes, cars, peopl
   "The sidewalk survey is from June to August 2023. Later repairs are not shown, and nothing here says that a route is accessible.",
   "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
   "Years built are the City assessor's, and many old ones look like round guesses. Buildings that were torn down are missing.",
-  "Along Route 29, in Albemarle County, the records are the State's outlines, parcels and addresses. They give no use, year or height. Nearly one building in four there has no height, and one that changed after the 2015 laser survey may be drawn at its old height."];
+  "In Albemarle County, the records are the State's outlines, parcels and addresses. They give no use, year or height. Nearly one building in four there has no height, and one that changed after the 2015 laser survey may be drawn at its old height."];
 
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
 export const DATA = [
-  ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; along Route 29, " + VGIN + "; elsewhere outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap rows",
+  ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; in Albemarle County, " + VGIN + "; elsewhere outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap rows",
     "Outlines in tenths of a foot from the origin"],
   ["walk/heights.json", "Building heights", CITY + ", USGS lidar, Overture Maps", "https://opendata.charlottesville.org", ODBL, "CC BY 4.0, public domain, and ODbL 1.0 for Overture Maps and OpenStreetMap rows",
     "rows: building, height in feet above its ground, source"],
@@ -35,7 +35,7 @@ export const DATA = [
     "runs: pairs of a count of squares and their value, by rows from the north west. The file says what a value means"],
   ["walk/trail.json", "The loop of the Rivanna Trail as mapped, stretch by stretch, with the gap after each", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
     "p: the line of a stretch, east and north in tenths of a foot from the origin. feet: its length. gap: feet in a straight line to the next stretch. near: the closest named street. covers: building rows the walk leaves out because they outline a footbridge"],
-  ["walk/fronts.json", "Assessor facts used to draw buildings: use, storeys, year built, walls and roof. Along Route 29, the address and the OpenStreetMap building type", CITY + "; along Route 29, " + VGIN + " and " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN addresses, ODbL 1.0 for OpenStreetMap names and types",
+  ["walk/fronts.json", "Assessor facts used to draw buildings: use, storeys, year built, walls and roof. In Albemarle County, the address and the OpenStreetMap building type", CITY + "; in Albemarle County, " + VGIN + " and " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN addresses, ODbL 1.0 for OpenStreetMap names and types",
     "No positions. structures joins a building in the tiles to its parcel"],
   ["walk/parcel-facts.json", "Zoning, neighborhood, school zone, historic district, 2021 flood area, tree cover, rooftop solar and permits by parcel", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
     "No positions. Keyed by the City's parcel number. canopy, flood100 and flood500 are percent of the parcel"],
@@ -43,7 +43,7 @@ export const DATA = [
     "No positions and no owners. Keyed by the City's parcel number (GPIN), in the file numbered GPIN modulo 64. home: bedrooms, full baths, half baths, all rooms, finished sq ft, basement, heating, fireplaces. value: the first year, then hundreds of dollars for each year. sales: date, dollars, parcels recorded with that date and price"],
   ["walk/schools.json", "The named schools OpenStreetMap maps, for the distance from a home in Find homes", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
     "g: the outline or point of a school, east and north in tenths of a foot from the origin, one pair after another"],
-  ["walk/addresses.json", "Street addresses with a point for each", CITY + "; along Route 29, " + VGIN, "https://opendata.charlottesville.org", CC, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows",
+  ["walk/addresses.json", "Street addresses with a point for each", CITY + "; in Albemarle County, " + VGIN, "https://opendata.charlottesville.org", CC, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows",
     "Address, east and north in tenths of a foot from the origin, parcel"],
   ["walk/canopy.json", "Tree crowns estimated from satellite images", "Meta and World Resources Institute, Canopy Height Maps v2, imagery © 2016 Vantor", "https://registry.opendata.aws/dataforgood-fb-forests/", CC, "CC BY 4.0",
     "columns, one entry for each tree: east, north, tree height above the ground, crown width, OpenStreetMap tree ID, distance to the nearest building (60 ft at most). Lengths are in tenths of a foot, and positions are from the origin. After the first, each east and north is the difference from the tree before it. The ID is a plain number that matches OBJECTID in city/trees.json, or 0 for none"],
@@ -59,7 +59,7 @@ export const DATA = [
     "east and north in tenths of a foot from the origin"],
   ["osm/streets.json", "Streets and paths", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
     "Lines in tenths of a foot from the origin"],
-  ["osm/parking.json", "Parking lots along Route 29", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+  ["osm/parking.json", "Parking lots in Albemarle County", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
     "Outlines in tenths of a foot from the origin"],
   ["osm/aeroway.json", "Airport runway, taxiways and aprons", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
     "Middle lines and outlines in tenths of a foot from the origin"],
@@ -73,7 +73,7 @@ export const DATA = [
     "Points in tenths of a foot from the origin"],
   ["walk/signs.json", "Business and landmark names for signs", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
     "rows: east and north in tenths of a foot from the origin, name, kind, OpenStreetMap ID"],
-  ["walk/skyline.json", "A box around each building, for the far view", CITY + "; along Route 29, " + VGIN + "; elsewhere outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap rows",
+  ["walk/skyline.json", "A box around each building, for the far view", CITY + "; in Albemarle County, " + VGIN + "; elsewhere outside the city, " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap rows",
     "rows: building, tile, centre, half length and width in feet, angle"],
   ["city/bridges.json", "Bridge outlines", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
     "Outlines in tenths of a foot from the origin"],
@@ -225,14 +225,16 @@ ${body}
 <ul class="others"><li><a href="/">Home page</a></li>${m.places.map(q => `<li><a href="/places/${esc(q.key)}/">${esc(q.name)}</a></li>`).join("")}</ul>`}));
 
   // ---------- the list of data files ----------
-  const base = `${site}/walk/data/`, bytes = p => {
-    const s = statSync(resolve(root, "data", p));
-    return s.isDirectory() ? readdirSync(resolve(root, "data", p)).reduce((t, f) => t + statSync(resolve(root, "data", p, f)).size, 0) : s.size;
+  const base = `${site}/walk/data/`, sent = p => resolve(dist, "walk/data", p), bytes = p => {
+    const s = statSync(sent(p));
+    return s.isDirectory() ? readdirSync(sent(p)).reduce((t, f) => t + statSync(resolve(sent(p), f)).size, 0) : s.size;
   };
+  // bundle.mjs has written the large map files with steps for positions (walk/src/steps.mjs).
+  const steps = p => (/^(osm|city)\/.*json$/.test(p) && JSON.parse(readFileSync(sent(p), "utf8")).differences ? ". In each line or ring, every point after the first is the step from the one before it" : "");
   const layers = json("maplayers/index.json").layers.map(l => ["maplayers/" + (l.file || (l.folder ? l.folder + "index.json" : l.picture.file)), `${l.title}, a layer of the city map. ${l.note}`, l.source, l.url, {"CC BY 4.0": CC, "ODbL 1.0": ODBL}[l.licence] || l.licence_url || null, l.licence,
     l.folder ? "Feet from the origin. The list names square WebP pictures in five sizes, in the same folder" : l.picture ? "A picture. west and north are feet from the origin to its top left corner, and each pixel is " + l.picture.cell + " ft" : "Whole feet from the origin. Names, colours and the meaning of each row are in maplayers/index.json"]);
   layers.unshift(["maplayers/index.json", "The layers of the city map: names, colours, notes, sources and what the numbers in each layer's file mean", "Open Charlottesville. Each layer names its own source", REPO, null, "Each layer names its own", "No positions of its own. A row starts with the number of its line in key, and its last facts fill {0}, {1} in say"]);
-  const files = [...DATA, ...layers].map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units, bytes: bytes(path),
+  const files = [...DATA, ...layers].map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units: units + steps(path), bytes: bytes(path),
     ...(path.endsWith("/") ? {note: "The url is the list of tiles. Each tile's file is relative to walk/data/walk/."} : {})}));
   write("data/index.json", JSON.stringify({title: "Open Charlottesville data files", home: site + "/", put_together: m.snapshot, code: REPO,
     coordinates: {crs: m.crs, name: "NAD83 / Virginia South, US survey feet", origin: m.origin, how: "Turn a position into feet from the origin, using the units given with each file. Then add the origin to get EPSG:2284 east and north."},
