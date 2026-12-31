@@ -267,7 +267,8 @@ export function createDecks(ctx) {
     for (const k of stations) {
       const [ux, uy] = d.dir[k], at = (s, off, h = 0) => up(d.point(s, off), h);
       if (geometry) {
-        body.quad(at(k, d.left, 0.05), at(k, -d.right, 0.05), at(k + 1, -d.right, 0.05), at(k + 1, d.left, 0.05), tint.plain);
+        // No record gives the width of the track's bed, so of a railway only the line is drawn.
+        if (d.kind !== "rail") body.quad(at(k, d.left, 0.05), at(k, -d.right, 0.05), at(k + 1, -d.right, 0.05), at(k + 1, d.left, 0.05), tint.plain);
         body.quad(at(k, 1.1, 0.12), at(k, -1.1, 0.12), at(k + 1, -1.1, 0.12), at(k + 1, 1.1, 0.12), d.kind === "rail" ? tint.track : tint.line);
         continue;
       }
