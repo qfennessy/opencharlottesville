@@ -50,6 +50,7 @@ function lists(c, n) {
       "The seats of Scott Stadium, their slope and height",
       "The tent of the Ting Pavilion and the arch over it, measured by laser",
       "The Albemarle County Courthouse, from measured drawings of 1976, with its cupola measured by laser",
+      "Inge’s Store, Fry’s Spring Filling Station and the Carter-Gilmer House, from measured drawings of 1979 to 1982",
       "The walls and roofs of the three halls at the south end of the Lawn, of Memorial Gymnasium and of John Paul Jones Arena: outlines from OpenStreetMap, heights measured by laser",
       `The Rotunda’s shape, and the main heights of the ${n(c.fronts)} fronts drawn by hand`,
       "The shapes of The Haven, Woolen Mills Chapel and the amphitheatre’s seats, from laser scans",
