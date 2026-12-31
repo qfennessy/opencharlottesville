@@ -113,6 +113,7 @@ export function createLife(ctx) {
   // Bridges (decks.mjs): what moves is on a deck when it goes the deck's way, and what stands belongs to the nearest street.
   const tread = (x, y, h, foot = false) => ctx.get("decks").level(x, y, Math.sin(h), Math.cos(h), foot) ?? ground(x, y);
   const stand = (x, y) => ctx.get("decks").stand(x, y), kept = (o, tall) => ctx.get("decks").keep(o.x, o.y, tall);
+  const trackbed = (x, y) => ctx.get("decks").rail(x, y);
   // A car's turn and lean on the road: heading h (radians from north) with its nose and side tipped to
   // the ground under its ends and sides, so a car on a hill sits on all four wheels. Writes into q.
   const slopeF = new THREE.Vector3(), slopeR = new THREE.Vector3(), slopeU = new THREE.Vector3(), slopeB = new THREE.Matrix4();
@@ -396,7 +397,7 @@ export function createLife(ctx) {
         if (q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) {
           if (!run) {
             runs.push((run = []));
-            run.bias = k * 0.04; // beds of neighbouring lines that overlap do not flicker
+            run.bias = (k % 6) * 0.04; // beds of neighbouring lines that overlap do not flicker
           }
           run.push([q.x, q.y]);
         } else run = null;
@@ -506,7 +507,7 @@ export function createLife(ctx) {
     const fittings = fittingMeshes(THREE, (plan.fittingsByTile.get(t.key) || []).filter(o => kept(o, 8)), stand, phone);
     if (fittings) group.add(fittings);
     hider.register("tile " + t.key, fittings);
-    const track = trackMeshes(THREE, trackRuns(t.i, t.j), ground, phone);
+    const track = trackMeshes(THREE, trackRuns(t.i, t.j), trackbed, phone);
     if (track) group.add(track);
     return group.children.length ? group : null;
   }
@@ -1635,7 +1636,7 @@ export function createLife(ctx) {
     const d = Math.hypot(dx, dy) || 1, tx = dx / d, ty = dy / d;
     const mx = sb < 0 ? b.x - (tx * (sf - sb)) / 2 : (a.x + b.x) / 2, my = sb < 0 ? b.y - (ty * (sf - sb)) / 2 : (a.y + b.y) / 2;
     const x = mx + ty * offset, y = my - tx * offset;
-    mesh.position.set(x, ground(x, y) + lift, -y);
+    mesh.position.set(x, trackbed(x, y) + lift, -y);
     mesh.rotation.y = -Math.atan2(tx, ty) + Math.PI;
   }
 

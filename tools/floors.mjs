@@ -174,23 +174,34 @@ const eating = pieces.filter(o => o.kind === "cafe" || o.kind === "table").lengt
 console.log(blocked.length || few ? `FAIL ${blocked.length} of ${pieces.length} pieces of street furniture are in the way or off the sidewalk` : `ok   ${pieces.length} pieces of furniture on the Corner and West Main (${eating} tables) leave the sidewalk open`);
 
 // A bridge meets the ground at both ends, is no steeper than a street, and leaves room for what passes below it.
+// A railway bridge clears the street, the track never jumps or dips where the walk goes, and no street that crosses on the level is walled off.
 const decks3d = deckIndex(read("data/walk/decks.json"), ground), wrong = [];
 const rails = read("data/layers/service-shapes.json").shapes.map(s => s.line);
 for (const d of decks3d.list) {
   const at = k => [d.p[2 * k], d.p[2 * k + 1]], steep = Math.max(...d.z.slice(1).map((z, k) => Math.abs(z - d.z[k]))) / 10;
-  for (const k of d.join ? [d.n - 1] : [0, d.n - 1]) if (Math.abs(d.air[k]) > 0.5) wrong.push([d, "ends " + d.air[k].toFixed(1) + " ft off the ground", at(k)]);
-  if (steep > (d.kind === "path" ? 0.17 : 0.14)) wrong.push([d, "has a slope of " + Math.round(steep * 100) + "%", at(0)]);
+  for (const k of d.join ? [d.n - 1] : [0, d.n - 1]) if (Math.abs(d.air[k]) > (d.kind === "rail" ? 1.6 : 0.5)) wrong.push([d, "ends " + d.air[k].toFixed(1) + " ft off the ground", at(k)]);
+  if (steep > {path: 0.17, street: 0.14, rail: 0.05}[d.kind]) wrong.push([d, "has a slope of " + Math.round(steep * 100) + "%", at(0)]);
 }
 let over = 0;
-for (const line of rails)
+const passed = new Set();
+for (const line of rails) {
+  let before = null;
   for (let k = 1; k < line.length; k++) {
     const [ax, ay] = line[k - 1], [bx, by] = line[k], steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 10);
-    for (let s = 0; s < steps; s++) for (const h of decks3d.at(ax + (bx - ax) * s / steps, ay + (by - ay) * s / steps)) {
-      if (h.d.kind !== "street" || h.k < h.d.over[0] || h.k > h.d.over[1]) continue;
-      over++;
-      if (h.air < 9) wrong.push([h.d, "is only " + h.air.toFixed(1) + " ft over the track", at2(h.d, h.k)]);
+    for (let s = 0; s < steps; s++) {
+      const x = ax + (bx - ax) * s / steps, y = ay + (by - ay) * s / steps;
+      for (const h of decks3d.at(x, y)) {
+        if (h.d.kind !== "street" || h.k < h.d.over[0] || h.k > h.d.over[1]) continue;
+        over++;
+        const room = h.z - (decks3d.rail(x, y) ?? ground(x, y));
+        if (room < 9) wrong.push([h.d, "is only " + room.toFixed(1) + " ft over the track", at2(h.d, h.k)]);
+      }
+      const bed = decks3d.rail(x, y) ?? ground(x, y);
+      if (before !== null && Math.abs(bed - before) > 3 && x > -9000 && x < 9000 && y < 13000) wrong.push([{name: "The track"}, "jumps " + (bed - before).toFixed(1) + " ft", [x, y]]);
+      before = bed;
     }
   }
+}
 function at2(d, k) {
   return d.point(k, 0).slice(0, 2);
 }
@@ -203,12 +214,17 @@ for (const f of raw["osm:streets"]) if (f.kind === "line") for (const l of f.g) 
       const x = ax + dx * s / steps, y = ay + dy * s / steps, z = decks3d.level(x, y, dx, dy) ?? ground(x, y);
       if (last !== null && Math.abs(z - last) > 3) wrong.push([{name: f.tags.name || f.id}, "jumps " + (z - last).toFixed(1) + " ft", [x, y]]);
       last = z;
+      const h = f.kind === "line" && !decks3d.on(x, y, dx, dy) && decks3d.at(x, y).find(h => h.d.kind === "rail" && Math.abs(h.off) < 8);
+      if (!h || h.air < 2) continue;
+      if (!h.open) wrong.push([{name: f.tags.name || f.id}, "runs into the bank of a railway, " + h.air.toFixed(1) + " ft high", [x, y]]);
+      else if (h.air < 11) wrong.push([{name: f.tags.name || f.id}, "has only " + (h.air - 3).toFixed(1) + " ft under a railway bridge", [x, y]]);
+      else passed.add(f.tags.name || f.id);
     }
   }
 }
-if (decks3d.list.length < 60 || over < 50) wrong.push([{name: "The list of bridges"}, `is short: ${decks3d.list.length}, and ${over} points over a track`, [0, 0]]);
-for (const [d, what, at] of wrong.slice(0, 20)) console.log("FAIL", d.name || d.ways[0] || "a side street", what, "at", at.map(Math.round).join(","));
-console.log(wrong.length ? `FAIL ${wrong.length} faults in the bridges` : `ok   ${decks3d.list.length} bridges and the side streets that join them meet the ground and clear the railway`);
+if (decks3d.list.length < 60 || over < 50 || passed.size < 10) wrong.push([{name: "The list of bridges"}, `is short: ${decks3d.list.length}, ${over} points over a track, and ${passed.size} streets under one`, [0, 0]]);
+for (const [d, what, at] of wrong.slice(0, 40)) console.log("FAIL", d.name || d.ways[0] || "a side street", what, "at", at.map(Math.round).join(","));
+console.log(wrong.length ? `FAIL ${wrong.length} faults in the bridges` : `ok   ${decks3d.list.length} bridges and the side streets that join them meet the ground and clear the railway, and ${passed.size} streets pass under it`);
 
 // The Rivanna Trail is walked from end to end, 4 ft at a time: every step on the ground or on a bridge's deck,
 // with no jump in height, inside no building, and inside the ground that was surveyed.
