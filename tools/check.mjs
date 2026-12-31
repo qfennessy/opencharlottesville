@@ -773,6 +773,15 @@ for (const place of places) {
       });
       if (!(top > 70 && top < 73)) problems.push("the Rotunda's skylight is " + top + " ft above its terraces, not 71");
     }
+    if (place === "downtown-mall") {
+      // The steeple of First United Methodist Church, up to its measured tip, on the record of its church.
+      const got = await page.evaluate(() => {
+        const {ctx, modules} = cvilleWalk, tops = [];
+        ctx.world.traverse(o => { if (o.name === "Steeple") tops.push(new ctx.THREE.Box3().setFromObject(o).max.y); });
+        return {tops, feet: Math.max(...modules.buildings.near(2520, -1420, 60).map(r => r.steeple?.feet || 0))};
+      });
+      if (!got.tops.some(t => Math.abs(t - 611.6) < 0.5) || !(got.feet > 120 && got.feet < 140)) problems.push("the steeple on Jefferson Street is not drawn: " + JSON.stringify(got));
+    }
     if (place === "court-square") {
       // The sidewalk survey: turn it on, then tap the nearest curb ramp in view and read its card.
       await page.evaluate(() => document.querySelector("#surveySwitch").click());

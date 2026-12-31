@@ -27,6 +27,8 @@ export const DATA = [
     "rows: building, height in feet above its ground, source"],
   ["walk/levels.json", "Roof levels of large buildings", "USGS 3D Elevation Program lidar, 2015 and 2024", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
     "Roof heights in feet above sea level (NAVD88). Outlines in tenths of a foot from the origin"],
+  ["walk/steeples.json", "Steeples of churches: a simple shape fitted to the points of a laser survey", "USGS 3D Elevation Program lidar, 2015 and 2024", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
+    "rows: building, survey, middle in tenths of a foot from the origin, then heights in feet above sea level (NAVD88) and widths in feet, as fields names them"],
   ["walk/roofs.json", "Roof colours and shapes", CITY + ", 2018 color air photo. USDA National Agriculture Imagery Program, 2025. USGS lidar of 2015 and 2024. " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for colours from the photo, public domain for USDA colours and lidar shapes, ODbL 1.0 for OpenStreetMap rows",
     "rows: building, colour, where it is from, shape, rise per 100 across, ridge in degrees from east, where it is from, brick"],
   ["walk/decks.json", "Bridges, with the height of each deck", "Places from OpenStreetMap contributors. Heights from USGS lidar of 2015 and 2024. Widths from City of Charlottesville bridge outlines", "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0 for places, public domain for heights, CC BY 4.0 for City outlines",

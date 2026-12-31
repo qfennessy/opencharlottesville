@@ -12,6 +12,7 @@ import {driveGraph, nearestEdge, polygonIndex} from "../charlottesville/walk/src
 import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlottesville/walk/src/shopstreets.mjs";
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
 import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
+import {steeplesTable} from "../charlottesville/walk/src/steeples.mjs";
 import {streetSection} from "../charlottesville/walk/src/streets.mjs";
 import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
@@ -32,6 +33,18 @@ for (const r of manifest.osm.layers) if (r.key !== "boundary") raw["osm:" + r.ke
 for (const r of manifest.city.layers) raw["city:" + r.key] = read(r.path).features;
 const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(read("data/walk/fronts.json"));
 
+const steepleDoc = read("data/walk/steeples.json"), steeples = steeplesTable(steepleDoc), steepleFaults = [];
+/** How far a point is outside a flat ring, in the ring's unit: 0 inside. */
+function ringDistance(q, x, y) {
+  let inside = false, best = Infinity;
+  for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) {
+    const [ax, ay, bx, by] = [q[j], q[j + 1], q[i], q[i + 1]], dx = bx - ax, dy = by - ay;
+    if ((ay > y) !== (by > y) && x < ax + (y - ay) / dy * dx) inside = !inside;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y));
+  }
+  return inside ? 0 : best;
+}
 const roofDoc = read("data/walk/roofs.json"), roofs = roofsTable(roofDoc), roofFaults = [], rows = new Set();
 let measuredDrawn = 0, measuredPitched = 0;
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
@@ -68,6 +81,14 @@ function drawn(b, p) {
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
     for (const b of tile.b.flatMap(b => roofParts(b, levels))) {
+      const s = !rows.has(b[0]) && steeples.get(b[0]);
+      if (s) {
+        // It stands on its church, over the ground there, and each part of it is above the one before.
+        const off = Math.min(...(b.whole || b[5]).map(([q]) => ringDistance(q, s.x * 10, s.y * 10) / 10)), up = s.tip - ground(s.x, s.y);
+        if (off > 6) steepleFaults.push(`the steeple of building ${b[0]} stands ${off.toFixed(0)} ft outside it`);
+        if (!(up > 30 && up < 200) || s.stages.some(([wide, top], k) => !(wide > 1 && wide < 30) || top > s.tip || k && top < s.stages[k - 1][1])) steepleFaults.push(`the steeple of building ${b[0]} has no believable shape`);
+        steeples.delete(b[0]);
+      }
       rows.add(b[0]);
       // As buildings.mjs does it: the fronts drawn by hand keep the roof they were fitted to.
       let known = roofs.get(b[0]);
@@ -138,6 +159,11 @@ else {
 }
 for (const f of roofFaults.slice(0, 20)) console.log("FAIL", f);
 if (!roofFaults.length) console.log(`ok   ${roofDoc.rows.length} roofs with a measured or tagged colour or shape; ${measuredDrawn} of ${measuredPitched} known gables and hips are drawn within their height`);
+
+// Steeples (build/steeples.py).
+for (const row of steeples.keys()) steepleFaults.push(`data/walk/steeples.json has a steeple on building ${row}, which is not there: run build/steeples.py`);
+for (const f of steepleFaults) console.log("FAIL", f);
+if (!steepleFaults.length) console.log(`ok   ${steepleDoc.rows.length} church steeples stand on their churches`);
 
 // Two streets join only where their ends are the same point. Where the halves of one street end an inch apart at the city line, a walker is stopped.
 const halves = new Map(), broken = [];

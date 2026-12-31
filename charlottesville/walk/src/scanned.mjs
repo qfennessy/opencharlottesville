@@ -22,7 +22,7 @@ import {eraMaterial} from "./time.mjs";
 const METRE = 3.280833, DEG = Math.PI / 180;
 
 /** A landmark's own frame on the walk. `at` is in feet, `front` in degrees from east towards north, `zero` the height of its up = 0. */
-function frame({at, front, zero}, FT = METRE) {
+export function frame({at, front, zero}, FT = METRE) {
   const c = Math.cos(front * DEG), s = Math.sin(front * DEG);
   const xy = (a, b) => [at[0] + FT * (c * a + s * b), at[1] + FT * (s * a - c * b)];
   return {
@@ -39,7 +39,7 @@ function frame({at, front, zero}, FT = METRE) {
  * Flat faces gathered by material: face(material, corners as [a, b, up]), then one mesh for each material. A material
  * with a picture (the walk's own brick, shingles and trim) also takes a tint and where on the picture each corner is.
  */
-function shapes(THREE, at) {
+export function shapes(THREE, at) {
   const by = new Map();
   const face = (material, corners, from = null) => { // `from`: a point behind the face, which then looks away from it
     const mat = material.mat || material;
@@ -127,7 +127,7 @@ function shapes(THREE, at) {
  * Materials by name. Each is [illustrated colour, records colour, picture]: with a picture, Illustrated uses the
  * walk's own brick, shingles or trim (walls.mjs), tinted by the colour, so a landmark is drawn like its neighbours.
  */
-function paints(THREE, mats, colours, more = {}) {
+export function paints(THREE, mats, colours, more = {}) {
   const out = {};
   for (const [key, [hex, plain, picture]] of Object.entries(colours)) {
     if (mats && picture) {
