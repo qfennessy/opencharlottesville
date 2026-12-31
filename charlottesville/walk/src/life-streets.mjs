@@ -13,6 +13,7 @@
 //             widths as mapped or a class default (illustration).
 //   stops     MBTA bus stop points (record, approximate); the pole and flag drawn there are illustration.
 import {roadWidth} from "./style.mjs";
+import {sideAt} from "./roads.mjs";
 
 export const LIFE_ILLUSTRATIONS = {
   signals: "signal mast arms, heads and phases at mapped OpenStreetMap signals",
@@ -192,7 +193,7 @@ function inRing(x, y, r) {
  * The driven street graph from OpenStreetMap street features, split where streets share a vertex.
  * Edges {id, name, cls, rank, width, oneway (1 along, -1 against, 0 both), a, b, ...measure}; nodes {x, y, edges}.
  */
-export function driveGraph(streets) {
+export function driveGraph(streets, sides = null) {
   const ways = [];
   for (const f of streets) {
     if (f.kind !== "line" || !f.tags) continue;
@@ -201,7 +202,7 @@ export function driveGraph(streets) {
     if (c === "service" && SERVICE_SKIP.test(t.service || "")) continue;
     if (t.area === "yes") continue;
     const oneway = t.oneway === "yes" || t.oneway === "1" || t.junction === "roundabout" ? 1 : t.oneway === "-1" ? -1 : 0;
-    for (const line of lines(f.g)) if (line.length >= 4) ways.push({t, c, width, oneway, line, beyond: !!f.c});
+    lines(f.g).forEach((line, k) => line.length >= 4 && ways.push({t, c, width, oneway, line, beyond: !!f.c, sides: f.c ? undefined : sides?.get(f.id)?.[k]}));
   }
   const uses = new Map();
   for (const {line} of ways)
@@ -219,7 +220,7 @@ export function driveGraph(streets) {
     return ids.get(key);
   };
   for (const w of ways) {
-    let start = 0;
+    let start = 0, gone = 0; // ft of the way before this piece
     for (let k = 2; k < w.line.length; k += 2) {
       const last = k === w.line.length - 2;
       if (!last && uses.get(w.line[k] + "," + w.line[k + 1]) < 2) continue;
@@ -227,9 +228,10 @@ export function driveGraph(streets) {
       start = k;
       const pts = new Float64Array(piece.length);
       for (let i = 0; i < piece.length; i++) pts[i] = piece[i] / 10;
-      const m = measure(pts);
+      const m = measure(pts), from = gone;
+      gone += m.len;
       if (m.len < 1) continue;
-      const e = {id: edges.length, name: w.t.name || "", cls: w.c, rank: RANK[w.c], width: w.width, oneway: w.oneway, beyond: w.beyond, // the city line
+      const e = {sides: w.sides, from, id: edges.length, name: w.t.name || "", cls: w.c, rank: RANK[w.c], width: w.width, oneway: w.oneway, beyond: w.beyond, // the city line
         lanes: parseInt(w.t.lanes) || 0, a: node(piece[0], piece[1]), b: node(piece[piece.length - 2], piece[piece.length - 1]), ...m};
       edges.push(e);
       nodes[e.a].edges.push(e.id);
@@ -526,6 +528,13 @@ export function kerbOffset(walks, e, x, y, nx, ny) {
   return off;
 }
 
+/** The edge of the road on one side of a street, in feet from its middle line at s: the City's own outline where it
+ * gives one, else as kerbOffset. side: 1 to the right, -1 to the left. */
+export function roadOffset(walks, e, s, side, x, y, nx, ny) {
+  const own = sideAt(e.sides, e.from + s, side), kerb = kerbOffset(walks, e, x, y, nx, ny);
+  return own > 4 && own < e.width / 2 + 16 ? own : kerb;
+}
+
 /**
  * Street lamps [{x, y, u, v, kind, edge}] (u, v the unit vector from the pole toward the street), planned
  * one street at a time on demand: edge(e) for one way, box(x0, y0, x1, y1) for the lamps standing in a box.
@@ -540,7 +549,6 @@ export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: 
     if (node.edges.length < 3) return node.edges.length === 1 ? 6 : 0;
     return Math.max(14, ...node.edges.map(id => g.edges[id].width / 2)) + 12;
   };
-  const kerbOff = (e, x, y, nx, ny) => kerbOffset(walks, e, x, y, nx, ny);
   // Lamps are spaced along each side of a street: a pole goes in wherever no pole on the same side stands
   // within the spacing, so a street split into several short ways (a square, a run of junctions) keeps one
   // even line of poles across the splits.
@@ -565,7 +573,7 @@ export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: 
         along(e, s, p);
         const nx = p.dy * side, ny = -p.dx * side; // to the right of the line when side = 1
         if (sideTaken(p.x + nx * e.width / 2, p.y + ny * e.width / 2, -nx, -ny, spacing)) continue;
-        const kerb = kerbOff(e, p.x, p.y, nx, ny);
+        const kerb = roadOffset(walks, e, s, side, p.x, p.y, nx, ny);
         const off = kerb + (post ? 1.6 : major ? 2.2 : 2.6);
         const x = p.x + nx * off, y = p.y + ny * off;
         if (clear(x, y) || (drives && drives.hit(x, y, 2)) || !walkClear(x, y)) continue;
@@ -639,7 +647,8 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
           // Against the kerb the lamps and poles use: where the City maps a sidewalk, its edge, else the
           // street's illustrated half width. A street narrower than its class width keeps its cars off the
           // sidewalk, and the poles standing just past that kerb.
-          const kerb = kerbOffset(walks, e, p.x, p.y, nx, ny);
+          // Where the road grows narrower within the length of the car, the narrow end counts.
+          const kerb = Math.min(...[-10, 0, 10].map(d => roadOffset(walks, e, s + d, side, p.x, p.y, nx, ny)));
           const off = kerb - 3.9;
           if (off < 7) continue;
           const x = p.x + nx * off, y = p.y + ny * off;

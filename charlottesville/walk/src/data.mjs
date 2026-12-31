@@ -7,7 +7,7 @@
 //   data.load()                   manifest and terrain; sets data.manifest, data.terrain, data.viewerTerrain
 //   data.loadLayers(city)         every layer; sets data.layers, data.items, data.heights, data.trees,
 //                                 data.stations, data.boundary, data.streets and data.nav
-//   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts, w: the City's walkways}
+//   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts, w: the City's walkways, r: its streets}
 //   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
 //   data.radius(mode)             loading radius in feet
 import {shapeOf, sizeOf} from "./drains.mjs";
@@ -43,6 +43,7 @@ export function viewerTerrain(t, normal) {
   };
   return {
     enabled: true,
+    rising: true, // terrain() splits a square from its south-west to its north-east corner, so large pieces must be cut there too
     data: {grid: {west: t.west, north: t.north}},
     elevationAt: (x, y) => t.surface(x, y),
     slopeAt,
@@ -136,6 +137,8 @@ export function createData(ctx) {
       tasks.push(getJSON(m.city.heights.path).then(d => (heights = new Map(d.rows.map(([row, ft, src, was, wasSrc]) =>
         [row, {ft, source: d.sources[src], was: was || 0, wasSource: d.sources[wasSrc] || ""}])))));
       tasks.push(getJSON(m.city.heights.levels).then(d => (levels = new Map(d.rows.map(([row, survey, parts]) => [row, {source: d.sources[survey], parts}])))));
+      tasks.push(getJSON("data/walk/road-sides.json").then(d => (data.sides = new Map(Object.entries(d.sides).map(([id, s]) => ["way/" + id, s]))))
+        .catch(err => console.warn("The edges of the streets are not loaded; their width is used.", err)));
       tasks.push(getJSON("data/walk/skywalks.json").then(d => (skywalks = skywalksTable(d)))
         .catch(err => console.warn("Bridges between buildings not loaded; they are drawn down to the ground.", err)));
       tasks.push(getJSON(m.city.trees.path).then(d => {
@@ -168,6 +171,7 @@ export function createData(ctx) {
       // A footbridge of the Rivanna Trail that the City outlines as a structure is not raised as a building (build/trail.py).
       const t = pack[key], over = data.trail?.covers;
       if (t?.w) t.w = t.w.map(([id, g]) => ({id, kind: "polygon", p: {Type: "WALKWAY"}, g: placed(g)}));
+      if (t?.r) t.r = t.r.map(g => ({kind: "polygon", p: {Type: "ROAD"}, g: placed(g)}));
       return t ? {...t, b: opened(over?.size ? t.b.filter(b => !over.has(b[0])) : t.b, data.skywalks)} : t;
     }) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
     data.tiles.set(key, p);
