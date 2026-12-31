@@ -1,10 +1,11 @@
-// Three old buildings downtown and at Fry's Spring, drawn from the measured drawings of the Historic American
-// Buildings Survey (in the public domain): Inge's Store on West Main Street (HABS VA-1015, 1979), the filling station
-// at Fry's Spring (HABS VA-1021, 1981) and the Carter-Gilmer House on East Jefferson Street (HABS VA-1079, 1982).
+// Five old buildings, drawn from the measured drawings of the Historic American Buildings Survey (in the public domain):
+// Inge's Store on West Main Street (HABS VA-1015, 1979), the filling station at Fry's Spring (HABS VA-1021, 1981), the
+// Carter-Gilmer House (HABS VA-1079, 1982) and the Farm (HABS VA-1335, 1993) on East Jefferson Street, and the old
+// county jail north of Court Square (HABS VA-1349, 1996), which has no outline of its own in the City's records.
 //
 // Measured: walls, roofs, parapets, chimneys, porches, windows and doors, from the drawings. Additions made since, and
 // parts that the drawings leave out, are plain blocks with heights from the USGS lidar of 2015 or 2024. The drawings
-// fit the lidar within about 1 ft. Illustration, left out of Records: colours, shutters where the drawings show none,
+// fit the lidar within about 1.5 ft. Illustration, left out of Records: colours, shutters where the drawings show none,
 // and the doors of the garage. Later changes to a shopfront are not known here, so the cards give the year of the survey.
 //
 // Sizes are in feet from the middle of the front wall, as (a, b, up): a runs out of the front, b to its right as it
@@ -12,8 +13,12 @@
 import {turned} from "./halls.mjs";
 import {kit, materials} from "./lawn.mjs";
 
-/** A roof that slopes on four sides: its ridge runs along a, from r0 to r1. */
-function hip(S, m, a0, a1, b0, b1, eave, ridge, r0, r1) {
+/** A roof that slopes on four sides: its ridge runs from r0 to r1 along a, or along b when `across`. */
+function hip(S, m, a0, a1, b0, b1, eave, ridge, r0, r1, across = false) {
+  if (across) {
+    const turn = ([b, a, z]) => [a, b, z];
+    return hip({face: (m, corners, from) => S.face(m, corners.map(turn), turn(from))}, m, b0, b1, a0, a1, eave, ridge, Math.min(r0, r1), Math.max(r0, r1));
+  }
   const mid = (b0 + b1) / 2, from = [(a0 + a1) / 2, mid, eave - 1];
   for (const b of [b0, b1]) S.face(m, [[a0, b, eave], [a1, b, eave], [r1, mid, ridge], [r0, mid, ridge]], from);
   S.face(m, [[a0, b0, eave], [a0, b1, eave], [r0, mid, ridge]], from);
@@ -165,6 +170,104 @@ function carter(THREE, S, L, base, mats, paints) {
   box(M.dark, -23.2, -14.8, 19.8, 19.95, 7.8, 8); for (let a = -23; a <= -14.8; a += 1.02) box(M.dark, a - 0.05, a + 0.05, 19.8, 19.95, 5, 8);
 }
 
+// ---------- the old county jail ----------
+
+const JAIL = {name: "Old Albemarle County Jail", struct: "City BIN 4397389", front: -111.3, zero: 483.4};
+
+function jail(THREE, S, L, base, mats, paints) {
+  const M = materials(THREE, mats, paints, 0x8b9196), K = kit(S, M, base, mats), {box, face} = S, green = materials(THREE, mats, paints, 0x8cc4ab).roof, yard = Math.min(base, -3.6);
+  // The jail: the stone part of 1876 and the brick part of 1880, under one roof.
+  box(M.stone, -58.6, -35.4, 24.2, 68.3, yard, 19.6, null);
+  box(M.brick, -59.8, -34.3, -8.5, 24.2, yard, 19.6, null);
+  K.slab(M.trim, -61, -33.1, -10, 69.8, 19.5, 20, null);
+  hip(S, M.roof, -61, -33.1, -10, 69.8, 20, 26.2, 55.7, 4.4, true);
+  for (const [a0, a1] of [[-34.4, -33.1], [-61, -59.7]]) box(M.brick, a0, a1, 8.1, 11.3, yard, 20, null);
+  box(M.brick, -36.6, -33.8, 8.4, 12.1, 19, 26, M.stone); box(M.brick, -60.3, -57.5, 8.4, 12.1, 19, 26, M.stone);
+  box(M.brick, -69.5, -59.8, 15, 31.4, yard, 7, M.roof);
+  // The keeper's house of 1886, with its porch.
+  box(M.brick, -19.4, 0, -17.6, 17.6, base, 20, null);
+  K.slab(M.trim, -20.9, 1.5, -19.1, 19.1, 19.9, 20.4, null);
+  hip(S, green, -20.9, 1.5, -19.1, 19.1, 20.4, L.top - 3.1, -7, 7, true);
+  for (const s of [-1, 1]) box(M.brick, -11, -8.5, s * 17 - 0.8, s * 17 + 0.8, 20, 25.3, M.stone);
+  box(M.brick, -28.8, -19.4, -17.2, 20.3, base, 12.4, green);
+  box(M.trim, -55.7, -20.7, -27.5, -17.3, base, 11.8, green);
+  K.slab(M.trim, 0, 8.6, -17.6, 17.6, 10.1, 10.9);
+  for (const [corners] of [[[[8.7, -17.7, 10.9], [8.7, 17.7, 10.9], [0, 9, 13.2], [0, -9, 13.2]]], [[[0, 17.7, 10.9], [8.7, 17.7, 10.9], [0, 9, 13.2]]], [[[0, -17.7, 10.9], [8.7, -17.7, 10.9], [0, -9, 13.2]]]]) face(green, corners, [2, 0, 10]);
+  box(M.stone, 0, 8.2, -17, 17, base, 0.9);
+  for (const b of [-16.5, -5.4, 5.4, 16.5]) box(M.trim, 7.4, 8, b - 0.3, b + 0.3, 0.9, 10.1);
+  // The gatehouse beside it, and the brick wall round the yard with its piers.
+  shed(S, M.brick, green, -17.3, -1, 17.6, 32.8, base, 13, 8.8, true);
+  const wall = (a0, a1, b0, b1) => box(M.brick, a0, a1, b0, b1, yard - 1, 13.7, M.stone), pier = (a0, a1, b0, b1, top = 15.8) => box(M.brick, a0, a1, b0, b1, yard - 1, top, M.stone);
+  wall(-18.7, -17.6, 30.6, 84.6); wall(-78.9, -77.9, -17.4, 84.6); wall(-78.9, -17.6, 83.6, 84.6); wall(-78.9, -28.8, -17.3, -16.2);
+  for (const b of [82.6, 66.2, 49]) pier(-19.2, -17.2, b - 2.2, b + 2.2);
+  pier(-19.4, -17, 30.4, 34.7, 17.3);
+  for (const b of [82.6, 67, 51, 35, 19, 2.5, -15.2]) pier(-79.4, -77.4, b - 2.1, b + 2.1);
+  for (const a of [-57.8, -38.7]) { pier(a - 2.2, a + 2.2, 83.1, 85.1); }
+  if (!mats) return;
+  const bars = (plane, at, lo, hi, w, side = 0) => {
+    K.on(M.trim, plane, at, rect(w / 2 + 0.9, hi, hi + 1), 0.08, side); K.on(M.trim, plane, at, rect(w / 2 + 0.6, lo - 0.7, lo), 0.08, side);
+    K.on(M.glass, plane, at, rect(w / 2, lo, hi), 0.05, side);
+    for (const u of [-0.3, 0, 0.3]) K.on(M.dark, plane, at, rect(0.05, lo, hi).map(([x, z]) => [x + u * w, z]), 0.12, side);
+  };
+  const [rear, rs, rb] = [kit(turned(S, 0), M, base, mats), 58.6, 59.8];
+  for (const b of [59.3, 32.8]) { bars(-35.4, b, 0.7, 5.6, 1.8); bars(-35.4, b, 12.2, 17.1, 1.8); }
+  bars(-35.4, 45.9, 12.2, 17.1, 1.8); K.on(M.dark, -35.4, 45.9, rect(1.5, -2.6, 4.6), 0.08);
+  for (const b of [20.4, 13.5, 6.6, -0.6]) { bars(-34.3, b, 11.6, 17.1, 2); if (b < 20) bars(-34.3, b, 0.5, 6, 2); }
+  K.on(M.dark, -34.3, 19, rect(1.5, -2.6, 4.6), 0.08);
+  for (const b of [59.3, 45.9, 32.8]) rear.on(M.dark, rs, -b, rect(0.9, 12.2, 17.1), 0.08);
+  for (const b of [13.5, -0.6]) rear.on(M.dark, rb, -b, rect(1, 11.6, 17.1), 0.08);
+  for (const b of [11.5, 0, -11.5]) for (const s of [-1.25, 1.25]) { K.pane(0, b + s, 13.8, 18.1, 1.9, 0, plain); if (b) K.pane(0, b + s, 3.9, 9.2, 1.9, 0, plain); }
+  K.pane(0, 0, 1.3, 7.7, 2.9, 1, plain); K.on(M.glass, 0, 0, rect(1.3, 8, 9.1), 0.15);
+  const arch = r => [[-r, base], [r, base], ...Array.from({length: 13}, (_, k) => [r * Math.cos(Math.PI * k / 12), 4 + r * Math.sin(Math.PI * k / 12)])];
+  K.on(M.stone, -1, 23.8, arch(5.8), 0.06); K.on(M.trim, -1, 23.8, arch(5), 0.1); K.on(M.dark, -1, 23.8, rect(0.08, base, 8.9), 0.14);
+}
+
+// ---------- the Farm ----------
+
+const FARM = {name: "The Farm", struct: "City BIN 244631", front: -115.8, zero: 409.4};
+
+function farm(THREE, S, L, base, mats, paints) {
+  const M = materials(THREE, mats, paints, 0x565e64), K = kit(S, M, base, mats), {box, face} = S, H = 23.95, D = 41.8, W = 16.95, B = -52.4;
+  /** A roof cut off flat: from one rectangle [a0, a1, b0, b1] up to another. */
+  const cut = (lo, z0, hi, z1) => {
+    const ring = ([a0, a1, b0, b1], z) => [[a0, b0, z], [a1, b0, z], [a1, b1, z], [a0, b1, z]], p = ring(lo, z0), q = ring(hi, z1), from = [(lo[0] + lo[1]) / 2, (lo[2] + lo[3]) / 2, z0 - 1];
+    p.forEach((c, k) => face(M.roof, [c, p[(k + 1) % 4], q[(k + 1) % 4], q[k]], from));
+    face(M.roof, q, from);
+  };
+  box(M.brick, -D, 0, -H, H, base, 25.6, null); box(M.brick, B, -D, -W, W, base, 25.6, null);
+  K.slab(M.trim, -D - 0.2, 0.2, -H - 0.2, H + 0.2, 25.2, 27.2, null); K.slab(M.trim, B - 0.2, -D, -W - 0.2, W + 0.2, 25.2, 27.2, null);
+  K.slab(M.trim, -D - 1.2, 1.2, -H - 1.2, H + 1.2, 27.2, 28, null); K.slab(M.trim, B - 1.2, -D, -W - 1.2, W + 1.2, 27.2, 28, null);
+  cut([B - 1.2, -30, -W - 1.2, W + 1.2], 28, [B + 7.1, -31, -9.7, 9.7], 32.2);
+  cut([-D - 1.2, 1.2, -H - 1.2, H + 1.2], 28, [-24.6, -18.1, -6.1, 6.1], 36.1);
+  cut([-24.6, -18.1, -6.1, 6.1], 36.1, [-23, -19.7, -3.1, 3.1], 37.2);
+  for (const s of [-1, 1]) box(M.brick, -23.4, -19.4, s * 12 - 2.25, s * 12 + 2.25, 30, L.top, M.stone);
+  // The porch on the front, with a balcony over it, and the smaller one at the back.
+  box(M.brick, 0, 12.4, -11.3, 11.3, base, 3.6, null); K.slab(M.trim, 0, 12.6, -11.5, 11.5, 3.6, 4);
+  K.slab(M.trim, 0, 12.4, -11, 11, 12.7, 15); K.slab(M.trim, 0, 13.4, -12, 12, 15, 15.9);
+  for (const b of [-10.3, -4.95, 4.95, 10.3]) K.column(11.4, b, 0.85, 4, 12.7);
+  for (let k = 0; k < 5; k++) box(M.stone, 12.4 + k * 0.9, 13.3 + k * 0.9, -4.1, 4.1, base, 3.2 - k * 0.7);
+  box(M.brick, B - 7.6, B, -8, 8, base, 3.4, M.floor); K.slab(M.trim, B - 8, B, -4.6, 4.6, 14, 17.3);
+  for (const b of [-3.4, 3.4]) K.column(B - 7, b, 0.55, 3.4, 14);
+  if (!mats) return;
+  for (const b of [-14, 14]) { K.pane(0, b, 18.2, 24.6, 3.4, 0); K.pane(0, b, 4.2, 13.4, 3.4, 0); K.pane(0, b, 0.3, 1.9, 3.2, 0, plain); }
+  K.pane(0, 0, 18, 24.6, 3.3, 1, plain);
+  const fan = Array.from({length: 13}, (_, k) => [3.6 * Math.cos(Math.PI * k / 12), 11.2 + 2.3 * Math.sin(Math.PI * k / 12)]);
+  K.on(M.trim, 0, 0, [[-4.2, 4], [4.2, 4], [4.2, 11.2], ...fan.map(([u, z]) => [u * 1.17, 11.2 + (z - 11.2) * 1.25]), [-4.2, 11.2]], 0.06);
+  K.on(M.glass, 0, 0, fan, 0.12); K.pane(0, 0, 4, 10.7, 3.4, 1, plain);
+  for (const u of [-3, 3]) K.on(M.glass, 0, u, rect(0.5, 6.4, 10.6), 0.14);
+  for (const s of [-1, 1]) {
+    for (const a of [-10.7, -31.2]) { K.pane(s * H, a, 18.2, 24.6, 3.4, 0, {side: s}); K.pane(s * H, a, a > -20 ? 4.2 : 6.8, 13.4, 3.4, 0, {side: s}); }
+    for (const [lo, hi] of [[18.2, 24.6], [6.8, 13.4]]) K.pane(s * W, -47.5, lo, hi, 3.3, 0, {shut: false, side: s});
+  }
+  const rear = kit(turned(S, -B), M, base, mats);
+  for (const b of [-7.9, 0, 7.9]) { rear.pane(0, b, 18.2, 24.6, 3.3, 0, plain); rear.pane(0, b, b ? 6.8 : 3.4, b ? 13.4 : 10.6, 3.3, b ? 0 : 1, plain); }
+  // The balcony's rail, and that of the porch behind it.
+  const rail = (a0, a1, b0, b1) => { box(M.rail, a0, a1, b0, b1, 17.8, 18.1); box(M.rail, a0, a1, b0, b1, 16.2, 16.4); };
+  rail(11.8, 12, -10.8, 10.8); for (const s of [-1, 1]) rail(0, 12, s * 10.7 - 0.1, s * 10.7 + 0.1);
+  for (const b of [-10.7, -5.2, 5.2, 10.7]) box(M.rail, 11.6, 12.2, b - 0.35, b + 0.35, 15.9, 18.2);
+  for (let b = -10.2; b < 10.2; b += 0.75) box(M.rail, 11.85, 11.95, b - 0.05, b + 0.05, 16.3, 17.9);
+}
+
 const survey = (id, year, more) => `Shape: Historic American Buildings Survey, measured drawings HABS ${id}, ${year} (Library of Congress, no known restrictions), placed on the walk with the USGS lidar. ${more}`;
 export const OLD_HOUSES = [
   {...INGE, at: [839.4, -2149.7], draw: inge, top: 27.6, stand: [12, 0], foot: 0, reach: 60,
@@ -178,5 +281,13 @@ export const OLD_HOUSES = [
   {...CARTER, at: [3997.2, -2091.6], draw: carter, top: 41, stand: [16, -5], foot: 0, reach: 60,
     text: survey("VA-1079", "1982", "The low wing and the lean-to have their heights from the lidar of 2024."),
     about: "Built in 1820 as a house of two storeys, for a doctor named Charles Carter, and made higher later.",
+    note: "From the ground at the front to the top of the chimneys, from the measured drawings.", byHand: ["colours"], illustration: "Colours."},
+  {...JAIL, at: [3415.1, -1463.3], draw: jail, top: 25.4, stand: [12, 0], foot: 0, reach: 110,
+    text: survey("VA-1349", "1996", "The keeper's house has an outline from the City. The jail behind it has none, so the drawings and the lidar place it."),
+    about: "The stone jail was built in 1876, partly with stones from the jail before it. The brick part came in 1880 and the keeper's house in 1886. It held people until 1974.",
+    note: "From the ground at the keeper's house to the top of its chimneys, from the measured drawings.", byHand: ["colours"], illustration: "Colours."},
+  {...FARM, at: [5897.4, -2855], draw: farm, top: 42.4, stand: [18, 0], foot: 0, reach: 80,
+    text: survey("VA-1335", "1993", ""),
+    about: "Built in 1826 for John A. G. Davis, who taught law at the University. A student shot and killed him at the University in 1840. General Custer used the house as his headquarters for a short time in March 1865.",
     note: "From the ground at the front to the top of the chimneys, from the measured drawings.", byHand: ["colours"], illustration: "Colours."},
 ].map(L => ({...L, replaces: true, unit: 1, frame: {at: L.at, front: L.front, zero: L.zero}}));
