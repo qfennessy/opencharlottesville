@@ -11,7 +11,7 @@ export const SLAB_FT = 1.5;
  * A terrain sampler over data/layers/terrain.json. Heights in feet NAVD88. `fine` (terrain-fine.json, build/fine_ground.py)
  * adds the posts halfway between, inside the city. Elsewhere those lie on the coarse surface, so there is one grid and no seam.
  */
-export function terrain(json, fine = null) {
+export function terrain(json, fine = null, lower = null) {
   let g = json.grid, rows = json.values.length, cols = json.values[0].length, v = new Float32Array(rows * cols);
   // With "differences" each value after the first of a row is the step from the one before it (build/county.py).
   json.values.forEach((row, r) => {
@@ -33,6 +33,9 @@ export function terrain(json, fine = null) {
     });
     [rows, cols, g] = [R, C, {...g, step: fine.step}];
   }
+  // Where something measured finer than the grid lies lower than it (scanned.mjs), the posts give way.
+  if (lower) for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) v[r * cols + c] = Math.min(v[r * cols + c], lower(g.west + c * g.step, g.north - r * g.step));
   const at = (c, r) => v[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
   /** Ground height at a point in local feet, bilinear between grid posts, clamped at the edge. */
   function height(x, y) {

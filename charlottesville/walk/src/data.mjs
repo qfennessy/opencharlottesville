@@ -11,6 +11,7 @@
 //   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
 //   data.radius(mode)             loading radius in feet
 import {shapeOf, sizeOf} from "./drains.mjs";
+import {lowerGround} from "./scanned.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {deckIndex} from "./decks.mjs";
@@ -68,7 +69,7 @@ export function createData(ctx) {
   data.load = async () => {
     data.manifest = await getJSON("data/walk/manifest.json");
     const layers = Object.fromEntries(data.manifest.layers.map(r => [r.key, r]));
-    data.terrain = terrain(...await Promise.all([getJSON(layers.terrain.path), getJSON("data/layers/terrain-fine.json")]));
+    data.terrain = terrain(...await Promise.all([getJSON(layers.terrain.path), getJSON("data/layers/terrain-fine.json")]), lowerGround);
     data.viewerTerrain = viewerTerrain(data.terrain, () => new ctx.THREE.Vector3());
     return data;
   };

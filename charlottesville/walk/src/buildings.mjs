@@ -26,6 +26,7 @@ import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
 import {ROTUNDA, notched, rotunda} from "./landmarks.mjs";
+import {SCANNED, landmarkGroup} from "./scanned.mjs";
 import {drawnWalls, facadeGroup, LETTERED, FACADES} from "./facades.mjs";
 import {lanternMaterial} from "./life-props.mjs";
 import {art} from "../../../viewer/architecture.js";
@@ -221,6 +222,8 @@ export function createBuildings(ctx) {
     return {heightSource: h?.source || "", was: h?.was || 0, wasSource: h?.wasSource || ""};
   }
 
+  const wallsFor = style => style.name === "illustrated" ? (walls ??= createWallMaterials(THREE, ctx.renderer)) : null;
+
   function tile(t) {
     if (!t.data.b.length) return null;
     const rows = t.data.b.flatMap(b => roofParts(b[1] === ROTUNDA ? notched(b) : b, data.levels));
@@ -228,12 +231,14 @@ export function createBuildings(ctx) {
     const ground = data.terrain.surface;
     const group = new THREE.Group(), fronted = [];
     let planned = [];
-    let rest = rows;
+    // A landmark drawn whole from its scan (scanned.mjs) takes the place of its building's shape.
+    const whole = rows.filter(b => SCANNED.get(b[1])?.replaces), others = rows.filter(b => !whole.includes(b));
+    let rest = others;
     if (style.name === "illustrated" && fronts) {
       walls ??= createWallMaterials(THREE, ctx.renderer);
       index ??= data.streets ? streetIndex(data.streets.paths) : null;
       rest = [];
-      for (const b of rows) {
+      for (const b of others) {
         const box = boxOf(b, data.heights, ground);
         // The Rotunda is drawn from its own scan, and the fronts drawn by hand keep the roof they were fitted to.
         let known = b[1] === ROTUNDA ? null : roofs.get(b[0]);
@@ -323,6 +328,20 @@ export function createBuildings(ctx) {
       const round = b.records.find(r => r.struct === ROTUNDA);
       if (round) group.add(rotunda(THREE, round, ground, style.name === "illustrated"));
       recs = recs.concat(b.records);
+    }
+    for (const b of whole) {
+      // The record is made as any building's is; its plain shape is thrown away.
+      const made = buildingMeshes(THREE, {...t.data, b: [b]}, data.heights, ground, style, materials);
+      for (const m of [made.mesh, made.windows, made.outlines]) m?.geometry.dispose();
+      const info = fronts?.get(b[0]), record = Object.assign(made.records[0], {address: info?.address || "", whole: b.whole, ...heightRecord(b),
+        front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year, use: info.useDesc, useCode: info.use, main: info.main} : null});
+      group.add(landmarkGroup(THREE, SCANNED.get(b[1]), record, ground, wallsFor(style)));
+      recs = recs.concat(record);
+    }
+    // One that stands beside its building (the amphitheatre's seats) shares that building's record.
+    for (const record of recs) {
+      const L = SCANNED.get(record.struct);
+      if (L && !L.replaces) group.add(landmarkGroup(THREE, L, record, ground, wallsFor(style)));
     }
     group.userData.records = recs;
     byTile.set(t.key, recs);
