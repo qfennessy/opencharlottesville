@@ -9,7 +9,7 @@ Writes data/walk/roofs.json, one row for each building with something known abou
 - OpenStreetMap: roof:shape and roof:colour where its outline matches, and whether it is tagged as brick.
 A building with none of these keeps the viewer's guess. Buildings that levels.json cuts into parts get no shape.
 """
-import gzip, json, sys
+import gzip, json, re, sys
 from pathlib import Path
 import numpy as np
 import pyproj, rasterio, shapely
@@ -229,7 +229,7 @@ def tagged():
 
 def colour_of(word):
     word = word.strip().lower().replace(" ", "").replace("_", "")
-    if word.startswith("#") and len(word) == 7:
+    if re.fullmatch("#[0-9a-f]{6}", word):
         return word[1:]
     return NAMED.get(word)
 

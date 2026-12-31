@@ -77,6 +77,8 @@ Vercel builds from `vercel.json`. **Merging to `main` updates the public site.**
 
 - Roofs (issue #54): `build/roof_look.py` gives 11,800 buildings a roof colour from the 2018 air photo (not the 2022 one, which states no licence) and 4,200 a gable or hip, and 620 a flat roof, from the lidar. Only close fits are kept. A measured fit goes before an OpenStreetMap tag; a photo colour before a tagged one. `knownRoof` in `fronts.mjs` draws them inside the recorded height, and the card says what is measured, tagged or a guess. `tools/floors.mjs` fails if `roofs.json` does not match the buildings.
 
+- The Rivanna Trail (issue #53): `build/trail.py` orders the OpenStreetMap paths that carry its name into 21 stretches (16.5 mi), from a list chosen by hand in the script, and `trail.mjs` draws them and gives them their own street graph, so Walk stays on the trail. A card on the trail says where the stretch ends and jumps to the next one. **Never draw or walk a line across a gap, and never say a stretch is open or accessible**: the trail crosses private land by permission. Spurs and the River North paths are left out. The Foundation's site refused automated visits: don't fetch it. `tools/floors.mjs` walks every stretch.
+
 ## Known gaps
 - Most L-shaped and dormered roofs have no close fit and keep the guess. Buildings along Route 29 have no roof colour, because the photo stops at the city line. A colour can be wrong where bare trees hid a roof in 2018, or a building was not yet up and has no year on record.
 

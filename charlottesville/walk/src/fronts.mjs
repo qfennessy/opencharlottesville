@@ -161,7 +161,7 @@ const SHINGLE_LIGHT = 0.5, FLAT_LIGHT = 0.54;
 /** The roofs file as a lookup: get(row) -> {colour, colourFrom, form, pitch, angle, shapeFrom, brick}, or undefined. */
 export function roofsTable(json) {
   return new Map(json.rows.map(([row, colour, colourFrom, form, pitch, angle, shapeFrom, brick]) => [row, {
-    colour: colour ? "#" + colour : "", colourFrom: ["", "photo", "osm"][colourFrom], form: FORMS[form], pitch: pitch / 100,
+    colour: /^[0-9a-f]{6}$/i.test(colour) ? "#" + colour : "", colourFrom: ["", "photo", "osm"][colourFrom] || "", form: FORMS[form], pitch: pitch / 100,
     angle: angle < 0 ? null : angle, shapeFrom: ["", "lidar 2015", "lidar 2024", "osm"][shapeFrom], brick: !!brick}]));
 }
 
@@ -337,7 +337,7 @@ export function plan(b, box, info, ground, index = null, known = null) {
     // A shop keeps the height of a shopfront under its eave.
     rise = Math.min(rbox.W * roof.pitch, 0.48 * (top - floor), top - floor - (COMMERCIAL.has(cls) ? SHOP_FT + 2.5 : 7.5));
     if (rise < 2.5) roof = {form: "flat"};
-  } else roof = {form: "flat"};
+  } else roof = {form: "flat", from: roof.form === "flat" ? roof.from : undefined}; // a measured or tagged flat roof keeps its source
   const eave = roof.form === "flat" ? top : top - rise;
   // Storeys: the assessor count when it fits the wall, else the height over 10.5 ft.
   const wallH = eave - floor - (roof.form === "flat" ? 1.6 : 0.4);

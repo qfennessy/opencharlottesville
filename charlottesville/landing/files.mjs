@@ -30,6 +30,8 @@ const DATA = [
     "rows: building, colour, where it is from, shape, rise per 100 across, ridge in degrees from east, where it is from, brick"],
   ["walk/decks.json", "Bridges, with the height of each deck", "Places from OpenStreetMap contributors. Heights from USGS lidar of 2015 and 2024. Widths from City of Charlottesville bridge outlines", "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0 for places, public domain for heights, CC BY 4.0 for City outlines",
     "p: the middle line, east and north in tenths of a foot from the origin, every 10 ft. z: the deck above sea level (NAVD88), in tenths of a foot. An empty year means that no survey measured it, and it is a straight line. over: the first and last point of the bridge itself. join marks a side street drawn up to a bridge, and piers are illustration"],
+  ["walk/trail.json", "The loop of the Rivanna Trail as mapped, stretch by stretch, with the gap after each", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",
+    "p: the line of a stretch, east and north in tenths of a foot from the origin. feet: its length. gap: feet in a straight line to the next stretch. near: the closest named street. covers: building rows the walk leaves out because they outline a footbridge"],
   ["walk/fronts.json", "Assessor facts used to draw buildings: use, storeys, year built, walls and roof. Along Route 29, the address and the OpenStreetMap building type", CITY + "; along Route 29, " + VGIN + " and " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN addresses, ODbL 1.0 for OpenStreetMap names and types",
     "No positions. structures joins a building in the tiles to its parcel"],
   ["walk/parcel-facts.json", "Zoning, neighborhood, school zone, historic district, 2021 flood area, tree cover, rooftop solar and permits by parcel", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
@@ -139,7 +141,14 @@ ${body}
   for (const p of m.places) {
     const f = near(p), path = `places/${p.key}/`, name = p.name.replace(/^The /, "the "), rows = [];
     const row = (k, v) => v && rows.push(`<tr><th scope="row">${esc(k)}</th><td>${v}</td></tr>`);
-    row("Buildings drawn", f.count && n(f.count));
+    // The trail's place is in the woods, so its page says what the walk has of the trail and what it does not know.
+    const trail = p.key === "rivanna-trail" && json("walk/trail.json").stretches, total = k => trail.reduce((a, s) => a + s[k], 0);
+    if (trail) {
+      row("Trail mapped in OpenStreetMap", `${(total("feet") / 5280).toFixed(1)} miles in ${trail.length} stretches`);
+      row("Gaps between them", `${trail.length}, ${(total("gap") / 5280).toFixed(1)} miles in straight lines`);
+      row("Access", `The trail crosses private land by permission of its owners, and access can change. Check <a href="https://www.rivannatrails.org">the Rivanna Trails Foundation's map</a>.`);
+    }
+    row("Buildings drawn", f.count ? n(f.count) : trail && "None");
     row("Oldest year built, from the City assessor", f.oldest);
     row("Tallest building", f.tallest && f.tallest + " ft");
     row("Neighborhood", esc(names(f.hoods)));
@@ -154,7 +163,7 @@ ${body}
         containedInPlace: county ? {"@type": "AdministrativeArea", name: county, address: {"@type": "PostalAddress", addressRegion: "VA", addressCountry: "US"}}
           : {"@type": "City", name: "Charlottesville", address: {"@type": "PostalAddress", addressLocality: "Charlottesville", addressRegion: "VA", addressCountry: "US"}}}),
       body: `<h1>${esc(p.name)}</h1>
-<p class="lead">Stand on the street at ${esc(name)} in ${where}, and walk or bike from there to anywhere in the city.</p>
+<p class="lead">${trail ? `Follow the Rivanna Trail round ${where}, one mapped stretch at a time.` : `Stand on the street at ${esc(name)} in ${where}, and walk or bike from there to anywhere in the city.`}</p>
 <p><a class="go" href="../../walk/#${esc(p.key)}">Walk here in 3D</a></p>
 <img src="../../img/${esc(p.key)}.jpg" alt="${esc(p.name)} in the 3D walk" width="640" height="400">
 <p class="hint">The picture is from the walk. Facades, tree shapes, cars and people are illustration.</p>

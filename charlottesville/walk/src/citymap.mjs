@@ -70,7 +70,8 @@ export function createCityMap(ctx, {find, go}) {
   let W = 0, H = 0, dpr = 1, drawn = null, timer = 0, queued = false;
   let layers = null, layersFor = null, outlines = null, shapes = [], shapesFor = -1, asked = false, chosen = null, aiming = false;
 
-  const paths = () => (ctx.data.streets && ctx.data.streets.paths) || [];
+  // The Rivanna Trail can be chosen as a street can, so Go here lands on it.
+  const paths = () => [...((ctx.data.streets && ctx.data.streets.paths) || []), ...((ctx.data.trail && ctx.data.trail.paths) || [])];
   const toScreen = (x, y) => [W / 2 + (x - cx) * k, H / 2 - (y - cy) * k];
   const toFeet = (px, py) => [cx + (px - W / 2) / k, cy - (py - H / 2) / k];
 
@@ -692,6 +693,11 @@ export function createCityMap(ctx, {find, go}) {
     measure();
     redraw();
     loadOutlines();
+    // Opened from the trail, the map shows the loop, unless another layer is already on.
+    if (ctx.get("movement").trail() && !pickLayer.value) {
+      pickLayer.value = "rivanna-trail";
+      pickLayer.dispatchEvent(new Event("change"));
+    }
     canvas.focus({preventScroll: true});
   }
   /** Put (x, y) feet in the middle, at `scale` px a foot. */
