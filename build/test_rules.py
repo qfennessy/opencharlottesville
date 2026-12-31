@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fetch_city import LAYERS  # noqa: E402
-from rules import condominium, unit_storeys, in_city, keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, tree_over_shed  # noqa: E402
+from rules import condominium, office, unit_storeys, in_city, keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, tree_over_shed  # noqa: E402
 from signs import personal  # noqa: E402
 
 PRIVATE = re.compile(r"owner|creator|editor|edited.?(by|user)|contact|phone|e-?mail|applicant|contractor|taxpayer|mailing|inspector|surveyor|staff|description|comment|project_?name", re.I)
@@ -35,6 +35,20 @@ class Condominiums(unittest.TestCase):
         self.assertEqual(unit_storeys("Condominium", 1.0, 76), 0)
         self.assertEqual(unit_storeys("Condominium", 2.0, 25), 2.0)
         self.assertEqual(unit_storeys("Office Building", 1.0, 76), 1.0)
+
+
+class Offices(unittest.TestCase):
+    def test_a_hospital_has_no_shopfronts(self):
+        self.assertEqual(office("Hospital", 360000, ["amenity=clinic", "amenity=cafe"], False), "workplace")
+        self.assertEqual(office("Office Building", 33916, ["amenity=townhall"], True), "workplace")
+
+    def test_a_shopfront_needs_a_reason(self):
+        self.assertEqual(office("Office Building", 20000, [], False), "workplace")
+        self.assertEqual(office("Office Building", 20000, ["amenity=cafe"], False), "office")
+        self.assertEqual(office("Office Building", 2400, ["office=insurance"], False), "office")
+        self.assertEqual(office("Office Building", 20000, ["office=company"], False), "workplace")
+        self.assertEqual(office("Office Building", 5998, [], True), "office")
+        self.assertEqual(office("Medical Office", 57758, [], True), "workplace")
 
 
 class RoofHeights(unittest.TestCase):

@@ -285,7 +285,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const shopWalls = new Set(p.shopWalls || []);
     // A tall block: a lighter stone base storey, a belt over it and piers (its shop street walls are
     // drawn as a shop row instead).
-    const big = (p.cls === "apartment" || p.cls === "office" || p.cls === "civic" || p.cls === "shop") && p.levels >= 4;
+    const big = (p.cls === "apartment" || p.cls === "office" || p.cls === "workplace" || p.cls === "civic" || p.cls === "shop") && p.levels >= 4;
     const wood = L.kind === "wood";
     const accent = new THREE.Color(L.accent);
     const site = [cur.cx, cur.cy];
@@ -467,7 +467,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       if (p.cls !== "outbuilding" && p.cls !== "industrial" && p.top - p.floor > 12) {
         const cb = get("trim");
         const ring = p.rings.find(r => r.main);
-        const heavy = COMMERCIAL.has(p.cls) || p.cls === "apartment" || p.cls === "civic" || big;
+        const heavy = COMMERCIAL.has(p.cls) || p.cls === "apartment" || p.cls === "civic" || p.cls === "workplace" || big;
         const deep = heavy ? 1.5 : p.cls === "threedecker" ? 1.3 : 0.85;
         const z0 = p.top - (heavy ? 1.0 : p.cls === "threedecker" ? 1.5 : 1.1), z1 = p.top + 0.35;
         const capCol = masonry ? new THREE.Color("#d8cfbf") : trimCol.clone();

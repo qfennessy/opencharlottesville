@@ -548,7 +548,7 @@ export function createLife(ctx) {
         f.tries++;
         continue;
       }
-      const shopRecs = recs.filter(r => r.front && (r.front.cls === "shop" || r.front.cls === "office" || r.front.cls === "civic") && r.front.main !== false);
+      const shopRecs = recs.filter(r => r.front && (r.front.cls === "shop" || r.front.cls === "office" || r.front.cls === "workplace" || r.front.cls === "civic") && r.front.main !== false);
       const trunks = ctx.get("green")?.trunks?.([t.i * 1000 - 500, t.j * 1000 - 500, (t.i + 1) * 1000 + 500, (t.j + 1) * 1000 + 500]), names = buildings.signs?.();
       const sides = frontage(plan.g, shopRecs.flatMap(r => r.rings.map(poly => poly[0].map(v => v / 10))));
       // The Corner and West Main are furnished along both sides, whatever stands behind the sidewalk.

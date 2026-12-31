@@ -150,7 +150,7 @@ export const isChurch = info => !!info?.main && (/church/i.test(info.useDesc || 
  */
 export function classOf(info, area) {
   if (!info) return area < 450 ? "outbuilding" : "other";
-  if (info.astray) return area < 450 ? "outbuilding" : area < 12000 ? "shop" : "office";
+  if (info.astray) return area < 450 ? "outbuilding" : area < 12000 ? "shop" : "workplace";
   if (!info.main) return area < 900 ? "outbuilding" : info.front === "house" ? "house" : info.front;
   if (info.front === "house" && area < 300) return "outbuilding";
   if (CHURCH.test(info.name) && !info.style && info.front !== "civic") return "civic"; // beyond the city, where only its name says so
@@ -217,7 +217,7 @@ export function lookOf(row, cls, info, known = null) {
       r < 66 ? "boards" : r < 84 ? "shingle" : year && year < 1950 && r < 93 ? "brick" : "stucco";
   else if (cls === "apartment") finish = r < 55 ? "brick" : r < 80 ? "tan" : "stucco";
   else if (cls === "shop") finish = r < 50 ? "brick" : r < 70 ? "tan" : "stucco";
-  else if (cls === "office" || cls === "civic") finish = r < 45 ? "brick" : r < 70 ? "tan" : "stucco";
+  else if (cls === "office" || cls === "workplace" || cls === "civic") finish = r < 45 ? "brick" : r < 70 ? "tan" : "stucco";
   else finish = r < 60 ? "block" : r < 80 ? "brick" : "stucco";
   if (info?.walls && cls !== "outbuilding") finish = WALLS.find(([re]) => re.test(info.walls))[1];
   else if (info && !info.walls && cls === "civic") finish = "brick"; // schools, churches and the University are mostly brick here: illustration
@@ -232,7 +232,7 @@ export function lookOf(row, cls, info, known = null) {
   // and lintels even where its assessor style reads as an office: the detail bays take an apartment
   // style word for it (bayStyle) and its far walls the single-window mask.
   const oldMasonry = masonry && cls !== "industrial" && (!year || year < 1950);
-  const shape = cls === "industrial" || (cls === "office" && !oldMasonry) || style === "MODERN" || style === "CONDO-MID" ||
+  const shape = cls === "industrial" || ((cls === "office" || cls === "workplace") && !oldMasonry) || style === "MODERN" || style === "CONDO-MID" ||
     (year >= 1960 && cls !== "house") ? "modern" :
     cls === "threedecker" || cls === "apartment" || cls === "shop" || /COLONIAL/.test(style) ? "paired" : "single";
   const bayStyle = oldMasonry && /MODERN|CONTEMP|CONDO-?MID|OFFICE|LAB/.test(style) ? "APARTMENT" : style;
@@ -267,7 +267,7 @@ export function wingedRoof(main, info, box, measured = null) {
 export function roofOf(cls, info, box, seed) {
   const style = info?.style || "";
   const rect = box.fill > 0.86;
-  if (cls === "threedecker" || cls === "apartment" || cls === "shop" || cls === "office" || cls === "industrial")
+  if (cls === "threedecker" || cls === "apartment" || cls === "shop" || cls === "office" || cls === "workplace" || cls === "industrial")
     return {form: "flat"};
   if (cls === "civic") return /Church/i.test(style) && box.W < 40 ? {form: "gable", pitch: 1.0} : {form: "flat"};
   if (/Built Up|Rubber|Roll/.test(info?.roof || "")) return {form: "flat"};

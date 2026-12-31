@@ -48,7 +48,7 @@ export function shopDisplay(sign, seed, cls, trade = null) {
   if (/restaurant|cafe|fast_food|bar|pub|ice_cream/.test(tag)) return [SHOP, 3];
   if (/hairdresser|beauty|massage|tattoo|optician|dentist|clinic/.test(tag)) return [SHOP, 4];
   if (sign) return [SHOP, [0, 5, 1, 2][(seed >>> 9) % 4]];
-  if (cls === "office" || (seed >>> 3) % 6 === 0) return [OFFICE, 0];
+  if (cls === "office" || cls === "workplace" || (seed >>> 3) % 6 === 0) return [OFFICE, 0];
   return [SHOP, (seed >>> 9) % 6];
 }
 
@@ -146,7 +146,7 @@ export function* reliefSteps(THREE, plans, opts) {
         for (const s of [-1, 1]) box(s * (w.len / 2 - 0.2), bodyH / 2, 0.06, 0.42, bodyH, 0.12, L.trim);
       const porch = front ? porchLevels(p) : 0;
       const door = front && (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ||
-        p.cls === "civic" || (p.cls === "office" && !shopWalls.has(wi))) ? doorBay(p, w) : wi === side ? sideBay : -1;
+        p.cls === "civic" || p.cls === "workplace" || (p.cls === "office" && !shopWalls.has(wi))) ? doorBay(p, w) : wi === side ? sideBay : -1;
       // A two-storey box bay window on some wood houses: the front bay farthest from the door.
       const bayAt = front && wood && !porch && p.cls === "house" && p.levels >= 2 && n >= 3 && L.seed % 3 === 1 ?
         (door <= n / 2 ? n - 1 : 0) : -1;

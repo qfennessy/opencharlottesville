@@ -59,6 +59,22 @@ def condominium(use, area, height, mapped):
     return "apartment" if area >= 3000 or height > 40 else "house"
 
 
+# ---------- which offices have shopfronts (offices.py) ----------
+TRADES = re.compile(r"^(office=|healthcare=|amenity=(clinic|dentist|doctors|veterinary|post_office)$)")
+
+
+def office(use, area, mapped, shopping):
+    """"office" for an office building drawn with shopfronts, "workplace" for one with plain windows and a door. area is of the
+    largest building on its record, mapped holds OpenStreetMap's tags of the businesses in it, and shopping says that it stands
+    on the Downtown Mall, the Corner or West Main Street. A shopfront needs a reason: a shop, a small office with a name of
+    its own, or a shopping street."""
+    if re.search(r"hospital|mortuary", use or "", re.I) or any(re.match(r"amenity=(townhall|courthouse|hospital)$", t) for t in mapped):
+        return "workplace"
+    if any(SHOPS.match(t) for t in mapped) or area < 8000 and any(TRADES.match(t) for t in mapped):
+        return "office"
+    return "office" if shopping and not re.search(r"medical", use or "", re.I) else "workplace"
+
+
 def unit_storeys(use, storeys, height):
     """The storeys on a condominium's record are often those of one home in it: 0 when they cannot fill the height."""
     return 0 if re.search(r"\bcondo", use or "", re.I) and storeys and height > 18 * storeys else storeys
