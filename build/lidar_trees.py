@@ -266,19 +266,12 @@ def find(chm, built):
 
 
 # ---------- the shapes that trees keep off ----------
-def esri(g):
-    acc = Polygon()
-    for r in sorted((np.asarray(r, float)[:, :2] - ORIGIN for r in g.get("rings", []) if len(r) >= 4), key=lambda a: -abs(Polygon(a).area)):
-        acc = acc.symmetric_difference(Polygon(r).buffer(0))
-    return acc
-
-
 def indexed(shapes):
     shapes = [p for g in shapes if not g.is_empty for p in getattr(g, "geoms", [g])]
     return shapely.STRtree(shapes), shapes
 
 
-def ground_shapes(raw, data):
+def ground_shapes(data):
     """(buildings, what a trunk may not stand on): as build_data.py has them in the city and county.py beyond it."""
     built, decked = [], []
     for f in sorted((data / "walk/tiles").glob("*.json")):
@@ -287,7 +280,10 @@ def ground_shapes(raw, data):
     for d in json.loads((data / "walk/decks.json").read_text())["decks"]:
         line = np.reshape(d["p"], (-1, 2)) / 10
         decked.append(LineString(line).buffer(max(d["left"], d["right"]) / 10 + 4))
-    hard = [esri(f["geometry"]) for f in json.loads((raw / "city/roads.json").read_text())["features"] if f.get("geometry")]
+    hard = []       # the City's pavement as road_edges.py cuts it, what lies on a bridge left out: the decks are masked above
+    for f in json.loads((data / "city/roads.json").read_text())["features"]:
+        rings = [np.reshape(r, (-1, 2)) / 10 for r in f["g"]]
+        hard.append(Polygon(rings[0], rings[1:]).buffer(0))
     for n in ("parking", "sidewalks", "walkways", "driveways"):
         hard += [Polygon(np.asarray(f["g"][0]).reshape(-1, 2) / 10).buffer(1) for f in json.loads((data / f"city/{n}.json").read_text())["features"]
                  if len(f["g"][0]) >= 8 and f["p"]["Type"] != "MALL"]
@@ -362,7 +358,7 @@ def main(raw, data, work):
         return np.array([crown_survey((sq, 2025) in have, t and (sq, 2015) in have)
                          for sq, t in zip(zip((e // 1000).astype(int).tolist(), (n // 1000).astype(int).tolist()), inside.tolist())], int)
 
-    built, hard, decked = ground_shapes(raw, data)
+    built, hard, decked = ground_shapes(data)
     lo = np.floor(np.array(domain.bounds[:2]) / CELL).astype(int)
     hi = np.ceil(np.array(domain.bounds[2:]) / CELL).astype(int)
     found = []

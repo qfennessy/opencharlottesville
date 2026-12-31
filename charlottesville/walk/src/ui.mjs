@@ -80,12 +80,16 @@ export function createUI(ctx) {
     $("#placeList").replaceChildren(list("In the city", m.places.filter(p => !p.area)), list("Around the city", m.places.filter(p => p.area)));
   }
 
-  // Go to something the search or the city map found: {kind: "Address" | "Place" | "Street", name, x, y}.
+  // Go to something the search or the city map found: {kind: "Address" | "Place" | "Shop" | "Street", name, x, y}.
   function goFound(it) {
     closeTurns();
     if (it.kind === "Address") {
       mv().goAddress(it.x, it.y);
       return showAddress(it);
+    }
+    if (it.kind === "Shop") {
+      mv().goAddress(it.x, it.y);
+      return showShop(it);
     }
     if (it.kind === "Place") mv().goPlace(it.x, it.y, 0);
     else mv().goStreet(it.x, it.y);
@@ -100,7 +104,7 @@ export function createUI(ctx) {
     const show = () => {
       if (document.activeElement !== q) q.value = "";
     };
-    const hint = () => { q.placeholder = innerWidth < 1400 && innerWidth > 790 ? "Search" : innerWidth < 791 ? "Street, place or address" : "Search a street, place or address"; };
+    const hint = () => { q.placeholder = innerWidth < 1400 && innerWidth > 790 ? "Search" : innerWidth < 791 ? "Street, shop or address" : "Search a street, place, shop or address"; };
     addEventListener("resize", hint);
     hint();
     function render() {
@@ -109,14 +113,14 @@ export function createUI(ctx) {
         b.type = "button";
         b.setAttribute("role", "option");
         b.setAttribute("aria-selected", String(k === active));
-        b.innerHTML = `<span>${esc(it.name)}</span><small>${it.kind}</small>`;
+        b.innerHTML = `<span>${esc(it.name)}</span><small>${esc(it.detail || it.kind)}</small>`;
         b.addEventListener("pointerdown", e => e.preventDefault());
         b.addEventListener("click", () => choose(it));
         return b;
       }));
       if (!items.length && q.value.trim().length > 1) {
         const p = document.createElement("p");
-        p.textContent = "No Charlottesville street, place or address matches.";
+        p.textContent = "No Charlottesville street, place, shop or address matches.";
         list.replaceChildren(p);
       }
     }
@@ -554,7 +558,7 @@ export function createUI(ctx) {
     key.innerHTML = `<b>Records only</b>` +
       sw(st.building.wall, "building, recorded height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
       sw("#a9aba4", "tree crown, from laser or satellite") +
-      sw(color("osm:streets"), "street centreline", 1) + (city ? sw(color("city:sidewalks"), "City sidewalk") : "") +
+      sw(color("osm:streets"), "street centreline", 1) + (city ? sw(color("city:roads"), "City street") + sw(color("city:sidewalks"), "City sidewalk") : "") +
       sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1) + (city ? sw(color("city:storm-drains"), "storm drain") : "");
   }
 
@@ -569,7 +573,7 @@ export function createUI(ctx) {
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: USGS 3DEP lidar of 2015 and 2025 (public domain), and where no survey was read Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
-      "Forest, field, pavement and water beyond the city: U.S. Geological Survey, Annual NLCD Collection 1, 2025 (public domain)", "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
+      "Forest, field, pavement and water beyond the city: U.S. Geological Survey, Annual NLCD Collection 1, 2025 (public domain)", "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Bus times at a stop, scheduled and not live: Charlottesville Area Transit timetable and schedules page (no licence stated)", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
       ...[...new Set(LAYERS.map(l => `City map layers: ${l.source} (${l.licence})`))],
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `City of Charlottesville layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
@@ -618,9 +622,8 @@ export function createUI(ctx) {
         `<i style="background:${st.name === "geometry" ? "#0d4f6b88" : "#8d8a84"};border:2px solid #0d4f6b"></i>` +
         `A City bridge outline with no such height is drawn on the ground with a dark blue edge.</span></li>`);
     if (st.name === "illustrated")
-      rows.push(`<li><b>Street section *</b><span>Near you: asphalt on OpenStreetMap street centerlines, as wide as OpenStreetMap maps them, or else estimated from their lanes or kind of street,` +
-        ` with City sidewalk and driveway outlines raised as paving, and stone kerbs where a City sidewalk edge ` +
-        `faces a street. Lane paint and kerbs are drawn.</span></li>`);
+      rows.push(`<li><b>Street section *</b><span>Near you: asphalt inside the City's outline of its streets. Where the City has none, asphalt on OpenStreetMap street centerlines, as wide as OpenStreetMap maps them, or else estimated from their lanes or kind of street.` +
+        ` City sidewalk and driveway outlines are raised as paving. Stone kerbs stand where a City sidewalk faces a street, with the strip of grass between them where the two outlines leave one. Lane paint and kerbs are drawn.</span></li>`);
     for (const [k, v] of seen) rows.push(`<li><b>${SOURCES[k]}</b><span>${v.join("")}</span></li>`);
     rows.push(`<li><b>Map</b><span>The round map shows City parcels and buildings, OpenStreetMap street centrelines and the city line. ` +
       `It is drawn from records only.</span></li>`);
@@ -921,6 +924,15 @@ export function createUI(ctx) {
     setTimeout(() => ctx.W.selected && (ctx.W.selected.keep = false), 600);
   }
 
+  function showShop(it) {
+    ctx.W.selected = {address: it.name, keep: true};
+    showInfo(`<h2>${esc(it.name)}</h2><dl>
+      <dt>What</dt><dd>${esc(it.detail || it.what)}</dd>
+      <dt>Where</dt><dd>You face the point where OpenStreetMap puts it, from the nearest mapped street.</dd></dl>
+      <p class="small">Name and kind from <a href="https://www.openstreetmap.org/${esc(it.osm)}" target="_blank" rel="noopener">OpenStreetMap</a>. A business may have moved or closed since. Tap the building for its own records.</p>`);
+    setTimeout(() => ctx.W.selected && (ctx.W.selected.keep = false), 600);
+  }
+
   // The structure record a hit belongs to: a structures mesh face, or near relief (bays, doors, stoops,
   // porches, shopfronts) standing on or against a structure.
   function ownerOf(hit) {
@@ -1001,6 +1013,11 @@ export function createUI(ctx) {
         return showInfo(`<h2>CAT bus${o.userData.route ? ", route " + esc(o.userData.route) : ""}</h2><p>Drawn. The route is the City's map of a Charlottesville Area Transit route. ` +
           `The bus, its place and its timing are drawn, not live.</p>`);
       }
+    const stop = ctx.get("busstops").pick(cx, cy, hit);
+    if (stop) {
+      ctx.W.selected = stop.selected;
+      return showInfo(stop.html);
+    }
     const drain = ctx.get("drains").pick(cx, cy, hit);
     if (drain) {
       ctx.W.selected = drain.selected;

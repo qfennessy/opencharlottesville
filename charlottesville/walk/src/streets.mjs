@@ -49,13 +49,13 @@ import {createLots} from "./lots.mjs";
 import {AIR_FT, AISLE_FT, isAisle, roadWidth} from "./style.mjs";
 
 export const ILLUSTRATION = {
-  roads: "road surface widened from OpenStreetMap centerlines to the City sidewalk edges",
+  roads: "where the City gives no outline of a street, a road surface widened from OpenStreetMap centerlines",
   finish: "asphalt grain and cracks, concrete slab joints, granite kerbs and worn paint; walks carried across driveway aprons; kerb ramp panels at mapped crossings; a brick band inside the kerb of wide sidewalks",
   crossings: "full-width ladder and continental crosswalks on OpenStreetMap marked crossings (the paint pattern is illustration)",
   stopBars: "stop bars only on approaches to OpenStreetMap traffic signals (illustration)",
   lanes: "lane paint drawn from OpenStreetMap lane and cycleway tags, not surveyed",
   centreLines: "yellow on paired City road lines",
-  curbs: "kerbs along City sidewalk edges beside a street",
+  curbs: "kerbs along City sidewalk and street edges, and the grass between them",
   markings: "paint line width",
   footpaths: "path width",
   walksFromLines: "sidewalk width from OpenStreetMap lines",
@@ -888,15 +888,15 @@ export function streetSection(layers, trees = []) {
   // Fitting every street to its kerbs takes most of a second, so it is done for a block at a time.
   const fitted = new Map();
   const fitRoads = (x, y, r) => {
-    const out = [];
+    const list = [];
     for (const rl of roadLines) {
       if (!rl.box) rl.box = bounds(rl.line);
       const [l, s, e, n] = rl.box, a = x * 10, c = y * 10, d = r * 10;
       if (l > a + d || e < a - d || s > c + d || n < c - d) continue;
       if (!fitted.has(rl)) fitted.set(rl, fitRoad(rl.line, rl.w, walkGrid(), treesNear));
-      for (const q of fitted.get(rl)) out.push(q);
+      for (const q of fitted.get(rl)) if (!out.surface?.covers(q)) list.push(q);
     }
-    return out;
+    return out.surface ? [...out.surface.pieces(x, y, r), ...list] : list;
   };
   const illustration = {roads: ILLUSTRATION.roads, markings: ILLUSTRATION.markings, footpaths: ILLUSTRATION.footpaths,
     finish: ILLUSTRATION.finish, centreLines: ILLUSTRATION.centreLines, crossings: ILLUSTRATION.crossings, lanes: ILLUSTRATION.lanes,
@@ -985,6 +985,8 @@ export function streetSection(layers, trees = []) {
     trees: trees.filter(t => t.kind === "tree").map(t => [Math.round(t.x * 10), Math.round(t.y * 10), t.dbh || 0]),
     illustration,
   };
+  out.surface = null; // the City's outline of the streets in the loaded tiles (roads.mjs), set by ground.mjs
+  out.walkGrid = walkGrid;
   // For the storm drains (drains.mjs), in feet.
   out.onWalk = (x, y) => city && walkGrid().within(x * 10, y * 10) >= 0;
   out.nearestStreet = (x, y) => {

@@ -22,7 +22,7 @@ const LIMITS = ["Facades, windows, doors, wall colours, tree shapes, cars, peopl
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
 export const DATA = [
   ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", CITY + "; in Albemarle County, " + VGIN + "; elsewhere outside the city, and where the City leaves a building out, " + OSM + " and Overture Maps", "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN rows, ODbL 1.0 for OpenStreetMap and Overture Maps rows",
-    "Outlines in tenths of a foot from the origin. b: buildings. p: parcels. w: the City's paved walkways, each an ID and its rings, where every point after the first is the step from the one before it"],
+    "Outlines in tenths of a foot from the origin. b: buildings. p: parcels. w: the City's paved walkways, each an ID and its rings, where every point after the first is the step from the one before it. r: the City's streets, as rings in the same way, cut into squares of 250 ft"],
   ["walk/heights.json", "Building heights", CITY + ", USGS lidar, Overture Maps", "https://opendata.charlottesville.org", ODBL, "CC BY 4.0, public domain, and ODbL 1.0 for Overture Maps and OpenStreetMap rows",
     "rows: building, height in feet above its ground, source"],
   ["walk/levels.json", "Roof levels of large buildings", "USGS 3D Elevation Program lidar, 2015 and 2024", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
@@ -72,6 +72,8 @@ export const DATA = [
     "Middle lines and outlines in tenths of a foot from the origin"],
   ["layers/bus-routes.json", "Charlottesville Area Transit routes and stops", CITY, "https://opendata.charlottesville.org", null, "Stops CC BY 4.0. None stated for routes. Ask the City before you reuse them.",
     "Positions in feet from the origin, not tenths"],
+  ["walk/timetable.json", "Scheduled departures of Charlottesville Area Transit buses from each stop, and the route changes announced since", "Charlottesville Area Transit timetable and schedules page", "https://charlottesville.gov/1843/GTFS-Data-for-Developers", null, "None stated. Ask Charlottesville Area Transit before you reuse it.",
+    "stops: name, feet east and north of the origin, and for each route, place it goes and set of days, the times in minutes after midnight, each after the first as the step from the one before"],
   ["layers/terrain-fine.json", "Height of the ground on a 25 ft grid, inside the city", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
     "What to add to the surface of terrain.json at the posts between its own, in tenths of a foot. col and row count 25 ft posts from its north-west corner. A row on the 50 ft grid holds only the posts between"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
@@ -96,6 +98,10 @@ export const DATA = [
     "Outlines in tenths of a foot from the origin"],
   ["city/walkways.json", "Paved walkways", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
     "Outlines in tenths of a foot from the origin"],
+  ["city/roads.json", "The paved surface of the City's streets, cut into squares of 250 ft", CITY + ", Road Area", "https://opendata.charlottesville.org", CC, "CC BY 4.0",
+    "Outlines in tenths of a foot from the origin. What lies on a bridge is left out"],
+  ["walk/road-sides.json", "How far the edge of the road is from the middle of the street", CITY + ", Road Area, against the middle lines of " + OSM, "https://opendata.charlottesville.org", ODBL, "ODbL 1.0, with CC BY 4.0 for the City's outline",
+    "By OpenStreetMap way, then by line: left and right, in half feet, every 40 ft from 20 ft on. 0 is not known"],
   ["layers/service-shapes.json", "Railway lines", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
     "Positions in feet from the origin, not tenths"],
   ["osm/boundary.json", "The city line", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
