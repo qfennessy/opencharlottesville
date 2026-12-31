@@ -694,6 +694,7 @@ export function createLife(ctx) {
       }
     }
     const trucks = parkedMeshes.filter(s => s.truck), autos = parkedMeshes.filter(s => !s.truck && !s.fine), fine = parkedMeshes.filter(s => s.fine);
+    parkedWaits = false;
     const reach = DETAIL.ft[ctx.phone() ? 1 : 0];
     const counts = parkedMeshes.map(() => 0);
     parkedClose.length = 0;
@@ -708,6 +709,8 @@ export function createLife(ctx) {
           // Only a hit is kept: a miss may mean the records there are not loaded yet.
           if (!c.blocked && blockedByStructure(c)) c.blocked = true;
           if (c.blocked) continue;
+          // At the kerb a car stands only near a building. One whose records are not loaded yet comes later.
+          if (c.kerb && !(c.home ||= byBuilding(c))) continue;
           // The set is rebuilt every 2 s: never fill a stall round a rider or car that is in it now
           // (a cyclist waiting at a light in the kerb lane would end up inside the parked body).
           if (occupied(c)) continue;
@@ -736,9 +739,9 @@ export function createLife(ctx) {
         }
     parkedMeshes.forEach((set, k) => set.count(counts[k]));
     parkedAt = [x, y];
-    parkedTime = clock;
+    parkedTime = parkedWaits ? clock - 1.6 : clock;
   }
-  let parkedTime = 0;
+  let parkedTime = 0, parkedWaits = false; // waits: for the records of buildings beside a car, so it is asked again soon
   // Is a moving vehicle in a stall, or about to reach it? (Sized for a box truck, the longest parked body.)
   function occupied(q) {
     for (const v of cars) {
@@ -764,6 +767,12 @@ export function createLife(ctx) {
 
   // A parked car whose body would stand inside a mapped structure is left out. Undefined until the
   // buildings piece has the records there.
+  /** Whether a building stands within 110 ft of a car. Until its records are loaded the answer is no. */
+  function byBuilding(c, ft = 110) {
+    const recs = ctx.get("buildings")?.near?.(c.x, c.y, ft) || [];
+    if (!recs.length) parkedWaits = true;
+    return recs.some(({bbox: b}) => b && Math.hypot(Math.max(b[0] - c.x, 0, c.x - b[2]), Math.max(b[1] - c.y, 0, c.y - b[3])) < ft);
+  }
   function blockedByStructure(c) {
     const b = ctx.get("buildings");
     if (!b || !b.near) return undefined;
