@@ -1,0 +1,35 @@
+name: Something looks wrong here
+description: A building, street, name or fact in the walk is wrong or missing.
+title: "Mistake: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. This page is public, so please leave out anything private about a person.
+        The easy way is the "Spotted a mistake?" button in the walk, because it fills in the place.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong?
+      description: What do you see, and what should be there?
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where is it?
+      description: A link to the spot from the walk, or a street address.
+      placeholder: 100 East Main Street
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: How do you know?
+      description: A public record, a web page, or "I walked past it in December 2026". A date helps, because the city changes.
+  - type: textarea
+    id: photos
+    attributes:
+      label: Photos, if you have some
+      description: Only photos that you took. Leave out faces, number plates and private spaces, and take out the location data first.

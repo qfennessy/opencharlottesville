@@ -1,0 +1,26 @@
+name: Share a source, a scan or a photo
+description: Public records, maps, laser scans or photos that the walk could use.
+title: "Source: "
+labels: [enhancement]
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Where can we find it?
+      description: A link, or who holds it.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What does it show?
+      description: Which place, and from what year?
+    validations:
+      required: true
+  - type: textarea
+    id: licence
+    attributes:
+      label: What does it say about reuse?
+      description: Copy the name of the licence, such as CC0 or CC BY 4.0. If you made it yourself, say how we may use it. If you don't know, say so. We don't publish a source without a clear answer.
+    validations:
+      required: true

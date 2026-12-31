@@ -52,9 +52,11 @@ export function createReport(ctx) {
     const title = "Mistake near " + (street || "this spot");
     // The public address of the walk, so that a report from a preview or a copy opens on the public site.
     const spot = $('link[rel="canonical"]').href + writeAt(x, y, heading) + "&from=report";
-    const body = ["What is wrong?", "", "", "How do you know?", "", "", "Where: " + spot, ...(about ? ["Card: " + about] : []), "",
+    const where = [spot, ...(about ? ["Card: " + about] : [])];
+    const body = ["What is wrong?", "", "", "How do you know?", "", "", "Where: " + where[0], ...where.slice(1), "",
       "Leave faces, number plates and private spaces out of photos."];
-    $("#reportIssue").href = `${ISSUES}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body.join("\n"))}`;
+    // The form asks the two questions itself. `where` is the id of its box for the place.
+    $("#reportIssue").href = `${ISSUES}?template=mistake.yml&title=${encodeURIComponent(title)}&where=${encodeURIComponent(where.join("\n"))}`;
     const mail = $("#reportMail");
     mail.href = `${mail.href.split("?")[0]}?subject=${encodeURIComponent("Open Charlottesville: " + title)}&body=${encodeURIComponent(body.join("\r\n"))}`;
     $("#reportWhat").textContent = `Filled in for you: a link to this spot${street ? " on " + street : ""}${about ? ", and the open card (" + about + ")" : ""}.`;
