@@ -1,0 +1,69 @@
+"""The choices the build makes, kept apart so that build/test_rules.py can check them with nothing but Python:
+which roof height wins, which outline wins at the city line, and which fields are kept."""
+import re
+
+# ---------- which roof height wins (roof_levels.py) ----------
+LOW, HIGH = 7, 300   # feet above the ground: a measured height outside this is not a roof
+
+
+def old_survey_usable(year, old, h, city):
+    """May the 2015 survey speak for a building it saw? old: [row, height, source] as recorded, or None.
+    A City outline with no height is new, so in 2015 something else stood there. So it did where the City's
+    height and the survey differ by more than 8 ft (source 2)."""
+    if year >= 2014 or old is None and city:
+        return False
+    return not (old and old[2] == 1 and abs(h - old[1]) > 8)
+
+
+def settle_height(row, old, h, src):
+    """(new row or None to leave it, what changed: "found", "fixed" or "") for a measured height h from source src.
+    A recorded height stays unless the roof is more than 8 ft and 30 percent from it. A changed row keeps the
+    old height and source. Source 1 is the 2024 survey, which was already used."""
+    if not LOW < h < HIGH:
+        return None, ""
+    if old is None:
+        return [row, round(h, 1), src, 0, 0], "found"
+    if old[2] != 1 and abs(h - old[1]) > max(8, 0.3 * old[1]):
+        return [row, round(h, 1), src, old[1], old[2]], "fixed"
+    return None, ""
+
+
+# ---------- which outline wins at the city line (county.py) ----------
+def state_outline_wins(fips, county, inside, on_city):
+    """Keep one of the State's outlines? Only the county's own, inside the area, where no City building is drawn."""
+    return fips == county and inside and not on_city
+
+
+def mapped_outline(area, hits, on_city):
+    """What to do with an OpenStreetMap building of this area beyond the city line. hits: (shared area, the State
+    outline's area, its number) for each State outline it touches. on_city() says whether the City already draws it.
+    ("tag", number): the same building, so the State outline stays and takes what OpenStreetMap says of it.
+    ("add", None): nobody else has it. ("drop", None): anything between, so that nothing is drawn twice."""
+    if sum(h[0] for h in hits) > 0.25 * area:
+        shared, theirs, i = max(hits, key=lambda h: (h[0], h[2]))
+        return ("tag", i) if shared > 0.5 * theirs else ("drop", None)
+    if any(h[0] > 0.5 * h[1] for h in hits) or on_city():
+        return ("drop", None)
+    return ("add", None)
+
+
+# ---------- which fields are kept ----------
+# OpenStreetMap tags that go into data/osm/ (build_data.py). Names of people, phones and addresses are not among them.
+OSM_KEEP = {"name", "ref", "highway", "oneway", "lanes", "surface", "width", "bridge", "tunnel", "layer", "service", "leisure", "sport", "landuse", "natural", "water", "waterway", "footway", "crossing", "area"}
+OSM_KEEP_FAMILIES = ("sidewalk", "cycleway", "crossing", "lanes:", "turn:lanes")
+
+
+def keep_tags(t):
+    return {k: v for k, v in t.items() if k in OSM_KEEP or k.startswith(OSM_KEEP_FAMILIES)}
+
+
+WORK = {"BLDG": "Building", "PLUMB": "Plumbing", "ELEC": "Electrical", "MECH": "Mechanical", "GAS": "Gas", "DEMO": "Demolition"}
+
+
+def permit(a):
+    """(applied, kind of work, status, number) of a permit for building work, else None. Nothing else of the City's
+    row is kept: a permit's description and address can name people."""
+    m = re.match(r"(?:[RC]-)(\w+)$", a["PermitType"] or "")
+    if m and m.group(1) in WORK and a["Status"] != "CANCELLED" and a["AppliedDate"]:
+        return a["AppliedDate"], WORK[m.group(1)], a["Status"], a["PermitNumber"]
+    return None

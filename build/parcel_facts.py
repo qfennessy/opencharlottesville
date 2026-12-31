@@ -10,8 +10,10 @@ import shapely
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
+sys.path.insert(0, str(Path(__file__).parent))
+from rules import permit  # noqa: E402
+
 SRC, OUT = Path(sys.argv[1]) / "city", Path(sys.argv[2])
-WORK = {"BLDG": "Building", "PLUMB": "Plumbing", "ELEC": "Electrical", "MECH": "Mechanical", "GAS": "Gas", "DEMO": "Demolition"}
 
 
 def load(name):
@@ -117,10 +119,10 @@ permits, latest = collections.defaultdict(list), 0
 for f in load("permits"):
     a = f["attributes"]
     k = gpin.get(str(a["ParcelNo"]))
-    m = re.match(r"(?:[RC]-)(\w+)$", a["PermitType"] or "")
+    p = permit(a)
     latest = max(latest, a["AppliedDate"] or 0)
-    if k in facts and m and m.group(1) in WORK and a["Status"] != "CANCELLED" and a["AppliedDate"]:
-        permits[k].append((a["AppliedDate"], WORK[m.group(1)], a["Status"], a["PermitNumber"]))
+    if k in facts and p:
+        permits[k].append(p)
 day = lambda ms: datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).strftime("%Y-%m-%d")  # noqa: E731
 for k, rows in permits.items():
     rows.sort(reverse=True)

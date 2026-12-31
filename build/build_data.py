@@ -481,15 +481,10 @@ for n in ("asphalt-paint", "open-space", "recreation", "mystic-river", "streams"
     layer(n, [], n)
 
 # ---------- OpenStreetMap layers ----------
+sys.path.insert(0, str(Path(__file__).parent))
+from rules import keep_tags  # noqa: E402
 STREETS = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link"}
 ROADISH = STREETS | {"service", "track", "construction", "road", "busway", "raceway", "proposed"}
-KEEP = {"name", "ref", "highway", "oneway", "lanes", "surface", "width", "bridge", "tunnel", "layer", "service", "leisure", "sport", "landuse", "natural", "water", "waterway", "footway", "crossing", "area"}
-
-
-def keep(t):
-    return {k: v for k, v in t.items() if k in KEEP or k.startswith(("sidewalk", "cycleway", "crossing", "lanes:", "turn:lanes"))}
-
-
 ROADB = ROADS.boundary
 rparts = [LineString(s) for g in getattr(ROADB, "geoms", [ROADB]) for s in np.stack([np.asarray(g.coords)[:-1], np.asarray(g.coords)[1:]], 1)]
 rt = shapely.STRtree(rparts)
@@ -531,7 +526,7 @@ for e in EL:
         if key:
             q = sp([e])[0]
             if NEAR.contains(Point(q)):
-                L[key].append(dict(id=fid, tags=keep(t), kind="point", g=[round(q[0] * 10), round(q[1] * 10)]))
+                L[key].append(dict(id=fid, tags=keep_tags(t), kind="point", g=[round(q[0] * 10), round(q[1] * 10)]))
         continue
     if e["type"] == "way" and hw and e.get("geometry"):
         a = sp(e["geometry"])
@@ -545,7 +540,7 @@ for e in EL:
             ls = [np.asarray(x.coords) for x in getattr(c, "geoms", [c]) if x.geom_type == "LineString"]
         else:
             ls = [a]
-        fw, kt = t.get("footway"), keep(t)
+        fw, kt = t.get("footway"), keep_tags(t)
         if fw == "crossing":
             key = "crossings"
         elif fw == "sidewalk":
@@ -580,11 +575,11 @@ for e in EL:
             g = g.intersection(NEAR)
             for p in polys(g):
                 if p.area > 50 and not (key == "parks" and p.intersection(MALL).area > 0.3 * p.area):
-                    L[key].append(dict(id=fid, tags=keep(t), kind="area", g=rings(p, 0.4)))
+                    L[key].append(dict(id=fid, tags=keep_tags(t), kind="area", g=rings(p, 0.4)))
     elif ww in ("river", "stream") and e.get("geometry") and not t.get("tunnel"):
         l = LineString(sp(e["geometry"]))
         if NEAR.intersects(l):
-            L["water"].append(dict(id=fid, tags=keep(t), kind="line", g=[flat(l.coords)]))
+            L["water"].append(dict(id=fid, tags=keep_tags(t), kind="line", g=[flat(l.coords)]))
 L["parks"] += L.pop("plazas", [])
 L["boundary"] = [dict(id="city", tags=dict(name="Charlottesville"), kind="area", g=[r for p in polys(CITY) for r in rings(p, 1)])]
 orefs = []

@@ -21,6 +21,7 @@ from shapely.ops import nearest_points, polygonize, unary_union
 
 sys.path.insert(0, str(Path(__file__).parent))
 import roof_levels as roofs  # noqa: E402
+from rules import mapped_outline, state_outline_wins  # noqa: E402
 from fetch_county import X0, Y1  # noqa: E402  the corner of chm.npy
 from signs import kind as sign_kind, personal  # noqa: E402
 
@@ -196,10 +197,8 @@ before = shapely.STRtree([Polygon(np.reshape(r[0], (-1, 2)) / 10).buffer(0) for 
 stands = lambda g, tree, share: sum(tree.geometries[i].intersection(g).area for i in tree.query(g, "intersects")) > share * g.area  # noqa: E731
 B = []
 for f in json.load(open(SRC / "buildings.json")):
-    if f["a"]["FIPS"] != ALBEMARLE:
-        continue
     g = MultiPolygon([p for p in polys(esri(f["g"])) if p.area > 30])
-    if g.is_empty or not AREA.contains(g.representative_point()) or stands(g, before, 0.25):
+    if g.is_empty or not state_outline_wins(f["a"]["FIPS"], ALBEMARLE, AREA.contains(g.representative_point()), stands(g, before, 0.25)):
         continue
     B.append(dict(g=g, id=f"VGIN {f['a']['OBJECTID']}", kind="Virginia statewide building outline (VGIN)", name="", osm="", levels=0, h=0, hs=0))
 B.sort(key=lambda b: tuple(np.round(b["g"].bounds, 1)))   # the State's row numbers change with each release
@@ -214,14 +213,13 @@ for e in EL:
     g = osm_area(e)
     if g.area < 100 or not AREA.contains(g.representative_point()):
         continue
-    hit = [(B[i]["g"].intersection(g).area, i) for i in tree.query(g, "intersects")]
-    if sum(a for a, _ in hit) > 0.25 * g.area:
-        a, i = max(hit)
-        if a > 0.5 * B[i]["g"].area:      # the same building: OpenStreetMap says what it is
-            B[i].update(name=B[i]["name"] or t.get("name", ""), osm=what, levels=number(t.get("building:levels")))
-            if number(t.get("height")):
-                B[i].update(h=number(t["height"]) * 3.28084, hs=3)
-    elif not any(a > 0.5 * B[i]["g"].area for a, i in hit) and not stands(g, before, 0.25):
+    hits = [(B[i]["g"].intersection(g).area, B[i]["g"].area, i) for i in tree.query(g, "intersects")]
+    wins, i = mapped_outline(g.area, hits, lambda: stands(g, before, 0.25))
+    if wins == "tag":      # the same building: OpenStreetMap says what it is
+        B[i].update(name=B[i]["name"] or t.get("name", ""), osm=what, levels=number(t.get("building:levels")))
+        if number(t.get("height")):
+            B[i].update(h=number(t["height"]) * 3.28084, hs=3)
+    elif wins == "add":
         extra.append(dict(g=MultiPolygon(polys(g)), id=f"OpenStreetMap {e['type']}/{e['id']}", kind="OpenStreetMap building outline", name=t.get("name", ""), osm=what,
                           levels=number(t.get("building:levels")), h=number(t.get("height")) * 3.28084, hs=3 if number(t.get("height")) else 0,
                           addr=" ".join(filter(None, [t.get("addr:housenumber"), t.get("addr:street")]))))

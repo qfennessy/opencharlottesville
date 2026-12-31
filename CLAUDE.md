@@ -13,9 +13,11 @@ node tools/pictures.mjs                       # retake the landing page's pictur
 node tools/check.mjs downtown-mall the-lawn   # browser check of the landing page and these places; --size 390x844 for a phone, --mode geometry for records only
 node tools/cities.mjs --update                # copy the shared list of cities and ask if each still answers
 node tools/floors.mjs                         # every shopfront and window in the city against the ground (1 second)
+node tools/data.mjs                           # published files: no private details, a licence and a credit for each (1 second)
+python3 -m unittest discover -s build         # the choices the build makes, in build/rules.py
 ```
 
-Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. `tools/floors.mjs` also fails when the two halves of a street do not meet at the city line. Run it after `county.py` and after a change to `fronts.mjs`, `shell.mjs`, `relief.mjs` or the terrain. GitHub runs the build, `floors.mjs` and the browser check on nine places for every pull request and after every merge (`.github/workflows/check.yml`). Its machine draws in software, so it is slower than a Mac. There are no other tests for the Charlottesville code.
+Run the check at desktop and phone size after a viewer change. Add the places a change touches. Place keys are in `data/walk/manifest.json`. `tools/floors.mjs` also fails when the two halves of a street do not meet at the city line. Run it after `county.py` and after a change to `fronts.mjs`, `shell.mjs`, `relief.mjs` or the terrain. GitHub runs the build, `floors.mjs` and the browser check on nine places for every pull request and after every merge (`.github/workflows/check.yml`). Its machine draws in software, so it is slower than a Mac. `tools/data.mjs` and the unit tests run there too, with `node --test tools/*.test.mjs`. A new published file needs a row in `DATA` in `files.mjs`, and a new source a line in `tools/data.mjs`.
 
 Rebuilding `data/` is in the README. `build_data.py` takes about 75 seconds, `roof_levels.py` about 15 after a one minute download, and `parcel_facts.py` about 10.
 

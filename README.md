@@ -37,6 +37,14 @@ This opens the built site in Google Chrome, checks the landing page and the plac
 
 GitHub runs these checks by itself on every pull request and after every merge. Open the Checks tab of a pull request to see them. A failed check keeps its pictures for a week.
 
+Three more checks take seconds and need no packages, downloads or network:
+
+```sh
+node tools/data.mjs                        # no private details, licences and sources stated, in everything we publish
+node --test tools/*.test.mjs               # breaks copies of those files and expects the check to notice
+python3 -m unittest discover -s build      # the choices the build makes
+```
+
 ## Deploy
 
 `vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments.
