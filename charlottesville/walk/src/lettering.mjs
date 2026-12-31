@@ -6,6 +6,7 @@
 //
 // labels: [{X, Y, H, nx, ny, w, h, text, fg, face}] with X, Y, H the board face centre (plan feet,
 // height), (nx, ny) the outward wall normal, w x h the board in feet; `wrap` sets the name over a few lines.
+import {signGlow} from "./night.mjs";
 
 const ROW = 64, WIDTH = 1024, MOST = 64; // the atlas: up to 64 rows, short names side by side
 const FACES = ["600 50px Georgia, 'Times New Roman', serif", "700 48px 'Helvetica Neue', Arial, sans-serif",
@@ -94,7 +95,8 @@ export function letteringMesh(THREE, labels) {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const mat = new THREE.MeshLambertMaterial({map, transparent: true, alphaTest: 0.35, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3});
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, emissiveMap: map});
+  mat.emissive = signGlow(THREE); // shared: signs are lit after dark (night.mjs)
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = "sign lettering";
   mesh.userData = {illustration: LETTERING_NOTE, names: [...new Set(drawn.map(([l]) => l.text))]};

@@ -166,6 +166,12 @@ export async function loadCars(THREE) {
     return {model, parts, radiusFt: hub * FT_PER_M};
   };
 
+  // After dark there is no bright sky for the paint and glass to mirror (life.mjs).
+  const shine = day => {
+    for (const m of [M.paint, M.glass, M.chrome, M.alloy, M.far, ...paints.values()]) m.envMapIntensity = (m.userData.env ??= m.envMapIntensity) * (day ? 1 : 0.12);
+    api.shone = !day;
+  };
+
   const far = await Promise.all(CARS.map((_, type) => fetchModel(type, true)));
   const near = CARS.map(() => null), asked = CARS.map(() => null);
   /** Fetch the near model of a kind, once. Resolves to whether it is there. */
@@ -251,5 +257,6 @@ export async function loadCars(THREE) {
     };
   }
 
-  return {moving, parked, load, liftFt: LIFT_FT};
+  const api = {moving, parked, load, liftFt: LIFT_FT, shine, shone: false};
+  return api;
 }

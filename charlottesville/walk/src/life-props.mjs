@@ -506,6 +506,29 @@ export function vehicleLights(THREE, len, width, height = 2.4) {
   return p;
 }
 
+let busPanes = null, busPaneMat = null;
+/** A CAT bus after dark: its lit windows (the panes of viewer/fleet-detail.mjs busGeometry) and its head and tail lights. */
+export function busLights(THREE) {
+  if (!busPanes) {
+    const pos = [];
+    for (const side of [-1, 1])
+      for (const [z, w] of side < 0 ? [[-13.42, 4.6], [-8.72, 4.3], [-0.17, 4.25], [4.32, 4.26], [8.83, 4.25], [13.1, 3.8]] : Array.from({length: 8}, (_, i) => [-13.48 + i * 4.32, 4.09])) {
+        const x = side * 4.34, a = z - w * 0.42, b = z + w * 0.45, lo = 5, hi = 8.4;
+        pos.push(x, lo, a, x, lo, b, x, hi, b, x, lo, a, x, hi, b, x, hi, a);
+      }
+    busPanes = new THREE.BufferGeometry();
+    busPanes.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    busPaneMat = new THREE.MeshBasicMaterial({color: 0xb79a66, side: THREE.DoubleSide});
+    busPaneMat.userData.shared = true;
+  }
+  const g = new THREE.Group(), panes = new THREE.Mesh(busPanes, nightMaterial(busPaneMat)), lamps = vehicleLights(THREE, 40.4, 8.4, 2.66);
+  panes.userData.keep = lamps.userData.keep = g.userData.keep = true;
+  lamps.rotation.y = Math.PI; // the bus model faces +z
+  g.add(panes, lamps);
+  g.name = "bus lights";
+  return g;
+}
+
 /** A canvas atlas of street-name labels: {texture, uv(name) -> [u0, v0, u1, v1]}. */
 function nameAtlas(THREE, names, colors = {bg: "#1f6b45", fg: "#ffffff"}) {
   const list = [...new Set(names)];

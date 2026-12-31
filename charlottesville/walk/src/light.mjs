@@ -11,7 +11,10 @@
 // curve. Phone size keeps the sky and skips shadows when the look asks for it. Geometry mode is flat,
 // shadowless light with the style's plain background and no post.
 //
-// Interface: createLight(ctx) -> {mode(), frame(), render(), stats(), look(), sky(), shade(m, kind), glass(m)}
+// The "time" look ("Real sun") is the same module fed the light of the real sun at a date and time (night.mjs, clock.mjs),
+// with a night after it sets. The fixed looks and the opening one know nothing of the date.
+//
+// Interface: createLight(ctx) -> {mode(), frame(), render(), stats(), look(), lamps(), sky(), shade(m, kind), glass(m)}
 //   sky()            the dome's uniforms (towardSun, high, low, halo): one sun for glass and rooms
 //   shade(m, kind)   viewer/architecture.js shadeArchitecture: wall, facade or ground shading on the shared sun
 //   glass(m)         viewer/window-sky.js reflectSky with the shared sky
@@ -20,6 +23,9 @@ import {sky} from "../../../viewer/finishes.js";
 import {art, shadeArchitecture} from "../../../viewer/architecture.js";
 import {reflectSky} from "../../../viewer/window-sky.js";
 import {streetContact} from "../../../viewer/street-contact.mjs";
+import {instant, parseDate, parseTime, wallTime} from "./sun.mjs";
+import {lightNow, signGlow, skyMaterial} from "./night.mjs";
+import {clockPanel} from "./clock.mjs";
 
 // The Cambridge walk's display curve (viewer/walk.html #filmCurve): a gentle toe and shoulder, applied
 // by the browser to the canvas only, never to the map or interface. The matrix lifts the colour by an
@@ -65,7 +71,7 @@ function aerial(THREE) {
 // The Cambridge light menu's static looks (viewer/walk.html #lightMenu), offered in the Display menu.
 // Live Cambridge and Time Machine need Cambridge's weather and date feeds, so they are left out.
 export const LOOKS = [["springAfterRain", "Spring mist"], ["morning", "Morning"], ["day", "Daylight"], ["autumn", "Autumn sun"],
-  ["golden", "Golden hour"], ["blueHourEmber", "Blue hour"], ["rain", "After rain"]];
+  ["golden", "Golden hour"], ["blueHourEmber", "Blue hour"], ["rain", "After rain"], ["time", "Real sun"]];
 
 function lightMenu(current, choose) {
   const holder = typeof document !== "undefined" && document.getElementById("displaySwitches");
@@ -126,7 +132,15 @@ export function createLight(ctx) {
   const canvas = renderer.domElement;
   addFilm(canvas);
   const query = new URLSearchParams(location.search);
-  let look = lightName(query.get("light")), tune = null;
+  // ?date=2026-06-21&time=20:15 asks for the real sun at that time (clock.mjs). Without both, it is now.
+  let date = parseDate(query.get("date")), minutes = parseTime(query.get("time"));
+  let look = lightName(query.get("light") ?? (date || minutes !== null ? "time" : null)), tune = null;
+  const computed = skyMaterial(THREE, lighting);
+  let real = null, readAt = 0; // the light of the real sun while it is chosen, and when it was last worked out
+  const shown = () => {
+    const now = wallTime(Date.now());
+    return {date: date ?? now.date, minutes: minutes ?? now.minutes};
+  };
   // Medford's own sun for the default look. The shared spring look is tuned for Cambridge's close
   // street walls, which shade each other; Medford's detached houses stand apart on lawns, so the same
   // high sun and strong sky fill leave every yard lit. A lower afternoon sun from the south-south-west
@@ -153,16 +167,29 @@ export function createLight(ctx) {
       mesh.material.color.multiplyScalar(tune.leaf);
     }
   }
-  const menu = lightMenu(() => look, name => {
+  function choose(name) {
     look = name;
     retune();
-    ctx.state.light = name;
+    Object.assign(ctx.state, {light: name, date, time: minutes});
     ctx.save();
     mode();
     const g = {children: []};
     for (const m of leaves) inScene(m) ? g.children.push(m) : leaves.delete(m);
     tint(g);
+  }
+  const menu = lightMenu(() => look, choose);
+  const setClock = (day, at, name = "time") => {
+    date = day;
+    minutes = at;
+    if (menu) menu.value = name;
+    choose(name);
+  };
+  const panel = clockPanel({
+    set: (day, at) => setClock(day, at),
+    now: () => setClock(null, null),
+    usual: () => setClock(null, null, "springAfterRain"),
   });
+  if (ctx.state) Object.assign(ctx.state, {date, time: minutes});
   // The shadow square leans ahead of the walker, where the eye is, so shadows reach about 270 ft down
   // the street instead of 155. It is redrawn after 25 ft or a 20 degree turn, and two frames after a
   // new tile or block arrives, so the redraw never lands in the frame that uploads the new geometry.
@@ -185,12 +212,27 @@ export function createLight(ctx) {
     if (roof) fog.density *= 0.5;
   };
   ctx.on("view", v => ctx.state.mode === "illustrated" && haze(v === "roof"));
+  // The real sun: the same lighting module, given colours and a direction worked out for the instant (night.mjs).
+  function realSun() {
+    const at = shown();
+    real = lightNow(instant(at.date, at.minutes));
+    readAt = performance.now();
+    computed.towardMoon.fromArray(real.moonDirection);
+    computed.material.uniforms.horizon.value.setHex(real.haze);
+    lighting.set("time", false, false, {name: "day", offset: real.offset, dome: computed.material,
+      cloudBias: -0.12 - 0.1 * real.night, palette: real});
+    sun.castShadow = shadows = real.shadows;
+    tune = real;
+    lighting.windowSky.nightFactor.value = real.night; // after set, which would tint the colours a second time
+  }
   function mode() {
     const st = ctx.style();
     const illustrated = st.name === "illustrated";
+    real = null;
     if (illustrated) {
       // Phones get the desktop light and shadows, with the lighter sky shader (lighting.js lite).
-      shadows = lighting.set(look, false, false);
+      if (look === "time") realSun();
+      else shadows = lighting.set(look, false, false);
       if (tune) {
         sun.intensity = tune.strength;
         fill.intensity = tune.fill;
@@ -200,6 +242,14 @@ export function createLight(ctx) {
         art.cool.value.setRGB(...tune.cool);
         art.warm.value.setRGB(...tune.warm);
         art.depth.value = tune.depth;
+      }
+      // Without shadows frame() does not aim the light, so it is aimed here: the moon must not light from where the sun was.
+      // The sky and the glass take the sun itself, which after dusk is not where the light comes from.
+      if (real) {
+        sun.position.fromArray(real.offset).add(sun.target.position);
+        lighting.windowSky.towardSun.value.fromArray(real.sunDirection);
+        art.day.value = real.day;
+        art.glow.value = real.glow;
       }
       if (ctx.phone()) {
         lighting.windowSky.lite.value = true;
@@ -234,12 +284,18 @@ export function createLight(ctx) {
       u.humidity.value = tune.humidity;
     }
     art.on.value = illustrated ? 1 : 0;
+    art.late.value = real?.late ?? 0;
+    signGlow(THREE).setScalar(real?.lamps ? 0.75 : 0);
+    const chosen = look === "time", at = shown();
+    panel.sync(chosen, date === null && minutes === null, at.date, at.minutes, illustrated);
     post = illustrated;
     canvas.classList.toggle("film", illustrated);
     stale = 1;
   }
 
   function frame() {
+    // With the real sun and no set time, the light moves on with the clock.
+    if (real && (date === null || minutes === null) && performance.now() - readAt > 60000) choose(look);
     dome.position.copy(camera.position);
     if (!shadows) return;
     if (stale > 1) return void stale--;
@@ -270,8 +326,10 @@ export function createLight(ctx) {
       renderer.info.reset();
       contact.draw(scene, camera, post);
     },
-    stats: () => ({look, shadows, post, film: canvas.classList.contains("film"), refreshes}),
+    stats: () => ({look, shadows, post, film: canvas.classList.contains("film"), refreshes, altitude: real && +real.altitude.toFixed(2)}),
     look: () => look,
+    // Whether the real sun is down: street lamps, headlights, bus windows (life.mjs).
+    lamps: () => !!real?.lamps,
     sky: () => lighting.windowSky,
     shade: (m, kind) => shadeArchitecture(m, kind),
     glass: m => reflectSky(m, lighting.windowSky),

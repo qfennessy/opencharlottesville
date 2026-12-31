@@ -66,6 +66,7 @@ function lists(c, n) {
       `The underside of ${n(c.guessedUnder)} of the bridges between buildings, which the laser did not show`,
       `The walls between ${n(c.homes)} homes that share a building, such as row houses: drawn on the lines between their lots`,
       "Street widths, from the number of lanes or the kind of street, where none is mapped",
+      "Where the sun and the moon stand at a date and time you choose: worked out, not observed",
       `${n(c.lineDecks)} bridge decks that were not measured: a straight line between their ends`,
       "Forest, field, pavement and water beyond the city, read from satellite pictures",
       `Marked “${BY_CITY}”: rooftop solar, and a building use that the assessor imputed`,
@@ -76,7 +77,7 @@ function lists(c, n) {
       `The colours and details of the Rotunda, of Scott Stadium, of the Ting Pavilion, of the halls at the south end of the Lawn, of the two sports halls of the University, of the scanned landmarks and of the ${n(c.fronts)} fronts drawn by hand`,
       "Tree shapes, people, cars, buses and the stalls of parking lots",
       "Lamps, benches, café tables, signals, poles and wires",
-      "Sky, light and sounds",
+      "Sky, weather, stars, light and sounds, and which windows, lamps and signs are lit at night",
     ],
     missing: [
       "In the city, buildings under 600 square feet, and a few parking decks, that the City’s outlines leave out",

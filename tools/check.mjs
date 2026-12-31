@@ -214,6 +214,35 @@ async function busStop(page, problems, asked) {
   if (!/Next buses, scheduled, not live/.test(onMap)) problems.push("the city map says nothing of the next buses: " + onMap);
 }
 
+// The real sun after dark (light.mjs, night.mjs): a link with a date and a time brings night, with the street lamps lit,
+// and the clock in Display goes back to the usual light.
+async function atNight(page, problems, place) {
+  await page.goto("about:blank");
+  await page.goto(`${origin}/walk/?date=2026-12-21&time=21:30#${place}`);
+  await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
+  await page.waitForTimeout(1000);
+  await page.screenshot({path: join(options.out, `night-${options.size}.jpg`), type: "jpeg", quality: 80});
+  const see = () => page.evaluate(() => {
+    let lamps = 0;
+    cvilleWalk.scene.traverse(o => o.name === "lit lanterns" && o.material.visible && lamps++);
+    return {light: cvilleWalk.stats().light, lamps, link: cvilleWalk.ctx.link(), said: document.querySelector("#clock").textContent.replace(/\s+/g, " ")};
+  });
+  const night = await see();
+  if (night.light.look !== "time" || !(night.light.altitude < -10) || night.light.shadows || !night.lamps) problems.push("there is no night: " + JSON.stringify(night.light) + ", " + night.lamps + " lit lamps");
+  if (!night.link.startsWith("?light=time&date=2026-12-21&time=21:30#")) problems.push("the link loses the date and time: " + night.link);
+  if (!/Sunrise 7:2\d am, sunset 4:5\d pm\./.test(night.said) || !/weather, stars and lights are drawn/.test(night.said)) problems.push("the clock says: " + night.said);
+  await page.locator("#display>summary").click();
+  await page.locator("#clockUsual").click();
+  // The lamps go out on the next frame, which is slow where Chrome draws in software.
+  await page.waitForFunction(() => {
+    let lit = 0;
+    cvilleWalk.scene.traverse(o => o.name === "lit lanterns" && o.material.visible && lit++);
+    return !lit;
+  }, null, {timeout: 30000 * SLOW, polling: 250}).catch(() => {});
+  const day = await see();
+  if (day.light.look !== "springAfterRain" || day.lamps) problems.push("Usual light does not bring back the day: " + JSON.stringify(day.light));
+}
+
 for (const place of places) {
   const {page, problems} = await open();
   const asked = [];
@@ -911,6 +940,7 @@ for (const place of places) {
     }
     if (place === "belmont") await findHomes(page, problems); // last: it leaves the city map open. Not at the Mall, whose check is the longest
     if (/^(downtown-mall|the-corner)$/.test(place)) await busStop(page, problems, asked); // last: it moves the walker
+    if (place === "the-corner" && options.mode !== "geometry") await atNight(page, problems, place); // loads the page anew
   } catch (e) {
     problems.push(e.message.split("\n")[0]);
   }
