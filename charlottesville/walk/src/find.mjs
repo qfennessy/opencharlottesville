@@ -11,6 +11,7 @@
 // Interface: createFindHomes(ctx, {redraw(), clear(1 | -1), look(x, y), outline(rows), front(home) -> {x, y}, go(home, front)})
 //   -> {open(), close(), isOpen(), paint(o, {px, k}), tap(toScreen, px, py) -> bool, shared(ids)}
 import {createNear, walkLines} from "./near.mjs";
+import {fromSteps} from "./steps.mjs";
 
 const INDEX = "data/walk/find.json", KEPT = "cvilleWalk.homes", MOST = 30, PAGE = 50;
 const MARK = "#a8326f"; // the matches on the map
@@ -20,7 +21,7 @@ const num = v => v.toLocaleString("en-US");
 const money = v => (v ? "$" + num(v) : null);
 const dayOf = s => new Date(s + "T12:00:00Z").toLocaleDateString("en-US", {year: "numeric", month: "short", day: "numeric", timeZone: "UTC"});
 const far = ft => `${ft < 528 ? "under 0.1" : (ft / 5280).toFixed(1)} mi (${num(Math.round(ft / 10) * 10)} ft)`;
-const json = path => fetch(path).then(r => (r.ok ? r.json() : Promise.reject(new Error(path + " " + r.status))));
+const json = path => fetch(path).then(r => (r.ok ? r.json().then(fromSteps) : Promise.reject(new Error(path + " " + r.status))));
 const street = a => a.replace(/^\S*\d\S*\s+/, "");
 const titleCase = t => t.toLowerCase().replace(/(^|[\s/-])([a-z])/g, (m, a, b) => a + b.toUpperCase()); // the City writes "1ST St"
 const byStreet = (a, b) => street(a.address).localeCompare(street(b.address), "en", {numeric: true}) || a.address.localeCompare(b.address, "en", {numeric: true});

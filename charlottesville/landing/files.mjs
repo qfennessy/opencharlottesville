@@ -225,14 +225,16 @@ ${body}
 <ul class="others"><li><a href="/">Home page</a></li>${m.places.map(q => `<li><a href="/places/${esc(q.key)}/">${esc(q.name)}</a></li>`).join("")}</ul>`}));
 
   // ---------- the list of data files ----------
-  const base = `${site}/walk/data/`, bytes = p => {
-    const s = statSync(resolve(root, "data", p));
-    return s.isDirectory() ? readdirSync(resolve(root, "data", p)).reduce((t, f) => t + statSync(resolve(root, "data", p, f)).size, 0) : s.size;
+  const base = `${site}/walk/data/`, sent = p => resolve(dist, "walk/data", p), bytes = p => {
+    const s = statSync(sent(p));
+    return s.isDirectory() ? readdirSync(sent(p)).reduce((t, f) => t + statSync(resolve(sent(p), f)).size, 0) : s.size;
   };
+  // bundle.mjs has written the large map files with steps for positions (walk/src/steps.mjs).
+  const steps = p => (/^(osm|city)\/.*json$/.test(p) && JSON.parse(readFileSync(sent(p), "utf8")).differences ? ". In each line or ring, every point after the first is the step from the one before it" : "");
   const layers = json("maplayers/index.json").layers.map(l => ["maplayers/" + (l.file || (l.folder ? l.folder + "index.json" : l.picture.file)), `${l.title}, a layer of the city map. ${l.note}`, l.source, l.url, {"CC BY 4.0": CC, "ODbL 1.0": ODBL}[l.licence] || l.licence_url || null, l.licence,
     l.folder ? "Feet from the origin. The list names square WebP pictures in five sizes, in the same folder" : l.picture ? "A picture. west and north are feet from the origin to its top left corner, and each pixel is " + l.picture.cell + " ft" : "Whole feet from the origin. Names, colours and the meaning of each row are in maplayers/index.json"]);
   layers.unshift(["maplayers/index.json", "The layers of the city map: names, colours, notes, sources and what the numbers in each layer's file mean", "Open Charlottesville. Each layer names its own source", REPO, null, "Each layer names its own", "No positions of its own. A row starts with the number of its line in key, and its last facts fill {0}, {1} in say"]);
-  const files = [...DATA, ...layers].map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units, bytes: bytes(path),
+  const files = [...DATA, ...layers].map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units: units + steps(path), bytes: bytes(path),
     ...(path.endsWith("/") ? {note: "The url is the list of tiles. Each tile's file is relative to walk/data/walk/."} : {})}));
   write("data/index.json", JSON.stringify({title: "Open Charlottesville data files", home: site + "/", put_together: m.snapshot, code: REPO,
     coordinates: {crs: m.crs, name: "NAD83 / Virginia South, US survey feet", origin: m.origin, how: "Turn a position into feet from the origin, using the units given with each file. Then add the origin to get EPSG:2284 east and north."},

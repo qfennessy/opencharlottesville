@@ -6,6 +6,7 @@ import {cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} fro
 import {dirname, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {buildLanding} from "../landing/build.mjs";
+import {STEPS_OVER, inSteps} from "./src/steps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, "../.."), dist = resolve(root, "dist"), walk = resolve(dist, "walk");
 const viewer = resolve(root, "viewer");
@@ -26,6 +27,12 @@ for (const [from, to] of [["charlottesville/walk/walk.css", "walk.css"], ["data"
   cpSync(resolve(root, from), resolve(walk, to), {recursive: true});
 for (const f of ["evsedan24", "suv90", "fastback24"]) cpSync(resolve(root, `tour/traffic/${f}.glb`), resolve(walk, `tour/traffic/${f}.glb`));
 cpSync(resolve(root, "audio/sfx"), resolve(walk, "audio/sfx"), {recursive: true, filter: f => !f.endsWith(".py")});
+// The large map files, with steps for positions (steps.mjs). The data index says which (landing/files.mjs).
+const manifest = JSON.parse(read("data/walk/manifest.json"));
+for (const {path} of [...manifest.osm.layers, ...manifest.city.layers]) {
+  const text = read(path);
+  if (text.length > STEPS_OVER) writeFileSync(resolve(walk, path), JSON.stringify(inSteps(JSON.parse(text))));
+}
 // The building outlines of the city map (citymap.mjs), from the walk tiles: whole feet, each point as a step from the last.
 const rings = [], rows = [];
 for (const f of readdirSync(resolve(root, "data/walk/tiles")))
