@@ -195,6 +195,15 @@ for (const place of places) {
       const p = mv.position(), [here, ft] = cvilleWalk.ctx.data.manifest.places.map(q => [q.name, Math.hypot(q.point[0] / 10 - p.x, q.point[1] / 10 - p.y)]).sort((a, b) => a[1] - b[1])[0];
       return {street, here: ft < 1500 ? here : "", near: mv.away() > 60, text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth || next.scrollWidth > next.clientWidth, over: box.top < above, out: box.left < 0 || box.right > innerWidth};
     });
+    // The row of buttons fits the window at the widths where its layout changes.
+    if (place === "downtown-mall" && width >= 791 && options.mode !== "geometry") {
+      for (const w of [800, 960, 985, 1055, 1110, 1140]) {
+        await page.setViewportSize({width: w, height});
+        const right = await page.evaluate(() => Math.round(document.querySelector("#display").getBoundingClientRect().right));
+        if (right > w) problems.push(`the Display button ends ${right - w} px past the edge of a window ${w} px wide`);
+      }
+      await page.setViewportSize({width, height});
+    }
     // A phone shortens some words, such as "Street" to "St". A street with the place's own name, such as West Main Street, shows as the place.
     const short = {Street: "St", Avenue: "Ave", Road: "Rd", Square: "Sq", Parkway: "Pkwy", Boulevard: "Blvd", Drive: "Dr", Lane: "Ln", Place: "Pl", Terrace: "Ter", Court: "Ct", Northwest: "NW", Northeast: "NE", Southwest: "SW", Southeast: "SE"};
     const wanted = width < 791 ? bar.street.split(" ").map(w => short[w] || w).join(" ") : bar.street;

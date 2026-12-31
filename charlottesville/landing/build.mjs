@@ -22,7 +22,7 @@ export function buildLanding(root, dist) {
     REAL: realHTML(realCounts(json), n), DRAWN_NOTE,
     SITE, STRUCTURED: extra.home, PLACE_LINKS: extra.placeLinks,
     PLACE_KEYS: JSON.stringify(m.places.map(p => p.key)),
-    PLACES: m.places.map(p => `<li><a href="walk/#${esc(p.key)}"><img src="img/${esc(p.key)}.jpg" alt="" width="640" height="400" loading="lazy"><span>${esc(p.name)}</span></a><a class="about" href="places/${esc(p.key)}/" aria-label="Facts about ${esc(p.name)}">Facts</a></li>`).join("\n      "),
+    ...Object.fromEntries([["PLACES", p => !p.area], ["PLACES_AROUND", p => p.area]].map(([k, keep]) => [k, m.places.filter(keep).map(p => `<li><a href="walk/#${esc(p.key)}"><img src="img/${esc(p.key)}.jpg" alt="" width="640" height="400" loading="lazy"><span>${esc(p.name)}</span></a><a class="about" href="places/${esc(p.key)}/" aria-label="Facts about ${esc(p.name)}">Facts</a></li>`).join("\n      ")])),
     SNAPSHOT: day(m.snapshot), OSM_DATE: day(m.osm.extract_timestamp),
     BUILDINGS: n(m.counts.buildings), PARCELS: n(m.counts.parcels), CROWNS: n(m.counts.trees),
     ADDRESSES: n(json("walk/addresses.json").addresses.length), OSM_TREES: n(json("city/trees.json").trees.length), STORM_DRAINS: n(json("city/storm-drains.json").rows.length),
