@@ -110,22 +110,6 @@ for (const place of places) {
     const short = {Street: "St", Avenue: "Ave", Road: "Rd", Square: "Sq", Parkway: "Pkwy", Boulevard: "Blvd", Drive: "Dr", Lane: "Ln", Place: "Pl", Terrace: "Ter", Court: "Ct", Northwest: "NW", Northeast: "NE", Southwest: "SW", Southeast: "SE"};
     const wanted = width < 791 ? bar.street.split(" ").map(w => short[w] || w).join(" ") : bar.street;
     if (bar.street && bar.text !== (bar.street === bar.here ? bar.street : (bar.near ? "Near " : "") + wanted)) problems.push(`the place bar says "${bar.text}", not "${wanted}"`);
-    if (place === "the-corner") {
-      // Away from the street the bar says "Near".
-      const off = await page.evaluate(async () => {
-        const {modules: {movement: mv}} = cvilleWalk, a = mv.position(), h = a.yaw + Math.PI / 2;
-        for (const ft of [70, 80, 90, 100, 120, -70, -80, -90, -100, -120]) {
-          mv.goTo(a.x + Math.sin(h) * ft, a.y + Math.cos(h) * ft, a.yaw * 180 / Math.PI);
-          await new Promise(r => setTimeout(r, 1000));
-          if (mv.away() > 60 && mv.street()) return document.querySelector("#vicinity b")?.textContent || "";
-        }
-        return null;
-      });
-      if (!/^Near ./.test(off || "")) problems.push(`the place bar says "${off}" away from the street, not "Near"`);
-      await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
-      await page.reload();
-      await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
-    }
     if (bar.cut || bar.over || bar.out) problems.push("the place bar is cut off or covered: " + bar.text);
     if (/^(the-corner|west-main)$/.test(place) && options.mode !== "geometry") {
       // Benches, planters and the rest are built a tile at a time once the trees and the shop names are in.
@@ -170,6 +154,23 @@ for (const place of places) {
       }));
       if (!card) problems.push("a tap on the bridge does not open its record");
       await page.screenshot({path: join(options.out, `bridge-${options.size}.jpg`), type: "jpeg", quality: 80});
+    }
+    if (place === "the-corner") {
+      // Away from the street the bar says "Near". The bar is written a few times a second, or once a frame on a slow computer.
+      const off = await page.evaluate(async () => {
+        const mv = cvilleWalk.modules.movement, said = () => document.querySelector("#vicinity b")?.textContent || "", wait = ms => new Promise(r => setTimeout(r, ms));
+        mv.goPlace(-3339, -487, 0);
+        await wait(1000);
+        const a = mv.position(), h = a.yaw + Math.PI / 2;
+        for (const ft of [70, 80, 90, 100, 120, -70, -80, -90, -100, -120]) {
+          mv.goTo(a.x + Math.sin(h) * ft, a.y + Math.cos(h) * ft, a.yaw * 180 / Math.PI);
+          if (mv.away() < 61 || !mv.street()) continue;
+          for (let n = 0; n < 80 && !said().startsWith("Near "); n++) await wait(250);
+          return said();
+        }
+        return "";
+      });
+      if (!/^Near ./.test(off)) problems.push(`the place bar says "${off}" away from the street, not "Near"`);
     }
     if (place === "downtown-mall") {
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.

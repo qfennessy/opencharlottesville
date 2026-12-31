@@ -18,9 +18,17 @@ import {uploadSteps} from "../../../viewer/walk-upload.mjs";
 export function createPace(ctx) {
   const target = () => (ctx.phone() ? 7.5 : 9);   // ms of CPU a frame, leaving room for the GPU and compositor
   let spent = 4, over = 0, steps = 0, worst = 0, used = 0, deadline = 0, left = 0;
+  // On a computer that draws slowly the slices came to 1.5 ms every second or two, and a block took minutes.
+  // There the building may take an eighth of a frame. Two slow frames in a row tell that from one hitch.
+  const SLOW = 100; // ms a frame
+  let lastAt = 0, gap = 0, slow = 0;
   const W = ctx.W;
 
   function frame() {
+    const now = performance.now(), was = gap;
+    gap = lastAt ? now - lastAt : 0;
+    lastAt = now;
+    slow = Math.min(gap, was);
     // The shell's work times include the last frame's render. Follow them, slowly upward and quickly down.
     const n = W.workTimes.length;
     left = budget(); // [integration r2] a fresh slice every frame, even before the first work time
@@ -34,7 +42,7 @@ export function createPace(ctx) {
   // [gauntlet feel] While the opening cover hides the scene (ui.mjs sets W.covered), nothing on screen can
   // hitch, so the first blocks build in larger slices and the cover lifts sooner. [r3] 100 ms: fewer, longer
   // frames spend less of the cover on each frame's fixed work. The held frame of a mode switch counts too.
-  const budget = () => (W.covered ? 100 : Math.min(5, Math.max(1.5, target() - spent)));
+  const budget = () => (W.covered ? 100 : slow > SLOW ? Math.min(100, slow / 8) : Math.min(5, Math.max(1.5, target() - spent)));
 
   function run(it) {
     const t0 = performance.now(), until = (deadline = t0 + Math.max(0, left));
