@@ -128,7 +128,7 @@ const ILLUSTRATED = {
   illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures", "street widths",
     "the thickness, sides, rails, piers and paint of bridges, and the height of a bridge that was not measured", "kerb lines and height", "paint line width", "parking bays beside the mapped aisles along Route 29", "the departures boards at the Amtrak station and the airport",
     // [gauntlet buildings] fronts drawn from the assessor record
-    "roof forms and covers (fitted inside the recorded height)", "eaves, rakes and cornices", "paint colours, and wall finishes where the assessor records none",
+    "roof forms and covers that are not measured or tagged (the card says which)", "eaves, rakes and cornices", "paint colours, and wall finishes where the assessor records none",
     "window bays and rhythm, glass, its reflections and rooms",
     "doors, side entries, stoops, porches, porticoes, lanterns, foundations and bay windows",
     "shopfronts, shop doors, window displays, awnings, sign boards and their lamps (on buildings recorded or taken as shops, offices, repair garages or fire stations)",

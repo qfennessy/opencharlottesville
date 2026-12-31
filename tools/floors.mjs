@@ -12,7 +12,7 @@ import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlot
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
 import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
 import {streetSection} from "../charlottesville/walk/src/streets.mjs";
-import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
+import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
 import {deckIndex} from "../charlottesville/walk/src/decks.mjs";
 import {ownDeck, trailIndex} from "../charlottesville/walk/src/trail.mjs";
@@ -29,6 +29,8 @@ for (const r of manifest.osm.layers) if (r.key !== "boundary") raw["osm:" + r.ke
 for (const r of manifest.city.layers) raw["city:" + r.key] = read(r.path).features;
 const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(read("data/walk/fronts.json"));
 
+const roofDoc = read("data/walk/roofs.json"), roofs = roofsTable(roofDoc), roofFaults = [], rows = new Set();
+let measuredDrawn = 0, measuredPitched = 0;
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 let decks = 0, doors = 0, buildings = 0, shops = 0, plain = 0, blank = 0;
@@ -63,7 +65,16 @@ function drawn(b, p) {
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
     for (const b of tile.b.flatMap(b => roofParts(b, levels))) {
-      const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index);
+      rows.add(b[0]);
+      // As buildings.mjs does it: the fronts drawn by hand keep the roof they were fitted to.
+      let known = roofs.get(b[0]);
+      if (known && FACADES.some(f => f.row === b[0])) known = {...known, form: ""};
+      const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, known);
+      if (p && !b.whole && (known?.form === "gable" || known?.form === "hip")) {
+        measuredPitched++;
+        if (p.roof.form !== "flat") measuredDrawn++;
+        if (p.walls.some(w => Math.max(w.z0, w.z1) > p.top + 0.01)) roofFaults.push(`building ${b[0]} has a gable over its recorded height`);
+      }
       if (!p || p.shed) continue;
       buildings++;
       for (const {facade, first} of drawnWalls(p).values()) found.set(facade, [(found.get(facade)?.[0] || 0) + 1, found.get(facade)?.[1] || first]);
@@ -110,6 +121,19 @@ if (decks < 8 || doors < 30) bad.set("business kinds", {what: `only ${decks} par
 console.log(`${buildings} buildings, ${decks} parking garages, ${doors} with roll-up doors, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + (/missing|long/.test(what) ? "" : " ft from the ground") + " at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
+
+// Roof colours and shapes (build/roof_look.py): the file belongs to these buildings, most measured slopes are drawn, and
+// a measured colour reaches the roof.
+if (roofDoc.buildings !== rows.size || roofDoc.rows.some(r => !rows.has(r[0]))) roofFaults.push(`data/walk/roofs.json was made for other buildings (${roofDoc.buildings}, now ${rows.size}): run build/roof_look.py`);
+if (measuredDrawn < 2000 || measuredDrawn < 0.8 * measuredPitched) roofFaults.push(`only ${measuredDrawn} of ${measuredPitched} measured gable and hip roofs are drawn`);
+const green = roofDoc.rows.find(([, c, from]) => from === 1 && parseInt(c.slice(2, 4), 16) > parseInt(c.slice(0, 2), 16) + 18);
+if (!green) roofFaults.push("no roof is green");
+else {
+  const tint = lookOf(green[0], "house", null, roofs.get(green[0])).roofTint;
+  if (!(tint[1] > tint[0] * 1.2)) roofFaults.push(`the green roof of building ${green[0]} is not drawn green`);
+}
+for (const f of roofFaults.slice(0, 20)) console.log("FAIL", f);
+if (!roofFaults.length) console.log(`ok   ${roofDoc.rows.length} roofs with a measured or tagged colour or shape; ${measuredDrawn} of ${measuredPitched} known gables and hips are drawn within their height`);
 
 // Two streets join only where their ends are the same point. Where the halves of one street end an inch apart at the city line, a walker is stopped.
 const halves = new Map(), broken = [];
@@ -212,4 +236,4 @@ const miles = trail.stretches.reduce((a, s) => a + s.feet, 0) / 5280;
 if (miles < 15 || onDecks < 10) trod.push([0, `is short: ${miles.toFixed(1)} mi, ${onDecks} steps on bridges`, 0, 0]);
 for (const [i, what, x, y] of trod.slice(0, 20)) console.log("FAIL trail stretch", i, what, "at", Math.round(x) + "," + Math.round(y));
 console.log(trod.length ? `FAIL ${trod.length} faults on the Rivanna Trail` : `ok   the Rivanna Trail walks end to end: ${trail.stretches.length} stretches, ${miles.toFixed(1)} mi, ${steps} steps, ${onDecks} of them on bridges`);
-process.exit(bad.size || broken.length || lost.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);
+process.exit(roofFaults.length || bad.size || broken.length || lost.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);

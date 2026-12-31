@@ -21,18 +21,19 @@
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
-import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
+import {classOf, frontsTable, roofsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
 import {ROTUNDA, notched, rotunda} from "./landmarks.mjs";
-import {drawnWalls, facadeGroup, LETTERED} from "./facades.mjs";
+import {drawnWalls, facadeGroup, LETTERED, FACADES} from "./facades.mjs";
 import {lanternMaterial} from "./life-props.mjs";
 import {art} from "../../../viewer/architecture.js";
 
 const FRONTS = "data/walk/fronts.json";
 // Business names recorded in OpenStreetMap (medford_walk/signs.py), lettered on the nearest sign board.
 const SIGNS = "data/walk/signs.json";
+const ROOFS = "data/walk/roofs.json";
 
 export function createBuildings(ctx) {
   const {THREE, data} = ctx;
@@ -59,7 +60,7 @@ export function createBuildings(ctx) {
   for (const m of Object.values(materials)) eraMaterial(m).userData.shared = true;
   let walls = null;
   const byTile = new Map(), plansByTile = new Map();
-  let fronts = null, index = null;
+  let fronts = null, index = null, roofs = new Map();
   let signs = [];
   const gunzip = async res => {
     if (!res.ok) throw new Error(res.url + " " + res.status);
@@ -68,6 +69,8 @@ export function createBuildings(ctx) {
   const frontsReady = Promise.all([
     fetch(FRONTS).then(gunzip).then(doc => (fronts = frontsTable(doc)))
       .catch(err => console.warn("Fronts not loaded; drawing plain structures.", err)),
+    fetch(ROOFS).then(gunzip).then(doc => (roofs = roofsTable(doc)))
+      .catch(err => console.warn("Roof colours and shapes not loaded; drawing guesses.", err)),
     fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Sign names not loaded; sign boards stay plain.", err)),
   ]);
@@ -232,7 +235,10 @@ export function createBuildings(ctx) {
       rest = [];
       for (const b of rows) {
         const box = boxOf(b, data.heights, ground);
-        const p = plan(b, box, fronts.get(b[0]), ground, index);
+        // The Rotunda is drawn from its own scan, and the fronts drawn by hand keep the roof they were fitted to.
+        let known = b[1] === ROTUNDA ? null : roofs.get(b[0]);
+        if (known && FACADES.some(f => f.row === b[0])) known = {...known, form: ""};
+        const p = plan(b, box, fronts.get(b[0]), ground, index, known);
         if (!p) {
           rest.push(b);
           continue;
@@ -254,7 +260,8 @@ export function createBuildings(ctx) {
           ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-storey garage or shed" : "",
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
-          illustration: `Roof form (${p.roof.form}), ${info?.walls ? "wall colours" : "wall finish"}, paint, windows, doors` +
+          roof: {drawn: p.roof.form, pitch: p.roof.form === "flat" ? 0 : p.roof.rise / p.roof.box.W, known, levels: !!b.whole},
+          illustration: `${p.roof.from || b.whole ? "" : `Roof form (${p.roof.form}), `}${known?.colour ? "" : "roof colour, "}${info?.walls || known?.brick ? "wall colours" : "wall finish"}, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
         // The front drawn for the kind of business, when the recorded use names one (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {

@@ -320,7 +320,8 @@ async function start() {
   for (const mod of Object.values(modules)) mod.mode && mod.mode();
   modules.ui.credits();
   requestAnimationFrame(frame);
-  await data.loadLayers(ctx.state.city);
+  // With the buildings' own files, so that no tile is built without them.
+  await Promise.all([data.loadLayers(ctx.state.city), modules.buildings.ready()]);
   ctx.emit("layers");
   layersIn = true;
   faceTarget();
