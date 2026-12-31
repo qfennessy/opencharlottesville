@@ -98,6 +98,8 @@ body[data-mode=geometry] #lightBar{display:none}
 #info p.small{margin-top:10px}
 #info .what{font-size:14px;font-weight:600;color:#3d5a55;margin:-4px 0 6px}
 #info .sub{font-size:12.5px;color:#52716b;margin:-6px 0 10px}
+/* The card's line of what is real (real.mjs). It reaches a little into the card's padding, to stay on one line. */
+#info p.real{font-size:12px;line-height:1.35;margin:-4px -8px 8px}#info .real b{font-weight:650}
 #info .act{margin:0 0 10px}#info a.primary{display:block;text-align:center;text-decoration:none;background:var(--pine);color:#fff;border-radius:10px;padding:9px 12px;font-weight:650}
 #info dl.facts{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:5px;border-top:1px solid var(--edge);padding-top:8px}
 #info dl.facts dt{margin:0;font-size:12.5px}#info dl.facts dd{margin:0;text-align:right}
@@ -245,11 +247,13 @@ body[data-mode=geometry] #lightBar{display:none}
 #openMap{justify-content:space-between;width:100%;background:var(--pine);color:#fff}
 #openMap:hover{background:var(--ink)}
 #openTravel{justify-content:space-between;width:100%;margin-top:4px;border-top:1px solid var(--edge);border-radius:0 0 10px 10px;text-align:left}
-#travel,#report{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:18px;overflow:auto;background:var(--paper);color:var(--ink);box-shadow:0 18px 60px #0a23287a}
-#travel::backdrop,#report::backdrop{background:#12283099}
-#travel .cityTop,#report .cityTop{justify-content:space-between}
-#travelClose,#reportClose,#backClose{width:44px;height:44px;padding:0;font-size:25px;line-height:1}
+#travel,#realDialog,#report{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:18px;overflow:auto;background:var(--paper);color:var(--ink);box-shadow:0 18px 60px #0a23287a}
+#travel::backdrop,#realDialog::backdrop,#report::backdrop{background:#12283099}
+#travel .cityTop,#realDialog .cityTop,#report .cityTop{justify-content:space-between}
+#travelClose,#realClose,#reportClose,#backClose{width:44px;height:44px;padding:0;font-size:25px;line-height:1}
 .travelBody{display:grid;gap:10px;padding:0 18px 18px}
+#realDialog p,#realDialog h3,#realDialog ul{margin:0}#realDialog ul{padding-left:18px}#realDialog li{margin-top:3px}
+.real-lists{display:grid;gap:12px}.real-all summary{justify-content:flex-start;padding:6px 0}
 .travelBody h3{margin:6px 0 0;font-size:16px}
 #cities{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 #cities a{display:block;padding:12px 14px;border-radius:12px;background:var(--pine);color:#fff;text-decoration:none}

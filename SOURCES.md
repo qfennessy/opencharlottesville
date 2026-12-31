@@ -61,3 +61,5 @@ The Rotunda's drum, dome, porches, columns and outside steps are drawn from the 
 The Rotunda scan is by Will Rourk, Natalie Chavez, Jie Zhang, Matthew Schneider, Chris MacDonnell, Wade Goodrich, Michelle Colbert, Hannah Wolfe and Shaheen Alikhan (2025), "The University of Virginia Rotunda 3D Data", University of Virginia Dataverse, V1, https://doi.org/10.18130/V3/C1HNCH.
 
 The City licences were checked on 2026-12-28 against the City's [catalogue](https://opendata.charlottesville.org/api/feed/dcat-us/1.1.json), by matching the map service layer numbers this project downloaded.
+
+The idea of sorting what is shown into real, estimated, drawn and missing is from the [Open JP](https://github.com/aatmaj28/open-jp#what-is-real-what-is-estimated-what-is-missing) project. No code, words or data were taken from it.

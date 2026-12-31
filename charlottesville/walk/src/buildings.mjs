@@ -261,22 +261,22 @@ export function createBuildings(ctx) {
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
           roof: {drawn: p.roof.form, pitch: p.roof.form === "flat" ? 0 : p.roof.rise / p.roof.box.W, known, levels: !!b.whole},
-          illustration: `${p.roof.from || b.whole ? "" : `Roof form (${p.roof.form}), `}${known?.colour ? "" : "roof colour, "}${info?.walls || known?.brick ? "wall colours" : "wall finish"}, paint, windows, doors` +
-            (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
+          illustration: `${p.roof.from || b.whole ? "" : `roof shape (${p.roof.form}), `}${known?.colour ? "" : "roof colour, "}${info?.walls || known?.brick ? "wall colours" : "wall finish"}, paint, windows, doors` +
+            (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + "."};
         // The front drawn for the kind of business, when the recorded use names one (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {
           p.tradeSeg = tradeSegment(p);
           p.record.front.trade = p.trade.trade;
           p.record.illustration += ` The front is drawn as a ${p.trade.trade} from the use that the City records, ` +
-            `"${p.trade.style}" as illustration` + (p.tradeSeg ? `; where OpenStreetMap records no business ` +
+            `"${p.trade.style}"` + (p.tradeSeg ? `; where OpenStreetMap records no business ` +
             `name its board reads "${p.trade.word}", the kind of business and not its name.` : ".");
         }
         if (p.decks) p.record.illustration += " It is drawn with open parking decks, because its recorded use or name says that it is for parking." +
-          " Their number is " + (info.stories >= 1 && Math.floor(info.stories) === p.levels ? "recorded." : "a guess from its height.");
+          " Their number is " + (info.stories >= 1 && Math.floor(info.stories) === p.levels ? "recorded." : "estimated from its height.");
         if (info?.astray) p.record.illustration += ` The City records one use, "${info.useDesc}", for the whole parcel. Another building there has it, so this one is drawn without it.`;
         const front = [...p.drawn.values()][0]?.facade;
         if (front) p.record.illustration += ` One front is drawn by hand after photographs. Its main heights are ` +
-          `measured (${front.survey || 2024} USGS lidar); its colours, windows, stonework, doors, signs and lights are illustration.`;
+          `measured (${front.survey || 2024} USGS lidar); its colours, windows, stonework, doors, signs and lights are drawn.`;
         planned.push(p);
       }
       // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board. A shop with none
@@ -294,7 +294,7 @@ export function createBuildings(ctx) {
           p.record.signs = names;
           p.record.illustration += ` Sign lettering (${names.join(", ")}) shows business names recorded in ` +
             "OpenStreetMap (Map data (c) OpenStreetMap contributors, ODbL) on the shop front nearest each " +
-            "point; typeface and colours are illustration.";
+            "point; typeface and colours are drawn.";
         }
       }
       if (planned.length) {
