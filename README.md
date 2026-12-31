@@ -61,6 +61,7 @@ Known gaps in this first version:
 - In Albemarle County the records are the State's, which give no use, year or height. About 3,200 of the 20,410 buildings there have no height yet.
 - Old Cabell Hall, Rouss Hall and Cocke Hall, at the south end of the Lawn, have mapped outlines and measured roofs. Their columns, windows and doors are drawn. So it is with Memorial Gymnasium and John Paul Jones Arena.
 - The Albemarle County Courthouse comes from measured drawings of 1976. The windows and doors of the court offices beside it are drawn.
+- Inge's Store on West Main Street, the filling station at Fry's Spring and the Carter-Gilmer House come from measured drawings of 1979 to 1982, and are drawn as they stood then. The garage doors of the station are drawn.
 - On the West Range, Hotels A, C and E and their arcades come from measured drawings. No drawing of the East Range was found, so its arches and the front of Hotel D are drawn. Hotels B and F are still plain buildings.
 - The tent of the Ting Pavilion has the shape that the laser survey of 2024 measured. Its poles, its stage and the thin bars of its arch are drawn, not measured.
 - Scott Stadium is drawn from the laser survey of 2015, so nothing built there since is in it. The rows, the piers and the walls under its upper deck are drawn, not measured.

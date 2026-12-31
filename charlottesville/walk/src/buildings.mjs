@@ -309,8 +309,9 @@ export function createBuildings(ctx) {
         planned.push(p);
       }
       // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board. A shop with none
-      // gets the name recorded for its building.
-      matchSigns(planned, signs.filter(s => !LETTERED.has(s[4])), (x, y) => tileKey(...tileOf(x, y)) === t.key);
+      // gets the name recorded for its building. A name inside a landmark drawn whole must not move to the house next door.
+      const free = signs.filter(s => !LETTERED.has(s[4]) && !whole.some(b => b[5].some(poly => inRings(s[0], s[1], poly))));
+      matchSigns(planned, free, (x, y) => tileKey(...tileOf(x, y)) === t.key);
       for (const p of planned) {
         const front = [...p.drawn.values()][0]?.facade; // its names are part of the drawing
         if (front) p.record.signs = [...new Set([...signs.filter(s => front.signs.includes(s[4])).map(s => s[2]), ...[...p.signs.values()].map(v => v.name)])];
