@@ -105,6 +105,8 @@ The repository must allow it to open pull requests: Settings, Actions, General, 
 
 `python3 build/rotunda_scan.py raw` is separate. It prints the Rotunda sizes held in `charlottesville/walk/src/landmarks.mjs`, and downloads about 750 MB the first time.
 
+`python3 build/landmark_scans.py raw` does the same for The Haven, Woolen Mills Chapel and McIntire Amphitheatre in `charlottesville/walk/src/scanned.mjs`. It downloads about 2.3 GB of scan samples the first time.
+
 `raw/` takes about 500 MB and is not committed. Sources and terms are in [SOURCES.md](SOURCES.md).
 
 The grid is EPSG:2284 (US survey feet) minus (11486000, 3901000), stored as integers in tenths of a foot.

@@ -7,6 +7,7 @@ import {readFileSync, readdirSync} from "node:fs";
 import {createRequire} from "node:module";
 import {terrain} from "../charlottesville/walk/src/geo.mjs";
 import {drawnWalls, FACADES} from "../charlottesville/walk/src/facades.mjs";
+import {landmarkFaults, POSTS, SCANNED} from "../charlottesville/walk/src/scanned.mjs";
 import {driveGraph, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
 import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlottesville/walk/src/shopstreets.mjs";
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
@@ -23,7 +24,7 @@ import {footprintsOf} from "../charlottesville/walk/src/movement.mjs";
 
 const THREE = createRequire(new URL("../viewer/package.json", import.meta.url))("three");
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
-const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json")).surface;
+const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), POSTS).surface;
 const heights = new Map(read("data/walk/heights.json").rows.map(([row, ft]) => [row, {ft}]));
 const levels = new Map(read("data/walk/levels.json").rows.map(([row, , parts]) => [row, {parts}]));
 const raw = {};
@@ -159,6 +160,12 @@ const places = new Set(read("data/walk/signs.json").signs.map(s => s[4]));
 for (const f of FACADES) for (const id of f.signs) if (!places.has(id)) lost.push(f), console.log("FAIL", f.name, "names", id, "which is not in the list of signs");
 if (!lost.length) console.log(`ok   ${FACADES.length} fronts drawn by hand stand on their walls`);
 
+// A landmark drawn from a laser scan needs its building where it was measured, and ground that leaves it showing.
+const tileRows = readdirSync(new URL("../data/walk/tiles/", import.meta.url)).flatMap(f => Object.values(read("data/walk/tiles/" + f)).flatMap(t => t.b));
+const moved = landmarkFaults(tileRows, ground);
+for (const f of moved) console.log("FAIL", f);
+if (!moved.length) console.log(`ok   ${SCANNED.size} landmarks drawn from laser scans find their buildings and ground`);
+
 // The furniture of the Corner and West Main stands on the sidewalk and leaves the path that people walk down open.
 const graph = driveGraph(read("data/osm/streets.json").features), walks = polygonIndex(read("data/city/sidewalks.json").features), blocked = [];
 const pieces = graph.edges.filter(shopStreet).flatMap(e => [1, -1].flatMap(side =>
@@ -278,4 +285,4 @@ if (byHouse) coverFaults.push(`${byHouse} squares would colour the ground by a b
 if (shown < 5000 || [1, 2].some(k => painted.filter(v => v === k).length < 2000)) coverFaults.push(`only ${shown} squares of land cover are shown to the walker`);
 for (const f of coverFaults) console.log("FAIL", f);
 if (!coverFaults.length) console.log(`ok   ${painted.length} squares of land cover beyond the city, ${shown} of them near enough to no building to show on foot`);
-process.exit(coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);
+process.exit(coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);

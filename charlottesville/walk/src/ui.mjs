@@ -551,7 +551,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses in Albemarle County: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights, the decks of bridges and the railway: USGS 3DEP lidar, 2015 and 2024", "Shape of the Rotunda: University of Virginia Library laser scan (CC0) and USGS lidar",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Buildings, parcels, addresses, assessor facts, values and sales: City of Charlottesville; buildings outside the city: OpenStreetMap and Overture Maps", "Buildings, parcels and addresses in Albemarle County: Virginia Geographic Information Network (VGIN), CC0", "Terrain, measured roof levels, corrected heights, the decks of bridges and the railway: USGS 3DEP lidar, 2015 and 2024", "Shapes of the Rotunda, The Haven, Woolen Mills Chapel and McIntire Amphitheatre: University of Virginia Library laser scans (CC0) and USGS lidar",
       "Roof colours: City of Charlottesville, 2018 color air photo (CC BY 4.0). Roof shapes: USGS 3DEP lidar, 2015 and 2024. Some roof shapes and colours, and some brick walls: OpenStreetMap (ODbL)",
       "Fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: heights from USGS 3DEP lidar, 2015 and 2024 (public domain); drawn after photographs on Wikimedia Commons by AgnosticPreachersKid (CC BY-SA 4.0), Alex Proimos (CC BY 2.0), Adam Jones (CC BY-SA 2.0), Artaxerxes (CC BY-SA 3.0 and 4.0) and Smash the Iron Cage (CC BY-SA 4.0); no photograph is shown",
       // --- green.mjs (trees): the detected tree crowns' source ---
@@ -796,7 +796,7 @@ export function createUI(ctx) {
   // The card's one line: what of this building is recorded, estimated, missing and drawn (real.mjs).
   function realLine(rec, storeys) {
     const drawing = ctx.style().name === "illustrated", tall = rec.height !== null && rec.height !== undefined;
-    if (rec.measured) return cardLine({recorded: ["shape", "height"], drawn: drawing ? ["colours", "glass"] : []});
+    if (rec.measured?.height) return cardLine({recorded: ["shape", "height"], drawn: drawing ? ["colours", "glass"] : []});
     const height = tall ? (estimatedHeight(rec.heightSource) ? "estimated" : "recorded") : storeys && drawing ? "estimated" : "missing";
     const drawn = !drawing ? [] : height !== "missing" ? (facadeOf(rec.row) ? ["the whole front"] : ["windows", "doors"]) : rec.drawnAs ? ["a shed or garage"] : [];
     const parts = {recorded: ["outline"], estimated: [], missing: [], drawn};
@@ -808,8 +808,9 @@ export function createUI(ctx) {
     // Recorded height, or (Illustrated, buildings piece) the assessor storeys it is drawn from as illustration.
     const storeys = rec.drawnFrom || rec.storeys;
     let h;
-    if (rec.measured)
-      h = `${rec.measured.height} ft<small>From the Lawn to the tip of the skylight, measured. The terraces beside it are about ${Math.round(rec.height)} ft. Source: 2015 USGS lidar.</small>`;
+    if (rec.measured?.height)
+      h = `${rec.measured.height} ft<small>${rec.measured.note ? esc(rec.measured.note) :
+        `From the Lawn to the tip of the skylight, measured. The terraces beside it are about ${Math.round(rec.height)} ft. Source: 2015 USGS lidar.`}</small>`;
     else if (rec.height !== null && rec.height !== undefined)
       h = `${rec.height.toFixed(rec.levels ? 0 : 1)} ft${estimatedHeight(rec.heightSource) ? " <b>estimated</b>" : ""}<small>${rec.levels ? `This part only. The building has ${rec.levels} roof levels, measured by laser from the air. ` : ""}Source: ${esc(rec.heightSource)}.` +
         `${rec.was ? ` ${rec.wasSource === "City HeightFt" ? "The City records" : esc(rec.wasSource) + ":"} ${rec.was} ft${rec.levels ? " for the whole building" : ""}.` : ""}</small>`;
