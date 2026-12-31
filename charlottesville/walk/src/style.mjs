@@ -134,7 +134,7 @@ const ILLUSTRATED = {
     "shopfronts, shop doors, window displays, awnings, sign boards and their lamps (on buildings recorded or taken as shops, offices, repair garages or fire stations)",
     "open decks on parking garages, and roll-up doors on repair garages and fire stations (the kind of building is recorded)",
     "sign lettering: typeface and colours (the names are recorded in OpenStreetMap or by the City)",
-    "the fronts of the Paramount and Jefferson theaters, Miller's and the Whiskey Jar: colours, windows, stonework, doors, signs and lights, drawn after photographs (their main heights are measured)",
+    "the fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building: colours, windows, stonework, doors, signs and lights, drawn after photographs (their main heights are measured)",
     "height of a structure with none recorded, drawn from its parcel's assessor storeys",
     "a small outbuilding with no height or storeys, drawn as a one-storey garage or shed",
     // --- green.mjs (trees): what of a tree is drawn rather than recorded ---
