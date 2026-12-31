@@ -34,7 +34,7 @@ let measuredDrawn = 0, measuredPitched = 0;
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 let decks = 0, doors = 0, buildings = 0, shops = 0, plain = 0, blank = 0;
-const bad = new Map(), found = new Map(); // fronts drawn by hand -> [walls they cover, whether one is the wall where the front begins]
+const bad = new Map(), found = new Map(); // fronts drawn by hand -> [feet of wall they cover, whether one is the wall where the front begins]
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
 // The shapes themselves: every shop wall is whole from its floor to its eave, and rails and roll-up doors stand out from theirs.
 const PLAIN = {masked: () => null, plain: () => null};
@@ -77,7 +77,8 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       }
       if (!p || p.shed) continue;
       buildings++;
-      for (const {facade, first} of drawnWalls(p).values()) found.set(facade, [(found.get(facade)?.[0] || 0) + 1, found.get(facade)?.[1] || first]);
+      const covered = drawnWalls(p); // before frontWall: it may cut a long wall
+      for (const [k, {facade, first}] of covered) found.set(facade, [(found.get(facade)?.[0] || 0) + p.walls[k].len, found.get(facade)?.[1] || first]);
       p.front = frontWall(p, index);
       p.shopWalls = (COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index) : []).filter(k => p.walls[k].len >= 8 && !p.walls[k].facet && !drawnWalls(p).has(k));
       if (p.decks || p.shopWalls.length) drawn(b, p);
@@ -150,8 +151,8 @@ for (const e of broken.slice(0, 20)) console.log("FAIL", e.name, "is broken at t
 console.log(broken.length ? `FAIL ${broken.length} streets do not join` : "ok   every street that crosses the city line joins its other half");
 
 // A front drawn by hand needs the walls it was measured on. New outlines could move them.
-const lost = FACADES.filter(f => !found.get(f)?.[1]);
-for (const f of lost) console.log("FAIL", f.name, "finds no wall to stand on");
+const lost = FACADES.filter(f => !found.get(f)?.[1] || found.get(f)[0] < 0.85 * f.len);
+for (const f of lost) console.log("FAIL", f.name, "finds", (found.get(f)?.[0] || 0).toFixed(1), "of its", f.len.toFixed(1), "ft of wall to stand on");
 const places = new Set(read("data/walk/signs.json").signs.map(s => s[4]));
 for (const f of FACADES) for (const id of f.signs) if (!places.has(id)) lost.push(f), console.log("FAIL", f.name, "names", id, "which is not in the list of signs");
 if (!lost.length) console.log(`ok   ${FACADES.length} fronts drawn by hand stand on their walls`);

@@ -60,7 +60,7 @@ Known gaps in this first version:
 - Scott Stadium is missing from the source data.
 - Tree crowns are estimated from satellite images.
 - The Rotunda is drawn from measurements: the University of Virginia Library's laser scan and USGS lidar. Its colours, glass and column capitals are illustration.
-- The fronts of the Paramount and Jefferson theaters, Miller's and the Whiskey Jar are drawn by hand after photographs. Only their main heights are measured.
+- The fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building are drawn by hand after photographs. Only their main heights are measured.
 
 ## Layout
 
