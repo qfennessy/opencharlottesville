@@ -151,11 +151,49 @@ export function classOf(info, area) {
   return info.front;
 }
 
+// ---------- what is known of a roof (data/walk/roofs.json, build/roof_look.py) ----------
+
+const FORMS = ["", "flat", "gable", "hip"];
+// The mean brightness of the two roof textures, in linear light: a measured colour is divided by it, so the drawn roof
+// comes out in that colour.
+const SHINGLE_LIGHT = 0.5, FLAT_LIGHT = 0.54;
+
+/** The roofs file as a lookup: get(row) -> {colour, colourFrom, form, pitch, angle, shapeFrom, brick}, or undefined. */
+export function roofsTable(json) {
+  return new Map(json.rows.map(([row, colour, colourFrom, form, pitch, angle, shapeFrom, brick]) => [row, {
+    colour: colour ? "#" + colour : "", colourFrom: ["", "photo", "osm"][colourFrom], form: FORMS[form], pitch: pitch / 100,
+    angle: angle < 0 ? null : angle, shapeFrom: ["", "lidar 2015", "lidar 2024", "osm"][shapeFrom], brick: !!brick}]));
+}
+
+/** "#rrggbb" in linear light. A white roof is held back a little, so it does not glare. */
+export function linearColour(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255].map(v => {
+    const c = Math.min(v, 225) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+}
+
+/**
+ * The roof of a building: the measured or tagged shape where there is one, else the guess of roofOf. `box` comes back
+ * turned so that its long axis (ax, ay) runs along the ridge.
+ */
+export function knownRoof(known, cls, info, box, seed) {
+  const guess = roofOf(cls, info, box, seed);
+  if (!known?.form) return {...guess, box};
+  if (known.form === "flat") return {form: "flat", from: known.shapeFrom, box};
+  // A hip over an outline with a large notch would hang in the air over it.
+  const form = known.form === "hip" && box.fill <= 0.86 ? "gable" : known.form;
+  const turned = known.angle !== null && Math.abs(Math.cos(known.angle * Math.PI / 180) * box.ax + Math.sin(known.angle * Math.PI / 180) * box.ay) < 0.7;
+  return {form, from: known.shapeFrom, pitch: known.pitch > 0 ? known.pitch : guess.pitch || 0.5,
+    box: turned ? {...box, ax: -box.ay, ay: box.ax, L: box.W, W: box.L} : box};
+}
+
 /**
  * The look of a structure: wall finish (boards, shingle, brick, tan, stucco or block), paint, trim and
  * door colours, window shape and roof tint. All illustration; the assessor style and year only steer it.
  */
-export function lookOf(row, cls, info) {
+export function lookOf(row, cls, info, known = null) {
   const seed = hash(row);
   const year = info?.year || 0;
   const style = periodStyle(info?.style);
@@ -170,6 +208,9 @@ export function lookOf(row, cls, info) {
   else finish = r < 60 ? "block" : r < 80 ? "brick" : "stucco";
   if (info?.walls && cls !== "outbuilding") finish = WALLS.find(([re]) => re.test(info.walls))[1];
   else if (info && !info.walls && cls === "civic") finish = "brick"; // schools, churches and the University are mostly brick here: illustration
+  // OpenStreetMap's word that a building is brick, where the City states no wall material.
+  if (known?.brick && !info?.walls && cls !== "outbuilding") finish = "brick";
+  const seen = known?.colour ? linearColour(known.colour) : null;
   const cover = info?.roof && COVERS.find(([re]) => re.test(info.roof));
   const masonry = finish === "brick" || finish === "tan";
   const wall = masonry ? BRICK[(seed >>> 4) % BRICK.length] :
@@ -187,8 +228,9 @@ export function lookOf(row, cls, info) {
     kind: finish === "boards" || finish === "shingle" ? "wood" : masonry ? "brick" : "stucco",
     trim: trimFor(wall, seed),
     accent: ACCENT[(seed >>> 3) % ACCENT.length],
-    roofTint: cover ? cover[1][(seed >>> 6) % cover[1].length] : ROOFS[(seed >>> 6) % ROOFS.length],
-    flatTint: 0.62 + ((seed >>> 20) % 10) * 0.025,
+    cover: known?.colour || "",
+    roofTint: seen ? seen.map(v => v / SHINGLE_LIGHT) : cover ? cover[1][(seed >>> 6) % cover[1].length] : ROOFS[(seed >>> 6) % ROOFS.length],
+    flatTint: seen ? seen.map(v => v / FLAT_LIGHT) : Array(3).fill(0.62 + ((seed >>> 20) % 10) * 0.025),
   };
 }
 
@@ -222,13 +264,14 @@ export function roofOf(cls, info, box, seed) {
  *   box    {base, top, height} from meshes.boxOf (height null when none is recorded)
  *   info   fronts table entry or null
  *   ground (x, y) -> z
+ *   known  what roofsTable knows of its roof, or null: a measured or tagged colour and shape take the place of guesses
  *   index  the street index (streetIndex), when known: a masonry block's ground storey is set to the
  *          street it fronts
  * Returns {row, cls, look, roof, base, floor, eave, top, levels, storey, rings, walls, drawnFrom, ...}.
  * walls: [{x0, y0, x1, y1, len, nx, ny, z0, z1, body}] where z0/z1 are the tops at each end (a gable end
  * rises to its peak), and body is true for a wall that carries storeys of windows.
  */
-export function plan(b, box, info, ground, index = null) {
+export function plan(b, box, info, ground, index = null, known = null) {
   // Only the tallest of a building's measured roof levels (meshes.mjs roofParts) has the storeys on record.
   if (b.whole && info && b.part < b.levels.parts.length - 1) info = {...info, stories: 0};
   // A wall between two parts looks into the building, so no door or shopfront goes on it.
@@ -256,7 +299,7 @@ export function plan(b, box, info, ground, index = null) {
       hiGround = Math.max(hiGround, g);
       loGround = Math.min(loGround, g);
     }
-  const look = lookOf(b[0], cls, info);
+  const look = lookOf(b[0], cls, info, known);
   const low = shed || cls === "outbuilding" ? 0.35 : look.kind === "wood" ? 1.75 : COMMERCIAL.has(cls) || cls === "industrial" ? 0.35 : 0.9;
   // Where the first floor meets a slope. A wood house sits on a foundation above its highest ground.
   // A shop or office stands at the foot of its street wall, and each shopfront along that wall then
@@ -265,32 +308,34 @@ export function plan(b, box, info, ground, index = null) {
   // is under the ground. Where a wall stands well above its ground, shell.mjs draws a lower storey.
   const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground, inner);
   const low1 = Math.max(box.base + 0.3, (street ? street.lo : Math.min(hiGround, loGround + 2.5)) + low);
-  let floor, roof = b.whole ? {form: "flat"} : roofOf(cls, info, obb, look.seed); // a measured level is flat
+  let floor, roof = b.whole ? {form: "flat", box: obb} : knownRoof(shed && !known?.form ? null : known, cls, info, obb, look.seed); // a measured level is flat
+  const rbox = roof.box;
   if (look.kind === "wood") floor = Math.max(box.base + 0.3, hiGround + low);
   else {
     const want = COMMERCIAL.has(cls) || cls === "industrial" ? (street ? street.hi - STEP_FT : hiGround - SILL_FT)
       : Math.max(street ? street.hi : loGround, hiGround - SILL_FT);
     // The roof stays at its recorded height, so the floor never rises so far that a storey is lost.
     const wall = 7.7 * Math.max(1, info && info.main ? Math.floor((info.stories || 1) + 0.01) : 1) + 0.4;
-    const need = roof.form === "flat" ? wall + 1.2 : Math.min(wall + obb.W * roof.pitch, wall / 0.52);
+    const need = roof.form === "flat" ? wall + 1.2 : Math.min(wall + rbox.W * roof.pitch, wall / 0.52);
     const room = box.height === null ? Infinity : top - need;
     floor = Math.max(low1, Math.min(want + low, room));
   }
   if (shed) {
     const eave = floor + 8.5;
-    top = roof.form !== "flat" ? eave + Math.min(obb.W * roof.pitch, 5) : eave + 1;
+    top = roof.form !== "flat" ? eave + Math.min(rbox.W * roof.pitch, 5) : eave + 1;
   } else if (drawnFrom) {
     const levels = Math.max(1, Math.floor(drawnFrom + 0.01));
     const attic = drawnFrom - levels > 0.2;
     const eave = floor + levels * (cls === "shop" || cls === "industrial" ? 12 : 10);
-    if (roof.form !== "flat") top = eave + Math.min(obb.W * roof.pitch, attic ? 12 : 9);
+    if (roof.form !== "flat") top = eave + Math.min(rbox.W * roof.pitch, attic ? 12 : 9);
     else top = eave + 2;
   }
   if (top - floor < 6) return null;
   // Fit the roof inside the height: the eave keeps at least one 7.5 ft storey under it.
   let rise = 0;
   if (roof.form !== "flat" && shapes.length === 1 && !main.holes) {
-    rise = Math.min(obb.W * roof.pitch, 0.48 * (top - floor), top - floor - 7.5);
+    // A shop keeps the height of a shopfront under its eave.
+    rise = Math.min(rbox.W * roof.pitch, 0.48 * (top - floor), top - floor - (COMMERCIAL.has(cls) ? SHOP_FT + 2.5 : 7.5));
     if (rise < 2.5) roof = {form: "flat"};
   } else roof = {form: "flat"};
   const eave = roof.form === "flat" ? top : top - rise;
@@ -326,7 +371,7 @@ export function plan(b, box, info, ground, index = null) {
     const tops = [];
     if (roof.form === "gable" && s === main) {
       // Insert the points where the outline crosses the ridge line, so each wall is planar.
-      const side = ([x, y]) => -(x - obb.cx) * obb.ay + (y - obb.cy) * obb.ax;
+      const side = ([x, y]) => -(x - rbox.cx) * rbox.ay + (y - rbox.cy) * rbox.ax;
       const out = [];
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i], q = pts[(i + 1) % pts.length], sp = side(p), sq = side(q);
@@ -337,7 +382,7 @@ export function plan(b, box, info, ground, index = null) {
         }
       }
       pts = out;
-      for (const p of pts) tops.push(eave + rise * Math.max(0, 1 - Math.abs(side(p)) / obb.W));
+      for (const p of pts) tops.push(eave + rise * Math.max(0, 1 - Math.abs(side(p)) / rbox.W));
     } else for (let i = 0; i < pts.length; i++) tops.push(eave);
     rings.push({pts, tops, main: s === main});
     for (let i = 0; i < pts.length; i++) {
@@ -352,7 +397,7 @@ export function plan(b, box, info, ground, index = null) {
     if (b.whole) for (const w of walls) w.inner = inner(w);
     if (!shed) facets(walls.filter(w => w.ring === rings.length - 1), wallH, ground);
   }
-  return {row: b[0], cls, look, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
+  return {row: b[0], cls, look, roof: {...roof, rise, box: rbox}, base: box.base, floor, eave, top, levels, storey,
     ground: groundH, wallH, rings, walls, drawnFrom, shed, area, info,
     decks: decks && levels > 1, trade: decks || info?.astray ? null : tradeOf(info?.useDesc, cls, area), surface: ground};
 }

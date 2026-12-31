@@ -12,7 +12,7 @@ const REPO = "https://github.com/qfennessy/opencharlottesville";
 const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opendatacommons.org/licenses/odbl/1-0/", PUBLIC = "https://www.usa.gov/government-works";
 const VGIN = "Virginia Geographic Information Network (VGIN)";
 const CITY = "City of Charlottesville Open Data", OSM = "OpenStreetMap contributors";
-const LIMITS = ["Facades, windows, doors, colours, tree shapes, cars, people and sounds are illustration, not records.",
+const LIMITS = ["Facades, windows, doors, wall colours, tree shapes, cars, people and sounds are illustration, not records. Many roofs have a measured colour or shape. The rest are a guess, and each building's card says which.",
   "The sidewalk survey is from June to August 2023. Later repairs are not shown, and nothing here says that a route is accessible.",
   "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
   "Years built are the City assessor's, and many old ones look like round guesses. Buildings that were torn down are missing.",
@@ -26,6 +26,8 @@ const DATA = [
     "rows: building, height in feet above its ground, source"],
   ["walk/levels.json", "Roof levels of large buildings", "USGS 3D Elevation Program lidar, 2015 and 2024", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain",
     "Roof heights in feet above sea level (NAVD88). Outlines in tenths of a foot from the origin"],
+  ["walk/roofs.json", "Roof colours and shapes", CITY + ", 2018 color air photo. USGS lidar of 2015 and 2024. " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for colours from the photo, public domain for lidar shapes, ODbL 1.0 for OpenStreetMap rows",
+    "rows: building, colour, where it is from, shape, rise per 100 across, ridge in degrees from east, where it is from, brick"],
   ["walk/decks.json", "Bridges, with the height of each deck", "Places from OpenStreetMap contributors. Heights from USGS lidar of 2015 and 2024. Widths from City of Charlottesville bridge outlines", "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0 for places, public domain for heights, CC BY 4.0 for City outlines",
     "p: the middle line, east and north in tenths of a foot from the origin, every 10 ft. z: the deck above sea level (NAVD88), in tenths of a foot. An empty year means that no survey measured it, and it is a straight line. over: the first and last point of the bridge itself. join marks a side street drawn up to a bridge, and piers are illustration"],
   ["walk/fronts.json", "Assessor facts used to draw buildings: use, storeys, year built, walls and roof. Along Route 29, the address and the OpenStreetMap building type", CITY + "; along Route 29, " + VGIN + " and " + OSM, "https://opendata.charlottesville.org", ODBL, "CC BY 4.0 for City rows, CC0 1.0 for VGIN addresses, ODbL 1.0 for OpenStreetMap names and types",

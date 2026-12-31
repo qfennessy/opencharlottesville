@@ -81,7 +81,8 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const segs = frontSegments(p, w, wi);
     const paint = cur.col, frame = cur.frame;
     const tb = get("trim");
-    const tops = segs.map(sg => p.top + sg.parapet);
+    const pitched = p.roof.form !== "flat"; // then the wall stops at the eave, with no parapet or crown over it
+    const tops = segs.map(sg => pitched ? p.eave : p.top + sg.parapet);
     segs.forEach((sg, i) => {
       const len = sg.u1 - sg.u0, masonry = sg.finish === "brick" || sg.finish === "tan";
       cur.col = footing; // down to its own pavement
@@ -128,13 +129,13 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       // A crown over the cornice: a raised centre panel in the wall finish with its own cap, or a block
       // at each end.
       const ctop = top + (sg.cornice === 0 ? 0.35 : sg.cornice === 1 ? 0.25 : 0.2);
-      if (sg.crown === 1) {
+      if (sg.crown === 1 && !pitched) {
         const c0 = sg.u0 + len * 0.3, c1 = sg.u1 - len * 0.3, ch = 1.6 + (sg.seed % 3) * 0.5;
         cur.col = wallCol;
         prism(tb, w, c0, c1, ctop - 0.05, ctop + ch, 0.6, "ftse");
         cur.col = stone;
         prism(tb, w, c0 - 0.3, c1 + 0.3, ctop + ch, ctop + ch + 0.35, 0.9, "ftbse");
-      } else if (sg.crown === 2) {
+      } else if (sg.crown === 2 && !pitched) {
         cur.col = stone;
         for (const [a, b] of [[sg.u0 + 0.2, sg.u0 + 1.8], [sg.u1 - 1.8, sg.u1 - 0.2]])
           prism(tb, w, a, b, ctop - 0.05, ctop + 1.3, 0.8, "ftse");
@@ -147,6 +148,9 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     });
     cur.col = paint;
     cur.frame = frame;
+    // The gable over a shop wall.
+    if (pitched && Math.max(w.z0, w.z1) > p.eave + 0.02)
+      wallQuad(get("plain:" + segs[0].finish), w, 0, w.len, p.eave, p.eave, w.z0, w.z1, (u, z) => [u / 8.1, (z - p.eave) / p.storey]);
   }
 
   // A roll-up door in panels, with a row of small windows, in a frame.
@@ -399,7 +403,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     } else {
       // Flat roof: a membrane on every outline at the top of the walls.
       const fb = get("flat");
-      cur.col = q.setScalar(L.flatTint);
+      cur.col = q.setRGB(...L.flatTint);
       for (const r of p.rings) poly2(fb, r.pts, () => p.top - 0.05, P => [P[0] / 12, P[1] / 12]);
       cur.col = paint;
       // Cornice: a projecting band around the main outline for flat-roofed blocks and three-deckers; a
