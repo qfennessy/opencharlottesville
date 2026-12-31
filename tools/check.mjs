@@ -181,8 +181,43 @@ async function findHomes(page, problems) {
   await shot("shared");
 }
 
+// A tap on a bus stop's pole (busstops.mjs): the card names it and gives its scheduled times, which load only then.
+// The city map's layer of bus times gives the same.
+async function busStop(page, problems, asked) {
+  const settled = () => page.waitForFunction(() => cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 250});
+  if (asked.some(p => p.endsWith("timetable.json"))) problems.push("the bus timetable loaded before a stop was tapped");
+  // Stand 22 ft out in the street from the nearest pole, facing it. Records only marks the City's point instead.
+  const pole = await page.evaluate(() => {
+    const {ctx, modules} = cvilleWalk, me = modules.movement.position();
+    const p = modules.life.stopPoles().sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+    const [tx, ty] = ctx.state.mode === "geometry" ? p.point : [p.x, p.y], x = tx + p.u * 22 + p.v * 8, y = ty + p.v * 22 - p.u * 8;
+    modules.movement.goTo(x, y, Math.atan2(tx - x, ty - y) * 180 / Math.PI);
+    return {...p, x: tx, y: ty, up: ctx.state.mode === "geometry" ? [0.4] : [8.5, 5, 2]};
+  });
+  await page.waitForTimeout(1000);
+  await settled();
+  // A passing car can stand in front, so try for a while.
+  const tapped = await page.waitForFunction(({x, y, name, up}) => {
+    const {ctx} = cvilleWalk, r = ctx.renderer.domElement.getBoundingClientRect(), v = ctx.camera.position.clone();
+    return up.some(h => {
+      v.set(x, ctx.get("decks").stand(x, y) + h, -y).project(ctx.camera);
+      cvilleWalk.pick((v.x + 1) / 2 * r.width + r.left, (1 - v.y) / 2 * r.height + r.top);
+      return !document.querySelector("#info").hidden && [...document.querySelectorAll("#busCard h2")].some(h => h.textContent === name);
+    });
+  }, pole, {timeout: 30000 * SLOW, polling: 500}).then(() => true, () => false);
+  if (!tapped) return void problems.push("a tap on the bus stop " + pole.name + " does not open its card");
+  await page.waitForFunction(() => document.querySelector("#busCard .what"), null, {timeout: 10000 * SLOW}).catch(() => problems.push("the bus timetable did not load"));
+  const said = await page.locator("#info").innerText();
+  if (!/Scheduled, not live\. Timetable of \w+ \d+, \d{4}/.test(said) || !/Route \d+|Trolley/.test(said) || !/\d:\d\d|No time|lists no bus/.test(said) || /accessible/i.test(said)) problems.push("the card of a bus stop says: " + said.replace(/\s+/g, " "));
+  await page.screenshot({path: join(options.out, `bus-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+  const onMap = await page.evaluate(([x, y]) => cvilleWalk.modules.busstops.mapText(x, y, 60), [pole.x, pole.y]);
+  if (!/Next buses, scheduled, not live/.test(onMap)) problems.push("the city map says nothing of the next buses: " + onMap);
+}
+
 for (const place of places) {
   const {page, problems} = await open();
+  const asked = [];
+  page.on("request", r => asked.push(new URL(r.url()).pathname));
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
     await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
@@ -863,6 +898,7 @@ for (const place of places) {
       if (back.body && !/\nCard: .*(Structure: |GPIN: |parcel: )/.test(back.body)) problems.push("a report with a building's card open does not name its record: " + back.body);
     }
     if (place === "belmont") await findHomes(page, problems); // last: it leaves the city map open. Not at the Mall, whose check is the longest
+    if (/^(downtown-mall|the-corner)$/.test(place)) await busStop(page, problems, asked); // last: it moves the walker
   } catch (e) {
     problems.push(e.message.split("\n")[0]);
   }

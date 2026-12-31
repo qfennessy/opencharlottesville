@@ -569,7 +569,7 @@ export function createUI(ctx) {
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
-      "Forest, field, pavement and water beyond the city: U.S. Geological Survey, Annual NLCD Collection 1, 2025 (public domain)", "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
+      "Forest, field, pavement and water beyond the city: U.S. Geological Survey, Annual NLCD Collection 1, 2025 (public domain)", "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Bus times at a stop, scheduled and not live: Charlottesville Area Transit timetable and schedules page (no licence stated)", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
       ...[...new Set(LAYERS.map(l => `City map layers: ${l.source} (${l.licence})`))],
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `City of Charlottesville layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
@@ -1001,6 +1001,11 @@ export function createUI(ctx) {
         return showInfo(`<h2>CAT bus${o.userData.route ? ", route " + esc(o.userData.route) : ""}</h2><p>Drawn. The route is the City's map of a Charlottesville Area Transit route. ` +
           `The bus, its place and its timing are drawn, not live.</p>`);
       }
+    const stop = ctx.get("busstops").pick(cx, cy, hit);
+    if (stop) {
+      ctx.W.selected = stop.selected;
+      return showInfo(stop.html);
+    }
     const drain = ctx.get("drains").pick(cx, cy, hit);
     if (drain) {
       ctx.W.selected = drain.selected;
