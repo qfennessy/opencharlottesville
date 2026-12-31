@@ -23,6 +23,7 @@
 // layers off the lidar crowns are still drawn (USGS public domain), and no City tree.
 //
 // Interface: createGreen(ctx) -> {frame(), mode(), streets(), settled(), stats(), record(i), inspect(hit)}
+import {groundTint} from "./night.mjs";
 import {generateTreeSteps, greenery} from "../../../viewer/green.js";
 import {tilesNear} from "./geo.mjs";
 import {onLawn} from "./lawn.mjs";
@@ -417,6 +418,7 @@ export function createGreen(ctx) {
     geo.setIndex(ix);
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({map: footSheet, vertexColors: true, transparent: true, opacity: 0.75,
       depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}));
+    m.material.color = groundTint(THREE); // shared
     m.name = "Tree feet";
     m.renderOrder = 1;
     m.raycast = () => {};

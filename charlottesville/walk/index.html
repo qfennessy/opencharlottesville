@@ -53,6 +53,13 @@
       <summary>Display</summary>
       <div id="displayPanel" class="card">
         <p id="illustration">{{DRAWN_NOTE}}</p>
+        <fieldset id="clock">
+          <legend>Date and time</legend>
+          <label>Date <input id="clockDate" type="date" min="1900-01-01" max="2100-12-31"></label>
+          <label>Time <input id="clockTime" type="range" min="0" max="1439" step="5"> <output id="clockShown"></output></label>
+          <div><button id="clockNow" type="button" aria-pressed="false">Now</button> <button id="clockUsual" type="button" hidden>Usual light</button></div>
+          <p class="small"><span id="clockSun"></span> Charlottesville time. The places of the sun and moon are computed. The weather, stars and lights are drawn.</p>
+        </fieldset>
         <h3>Show</h3>
         <label id="city-label"><input id="city" type="checkbox" checked> City of Charlottesville layers</label>
         <div id="displaySwitches"></div>

@@ -55,6 +55,8 @@ python3 -m unittest discover -s build      # the choices the build makes
 
 Records and illustration stay apart. **Geometry** mode draws records only. In **Illustrated** mode, facades, windows, doors, tree shapes, cars and people are drawn in, and the legend says so.
 
+**Light → Real sun**, or a date and a time under **Display**, puts the sun where it really stands over Charlottesville, on Charlottesville's clock, with a night after it sets. The places of the sun and the moon, the moon's phase, sunrise and sunset are computed, in our own code, to within half a degree of the [US Naval Observatory](https://aa.usno.navy.mil/data). The weather, the stars, the colours and which windows, lamps, signs and headlights are lit are drawn. A link keeps the choice: `walk/?date=2026-06-21&time=20:15`, or `walk/?light=time` for now.
+
 Known gaps in this first version:
 
 - About 180 buildings, many around the University, have no recorded height. They are drawn from their storey count or as a low block.
@@ -66,6 +68,7 @@ Known gaps in this first version:
 - On the West Range, Hotels A, C and E and their arcades come from measured drawings. No drawing of the East Range was found, so its arches and the front of Hotel D are drawn. Hotels B and F are still plain buildings.
 - The tent of the Ting Pavilion has the shape that the laser survey of 2024 measured. Its poles, its stage and the thin bars of its arch are drawn, not measured.
 - Scott Stadium is drawn from the laser survey of 2015, so nothing built there since is in it. The rows, the piers and the walls under its upper deck are drawn, not measured.
+- At night the Lawn and the parks are dim: lamps are drawn along streets only, and light from a window or a shop does not fall on the ground. Moonlight casts no shadows. A sunrise or sunset is for a flat horizon, without the Blue Ridge.
 - Tree crowns are found by a script in the USGS laser surveys, flown in November 2015 and spring 2025, or in satellite images where no survey was read. Two trees close together can show as one, and both surveys were flown when most leaves were down.
 - The Rotunda is drawn from measurements: the University of Virginia Library's laser scan and USGS lidar. Its colours, glass and column capitals are illustration.
 - The fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building are drawn by hand after photographs. Only their main heights are measured.

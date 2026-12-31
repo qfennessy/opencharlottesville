@@ -77,6 +77,15 @@ body[data-mode=geometry] #lightBar{display:none}
 #displayPanel label{display:flex;gap:8px;align-items:center;padding:6px 2px;cursor:pointer;font-weight:550}
 #displayPanel input[type=checkbox]{width:17px;height:17px;accent-color:var(--pine);margin:0}
 #displaySwitches{display:grid;gap:4px}
+#clock{border:0;margin:0;padding:0;min-width:0;display:grid;gap:2px}
+#clock:disabled{opacity:.5}
+#clock legend{margin:6px 2px 0;padding:0;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#52716b}
+#clock input[type=date]{font:inherit;font-size:16px;color:var(--ink);padding:4px 8px;border:1px solid var(--edge);border-radius:10px;background:transparent;min-width:0}
+#clock input[type=range]{flex:1;min-width:0;accent-color:var(--pine)}
+#clock output{min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
+#clock button{font:inherit;font-size:13px;padding:7px 14px;border:1px solid var(--edge);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer}
+#clock button[aria-pressed=true]{background:var(--ink);color:#fff}
+#clock p{margin:2px}
 #displayPanel h3{margin:6px 2px 0;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#52716b}
 #displaySwitches:empty{display:none}
 #illustration{background:#fff1da;border:1px solid #c4521f40;padding:8px 10px;border-radius:10px;font-size:12.5px}
