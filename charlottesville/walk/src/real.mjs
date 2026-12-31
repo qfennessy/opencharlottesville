@@ -30,7 +30,7 @@ export function realCounts(json) {
     buildings, parcels: m.counts.parcels, crowns: m.counts.trees,
     cityHeights: count(s => s === "City HeightFt"), laserHeights: count(s => /lidar/.test(s)), taggedHeights: count(s => s === "OpenStreetMap height"),
     estimatedHeights: count(estimatedHeight), noHeight: noCity + noCounty, noCity, noCounty,
-    photoRoofs: roofs.filter(r => r[2] === 1).length, laserRoofs: roofs.filter(r => r[3] && r[6] < 3).length,
+    photoRoofs: roofs.filter(r => r[2] === 1 || r[2] === 3).length, laserRoofs: roofs.filter(r => r[3] && r[6] < 3).length,
     measuredDecks: decks.filter(d => d.year).length, lineDecks: decks.filter(d => !d.year).length, fronts: FACADES.length,
   };
 }
@@ -41,7 +41,7 @@ function lists(c, n) {
       `Outlines of ${n(c.buildings)} buildings and ${n(c.parcels)} parcels`,
       `${n(c.cityHeights)} building heights from the City, ${n(c.laserHeights)} from laser surveys of 2015 and 2024` +
         (c.taggedHeights ? `, ${n(c.taggedHeights)} from OpenStreetMap` : ""),
-      `${n(c.photoRoofs)} roof colours measured on the City’s air photo of 2018, and ${n(c.laserRoofs)} roof shapes measured by laser`,
+      `${n(c.photoRoofs)} roof colours measured on air photos of 2018 and 2025, and ${n(c.laserRoofs)} roof shapes measured by laser`,
       "Streets, sidewalks, parks, water and the lie of the land",
       "Names of shops and landmarks",
       `${n(c.measuredDecks)} bridge decks measured by laser`,

@@ -161,7 +161,7 @@ const SHINGLE_LIGHT = 0.5, FLAT_LIGHT = 0.54;
 /** The roofs file as a lookup: get(row) -> {colour, colourFrom, form, pitch, angle, shapeFrom, brick}, or undefined. */
 export function roofsTable(json) {
   return new Map(json.rows.map(([row, colour, colourFrom, form, pitch, angle, shapeFrom, brick]) => [row, {
-    colour: /^[0-9a-f]{6}$/i.test(colour) ? "#" + colour : "", colourFrom: ["", "photo", "osm"][colourFrom] || "", form: FORMS[form], pitch: pitch / 100,
+    colour: /^[0-9a-f]{6}$/i.test(colour) ? "#" + colour : "", colourFrom: ["", "photo 2018", "osm", "photo 2025"][colourFrom] || "", form: FORMS[form], pitch: pitch / 100,
     angle: angle < 0 ? null : angle, shapeFrom: ["", "lidar 2015", "lidar 2024", "osm"][shapeFrom], brick: !!brick}]));
 }
 

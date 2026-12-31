@@ -69,6 +69,7 @@ for (const e of listed) {
 // ---------- 3. SOURCES.md and the credits name the same sources ----------
 // A new source needs a line here. "data" ones must be credited both in the walk and on the home page.
 const SOURCES = [
+  ["USDA air photo", /National Agriculture Imagery Program/],
   ["City of Charlottesville", /City of Charlottesville/, "data"], ["OpenStreetMap", /OpenStreetMap/, "data"], ["VGIN", /VGIN|Virginia Geographic/, "data"],
   ["USGS", /USGS/, "data"], ["Annual NLCD", /Annual (NLCD|National Land Cover)/, "data"], ["Overture Maps", /Overture/, "data"], ["Library of Congress", /Library of Congress/, "data"],
   ["UVA Library", /University of Virginia Library/, "data"], ["Open City Travel", /Open City Travel/, "data"], ["Meta canopy heights", /World Resources Institute/, "data"],
