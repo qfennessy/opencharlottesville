@@ -92,6 +92,69 @@ async function report(name, page, problems) {
   console.log(problems.length ? "FAIL" : "ok  ", "pages and files for search engines", [...new Set(problems)].join("; "));
 }
 
+// Find homes (find.mjs): filter, open a match, go to it, keep it over a reload, and open a shared link.
+async function findHomes(page, problems) {
+  const asked = [], wait = fn => page.waitForFunction(fn, null, {timeout: 60000 * SLOW, polling: 250});
+  const shot = name => page.screenshot({path: join(options.out, `find-${name}-${options.size}.jpg`), type: "jpeg", quality: 80});
+  const ready = () => wait(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden);
+  const matched = () => page.evaluate(() => Number(document.querySelector("#findSaid").textContent.replace(/\D/g, "")));
+  const openPanel = async () => {
+    await page.evaluate(() => cvilleWalk.modules.ui.cityMap().open());
+    if (await page.locator("#findHomes").isHidden()) await page.locator("#findOpen").click();
+    await wait(() => /homes match/.test(document.querySelector("#findSaid").textContent));
+  };
+  page.on("request", r => asked.push(new URL(r.url()).pathname));
+  await page.reload();
+  await ready();
+  if (asked.some(p => /find\.json|schools\.json/.test(p))) problems.push("Find homes loaded before its panel was opened");
+  await openPanel();
+  const all = await matched();
+  if (!/not a home for sale/.test(await page.locator("#findHomes").innerText())) problems.push("Find homes does not say that a match is not for sale");
+  await page.locator('#findForm [data-key="beds"]').selectOption("3");
+  await page.locator('#findForm [data-key="year"][data-end="low"]').fill("1950");
+  await wait(() => document.querySelector("#findBody .findList small") && [...document.querySelectorAll("#findBody .findList small")].every(e => Number(e.textContent.match(/built (\d+)/)?.[1]) >= 1950));
+  const some = await matched();
+  if (!(all > 5000 && some > 100 && some < all)) problems.push(`the filters match ${some} of ${all} homes`);
+  // The matches are coloured on the map.
+  const marked = () => {
+    const c = document.querySelector("#cityCanvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 168) < 8 && Math.abs(d[i + 1] - 50) < 8 && Math.abs(d[i + 2] - 111) < 8) n++;
+    return n > 60;
+  };
+  await wait(marked).catch(() => problems.push("no match is coloured on the city map"));
+  await shot("matches");
+  const first = page.locator("#findBody .findList button").first(), address = await first.locator("b").innerText();
+  await first.click();
+  await wait(() => !/Measuring|Loading/.test(document.querySelector("#findFacts")?.textContent || "Loading"));
+  const facts = await page.locator("#findFacts").innerText();
+  if ((facts.match(/ mi \(/g) || []).length < 3 || !/value for tax/.test(facts) || /accessible|safe|minute/i.test(facts)) problems.push("the card of a home says: " + facts.replace(/\s+/g, " "));
+  await shot("home");
+  await page.locator('#findFacts + p').scrollIntoViewIfNeeded();
+  await page.locator('#findBody [data-do="keep"]').click();
+  await page.locator('#findBody [data-do="go"]').click();
+  const there = await page.evaluate(() => ({open: document.querySelector("#cityMap").open, card: document.querySelector("#info h2")?.textContent, away: cvilleWalk.modules.movement.away()}));
+  if (there.open || there.card !== address || there.away > 30) problems.push("Go did not reach " + address + ": " + JSON.stringify(there));
+  await page.reload();
+  await ready();
+  await openPanel();
+  await page.locator('#findHomes [data-tab="list"]').click();
+  await wait(() => document.querySelector("#findCompare") && !/Measuring|Loading/.test(document.querySelector("#findCompare").textContent));
+  if (!(await page.locator("#findCompare thead").innerText()).includes(address)) problems.push("the shortlist did not survive a reload");
+  await shot("shortlist");
+  // A link carries the list to a browser that has none.
+  const id = await page.evaluate(() => JSON.parse(localStorage.getItem("cvilleWalk.homes")));
+  await page.evaluate(() => localStorage.removeItem("cvilleWalk.homes"));
+  await page.goto("about:blank");
+  await page.goto(`${origin}/walk/#homes=${id.join(",")},999999999`);
+  await wait(() => document.querySelector("#cityMap").open && document.querySelector("#findCompare") && !/Measuring|Loading/.test(document.querySelector("#findCompare").textContent));
+  if (!(await page.locator("#findCompare thead").innerText()).includes(address) || !/not in these records/.test(await page.locator("#findBody").innerText())) problems.push("a shared link does not open its homes");
+  if (await page.evaluate(() => localStorage.getItem("cvilleWalk.homes")) !== "[]" && await page.evaluate(() => localStorage.getItem("cvilleWalk.homes")) !== null) problems.push("a shared link changed the visitor's own shortlist");
+  await page.locator('#findBody [data-do="save"]').click();
+  if (!(await page.locator("#findCompare thead").innerText()).includes(address)) problems.push("a shared home could not be saved");
+  await shot("shared");
+}
+
 for (const place of places) {
   const {page, problems} = await open();
   try {
@@ -624,6 +687,7 @@ for (const place of places) {
       if (!/^\W*Curb ramp[^]*Slope along the ramp/.test(ramp || "")) problems.push("no curb ramp card: " + (ramp || "none in view").slice(0, 60));
       await page.screenshot({path: join(options.out, `ramp-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     }
+    if (place === "downtown-mall") await findHomes(page, problems);
   } catch (e) {
     problems.push(e.message.split("\n")[0]);
   }
