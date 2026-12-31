@@ -18,7 +18,7 @@ const SLOW = Number(process.env.SLOW) || 1;
 
 const {server, origin} = await serve();
 const browser = await chromium.launch({...(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: "chrome"}),
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]});
+  args: process.env.GPU ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]}); // GPU=1: much faster on a Mac, and not what GitHub does
 await mkdir(options.out, {recursive: true});
 let failed = 0;
 async function open() {

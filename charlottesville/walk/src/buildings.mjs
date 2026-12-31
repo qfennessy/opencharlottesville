@@ -237,8 +237,8 @@ export function createBuildings(ctx) {
           rest.push(b);
           continue;
         }
+        p.drawn = drawnWalls(p); // first: it may cut a long wall
         p.front = frontWall(p, index);
-        p.drawn = drawnWalls(p);
         // Shopfronts go on whole street walls; a facet of a curved run keeps its painted windows.
         // A service station or car wash (assessor Style, fronts.mjs TRADES) gets one too.
         p.shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(wi => !p.walls[wi].facet && !p.drawn.has(wi) && p.walls[wi].len >= 8) : [];
@@ -268,7 +268,7 @@ export function createBuildings(ctx) {
           " Their number is " + (info.stories >= 1 && Math.floor(info.stories) === p.levels ? "recorded." : "a guess from its height.");
         if (info?.astray) p.record.illustration += ` The City records one use, "${info.useDesc}", for the whole parcel. Another building there has it, so this one is drawn without it.`;
         const front = [...p.drawn.values()][0]?.facade;
-        if (front) p.record.illustration += ` The front on Main Street is drawn by hand after photographs. Its main heights are ` +
+        if (front) p.record.illustration += ` One front is drawn by hand after photographs. Its main heights are ` +
           `measured (${front.survey || 2024} USGS lidar); its colours, windows, stonework, doors, signs and lights are illustration.`;
         planned.push(p);
       }
@@ -277,7 +277,7 @@ export function createBuildings(ctx) {
       matchSigns(planned, signs.filter(s => !LETTERED.has(s[4])), (x, y) => tileKey(...tileOf(x, y)) === t.key);
       for (const p of planned) {
         const front = [...p.drawn.values()][0]?.facade; // its names are part of the drawing
-        if (front) p.record.signs = signs.filter(s => front.signs.includes(s[4])).map(s => s[2]);
+        if (front) p.record.signs = [...new Set([...signs.filter(s => front.signs.includes(s[4])).map(s => s[2]), ...[...p.signs.values()].map(v => v.name)])];
         else if (!p.signs.size && /^City/.test(p.record.struct) && buildingName(p)) {
           p.signs.set(tradeSegment(p, true), {name: p.info.name, tag: ""});
           p.record.signs = [p.info.name];
