@@ -4,6 +4,8 @@ A walkable 3D Charlottesville, Virginia, built from open data. See it at [opench
 
 This is an independent project. It is not a City of Charlottesville or University of Virginia site, and neither endorses it.
 
+To report a mistake, share a source or change the code, read [how to help](CONTRIBUTING.md).
+
 ## Built on
 
 | Project | What came from it |

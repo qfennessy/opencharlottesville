@@ -1,0 +1,20 @@
+name: Suggest an idea
+description: Something new that people could do or see in the walk.
+title: "Idea: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do or see?
+    validations:
+      required: true
+  - type: textarea
+    id: who
+    attributes:
+      label: Who would it help, and how?
+  - type: textarea
+    id: data
+    attributes:
+      label: Do you know of public records for it?
+      description: A link is enough. An idea without one is welcome too.

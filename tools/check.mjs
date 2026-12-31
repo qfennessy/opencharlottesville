@@ -787,7 +787,7 @@ for (const place of places) {
       const pano = new URL(photo.href || location.href), [lat, lon] = (pano.searchParams.get("viewpoint") || "").split(",").map(Number);
       document.querySelector("#reportOpen").click();
       const issue = new URL(document.querySelector("#reportIssue").href), mail = document.querySelector("#reportMail").href;
-      const open = document.querySelector("#report").open, spot = /#at=(-?[\d.]+),(-?[\d.]+),(\d+)/.exec(issue.searchParams.get("body"));
+      const open = document.querySelector("#report").open, spot = /#at=(-?[\d.]+),(-?[\d.]+),(\d+)/.exec(issue.searchParams.get("where"));
       document.querySelector("#reportClose").click();
       const box = document.querySelector("#helpers").getBoundingClientRect(), covered = [...document.querySelectorAll("#photo,#reportOpen")].some(e => {
         const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -797,12 +797,13 @@ for (const place of places) {
       const above = {href: photo.getAttribute("href"), disabled: photo.getAttribute("aria-disabled"), says: document.querySelector("#photoSays").textContent};
       modules.movement.setView("street");
       return {pano: pano.href, lat, lon, heading: Number(pano.searchParams.get("heading")), want: Math.round(ctx.state.heading) % 360, rel: photo.rel + " " + photo.target,
-        issue: issue.origin + issue.pathname, title: issue.searchParams.get("title"), mail, open, body: issue.searchParams.get("body"), spot: spot && spot.slice(1).map(Number), covered, inside: box.left >= 0 && box.right <= innerWidth, above};
+        issue: issue.origin + issue.pathname, title: issue.searchParams.get("title"), form: issue.searchParams.get("template"), mail, open, body: issue.searchParams.get("where"), spot: spot && spot.slice(1).map(Number), covered, inside: box.left >= 0 && box.right <= innerWidth, above};
     });
     if (!out.pano.startsWith("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=") || !(out.lat > 37.9 && out.lat < 38.2 && out.lon > -78.6 && out.lon < -78.3) ||
       out.heading !== out.want || out.rel !== "noopener _blank") problems.push("the street photo link is wrong: " + out.pano);
-    if (!out.open || out.issue !== "https://github.com/qfennessy/opencharlottesville/issues/new" || !/^Mistake near ./.test(out.title) || !out.spot || !/&from=report\n/.test(out.body) || !out.mail.startsWith("mailto:qfennessy@gmail.com?subject=") || !out.mail.includes("%23at%3D"))
+    if (!out.open || out.issue !== "https://github.com/qfennessy/opencharlottesville/issues/new" || !/^Mistake near ./.test(out.title) || !out.spot || out.form !== "mistake.yml" || !/&from=report(\n|$)/.test(out.body) || !out.mail.startsWith("mailto:qfennessy@gmail.com?subject=") || !out.mail.includes("%23at%3D"))
       problems.push("the mistake report is wrong: " + JSON.stringify([out.issue, out.title, out.spot, out.mail]));
+    if (!/^    id: where$/m.test(await readFile(new URL("../.github/ISSUE_TEMPLATE/mistake.yml", import.meta.url), "utf8"))) problems.push("the report fills a box that the GitHub form does not have");
     if (out.covered || !out.inside) problems.push("the Street photo and mistake buttons are covered or off the screen");
     if (out.above.href !== null || out.above.disabled !== "true" || !/Street view/.test(out.above.says)) problems.push("the street photo link is not off above the roofs: " + JSON.stringify(out.above));
     if (out.spot) {
@@ -819,7 +820,7 @@ for (const place of places) {
           cvilleWalk.pick(innerWidth * u, innerHeight * v);
           if (ctx.W.selected?.row === undefined) continue;
           document.querySelector("#reportOpen").click();
-          body = new URL(document.querySelector("#reportIssue").href).searchParams.get("body");
+          body = new URL(document.querySelector("#reportIssue").href).searchParams.get("where");
           document.querySelector("#reportClose").click();
         }
         return {off: Math.hypot(now.x - before.x, now.y - before.y), turned: Math.abs(((ctx.state.heading - heading + 540) % 360) - 180), body};
