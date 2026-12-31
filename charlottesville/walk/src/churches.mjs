@@ -6,7 +6,7 @@
 //
 // Interface: churchWalls(plan, steeple) marks the walls and returns them as straight runs, or [];
 //   churchGroup(THREE, plan, runs, record, mats)
-import {CHURCH, groundAlong} from "./fronts.mjs";
+import {groundAlong, isChurch} from "./fronts.mjs";
 import {materials} from "./lawn.mjs";
 import {paints, shapes} from "./scanned.mjs";
 
@@ -14,7 +14,7 @@ const SMALL = 9000, NEAR = 100;            // square feet; feet from the steeple
 const APART = 13, SILL = 4.5, LEAST = 6.5, MOST = 17; // feet: between windows, up to the sill, and the height of a window
 
 export function churchWalls(p, steeple = null) {
-  if (!p.info?.main || !(steeple || /church/i.test(p.info.useDesc || "") || CHURCH.test(p.info.name || "")) || p.area < 900 || p.wallH < LEAST + SILL || p.drawn?.size) return [];
+  if (!p.info?.main || !(steeple || isChurch(p.info)) || p.area < 900 || p.wallH < LEAST + SILL || p.drawn?.size) return [];
   if (p.area > SMALL && !steeple) return [];
   const fits = w => w.body && !w.inner && !w.facet && (p.area <= SMALL || Math.hypot((w.x0 + w.x1) / 2 - steeple.x, (w.y0 + w.y1) / 2 - steeple.y) < NEAR);
   // A gable end is two walls that meet under the ridge: one run.
