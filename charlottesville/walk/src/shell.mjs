@@ -234,6 +234,42 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     cur.col = paint;
   }
 
+  // The roof of a house with wings: two slopes for each part, with its boards, a gable of wall at each end that stands free,
+  // and a level sheet under it all, which also covers what is too small for a part.
+  function winged(p, toWorld, paint, trimCol) {
+    const R = p.roof, rb = get("roof"), fb = get("trim"), slate = cur.col, o = OVERHANG, ea = 0.8;
+    for (const {lo, hi, axis, half, tall, open} of R.parts) {
+      const rise = R.rise * tall, mid = (lo[1 - axis] + hi[1 - axis]) / 2, top = p.eave + rise, low = p.eave - rise * o / half;
+      const at = (a, s, z) => [...(axis ? toWorld(mid + s, a) : toWorld(a, mid + s)), z];
+      const a0 = lo[axis] - (open[0] ? 0 : ea), a1 = hi[axis] + (open[1] ? 0 : ea), slope = Math.hypot(half, rise) / 8;
+      for (const side of [1, -1]) {
+        const s = side * (half + o), [A, B, C, D] = [at(a0, s, low), at(a1, s, low), at(a1, 0, top), at(a0, 0, top)];
+        cur.col = slate;
+        tri(rb, [A, B, C], [[a0 / 10, 0], [a1 / 10, 0], [a1 / 10, slope]]);
+        tri(rb, [A, C, D], [[a0 / 10, 0], [a1 / 10, slope], [a0 / 10, slope]]);
+        cur.col = trimCol;
+        const board = (P, Q) => { // half a foot of it hangs under the edge of the roof
+          const [U, V] = [P, Q].map(q => [q[0], q[1], q[2] - 0.55]);
+          tri(fb, [U, V, Q], [[0, 0], [1, 0], [1, 1]]);
+          tri(fb, [U, Q, P], [[0, 0], [1, 1], [0, 1]]);
+        };
+        board(A, B);
+        if (!open[0]) board(A, D);
+        if (!open[1]) board(B, C);
+      }
+      cur.col = paint;
+      for (const end of [0, 1]) if (!open[end]) {
+        const a = end ? hi[axis] : lo[axis], P = [at(a, -half, p.eave), at(a, half, p.eave), at(a, 0, top)];
+        // Facing out, whichever way the ridge runs.
+        const turn = (end === 1) === (axis === 0) ? P : [P[1], P[0], P[2]];
+        tri(get("plain:" + p.look.finish), turn, [[0, 0], [half / 4.05, 0], [half / 8.1, rise / 10.5]]);
+      }
+    }
+    cur.col = slate;
+    for (const r of p.rings) poly2(rb, r.pts, () => p.eave - 0.02, P => [P[0] / 10, P[1] / 8]);
+    cur.col = paint;
+  }
+
   for (const p of plans) {
     k++;
     const L = p.look;
@@ -337,7 +373,8 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     if (R.form === "gable" || R.form === "hip") {
       const rect = box.fill > 0.86;
       const rb = get("roof");
-      if (rect || R.form === "hip") {
+      if (R.parts) winged(p, toWorld, paint, trimCol);
+      else if (rect || R.form === "hip") {
         // A rectangle with eaves: the roof planes run past the walls and drop below the eave line.
         const o = OVERHANG, ea = R.form === "hip" ? o : 0.8;
         const zAt = s => p.eave + R.rise * (1 - Math.abs(s) / hw);
