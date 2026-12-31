@@ -32,7 +32,7 @@ export function realCounts(json) {
     estimatedHeights: count(estimatedHeight), noHeight: noCity + noCounty, noCity, noCounty,
     photoRoofs: roofs.filter(r => r[2] === 1 || r[2] === 3).length, laserRoofs: roofs.filter(r => r[3] && r[6] < 3).length + wings.length,
     measuredDecks: decks.filter(d => d.year).length, lineDecks: decks.filter(d => !d.year).length, fronts: FACADES.length,
-    steeples: json("walk/steeples.json").rows.length, skywalks: json("walk/skywalks.json").bridges.length, guessedUnder: json("walk/skywalks.json").bridges.filter(b => !b[5]).length,
+    steeples: json("walk/steeples.json").rows.length, homes: json("walk/rows.json").rows.reduce((s, r) => s + r[2].length, 0), skywalks: json("walk/skywalks.json").bridges.length, guessedUnder: json("walk/skywalks.json").bridges.filter(b => !b[5]).length,
   };
 }
 
@@ -63,6 +63,7 @@ function lists(c, n) {
       "A height worked out from the number of storeys, where a building has no height",
       `${n(c.crowns)} tree crowns: place, height and width read from satellite pictures`,
       `The underside of ${n(c.guessedUnder)} of the bridges between buildings, which the laser did not show`,
+      `The walls between ${n(c.homes)} homes that share a building, such as row houses: drawn on the lines between their lots`,
       "Street widths, from the number of lanes or the kind of street, where none is mapped",
       `${n(c.lineDecks)} bridge decks that were not measured: a straight line between their ends`,
       "Forest, field, pavement and water beyond the city, read from satellite pictures",
