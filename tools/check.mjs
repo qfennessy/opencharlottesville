@@ -775,7 +775,8 @@ for (const place of places) {
     }
     if (place === "downtown-mall") {
       // The steeple of First United Methodist Church, up to its measured tip, on the record of its church.
-      // Wait for it: on a slow machine the walk still counts as settled before the tiles are asked for.
+      // Go there first: the checks above leave the walker somewhere else, at a distance that depends on how fast the machine is.
+      await page.evaluate(() => cvilleWalk.modules.movement.goTo(2470, -1560, 20));
       await page.waitForFunction(() => cvilleWalk.modules.buildings.near(2520, -1420, 60).some(r => r.steeple) && cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 500}).catch(() => {});
       const got = await page.evaluate(() => {
         const {ctx, modules} = cvilleWalk, tops = [];
