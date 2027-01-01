@@ -291,6 +291,11 @@ def stretches():
                 if np.abs(np.diff(z)).max() < STEEP * STEP:
                     break
                 z[1:-1] = np.maximum((z[:-2] + 2 * z[1:-1] + z[2:]) / 4, lay[i + 1:j])
+            # Where the drawn ground stands over the track, the track goes into it: no last step up the bank.
+            while j - i > 6 and z[-1] - z[-2] > STEEP * STEP:
+                z, j = z[:-1], j - 1
+            while j - i > 6 and z[0] - z[1] > STEEP * STEP:
+                z, i = z[1:], i + 1
             seen_in = years[np.concatenate([hits[k] for k in at_spans]).astype(int)]
             year = "" if measured[at_spans].mean() <= 0.4 else "2024" if (seen_in == 2024).mean() > 0.5 else "2015"
             rows.append(dict(name=" and ".join(names), kind="rail", ways=[], year=year, city=0, road=0, walks=[0, 0], piers=[], left=round(HALF * 10), right=round(HALF * 10), over=[0, -1],
