@@ -313,6 +313,7 @@ export function createMovement(ctx) {
     state.place = "named";
     goTo(x, y, h);
     state.place = null;
+    ctx.get("then")?.arrive(ctx.data.manifest.places.find(p => Math.hypot(p.point[0] / 10 - x, p.point[1] / 10 - y) < 1));
   }
   // A point on the map: the nearest street to it, facing along the way you were looking.
   function goStreet(x, y) {

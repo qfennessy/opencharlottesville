@@ -66,7 +66,10 @@ export function createThen(ctx) {
   const {THREE, data} = ctx;
   let on = 0, group = null, built = 0, busy = false, shown = "", far = null, active = [], loading = new Map();
   const byRow = new Map(); // row -> the building, with its scene
-  const wanted = Number(new URLSearchParams(location.search).get("then")), asked = YEARS.includes(wanted) ? wanted : 0;
+  const wanted = Number(new URLSearchParams(location.search).get("then")), named = data.manifest.places.find(p => "#" + p.key === location.hash);
+  // A link with a year, or a link to a place that is gone (Vinegar Hill), which opens in the year of its map.
+  const asked = YEARS.includes(wanted) ? wanted : named?.then || 0;
+  let byPlace = !wanted && !!asked; // whether a place turned the year on: then the next place turns it off
   const away = s => { const {x, z} = ctx.camera.position; return Math.hypot(Math.max(s.box[0] - x, 0, x - s.box[2]), Math.max(s.box[1] + z, 0, -z - s.box[3])); }; // ft from the scene
   const near = () => SCENES.filter(s => away(s) < NEAR);
   /** The scene that the walker is in or nearest to, of the year shown, else of any year offered here. */
@@ -351,11 +354,19 @@ export function createThen(ctx) {
       build();
     } finally {
       busy = false;
+      if (/^Drawing the city/.test($("#notice").textContent)) $("#notice").hidden = true; // it lies over the switch on a narrow screen
     }
   }
 
+  /** The walker jumped to a named place (movement.mjs). */
+  function arrive(place) {
+    if (place?.then ? place.then === on : !byPlace) return;
+    byPlace = !!place?.then;
+    set(place?.then || 0);
+  }
+
   function wire() {
-    for (const b of buttons()) b.addEventListener("click", () => set(Number(b.dataset.year)));
+    for (const b of buttons()) b.addEventListener("click", () => { byPlace = false; set(Number(b.dataset.year)); });
     $("#thenAbout").addEventListener("click", async () => { const s = here(); if (s && await load(s.year)) ctx.get("ui").show(about(s), {then: "about"}); });
     // The years panel is about the buildings that stand today, so the two are never on together.
     $("#yearsButton").addEventListener("click", () => set(0));
@@ -372,7 +383,7 @@ export function createThen(ctx) {
   }
 
   return {
-    wire, frame, set, hides, trim, heights, info, card,
+    wire, frame, set, arrive, hides, trim, heights, info, card,
     mode: () => on && ctx.ready() && build(),
     /** Before the layers load: whether a link asks for an old year. A link with a year opens the years panel instead. */
     async ready() {

@@ -223,17 +223,19 @@ ${body}
     row("Named on OpenStreetMap", esc(names(f.named)));
     row("Latitude and longitude", `${f.lat}, ${f.lon}`);
     const county = (m.areas || []).find(a => a.key === p.area)?.county, where = county ? `${county}, Virginia, just outside Charlottesville` : "Charlottesville, Virginia";
-    const about = `Walk around ${name} in ${where}, in 3D, free in your browser.${f.count > 1 ? ` See ${n(f.count)} buildings within ${NEAR} ft, drawn from public records.` : " Drawn from public records."}`;
+    const about = p.then ? `See one block of Vinegar Hill, Charlottesville, as it stood in February ${p.then}, in 3D, free in your browser. Drawn from a fire insurance map.` : `Walk around ${name} in ${where}, in 3D, free in your browser.${f.count > 1 ? ` See ${n(f.count)} buildings within ${NEAR} ft, drawn from public records.` : " Drawn from public records."}`;
     write(path + "index.html", shell({title: `${p.name}, ${county || "Charlottesville"}: walk it in 3D`, about, path, up: "../../", image: `img/${p.key}.jpg`,
       head: ld({"@type": "Place", name: p.name, url: `${site}/${path}`, image: `${site}/img/${p.key}.jpg`, geo: {"@type": "GeoCoordinates", latitude: Number(f.lat), longitude: Number(f.lon)},
         containedInPlace: county ? {"@type": "AdministrativeArea", name: county, address: {"@type": "PostalAddress", addressRegion: "VA", addressCountry: "US"}}
           : {"@type": "City", name: "Charlottesville", address: {"@type": "PostalAddress", addressLocality: "Charlottesville", addressRegion: "VA", addressCountry: "US"}}}),
       body: `<h1>${esc(p.name)}</h1>
-<p class="lead">${trail ? `Follow the Rivanna Trail round ${where}, one mapped stretch at a time.` : p.key === "scott-stadium" ? "Stand on the field of Scott Stadium, the University of Virginia's football ground, with its two decks of seats round you." : p.key === "ting-pavilion" ? "Stand at the east end of the Downtown Mall, before the white tent of the Ting Pavilion and its steel arch. Walk under it, or go on from there to anywhere in the city." : `Stand on the street at ${esc(name)} in ${where}, and walk or bike from there to anywhere in the city.`}</p>
+<p class="lead">${trail ? `Follow the Rivanna Trail round ${where}, one mapped stretch at a time.` : p.key === "scott-stadium" ? "Stand on the field of Scott Stadium, the University of Virginia's football ground, with its two decks of seats round you." : p.then ? `See one block of Vinegar Hill as it stood in February ${p.then}: 44 buildings, among them Zion Union Baptist Church, drawn from a fire insurance map.` : p.key === "ting-pavilion" ? "Stand at the east end of the Downtown Mall, before the white tent of the Ting Pavilion and its steel arch. Walk under it, or go on from there to anywhere in the city." : `Stand on the street at ${esc(name)} in ${where}, and walk or bike from there to anywhere in the city.`}</p>
 <p><a class="go" href="../../walk/#${esc(p.key)}">Walk here in 3D</a></p>
 <img src="../../img/${esc(p.key)}.jpg" alt="${esc(p.name)} in the 3D walk" width="640" height="400">
-<p class="hint">The picture is from the walk. Facades, tree shapes, cars and people are drawn.</p>
-<h2>Within ${NEAR} ft</h2>
+<p class="hint">The picture is from the walk. ${p.then ? "Roofs, windows, doors, colours and the ground are drawn, and most heights are estimated" : "Facades, tree shapes, cars and people are drawn"}.</p>
+${p.then ? `<p>Vinegar Hill was a center of Black life in Charlottesville. Voters narrowly approved clearing it in 1960, and demolition began in 1964 (<a href="https://weblink.charlottesville.org/Public/0/edoc/793320/2019_Vinegar%20Hill%20Poster%201_HRC.pdf">the City's Historic Resources Committee, 2019</a>, and <a href="https://encyclopediavirginia.org/entries/urban-renewal-in-charlottesville/">Encyclopedia Virginia</a>). A map made for insurers says nothing about the people who lived here. The rest of Vinegar Hill is not drawn.</p>
+<p>This is a first version. Did you or your family know this place? <a href="mailto:qfennessy@gmail.com?subject=Vinegar%20Hill%20in%20Open%20Charlottesville">Tell us what is wrong or missing</a>.</p>
+<h2>Within ${NEAR} ft today</h2>` : `<h2>Within ${NEAR} ft</h2>`}
 <div class="scroll"><table><tbody>${rows.join("\n")}</tbody></table></div>
 <p class="hint">From ${county ? "the State (VGIN)" : "the City of Charlottesville"}, OpenStreetMap and USGS, put together on ${day(m.snapshot)}. Buildings that were torn down are missing${county ? ". The State gives no year built or use" : ", and many old years look like round guesses"}.</p>
 <h2>Other places</h2>
