@@ -1,12 +1,14 @@
 // The City's 2025 proposal for 5th Street SW, on one block, off until a visitor turns it on: Today or Proposed.
 //
-// What is what: the width of today's road is measured on the City's outline (fifth-street-sizes.mjs). The two 6 ft
-// bike lanes and the 4 ft buffer are labelled on the City's plan. The car lane is what those leave. The posts, the
-// paint pattern and today's lane lines (streets.mjs) are drawn. At Cleveland Avenue the City showed two choices; this
-// is the one on its full plan, with the turn lane painted out. Records only (Geometry) leaves all of it out.
+// What is what: the width of today's road is measured on the City's outline (fifth-street-sizes.mjs). The City's corridor
+// plan writes 6, 6 and 4 ft for the two bike lanes and the buffer near Harris Road. That they hold on this block too is
+// our assumption. The car lane is what those leave. The posts, the paint pattern and today's lane lines (streets.mjs) are
+// drawn. At Cleveland Avenue the City showed two choices, to remove the turn lane or to adjust it; this is removal, as on
+// its corridor plan, and no final choice was found. The card says all of this. Records only (Geometry) leaves all of it out.
 //
 // Interface: createProposal(ctx) -> {wire(), mode(), frame(), paint() -> {hides(polygon), polys: [[polygon, colour]]} or null,
-//   steer(at) -> moves a southbound car or bus into the one lane left}
+//   steer(at) -> moves a southbound car or bus into the one lane left,
+//   path(at, riding) -> how far to the right of the walked line someone rides or walks here, in feet, or null}
 import {CUTS} from "./fifth-street-sizes.mjs";
 
 export const PLAN = {bike: 6, buffer: 4};
@@ -14,6 +16,8 @@ const WHITE = 0xeee9d9, YELLOW = 0xf2c23e, GREEN = 0x3f9f5f, BLUE = 0x5b6db0;
 const POST_EVERY = 18, EASE = 110; // ft between posts, as spaced on the plan; ft over which traffic moves across
 const SHOWN = 1500;                // ft from the block within which the card offers no way there
 const START = [-2081, -6671, 212]; // southbound, beside the west sidewalk
+const EDGE = 3.5;                  // ft from the road to where someone walks: the middle of the sidewalk, where there is one
+const ENDS = ["Brookwood Drive", "Cleveland Avenue"];
 const $ = s => document.querySelector(s);
 
 /** The block as a path along the median's edge: at(s, d) is the point d ft west of it, s ft south of its start. */
@@ -68,6 +72,12 @@ export function planPaint(road = track()) {
   band(0, L, inner - 0.25, 0.5, WHITE);
   for (let s = 4; s < L - 8; s += 9) out.push([poly([[s, lane + 0.5], [s + 0.8, lane + 0.5], [s + 3.8, inner - 0.5], [s + 3, inner - 0.5]]), WHITE]);
   for (let s = 0; s < L - 4; s += 12) band(s, s + 4, inner + PLAN.bike, 0.35, YELLOW);
+  // An arrow in each lane, southbound on the west side: riders keep right.
+  const arrow = (s, d, way) => {
+    out.push([poly([[s, d - 0.25], [s + way * 4, d - 0.25], [s + way * 4, d + 0.25], [s, d + 0.25]]), WHITE], [poly([[s + way * 4, d - 1.1], [s + way * 7, d], [s + way * 4, d + 1.1]]), WHITE]);
+  };
+  for (let s = 30; s < L - 50; s += 110) arrow(s, inner + 1.5 * PLAN.bike, 1), arrow(s + 20, inner + PLAN.bike / 2, -1);
+  arrow(L - 30, inner + 1.5 * PLAN.bike, 1), arrow(L - 12, inner + PLAN.bike / 2, -1);
   const wide = s => road.width(s) - outer; // room west of the bike lanes: today's right-turn lane
   for (let s = 0; s < L; s += 20) if (wide(s) > 2) band(s, Math.min(L, s + 20), outer, 0.35, WHITE);
   for (let s = 0; s < L - 6; s += 8) {
@@ -80,7 +90,7 @@ export function planPaint(road = track()) {
 export function createProposal(ctx) {
   const {THREE, data} = ctx, road = track(), plan = planPaint(road);
   const middle = road.at(road.length / 2, plan.inner);
-  let open = false, proposed = false, posts = null;
+  let open = false, proposed = false, posts = null, inside = false;
   const shown = () => open && proposed && ctx.state.mode === "illustrated";
 
   function drawPosts() {
@@ -113,27 +123,47 @@ export function createProposal(ctx) {
     $("#proposalPlan").setAttribute("aria-pressed", String(proposed));
     const geometry = ctx.state.mode !== "illustrated";
     $("#proposalSays").textContent = geometry ? "Geometry shows records only, and a proposal is not a record. Choose Illustrated to compare."
-      : proposed ? `Proposed: two bike lanes of 6 ft, a 4 ft buffer with posts, and one southbound lane of about ${plan.lane.toFixed(0)} ft. The old right-turn lane at Cleveland Avenue is painted out.`
+      : proposed ? `Proposed: two bike lanes of 6 ft and a 4 ft buffer with posts. That leaves one southbound lane of about ${plan.lane.toFixed(0)} ft. The right-turn lane at Cleveland Avenue is painted out: one of two choices the City showed.`
         : "Today: two southbound lanes and a painted bike lane, on a road about 26 ft wide. Its lane lines are estimated.";
+    $("#proposalRide").hidden = !shown();
   }
   function set(nextOpen, nextProposed) {
     const was = shown();
     [open, proposed] = [nextOpen, nextProposed];
+    ctx.state.proposal = open ? proposed ? "1" : "today" : "";
     show();
     if (was === shown()) return;
     drawPosts();
     ctx.get("ground").redraw();
   }
-  const go = () => ctx.get("movement").goTo(...START);
+  // The page's address follows the card, so that a reload or a copied address opens the same comparison at the same spot.
+  function address() {
+    const q = new URLSearchParams(location.search), {proposal, x, y, heading} = ctx.state;
+    if (proposal) q.set("proposal", proposal);
+    else q.delete("proposal");
+    const text = q.toString().replace(/%3A/g, ":");
+    history.replaceState(null, "", location.pathname + (text ? "?" + text : "") + `#${x.toFixed(1)},${y.toFixed(1)},${((Math.round(heading) % 360) + 360) % 360}`);
+  }
+  const choose = (...to) => (set(...to), address());
+  const go = () => (ctx.get("movement").goTo(...START), setTimeout(address, 300)); // once the walker is there
+  /** Bike from one end of the block to the other, in the lane that goes that way: 1 south, -1 north. */
+  function ride(way) {
+    const {ux, uy} = road.locate(...road.at(road.length / 2, 0)), move = ctx.get("movement");
+    move.goSpot(...road.at(way > 0 ? 12 : road.length - 12, plan.inner), (Math.atan2(ux * way, uy * way) * 180 / Math.PI + 360) % 360);
+    move.setRiding(true);
+    setTimeout(address, 300);
+  }
 
   return {
     wire() {
-      ctx.get("ui").addSwitch({id: "proposalSwitch", label: "Proposal for 5th Street SW, 2025", checked: false, onChange: on => set(on, on),
+      ctx.get("ui").addSwitch({id: "proposalSwitch", label: "Proposal for 5th Street SW, 2025", checked: false, onChange: on => choose(on, on),
         title: "Compare one block today with the City's 2025 bikeway proposal. Not a record of what is there."});
-      $("#proposalToday").addEventListener("click", () => set(true, false));
-      $("#proposalPlan").addEventListener("click", () => set(true, true));
-      $("#proposalClose").addEventListener("click", () => set(false, false));
+      $("#proposalToday").addEventListener("click", () => choose(true, false));
+      $("#proposalPlan").addEventListener("click", () => choose(true, true));
+      $("#proposalClose").addEventListener("click", () => choose(false, false));
       $("#proposalGo").addEventListener("click", go);
+      $("#proposalSouth").addEventListener("click", () => ride(1));
+      $("#proposalNorth").addEventListener("click", () => ride(-1));
       const asked = new URLSearchParams(location.search).get("proposal");
       if (asked === "today" || asked === "1") set(true, asked === "1");
     },
@@ -146,6 +176,11 @@ export function createProposal(ctx) {
       if (!open) return;
       const p = ctx.get("movement").position(), far = Math.hypot(p.x - middle[0], p.y - middle[1]) > SHOWN;
       if ($("#proposalGo").hidden === far) $("#proposalGo").hidden = !far;
+      // Past an end of the block the new lanes stop, because the drawing does.
+      const q = road.locate(p.x, p.y), on = shown() && q.d > 0 && q.d < 45 && q.s > 0 && q.s < road.length;
+      if (inside && !on && shown() && q.d > 0 && q.d < 45 && Math.min(Math.abs(q.s), Math.abs(q.s - road.length)) < 40)
+        ctx.get("ui").notice(`The drawing stops at ${ENDS[q.s > 0 ? 1 : 0]}. The City’s plan goes on.`, 5000);
+      inside = on;
     },
     paint: () => shown() ? {
       polys: plan.polys,
@@ -158,6 +193,14 @@ export function createProposal(ctx) {
         return q.s > -1 && q.s < road.length && q.d > 0 && q.d < road.width(q.s);
       },
     } : null,
+    path(at, riding) {
+      if (!shown() || !(at.dx || at.dy)) return null;
+      const q = road.locate(at.x, at.y), along = at.dx * q.ux + at.dy * q.uy;
+      if (q.d < 0 || q.d > 26 || q.s < -EASE / 2 || q.s > road.length + EASE / 2 || Math.abs(along) < 0.8) return null;
+      const t = Math.max(0, Math.min(1, 1 + Math.min(q.s, road.length - q.s) / (EASE / 2)));
+      const d = riding ? plan.inner + PLAN.bike * (along > 0 ? 1.5 : 0.5) : road.width(Math.max(0, Math.min(road.length, q.s))) + EDGE;
+      return (d - q.d) * Math.sign(along) * t * t * (3 - 2 * t);
+    },
     steer(at) {
       if (!shown()) return at;
       const q = road.locate(at.x, at.y);

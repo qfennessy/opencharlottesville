@@ -353,6 +353,8 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
 #proposal:not([hidden]){display:block;position:fixed;left:20px;top:84px;width:262px;padding:13px 15px 12px;z-index:5;font-size:13px}
 #proposal h2{font-size:15px;margin-right:26px}
 #proposal [role=group]{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+#proposal [role=group][hidden]{display:none}
+#proposal details{margin-top:7px}#proposal details[open]{max-height:min(210px,30vh);overflow:auto}#proposal summary{padding:5px 0;justify-content:flex-start}#proposal summary:before{content:"▸";margin-right:5px}#proposal [open] summary:before{content:"▾"}
 #proposal [role=group] button,#proposalGo{min-height:40px;border:1px solid #c9d3cf;border-radius:8px;font-weight:600}
 #proposal button[aria-pressed=true]{background:#1d5a4c;color:#fff;border-color:#1d5a4c}
 #proposalGo{width:100%;margin-top:8px}

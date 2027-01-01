@@ -813,7 +813,9 @@ export function createMovement(ctx) {
       // and an opening view stands where views.mjs puts it until Walk or Bike starts).
       kept = kept || auto;
       const n = nav(), major = n && pos && !foot && !onTrail && ctx.phone() && innerHeight > innerWidth && ctx.data.streets.paths[pos.i]?.[2];
-      const want = kept && major && (s.dx || s.dy) ? KEEP : 0;
+      // On a street drawn as proposed, in the new bike lane, or beside the road on foot (proposal.mjs).
+      const lane = kept && n && pos && !foot && !onTrail ? ctx.get("proposal")?.path(s, riding) ?? null : null;
+      const want = lane ?? (kept && major && (s.dx || s.dy) ? KEEP : 0);
       keep = keep === null ? want : keep + (want - keep) * (1 - Math.exp(-dt * 1.5));
       const ex = s.x + (s.dy || 0) * keep, ey = s.y - (s.dx || 0) * keep;
       const side = ctx.get("decks") && ctx.get("decks").at(ex, ey).length ? eye : eye + ctx.data.terrain.surface(ex, ey) - ctx.data.terrain.surface(s.x, s.y);
