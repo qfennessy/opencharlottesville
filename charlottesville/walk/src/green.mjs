@@ -76,7 +76,7 @@ export function createGreen(ctx) {
     pathAt = null;
   }
   // A crown over a raised bridge stands beside or below it: it would come up through the deck.
-  // The map of 1907 shows no trees, so none stand on it (then.mjs).
+  // The old maps show no trees, so none stand on it (then.mjs).
   const clear = list => (data.decks ? list.filter(t => !ctx.get("then")?.hides(t.x, t.y) && !data.decks.at(t.x, t.y, 3).some(h => h.air > 2)) : list);
   // The crowns of one square go after the trees there are, so the numbers by which a drawn block knows its trees hold.
   function plant(rows) {

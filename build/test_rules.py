@@ -148,6 +148,9 @@ class Fields(unittest.TestCase):
         self.assertEqual(then_kind(dict(b, use="Livery"), 5000), "industrial")
         self.assertEqual(then_kind(dict(b, porch=True), 100), "porch")
         self.assertEqual(then_kind(dict(material="wood", floors=1), 200), "outbuilding")
+        self.assertEqual(then_kind(dict(b, use="Chapel"), 5000), "church")
+        self.assertEqual(then_kind(dict(b, use="Garage"), 3000), "industrial")
+        self.assertEqual(then_kind(dict(b, use="Clothing, tailor"), 3000), "shop")
 
     def test_a_height_in_1907_comes_from_the_map_s_own_heights(self):
         self.assertEqual(then_height(dict(material="brick", floors=2), "shop", {2: 24}), 24)

@@ -85,7 +85,7 @@ export function createData(ctx) {
     const items = new Map(), raw = {};
     let boundary = null, stations = [], heights = null, levels = null, skywalks = null, trees = [], drains = [];
     // The bridges come first: what lies on one is marked with its deck, so the ground does not draw it in the cut below.
-    const then = ctx.get("then"), full = {}, trim = (list, key) => (then ? then.trim((full[key] = list), key) : list); // downtown in 1907 (then.mjs)
+    const then = ctx.get("then"), full = {}, trim = (list, key) => (then ? then.trim((full[key] = list), key) : list); // the city on old maps (then.mjs)
     await then?.ready();
     const deckDoc = await getJSON("data/walk/decks.json"), decks = deckIndex(deckDoc, data.terrain.surface), deckOf = new Map(decks.list.flatMap(d => d.ways.map(id => [id, d])));
     decks.sources = deckDoc.sources;
@@ -176,7 +176,7 @@ export function createData(ctx) {
     const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, getJSON("data/walk/" + entry.file))).get(entry.file).then(pack => {
       // A footbridge of the Rivanna Trail that the City outlines as a structure is not raised as a building (build/trail.py).
       const t = pack[key], over = data.trail?.covers;
-      // Once: the pack is kept, and read again when downtown turns to 1907 and back.
+      // Once: the pack is kept, and read again when the city turns to an old year and back.
       if (t && !t.placed) {
         t.placed = true;
         if (t.w) t.w = t.w.map(([id, g]) => ({id, kind: "polygon", p: {Type: "WALKWAY"}, g: placed(g)}));

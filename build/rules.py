@@ -143,26 +143,28 @@ def mast(height, width):
     return height >= 60 and width * 4 < height
 
 
-# ---------- downtown in 1907 (then_1907.py) ----------
+# ---------- the city on old maps (then.py) ----------
 SHOP = re.compile(r"grocer|drug|shoe|cloth|dry goods|furnishing|jewel|millin|restaurant|barber|music|book|hardware|furniture|meat|bakery|saloon|bank|store|theatre|confection|fruit|piano|wallpaper|"
-                  r"undertak|harness|telegraph|express|cigar|chinaware|plumbing|sewing|sample room|lunch|photograph|laundry|general merchandise|billiard|commission|upholster|vacant|insurance|department", re.I)
-WORKS = re.compile(r"livery|warehouse|shed|stable|blacksmith|shop|mill|kiln|repository|machine|press|wood|coal|boiler|engine|wagon|feed|oil|junk|vault|bake|storage|armory|creamery|depot|heater|oven|scales|marble", re.I)
+                  r"undertak|harness|telegraph|express|cigar|chinaware|plumbing|sewing|sample room|lunch|photograph|laundry|general merchandise|billiard|commission|upholster|vacant|insurance|department|tailor|cobbler|news|moving pictures|pool", re.I)
+WORKS = re.compile(r"livery|warehouse|shed|stable|blacksmith|shop|mill|kiln|repository|machine|press|wood|coal|boiler|engine|wagon|feed|oil|junk|vault|bake|storage|creamery|depot|heater|oven|scales|marble|garage|vulcaniz|bottling|factory|power house|greenhouse|ice house|freight", re.I)
 
 
 def then_kind(b, area):
-    """How a building of the map of 1907 is drawn: porch, house, church, shop, workplace, industrial or outbuilding. What the
+    """How a building of an old fire insurance map is drawn: porch, house, church, shop, workplace, industrial or outbuilding. What the
     map says of its use decides, and then what it is built of, its floors and its size in square feet."""
     use = b.get("use", "")
     if b.get("porch"):
         return "porch"
-    if re.search(r"church|synagogue", use, re.I):
+    if re.search(r"church|synagogue|chapel", use, re.I):
         return "church"
-    if b.get("dwelling") or re.match("dwelling", use, re.I):
+    if b.get("dwelling") or re.match("dwelling|servants", use, re.I):
         return "house"
     if re.match(r"warehouse|wareroom|bake|feed", use, re.I):
         return "industrial" if area > 450 else "outbuilding"
     if SHOP.search(use) and area > 150:
         return "shop"
+    if re.search("armory", use, re.I):
+        return "workplace"
     if WORKS.search(use):
         return "industrial" if area > 450 else "outbuilding"
     if use or b["material"] != "wood" and b["floors"] >= 2 and area > 300:

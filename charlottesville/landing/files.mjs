@@ -7,7 +7,7 @@ import {HEIGHT_FT, ROTUNDA} from "../walk/src/landmarks.mjs";
 import {TABLES} from "../walk/src/steps.mjs";
 import {unproject} from "../walk/src/vehicles.mjs";
 
-const EDITED = "2026-12-31"; // the last change to the words on these pages, for the site map
+const EDITED = "2027-01-01"; // the last change to the words on these pages, for the site map
 const NEAR = 500; // ft: a place page describes what is this close
 const REPO = "https://github.com/qfennessy/opencharlottesville";
 const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opendatacommons.org/licenses/odbl/1-0/", PUBLIC = "https://www.usa.gov/government-works";
@@ -61,6 +61,10 @@ export const DATA = [
   ["oldmap/1907/index.json", "Fire insurance map of October 1907, 19 sheets joined and placed on the grid", "Library of Congress, Geography and Map Division, Sanborn Maps Collection", "https://www.loc.gov/item/sanborn08995_005/", PUBLIC, "Public domain",
     "Feet from the origin. The list names square WebP pictures in five sizes, in the same folder. Labels are as printed in 1907, and some are racist"],
   ["walk/then-1907.json", "Downtown in October 1907: outlines, floors, materials and uses of buildings, traced and read from the fire insurance map, sheets 2 to 4", "Library of Congress, Geography and Map Division, Sanborn Maps Collection", "https://www.loc.gov/item/sanborn08995_005/", PUBLIC, "Public domain",
+    "Outlines in tenths of a foot from the origin, heights in feet. An AI model read the floors, uses and heights. read says how the floors were read, and guess means that no number was found. A height without printed is worked out from the floors. Vinegar Hill and the streets south of the railway are not in it"],
+  ["walk/then-1907-corner.json", "The Corner and the University in October 1907: outlines, floors, materials and uses of buildings, traced and read from the fire insurance map, sheets 10 and 21", "Library of Congress, Geography and Map Division, Sanborn Maps Collection", "https://www.loc.gov/item/sanborn08995_005/", PUBLIC, "Public domain",
+    "Outlines in tenths of a foot from the origin, heights in feet. An AI model read the floors, uses and heights. read says how the floors were read, and guess means that no number was found. A height without printed is worked out from the floors. The Lawn, the Ranges and the halls beside them are not in it, because the walk draws them from later surveys"],
+  ["walk/then-1920.json", "Downtown in February 1920: outlines, floors, materials and uses of buildings, traced and read from the fire insurance map, sheets 2 to 4 and 20", "Library of Congress, Geography and Map Division, Sanborn Maps Collection", "https://www.loc.gov/resource/g3884cm.g3884cm_g089951920/", PUBLIC, "Public domain",
     "Outlines in tenths of a foot from the origin, heights in feet. An AI model read the floors, uses and heights. read says how the floors were read, and guess means that no number was found. A height without printed is worked out from the floors. Vinegar Hill and the streets south of the railway are not in it"],
   ["city/sidewalks.json", "Sidewalk outlines", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
     "Outlines in tenths of a foot from the origin"],

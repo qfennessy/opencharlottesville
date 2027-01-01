@@ -149,7 +149,7 @@ export function createDistance(ctx) {
         return [b[0], b[1], b[2], f.cx, f.cy, f.L, f.W, Math.atan2(f.ay, f.ax) * 180 / Math.PI, top];
       })) || [b]);
       boxes = {...d, rows};
-      skyline = buildSkyline(rows.length + 1200); // and downtown in 1907 (then.mjs)
+      skyline = buildSkyline(rows.length + 1500); // and the buildings of an old map (then.mjs)
       skyline.setColorAt(0, tones[0]);
       group.add(skyline);
       dirty = true;
