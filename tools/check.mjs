@@ -870,8 +870,9 @@ for (const place of places) {
       const arches = await page.evaluate(() => { let n = 0; cvilleWalk.ctx.world.traverse(o => { if (o.name === "Church windows") n++; }); return n; });
       if (options.mode === "geometry" ? arches : arches < 3) problems.push(arches + " churches with tall windows near the Mall");
     }
-    if (place === "downtown-mall") {
+    if (place === "downtown-mall" && (width < 791 || options.mode === "geometry" || process.env.GPU)) {
       // Downtown in 1907: the switch brings its buildings with their cards and takes away today's, and then back again.
+      // GitHub draws in software, and there this took the desktop job to 14 of its 15 minutes, so it runs there on a phone's size and in Geometry.
       await page.evaluate(() => { document.querySelector("#info .close")?.click(); cvilleWalk.modules.movement.goTo(2618, -2260, 297); });
       const state = () => page.evaluate(() => {
         const {ctx, modules} = cvilleWalk, close = r => Math.hypot((r.bbox[0] + r.bbox[2]) / 2 - 2618, (r.bbox[1] + r.bbox[3]) / 2 + 2260) < 350;
