@@ -379,7 +379,7 @@ export function createLife(ctx) {
   // ---------- per tile furniture ----------
 
   let worstBuild = 0;
-  // No record says who or what was in the streets of 1907, so that view has no street life (then.mjs).
+  // No record says who or what was in the streets of 1907 or 1920, so those views have no street life (then.mjs).
   const empty = () => !!ctx.get("then")?.on();
   let wasEmpty = false;
   function tile(t) {
@@ -2168,7 +2168,7 @@ export function createLife(ctx) {
       stations = stationSigns(THREE, data.stations, data.terrain.surface);
       ctx.world.add(stations);
     }
-    // Only when 1907 comes or goes: the years panel hides street life by the same switch.
+    // Only when an old year comes or goes: the years panel hides street life by the same switch.
     if (wasEmpty !== empty()) {
       wasEmpty = empty();
       near.visible = liveGroup.visible = illustrated() && !wasEmpty && !ctx.get("time")?.on();

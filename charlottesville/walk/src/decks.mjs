@@ -107,7 +107,8 @@ export function createDecks(ctx) {
   const ground = (x, y) => data.terrain.surface(x, y);
   const plain = new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide});
   plain.userData.shared = true;
-  const shown = d => ctx.state.mode !== "geometry" || !!d.year;
+  // A footbridge of today does not stand in the city of an old map (then.mjs).
+  const shown = d => (ctx.state.mode !== "geometry" || !!d.year) && !(d.kind === "path" && ctx.get("then")?.hides((d.box[0] + d.box[2]) / 2, (d.box[1] + d.box[3]) / 2));
   const at = (x, y, more) => (data.decks ? data.decks.at(x, y, more).filter(h => shown(h.d)) : []);
   const level = (x, y, dx, dy, foot = false) => (data.decks ? data.decks.level(x, y, dx, dy, foot, at(x, y)) : null);
   /** The deck that the street nearest to a point runs on there, or null. */

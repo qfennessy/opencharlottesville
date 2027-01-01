@@ -31,14 +31,14 @@ import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
 import {ROTUNDA, notched, rotunda} from "./landmarks.mjs";
 import {COVERED, SCANNED as TODAY, landmarkGroup} from "./scanned.mjs";
-import {COURTHOUSE_1907} from "./courthouse.mjs";
-import {COURT_1907} from "./then.mjs";
+import {courthouseThen} from "./courthouse.mjs";
+import {COURTS} from "./then.mjs";
 import {drawnWalls, facadeGroup, LETTERED, FACADES} from "./facades.mjs";
 import {lanternMaterial} from "./life-props.mjs";
 import {fromSteps} from "./steps.mjs";
 import {art} from "../../../viewer/architecture.js";
 
-const SCANNED = new Map([...TODAY, [COURT_1907, COURTHOUSE_1907]]);
+const SCANNED = new Map([...TODAY, ...Object.entries(COURTS).map(([year, name]) => [name, courthouseThen(year)])]);
 const FRONTS = "data/walk/fronts.json";
 // Business names recorded in OpenStreetMap (medford_walk/signs.py), lettered on the nearest sign board.
 const SIGNS = "data/walk/signs.json";
@@ -79,7 +79,7 @@ export function createBuildings(ctx) {
   const frontsReady = Promise.all([
     fetch(FRONTS).then(gunzip).then(doc => {
       const table = frontsTable(fromSteps(doc));
-      fronts = {...table, get: row => ctx.get("then")?.info(row) ?? table.get(row)}; // a building of 1907 (then.mjs)
+      fronts = {...table, get: row => ctx.get("then")?.info(row) ?? table.get(row)}; // a building on an old map (then.mjs)
     })
       .catch(err => console.warn("Fronts not loaded; drawing plain structures.", err)),
     fetch(ROOFS).then(gunzip).then(doc => (roofs = roofsTable(fromSteps(doc))))

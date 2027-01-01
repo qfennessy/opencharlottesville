@@ -870,40 +870,50 @@ for (const place of places) {
       const arches = await page.evaluate(() => { let n = 0; cvilleWalk.ctx.world.traverse(o => { if (o.name === "Church windows") n++; }); return n; });
       if (options.mode === "geometry" ? arches : arches < 3) problems.push(arches + " churches with tall windows near the Mall");
     }
-    if (place === "downtown-mall" && (width < 791 || options.mode === "geometry" || process.env.GPU)) {
-      // Downtown in 1907: the switch brings its buildings with their cards and takes away today's, and then back again.
-      // GitHub draws in software, and there this took the desktop job to 14 of its 15 minutes, so it runs there on a phone's size and in Geometry.
-      await page.evaluate(() => { document.querySelector("#info .close")?.click(); cvilleWalk.modules.movement.goTo(2618, -2260, 297); });
-      const state = () => page.evaluate(() => {
-        const {ctx, modules} = cvilleWalk, close = r => Math.hypot((r.bbox[0] + r.bbox[2]) / 2 - 2618, (r.bbox[1] + r.bbox[3]) / 2 + 2260) < 350;
-        const list = modules.buildings.near(2618, -2260, 500).filter(close), old = list.filter(r => r.row >= 1e6);
-        return {old: old.length, today: list.length - old.length, hidden: list.filter(r => modules.then.hidesRow(r.row)).length, link: ctx.link().includes("then=1907"), ground: !!ctx.world.getObjectByName("Downtown in 1907")};
-      });
-      const settle = on => page.waitForFunction(on => cvilleWalk.modules.then.on() === on && cvilleWalk.stats().settled && cvilleWalk.modules.buildings.near(2618, -2260, 500).some(r => r.row >= 1e6) === on, on, {timeout: 90000 * SLOW, polling: 500}).catch(() => problems.push("downtown does not turn to " + (on ? "1907" : "today")));
-      if (!await page.locator("#then").isVisible()) problems.push("the switch to 1907 does not show on the Mall");
+    // The city on old maps: the switch brings a year's buildings with their cards and takes away today's, and then back again.
+    // GitHub draws in software, and there this took the desktop job to 14 of its 15 minutes, so it runs there on a phone's size and in Geometry.
+    const OLD = {
+      "downtown-mall": {spot: [2618, -2260, 297], years: {1907: ["October 1907", 60], 1920: ["February 1920", 40]}, left: /Vinegar Hill/},
+      "the-corner": {spot: [-3150, -820, 330], years: {1907: ["October 1907", 10]}, left: /Jefferson Park Avenue/},
+    }[place];
+    if (OLD && (width < 791 || options.mode === "geometry" || process.env.GPU)) {
+      const [x, y] = OLD.spot;
+      await page.evaluate(spot => { document.querySelector("#info .close")?.click(); cvilleWalk.modules.movement.goTo(...spot); }, OLD.spot);
+      const state = year => page.evaluate(([x, y, year]) => {
+        const {ctx, modules} = cvilleWalk, close = r => Math.hypot((r.bbox[0] + r.bbox[2]) / 2 - x, (r.bbox[1] + r.bbox[3]) / 2 - y) < 350;
+        const list = modules.buildings.near(x, y, 500).filter(close), old = list.filter(r => r.row >= 1e6);
+        return {old: old.length, today: list.length - old.length, hidden: list.filter(r => modules.then.hidesRow(r.row)).length, link: ctx.link().includes("then=" + (year || "")), ground: !!ctx.world.getObjectByName("The city in " + year)};
+      }, [x, y, year]);
+      const settle = year => page.waitForFunction(([x, y, year]) => cvilleWalk.modules.then.on() === year && cvilleWalk.stats().settled && cvilleWalk.modules.buildings.near(x, y, 500).some(r => r.row >= 1e6) === !!year, [x, y, year], {timeout: 90000 * SLOW, polling: 500}).catch(() => problems.push(place + " does not turn to " + (year || "today")));
+      await page.waitForFunction(() => !document.querySelector("#then").hidden, null, {timeout: 15000 * SLOW}).catch(() => {});
+      const offered = await page.evaluate(() => [...document.querySelectorAll("#then [data-year]")].filter(b => !b.hidden).map(b => b.dataset.year).join());
+      if (!await page.locator("#then").isVisible() || offered !== ["0", ...Object.keys(OLD.years)].join()) problems.push(`the switch at ${place} offers ${offered || "nothing"}`);
       else {
-        await page.locator("#thenOld").click();
-        await settle(true);
-        await page.waitForTimeout(1500);
-        const old = await state();
-        if (old.old < 60 || old.today > 3 || old.hidden || !old.link || !old.ground) problems.push("downtown in 1907 is wrong: " + JSON.stringify(old));
-        await page.screenshot({path: join(options.out, `then-1907-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
-        const text = await page.evaluate(() => {
-          const {modules, card} = cvilleWalk;
-          card(modules.buildings.near(2618, -2260, 300).find(r => modules.then.sign(r.row)));
-          const t = document.querySelector("#info").innerText;
-          document.querySelector("#info .close").click();
-          return t;
-        });
-        if (!/map of October 1907/.test(text) || !/Floors/.test(text) || !/Height/.test(text) || /Assessor|parcel/i.test(text)) problems.push("a building of 1907 has the wrong card: " + text.slice(0, 200));
-        if (options.mode === "geometry" && /Drawn:/.test(text)) problems.push("Geometry says something of 1907 is drawn");
-        await page.locator("#thenAbout").click();
-        if (!/Vinegar Hill/.test(await page.locator("#info").innerText())) problems.push("the note on 1907 does not say what is left out");
-        await page.evaluate(() => document.querySelector("#info .close").click());
-        await page.locator("#thenNow").click();
-        await settle(false);
-        const now = await state();
-        if (now.old || now.today < 20 || now.link || now.ground) problems.push("downtown does not come back to today: " + JSON.stringify(now));
+        for (const [year, [when, least]] of Object.entries(OLD.years)) {
+          await page.locator(`#then [data-year="${year}"]`).click();
+          await settle(Number(year));
+          await page.waitForTimeout(1500);
+          const old = await state(year);
+          if (old.old < least || old.today > 3 || old.hidden || !old.link || !old.ground) problems.push(`${place} in ${year} is wrong: ` + JSON.stringify(old));
+          await page.screenshot({path: join(options.out, `then-${place}-${year}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+          const text = await page.evaluate(([x, y]) => {
+            const {modules, card} = cvilleWalk;
+            card(modules.buildings.near(x, y, 400).find(r => modules.then.sign(r.row)));
+            const t = document.querySelector("#info").innerText;
+            document.querySelector("#info .close").click();
+            return t;
+          }, [x, y]);
+          if (!text.includes("map of " + when) || !/Floors/.test(text) || !/Height/.test(text) || /Assessor|parcel/i.test(text)) problems.push(`a building of ${year} has the wrong card: ` + text.slice(0, 200));
+          if (options.mode === "geometry" && /Drawn:/.test(text)) problems.push(`Geometry says something of ${year} is drawn`);
+          await page.locator("#thenAbout").click();
+          const about = await page.locator("#info").innerText();
+          if (!OLD.left.test(about) || !about.includes(when)) problems.push(`the note on ${place} in ${year} does not say what is left out`);
+          await page.evaluate(() => document.querySelector("#info .close").click());
+        }
+        await page.locator('#then [data-year="0"]').click();
+        await settle(0);
+        const now = await state(0);
+        if (now.old || now.today < (place === "the-corner" ? 5 : 20) || now.link || now.ground) problems.push(place + " does not come back to today: " + JSON.stringify(now));
       }
     }
     if (place === "court-square") {
