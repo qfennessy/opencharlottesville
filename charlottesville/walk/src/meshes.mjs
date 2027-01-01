@@ -28,6 +28,16 @@ export function roofParts(b, levels) {
   return l ? l.parts.map(([top, polys], k) => Object.assign([...b.slice(0, 5), polys, ...b.slice(6)], {top, whole: b[5], full: b.full, part: k, levels: l})) : [b];
 }
 
+/**
+ * heights.json as a Map from row to {ft, off}. A measured roof stays where the laser saw it: `off` is how far the ground that its height
+ * was measured from is over the ground drawn now (build/roof_ground.py).
+ */
+export function heightsTable(doc, record = ([row, ft]) => [row, {ft}]) {
+  const table = new Map(doc.rows.map(record));
+  for (const [row, tenths] of doc.ground || []) if (table.has(row)) table.get(row).off = tenths / 10;
+  return table;
+}
+
 /** The box a structure is drawn as, in feet: base, top and whether its height is mapped. */
 export function boxOf(b, heights, ground) {
   let lo = Infinity, hi = -Infinity, sx = 0, sy = 0, n = 0;
@@ -47,7 +57,7 @@ export function boxOf(b, heights, ground) {
   const middle = ground(sx / n / 10, sy / n / 10);
   if (b.top) return {base, top: b.top, height: b.top - middle}; // a measured level (landmarks.mjs)
   if (!h) return {base, top: hi + SLAB_FT, height: null};
-  const top = Math.max(middle + h.ft, base + 2);
+  const top = Math.max(middle + h.ft + (h.off || 0), base + 2);
   return {base, top, height: h.ft};
 }
 

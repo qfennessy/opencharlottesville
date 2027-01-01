@@ -4,13 +4,15 @@ data/layers/terrain.json has a height every 50 ft for the whole walk. This write
 posts between those: all of them for the city and 300 ft round it, and beyond it ("more") those beside a street. Each value
 is how far the ground is from the straight line between the 50 ft posts beside it, in tenths of a foot, so most are near 0 and
 the file stays small. geo.mjs puts the two together. The survey is the same: USGS 3DEP, a height every 10 ft (raw/dem.tif and
-raw/county/dem.tif), and in the county what was moved since (county.py). Run it after county.py. It can be run again.
+raw/county/dem.tif), and in the county what was moved since (county.py). Run it after county.py and road_edges.py, and before
+bridge_decks.py, rail_bridges.py and roof_ground.py. It can be run again.
 
 A street must lie as it was measured. With each post a reading at one spot, a street cut into a bank had one post below it and the
 next above it: it leaned, and its edge went up and down like waves. So the posts at streets are set together, by least squares:
 the drawn ground there lies as close as it can to the survey, and each spot of a street counts WEIGHT times.
 - The survey blurs a wall or a bank over 10 ft. So the last EDGE ft of a street carry on the slope measured between them. A street
-  with a wall close to one side takes the slope of its other side. Steeper than STEEPEST, it is a bank and counts once.
+  with a wall close to one side takes the slope of its other side. Steeper than STEEPEST, it is a bank: there only the middle line
+  counts WEIGHT times, and the rest once.
 - No post goes above or below all that was surveyed within REACH ft of it, or a wall would get a false ridge beside it.
 - Where the survey climbs along a street as no street does, the street is newer, and its posts are left alone.
 - Posts by a bridge or the railway are left alone: bridge_decks.py and rail_bridges.py need the ground below.
@@ -42,6 +44,8 @@ if doc.get("differences"):
 # The posts as county.py wrote them, for a second run. county.py takes "fit" away.
 kept = RAW / "ground-posts.npy"
 if doc.pop("fit", None):
+    if not kept.exists():
+        sys.exit("The posts in terrain.json are set to the streets already, and the ones before that are not in " + str(RAW) + ". Run build/county.py and build/road_edges.py first.")
     coarse = np.load(kept).astype(float)
 else:
     np.save(kept, coarse.astype(np.int32))
@@ -105,7 +109,8 @@ moved = coarse / 10 - read(ndi.uniform_filter(wide, 3), tw, px, py)
 moved[np.abs(moved) < 0.06] = 0
 
 
-# There, the survey of 2024 itself, in the same squares of 10 ft (county_survey.py), by the same rule: a change under 1 ft is left out.
+# The survey of 2024 goes first wherever it was read, in the same squares of 10 ft (county_survey.py), and by the same rule: a change under
+# 1 ft is left out. county.py takes a change only where it is wide, so half of a new street could have the old ground, as Lewis and Clark Drive did.
 # Where it is over 15 ft from the posts, county.py kept older ground. A street there would stand over its own lawns, so it is left as it was.
 total, seen = np.zeros(wide.shape), np.zeros(wide.shape)
 for f in sorted((RAW / "county24").glob("*.npz")):
@@ -125,10 +130,10 @@ change = ndi.map_coordinates(moved, at_posts, order=1, mode="nearest").reshape(w
 new = np.where(seen > 0, total / np.maximum(seen, 1), np.nan) - wide
 new *= np.clip((np.abs(new) - 1) / 2, 0, 1)
 smooth = ndi.map_coordinates(coarse / 10, at_posts, order=1, mode="nearest").reshape(wide.shape)
-apart = np.where(np.isnan(new) | (np.abs(change) < 0.05), 0, np.abs(new - change))
+apart = np.where(np.isnan(new), 0, np.abs(new - change))
 part, _ = ndi.label(apart > 4, np.ones((3, 3)))
 older = ndi.binary_dilation(np.isin(part, np.unique(part[(apart > 15) & (part > 0)])), iterations=3)
-wide = np.where(np.abs(change) < 0.05, wide, np.where(np.isnan(new) | older, smooth, wide + new))
+wide = np.where(np.isnan(new) & (np.abs(change) < 0.05), wide, np.where(np.isnan(new) | older, smooth, wide + new))
 
 
 def survey(x, y):
@@ -145,8 +150,10 @@ def road_ft(t):
     return max(ROAD_FT[t["highway"].replace("_link", "")], 12 * lanes)
 
 
-path = OUT.parent / "walk" / "road-sides.json"  # the City's own edges (road_edges.py), not yet there on a first build
-sides = json.loads(path.read_text())["sides"] if path.exists() else {}
+path = OUT.parent / "walk" / "road-sides.json"  # the City's own edges
+if not path.exists():
+    sys.exit("Run build/road_edges.py first: it measures how wide each street is.")
+sides = json.loads(path.read_text())["sides"]
 middle, left, edges = [], [], []  # a point on the middle line, the way to its left, and how far the two edges are to the left
 for f in json.loads((OUT.parent / "osm" / "streets.json").read_text())["features"]:
     tags = f["tags"]
@@ -192,7 +199,7 @@ for q in np.linspace(0, 1, 7):
     z = np.where((np.abs(d) <= reach) | bank, across(o), np.where(d > 0, zl, zr) + (d - np.sign(d) * reach) * slope)
     spot.append(middle + left * o[:, None])
     level.append(np.where(wall, zm + d * calm, z))
-spot, level, count = np.vstack(spot), np.concatenate(level), np.concatenate([np.where(bank, 1, WEIGHT * k) for k in MIDDLE])
+spot, level, count = np.vstack(spot), np.concatenate(level), np.concatenate([np.where(bank & (k < max(MIDDLE)), 1, WEIGHT * k) for k in MIDDLE])
 
 
 # ---------- the posts that carry them ----------

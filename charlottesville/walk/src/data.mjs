@@ -12,6 +12,7 @@
 //   data.radius(mode)             loading radius in feet
 import {shapeOf, sizeOf} from "./drains.mjs";
 import {POSTS} from "./scanned.mjs";
+import {heightsTable} from "./meshes.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {deckIndex} from "./decks.mjs";
@@ -137,8 +138,8 @@ export function createData(ctx) {
         raw["city:" + ref.key] = features;
         bucket(features, items, "city:" + ref.key);
       }));
-      tasks.push(getJSON(m.city.heights.path).then(d => (heights = new Map(d.rows.map(([row, ft, src, was, wasSrc]) =>
-        [row, {ft, source: d.sources[src], was: was || 0, wasSource: d.sources[wasSrc] || ""}])))));
+      tasks.push(getJSON(m.city.heights.path).then(d => (heights = heightsTable(d, ([row, ft, src, was, wasSrc]) =>
+        [row, {ft, source: d.sources[src], was: was || 0, wasSource: d.sources[wasSrc] || ""}]))));
       tasks.push(getJSON(m.city.heights.levels).then(d => (levels = new Map(d.rows.map(([row, survey, parts]) => [row, {source: d.sources[survey], parts}])))));
       tasks.push(getJSON("data/walk/road-sides.json").then(d => (data.sides = new Map(Object.entries(d.sides).map(([id, s]) => ["way/" + id, s]))))
         .catch(err => console.warn("The edges of the streets are not loaded; their width is used.", err)));
