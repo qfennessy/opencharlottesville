@@ -451,7 +451,7 @@ export function createBuildings(ctx) {
     // of one pale stucco. Masonry is tinted brick or tan; null until the fronts file is in.
     wallTone(row, area) {
       if (!fronts) return null;
-      const info = fronts.get(row), look = lookOf(row, classOf(info, area), info);
+      const info = fronts.get(row), look = lookOf(row, classOf(info, area), info, null, area);
       return look.finish === "brick" ? "#93503d" : look.finish === "tan" ? "#b89a74" : look.wall;
     },
     near(x, y, r = 60) {

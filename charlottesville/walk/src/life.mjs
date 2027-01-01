@@ -1569,6 +1569,9 @@ export function createLife(ctx) {
       }
       // Out in the carriageway, crossing: traffic stops for this person (driveCars).
       a.inRoad = !!a.blend && onRoad(plan.g, p.x, p.y, 0.5);
+      // The road is lower than the sidewalk: down off the kerb and up again in a third of a second.
+      const low = onRoad(plan.g, p.x, p.y, 0.5) && !(plan.walks && plan.walks.hit(p.x, p.y, 1)) ? ROAD_Z : WALK_Z;
+      a.up = a.up === undefined ? low : a.up + Math.max(-1.2 * dt, Math.min(1.2 * dt, low - a.up));
       a.at = p;
       a.shown = a.shown === undefined ? p.heading : a.shown + wrap(p.heading - a.shown) * Math.min(1, dt * 4);
       if (!hold) a.phase += (a.v * dt) / 5.3;
@@ -1576,7 +1579,7 @@ export function createLife(ctx) {
       // The skeleton poses on the GPU; far people on a phone update at a lower rate.
       a.lag = (a.lag || 0) + dt;
       if (d < 160 || !ctx.phone() || a.lag > 0.12) {
-        a.npc.place(p.x, p.y, a.shown, tread(p.x, p.y, p.heading, true) + WALK_Z).update(a.lag, {speed: a.v, look: ctx.camera.position});
+        a.npc.place(p.x, p.y, a.shown, tread(p.x, p.y, p.heading, true) + a.up).update(a.lag, {speed: a.v, look: ctx.camera.position});
         a.lag = 0;
       }
       if (d > (ctx.phone() ? 330 : 440)) drop(people, i);
@@ -1959,7 +1962,7 @@ export function createLife(ctx) {
     for (const a of people) {
       if (!a.at || n >= 160) continue;
       q.setFromAxisAngle(up, -(a.shown || 0));
-      b.setMatrixAt(n++, m.compose(p.set(a.at.x, tread(a.at.x, a.at.y, a.at.heading, true) + WALK_Z + 0.02, -a.at.y), q, sc.set(2.1, 1, 2.1)));
+      b.setMatrixAt(n++, m.compose(p.set(a.at.x, tread(a.at.x, a.at.y, a.at.heading, true) + (a.up ?? WALK_Z) + 0.02, -a.at.y), q, sc.set(2.1, 1, 2.1)));
     }
     b.count = n;
     b.instanceMatrix.needsUpdate = true;
@@ -2323,7 +2326,7 @@ export function createLife(ctx) {
       buses: [...buses, ...(liveOn ? [...liveNow.values()].filter(o => o.kind === "bus") : [])].filter(b => b.at && Math.hypot(b.at[0] - x, b.at[1] - y) < r)
         .map(b => ({x: Math.round(b.at[0]), y: Math.round(b.at[1]), heading: +b.at[2].toFixed(3), live: !!b.row})),
       people: people.filter(a => a.at && Math.hypot(a.at.x - x, a.at.y - y) < r).length,
-      walkers: people.filter(a => a.at && Math.hypot(a.at.x - x, a.at.y - y) < r).map(a => ({x: +a.at.x.toFixed(1), y: +a.at.y.toFixed(1), road: !!a.inRoad, wait: !!a.waiting, blend: !!a.blend, pull: a.pull || 0, off: +a.off.toFixed(1), e: a.e.id})),
+      walkers: people.filter(a => a.at && Math.hypot(a.at.x - x, a.at.y - y) < r).map(a => ({x: +a.at.x.toFixed(1), y: +a.at.y.toFixed(1), road: !!a.inRoad, up: a.up, wait: !!a.waiting, blend: !!a.blend, pull: a.pull || 0, off: +a.off.toFixed(1), e: a.e.id})),
       stalls: plan.parked.filter(p => p.stall && Math.hypot(p.x - x, p.y - y) < r).map(p => [Math.round(p.x), Math.round(p.y)]),
       edges: (() => {
         const list = [];

@@ -206,7 +206,7 @@ export function knownRoof(known, cls, info, box, seed) {
  * The look of a structure: wall finish (boards, shingle, brick, tan, stucco or block), paint, trim and
  * door colours, window shape and roof tint. All illustration; the assessor style and year only steer it.
  */
-export function lookOf(row, cls, info, known = null) {
+export function lookOf(row, cls, info, known = null, area = 0) {
   const seed = hash(row);
   const year = info?.year || 0;
   const style = periodStyle(info?.style);
@@ -221,6 +221,8 @@ export function lookOf(row, cls, info, known = null) {
   else finish = r < 60 ? "block" : r < 80 ? "brick" : "stucco";
   if (info?.walls && (cls !== "outbuilding" || info.then)) finish = WALLS.find(([re]) => re.test(info.walls))[1];
   else if (info && !info.walls && cls === "civic") finish = "brick"; // schools, churches and the University are mostly brick here: illustration
+  // A club house or a hall beyond the city, of which no record says more than its outline: not a painted wooden house.
+  else if (!info?.walls && !info?.style && area > 7000 && /^(house|other)$/.test(cls)) finish = "brick";
   // OpenStreetMap's word that a building is brick, where the City states no wall material.
   if (known?.brick && !info?.walls && cls !== "outbuilding") finish = "brick";
   const seen = known?.colour ? linearColour(known.colour) : null;
@@ -328,7 +330,7 @@ export function plan(b, box, info, ground, index = null, known = null) {
       hiGround = Math.max(hiGround, g);
       loGround = Math.min(loGround, g);
     }
-  const look = lookOf(b[0], cls, info, known);
+  const look = lookOf(b[0], cls, info, known, area);
   if (b.unit) { // each home has its own paint and door, under the roof of the row
     const own = lookOf(b[0] + 100003 * b.unit, cls, info, known);
     Object.assign(look, {seed: own.seed, wall: own.wall, trim: own.trim, accent: own.accent});

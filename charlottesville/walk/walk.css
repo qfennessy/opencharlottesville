@@ -342,7 +342,7 @@ body.onTrail #turnCard,body.onTrail #turns,body.onTrail #turnPlan{display:none}
 body[data-mode=geometry] #credits .illus{display:none}
 
 /* Geometry: a short key on the view */
-#geoKey{position:fixed;right:20px;top:84px;z-index:3;display:flex;flex-wrap:wrap;gap:3px 12px;max-width:430px;padding:7px 11px;font-size:12px;border-radius:12px}
+#geoKey{position:fixed;right:20px;top:calc(var(--head,70px) + 14px);z-index:3;display:flex;flex-wrap:wrap;gap:3px 12px;max-width:clamp(190px,calc(50vw - 240px),430px);padding:7px 11px;font-size:12px;border-radius:12px}
 #geoKey b{width:100%;font-size:12px;color:#52716b}
 #geoKey span{display:inline-flex;align-items:center;gap:5px}
 #geoKey i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0002}

@@ -165,7 +165,7 @@ export function createData(ctx) {
     heights = then ? then.heights(heights) : heights;
     if (then?.on()) for (const f of raw["osm:streets"]) if (f.cut) data.sides?.delete(f.id); // measured along the whole line
     Object.assign(data, {layers: raw, today: then ? {...raw, ...full} : raw, items, boundary, stations, heights, levels, skywalks, decks, trees, drains});
-    data.streets = streetSection(raw, trees);
+    data.streets = streetSection(raw, trees, data.manifest.stall_trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
     return data;
   };

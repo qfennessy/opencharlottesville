@@ -872,9 +872,9 @@ export function kerbBands(walks, kerbs, owners, minWidth = 9) {
 /**
  * The street section in Cambridge's shapes. `layers` maps "osm:streets", "city:sidewalks" and so on to
  * feature arrays; City keys are simply absent when the City set is off. `trees` are City tree records
- * ({x, y, dbh, kind} in feet) or [].
+ * ({x, y, dbh, kind} in feet) or []. `trunks` are the tree crowns whose trunks a parking stall would hit ([x, y] in feet, bundle.mjs).
  */
-export function streetSection(layers, trees = []) {
+export function streetSection(layers, trees = [], trunks = []) {
   const get = k => layers[k] || [];
   const city = get("city:sidewalks").length > 0;
   const shapes = f => f.kind !== "line" && f.kind !== "point";
@@ -1022,7 +1022,7 @@ export function streetSection(layers, trees = []) {
   const mallGrid = edgeGrid(walks.filter((w, i) => mall[i]));
   out.onMall = (x, y) => mallGrid.within(x * 10, y * 10) >= 0;
   lazy(out, "lotGrid", () => edgeGrid(out.parking));
-  lazy(out, "lots", () => createLots(get("osm:streets"), {inLot: (x, y) => out.lotGrid.within(x * 10, y * 10) >= 0, onWalk: out.onWalk}));
+  lazy(out, "lots", () => createLots(get("osm:streets"), {inLot: (x, y) => out.lotGrid.within(x * 10, y * 10) >= 0, onWalk: out.onWalk, trunks: [...trunks, ...trees.map(t => [t.x, t.y])]}));
   lazy(out, "markings", () => painted().polys);
   lazy(out, "markingPaint", () => painted().paint);
   lazy(out, "paintPads", () => painted().pads);

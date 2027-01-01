@@ -259,6 +259,18 @@ for (const place of places) {
       const p = mv.position(), [here, ft] = cvilleWalk.ctx.data.manifest.places.map(q => [q.name, Math.hypot(q.point[0] / 10 - p.x, q.point[1] / 10 - p.y)]).sort((a, b) => a[1] - b[1])[0];
       return {street, here: ft < 1500 ? here : "", near: mv.away() > 60, text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth || next.scrollWidth > next.clientWidth, over: box.top < above, out: box.left < 0 || box.right > innerWidth};
     });
+    // The key of Records only is clear of the other panels, and stays so where the window is narrower.
+    if (options.mode === "geometry") {
+      for (const w of width >= 791 ? [800, 1080, width] : [width]) {
+        await page.setViewportSize({width: w, height});
+        await page.waitForTimeout(300); // the panels move down with the row of buttons
+        const hit = await page.evaluate(() => {
+          const at = s => document.querySelector(s).getBoundingClientRect(), key = at("#geoKey");
+          return ["#placeBar", "#helpers", "header"].filter(s => { const r = at(s); return r.width && key.left < r.right && key.right > r.left && key.top < r.bottom && key.bottom > r.top; }).concat(key.width && key.left >= 0 && key.right <= innerWidth ? [] : ["the edge of the window"]);
+        });
+        if (hit.length) problems.push(`the key of Records only is under ${hit.join(" and ")} at ${w} px`);
+      }
+    }
     // The row of buttons fits the window at the widths where its layout changes.
     if (place === "downtown-mall" && width >= 791 && options.mode !== "geometry") {
       for (const w of [800, 960, 985, 1055, 1110, 1140]) {
