@@ -60,6 +60,8 @@ export const DATA = [
     "Each row starts with east and north in tenths of a foot from the origin. The other numbers point into values, in the order of fields"],
   ["oldmap/1907/index.json", "Fire insurance map of October 1907, 19 sheets joined and placed on the grid", "Library of Congress, Geography and Map Division, Sanborn Maps Collection", "https://www.loc.gov/item/sanborn08995_005/", PUBLIC, "Public domain",
     "Feet from the origin. The list names square WebP pictures in five sizes, in the same folder. Labels are as printed in 1907, and some are racist"],
+  ["walk/then-1907.json", "Downtown in October 1907: outlines, floors, materials and uses of buildings, traced and read from the fire insurance map, sheets 2 to 4", "Library of Congress, Geography and Map Division, Sanborn Maps Collection", "https://www.loc.gov/item/sanborn08995_005/", PUBLIC, "Public domain",
+    "Outlines in tenths of a foot from the origin, heights in feet. An AI model read the floors, uses and heights. read says how the floors were read, and guess means that no number was found. A height without printed is worked out from the floors. Vinegar Hill and the streets south of the railway are not in it"],
   ["city/sidewalks.json", "Sidewalk outlines", CITY, "https://opendata.charlottesville.org", CC, "CC BY 4.0",
     "Outlines in tenths of a foot from the origin"],
   ["city/trees.json", "Trees mapped one by one", OSM, "https://www.openstreetmap.org/copyright", ODBL, "ODbL 1.0",

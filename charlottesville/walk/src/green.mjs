@@ -76,7 +76,8 @@ export function createGreen(ctx) {
     pathAt = null;
   }
   // A crown over a raised bridge stands beside or below it: it would come up through the deck.
-  const clear = list => (data.decks ? list.filter(t => !data.decks.at(t.x, t.y, 3).some(h => h.air > 2)) : list);
+  // The map of 1907 shows no trees, so none stand on it (then.mjs).
+  const clear = list => (data.decks ? list.filter(t => !ctx.get("then")?.hides(t.x, t.y) && !data.decks.at(t.x, t.y, 3).some(h => h.air > 2)) : list);
   // The crowns of one square go after the trees there are, so the numbers by which a drawn block knows its trees hold.
   function plant(rows) {
     const from = table.length;
@@ -258,7 +259,7 @@ export function createGreen(ctx) {
     };
     const shrubs = [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front)]
       // No shrub on a carriageway, a sidewalk, a mapped path or a driveway, nor overhanging one.
-      .filter(s => clearOf([road, onWalk, pathAt, driveAt], s[1], -s[2], s[3] / 2) && !inStadium(s[1], -s[2]) && !onLawn(s[1], -s[2]))
+      .filter(s => clearOf([road, onWalk, pathAt, driveAt], s[1], -s[2], s[3] / 2) && !ctx.get("then")?.hides(s[1], -s[2]) && !inStadium(s[1], -s[2]) && !onLawn(s[1], -s[2]))
       .sort((p, q) => (p[1] - x) ** 2 + (p[2] + y) ** 2 - ((q[1] - x) ** 2 + (q[2] + y) ** 2)).slice(0, b.shrubs);
     const parts = {wood: [], leaves: [], shadows: []}, bush = {leaves: [], shadows: []};
     const add = (into, out) => {

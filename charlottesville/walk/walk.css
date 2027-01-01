@@ -116,6 +116,7 @@ body[data-mode=geometry] #lightBar{display:none}
 #info dl.facts dt{margin:0;font-size:12.5px}#info dl.facts dd{margin:0;text-align:right}
 #info dl.bus dd{font-size:14px}#info dl.bus+h2{margin-top:14px}
 #info dl.height{margin-top:6px}#info dl.height small{display:block;margin-top:4px;font-size:12px;color:#52716b}
+#info dl.facts dd>small{display:block;font-size:12px;line-height:1.3;color:#52716b}#info dl.facts+p.real{margin-top:10px}#info p+p{margin-top:8px}
 #info .fold{margin-top:10px;border-top:1px solid var(--edge);padding-top:4px}
 #info .fold summary{padding:6px 0;justify-content:flex-start;font-size:13px;color:#52716b}
 #info .values{display:block;width:100%;height:auto;margin-top:4px}#info .values path{fill:none;stroke:#1a6f78;stroke-width:2;stroke-linejoin:round}#info .values .base{stroke:var(--edge);stroke-width:1}
@@ -124,6 +125,10 @@ body[data-mode=geometry] #lightBar{display:none}
 #info .fold summary:before{content:"▸";margin-right:4px}#info .fold[open] summary:before{content:"▾"}#info .fold[open] details:not([open]) summary:before{content:"▸"}
 
 /* where you are, and the next place on the tour */
+#then{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--head,70px) + 80px);z-index:4;display:block;width:max-content;max-width:min(400px,calc(100vw - 20px));padding:6px 10px;font-size:14px}
+#then[hidden]{display:none}
+#then .thenRow{display:flex;align-items:center;gap:10px}#then button{padding:6px 12px;border-radius:9px}#then p{margin:5px 0 1px;font-size:12.5px;line-height:1.35}
+body:has(#backTo:not([hidden])) #then,body:has(#survey:not([hidden])) #then{display:none}
 #placeBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--head,70px) + 12px);z-index:4;font-size:14px}
 #vicinity{padding:5px 14px 6px;line-height:1.2;min-width:0;white-space:nowrap}
 #vicinity b,#vicinity small{display:block;overflow:hidden;text-overflow:ellipsis}
@@ -450,7 +455,7 @@ body:has(#info:not([hidden])) #survey{display:none}
   #info h2{font-size:21px}
   #proposal:not([hidden]){top:158px;left:10px;width:auto;right:10px;padding:9px 12px}
   #proposal p{margin-top:6px}
-  body:has(#proposal:not([hidden])) #placeBar{display:none}
+  body:has(#proposal:not([hidden])) #placeBar,body:has(#proposal:not([hidden])) #then{display:none}
   #survey{top:158px;left:10px;width:auto;right:10px;padding:9px 12px}
   #survey #surveyNear{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;grid-auto-flow:column;grid-template-rows:auto 1fr}
   #survey h3{margin-top:5px}

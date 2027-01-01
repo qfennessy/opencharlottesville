@@ -85,11 +85,14 @@ export function createData(ctx) {
     const items = new Map(), raw = {};
     let boundary = null, stations = [], heights = null, levels = null, skywalks = null, trees = [], drains = [];
     // The bridges come first: what lies on one is marked with its deck, so the ground does not draw it in the cut below.
+    const then = ctx.get("then"), full = {}, trim = (list, key) => (then ? then.trim((full[key] = list), key) : list); // downtown in 1907 (then.mjs)
+    await then?.ready();
     const deckDoc = await getJSON("data/walk/decks.json"), decks = deckIndex(deckDoc, data.terrain.surface), deckOf = new Map(decks.list.flatMap(d => d.ways.map(id => [id, d])));
     decks.sources = deckDoc.sources;
     for (const d of decks.list) d.tags = {};
     const tasks = m.osm.layers.map(async ref => {
       const d = await getJSON(ref.path);
+      if (ref.key !== "boundary") d.features = trim(d.features, "osm:" + ref.key);
       if (ref.key === "streets" || ref.key === "paths") for (const f of d.features) if (deckOf.has(f.id)) (f.deck = deckOf.get(f.id)).tags = f.tags;
       if (ref.key === "boundary") return void (boundary = d.features.flatMap(f => f.g));
       raw["osm:" + ref.key] = d.features;
@@ -124,12 +127,12 @@ export function createData(ctx) {
       const lines = [];
       for (const r of d.routes) for (const p of r.patterns) if (p.typicality === "typical") lines.push({g: p.line.flat().map(v => Math.round(v * 10)), route: r.name, toward: p.toward});
       data.transit.bus = d;
-      bucket(lines, items, "mbta:bus");
-      bucket(d.stops.map(s => ({g: s.point.map(v => Math.round(v * 10)), stop: s})), items, "mbta:stops");
+      bucket(trim(lines, "bus"), items, "mbta:bus");
+      bucket(trim(d.stops.map(s => ({g: s.point.map(v => Math.round(v * 10)), stop: s})), "stops"), items, "mbta:stops");
     }));
     if (city && m.city) {
       tasks.push(...m.city.layers.filter(ref => ref.key !== "walkways").map(async ref => { // those come with the walk tiles
-        const features = (await getJSON(ref.path)).features;
+        const features = trim((await getJSON(ref.path)).features, "city:" + ref.key);
         if (ref.key === "bridges") for (const f of features) f.deck = under(decks, f.g);
         raw["city:" + ref.key] = features;
         bucket(features, items, "city:" + ref.key);
@@ -146,6 +149,7 @@ export function createData(ctx) {
         bucket(trees.map(t => ({g: [t.x * 10, t.y * 10], kind: t.kind, tree: t})), items, "city:trees");
       }));
       tasks.push(getJSON(m.city.drains.path).then(d => {
+        d.rows = d.rows.filter(r => !then?.hides(r[0] / 10, r[1] / 10));
         drains = d.rows.map(r => {
           const o = {x: r[0] / 10, y: r[1] / 10, ...Object.fromEntries(d.fields.map((f, k) => [f, d.values[r[k + 2]]]))};
           o.size = sizeOf(o.Size);
@@ -158,7 +162,9 @@ export function createData(ctx) {
     await Promise.all(tasks);
     // Under a bridge between two buildings there is open air, also in the measured roof levels (skywalks.mjs).
     for (const [row, parts] of skywalks?.levels || []) if (levels?.has(row)) levels.set(row, {...levels.get(row), parts});
-    Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, skywalks, decks, trees, drains});
+    heights = then ? then.heights(heights) : heights;
+    if (then?.on()) for (const f of raw["osm:streets"]) if (f.cut) data.sides?.delete(f.id); // measured along the whole line
+    Object.assign(data, {layers: raw, today: then ? {...raw, ...full} : raw, items, boundary, stations, heights, levels, skywalks, decks, trees, drains});
     data.streets = streetSection(raw, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
     return data;
@@ -170,9 +176,17 @@ export function createData(ctx) {
     const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, getJSON("data/walk/" + entry.file))).get(entry.file).then(pack => {
       // A footbridge of the Rivanna Trail that the City outlines as a structure is not raised as a building (build/trail.py).
       const t = pack[key], over = data.trail?.covers;
-      if (t?.w) t.w = t.w.map(([id, g]) => ({id, kind: "polygon", p: {Type: "WALKWAY"}, g: placed(g)}));
-      if (t?.r) t.r = t.r.map(g => ({kind: "polygon", p: {Type: "ROAD"}, g: placed(g)}));
-      return t ? {...t, b: opened(over?.size ? t.b.filter(b => !over.has(b[0])) : t.b, data.skywalks)} : t;
+      // Once: the pack is kept, and read again when downtown turns to 1907 and back.
+      if (t && !t.placed) {
+        t.placed = true;
+        if (t.w) t.w = t.w.map(([id, g]) => ({id, kind: "polygon", p: {Type: "WALKWAY"}, g: placed(g)}));
+        if (t.r) t.r = t.r.map(g => ({kind: "polygon", p: {Type: "ROAD"}, g: placed(g)}));
+      }
+      const then = ctx.get("then");
+      if (!t || !then?.on()) return t ? {...t, b: opened(over?.size ? t.b.filter(b => !over.has(b[0])) : t.b, data.skywalks)} : t;
+      const off = poly => !then.hides(poly[0][0] / 10, poly[0][1] / 10);
+      return {...t, w: t.w && then.trim(t.w, "city:walkways"), r: t.r && then.trim(t.r, "city:roads"), p: t.p.filter(p => p[3].some(off)),
+        b: [...opened(t.b.filter(b => !over?.has(b[0]) && !then.hidesRow(b[0])), data.skywalks), ...then.rows(key)]};
     }) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
     data.tiles.set(key, p);
     return p;

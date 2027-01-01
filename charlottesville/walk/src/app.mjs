@@ -35,6 +35,7 @@ import {createOldMap} from "./oldmap.mjs";
 import {createMapLayers} from "./maplayers.mjs";
 import {createTime} from "./time.mjs";
 import {createProposal} from "./proposal.mjs";
+import {createThen} from "./then.mjs";
 
 const $ = s => document.querySelector(s);
 const phone = () => Math.min(innerWidth, innerHeight) < 640 || matchMedia("(pointer: coarse)").matches;
@@ -287,6 +288,7 @@ async function start() {
   modules.survey = createSurvey(ctx);
   modules.proposal = createProposal(ctx);
   modules.time = createTime(ctx);
+  modules.then = createThen(ctx);
   modules.oldmap = createOldMap(ctx);
   modules.maplayers = createMapLayers(ctx);
   // --- light builder: the distance beyond the loaded range (distance.mjs) ---
@@ -299,6 +301,7 @@ async function start() {
   modules.proposal.wire();
   modules.travel.wire();
   modules.time.wire();
+  modules.then.wire();
   modules.report.wire();
   // "Open in the Walk" from the parcel map or the atlas: stand on the nearest street, facing the spot, as
   // an address search does. The streets come with the layers, so a link that arrives first waits for them.

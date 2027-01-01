@@ -30,12 +30,15 @@ import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
 import {ROTUNDA, notched, rotunda} from "./landmarks.mjs";
-import {COVERED, SCANNED, landmarkGroup} from "./scanned.mjs";
+import {COVERED, SCANNED as TODAY, landmarkGroup} from "./scanned.mjs";
+import {COURTHOUSE_1907} from "./courthouse.mjs";
+import {COURT_1907} from "./then.mjs";
 import {drawnWalls, facadeGroup, LETTERED, FACADES} from "./facades.mjs";
 import {lanternMaterial} from "./life-props.mjs";
 import {fromSteps} from "./steps.mjs";
 import {art} from "../../../viewer/architecture.js";
 
+const SCANNED = new Map([...TODAY, [COURT_1907, COURTHOUSE_1907]]);
 const FRONTS = "data/walk/fronts.json";
 // Business names recorded in OpenStreetMap (medford_walk/signs.py), lettered on the nearest sign board.
 const SIGNS = "data/walk/signs.json";
@@ -74,7 +77,10 @@ export function createBuildings(ctx) {
     return res.json();
   };
   const frontsReady = Promise.all([
-    fetch(FRONTS).then(gunzip).then(doc => (fronts = frontsTable(fromSteps(doc))))
+    fetch(FRONTS).then(gunzip).then(doc => {
+      const table = frontsTable(fromSteps(doc));
+      fronts = {...table, get: row => ctx.get("then")?.info(row) ?? table.get(row)}; // a building of 1907 (then.mjs)
+    })
       .catch(err => console.warn("Fronts not loaded; drawing plain structures.", err)),
     fetch(ROOFS).then(gunzip).then(doc => (roofs = roofsTable(fromSteps(doc))))
       .catch(err => console.warn("Roof colours and shapes not loaded; drawing guesses.", err)),
@@ -317,11 +323,14 @@ export function createBuildings(ctx) {
       rowFronts(planned);
       // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board. A shop with none
       // gets the name recorded for its building. A name inside a landmark drawn whole must not move to the house next door.
-      const free = signs.filter(s => !LETTERED.has(s[4]) && !whole.some(b => b[5].some(poly => inRings(s[0], s[1], poly))));
+      const then = ctx.get("then");
+      const free = signs.filter(s => !then.hides(s[0] / 10, s[1] / 10) && !LETTERED.has(s[4]) && !whole.some(b => b[5].some(poly => inRings(s[0], s[1], poly))));
       matchSigns(planned, free, (x, y) => tileKey(...tileOf(x, y)) === t.key);
       for (const p of planned) {
         const front = [...p.drawn.values()][0]?.facade; // its names are part of the drawing
-        if (front) p.record.signs = [...new Set([...signs.filter(s => front.signs.includes(s[4])).map(s => s[2]), ...[...p.signs.values()].map(v => v.name)])];
+        if (p.info?.then) {
+          if (then.sign(p.row) && tradeSegment(p, true)) p.signs.set(tradeSegment(p, true), {name: then.sign(p.row), tag: ""});
+        } else if (front) p.record.signs = [...new Set([...signs.filter(s => front.signs.includes(s[4])).map(s => s[2]), ...[...p.signs.values()].map(v => v.name)])];
         else if (!p.signs.size && p.store === "box" && p.storeName && tradeSegment(p, true)) {
           p.signs.set(tradeSegment(p, true), {name: p.storeName, tag: ""});
           p.record.signs = [p.storeName];
@@ -357,7 +366,7 @@ export function createBuildings(ctx) {
     }
     let recs = planned.map(p => p.record);
     if (rest.length) {
-      const b = buildingMeshes(THREE, {...t.data, b: rest}, data.heights, ground, style, materials);
+      const b = buildingMeshes(THREE, {...t.data, b: rest}, data.heights, ground, style, {...materials, wall: ctx.get("then").wall});
       b.mesh.castShadow = b.mesh.receiveShadow = true;
       group.add(...[b.mesh, b.windows, b.outlines].filter(Boolean));
       // The assessor site address of a structure's rank 1 parcel titles its card (a record, both modes).

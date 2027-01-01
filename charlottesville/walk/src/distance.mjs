@@ -116,9 +116,11 @@ export function createDistance(ctx) {
     let n = 0;
     const b2 = ctx.get("buildings");
     if (heights) {
-      for (const b of boxes.rows) {
+      const then = ctx.get("then");
+      for (const b of [...boxes.rows, ...(then?.boxes() || [])]) {
+        if (n >= skyline.instanceMatrix.count) break;
         const [row, i, j, x, y, hl, hw, turn, top] = b;
-        if (built.has(i + "_" + j)) continue;
+        if (built.has(i + "_" + j) || then?.hidesRow(row)) continue;
         const z = data.terrain.surface(x, y) - 1, ft = top ? top - z : heights.get(row)?.ft + 1;
         if (!(ft > 0)) continue;
         if ((x - cx) ** 2 + (y - cy) ** 2 > far * far) continue;
@@ -147,7 +149,7 @@ export function createDistance(ctx) {
         return [b[0], b[1], b[2], f.cx, f.cy, f.L, f.W, Math.atan2(f.ay, f.ax) * 180 / Math.PI, top];
       })) || [b]);
       boxes = {...d, rows};
-      skyline = buildSkyline(rows.length);
+      skyline = buildSkyline(rows.length + 1200); // and downtown in 1907 (then.mjs)
       skyline.setColorAt(0, tones[0]);
       group.add(skyline);
       dirty = true;

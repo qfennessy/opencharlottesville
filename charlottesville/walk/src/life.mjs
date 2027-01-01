@@ -379,8 +379,11 @@ export function createLife(ctx) {
   // ---------- per tile furniture ----------
 
   let worstBuild = 0;
+  // No record says who or what was in the streets of 1907, so that view has no street life (then.mjs).
+  const empty = () => !!ctx.get("then")?.on();
+  let wasEmpty = false;
   function tile(t) {
-    if (!illustrated() || !ensure()) return null;
+    if (!illustrated() || empty() || !ensure()) return null;
     const t0 = performance.now();
     try {
       return tileGroup(t);
@@ -2166,7 +2169,12 @@ export function createLife(ctx) {
       stations = stationSigns(THREE, data.stations, data.terrain.surface);
       ctx.world.add(stations);
     }
-    if (!illustrated() || !ctx.ready() || !ensure()) return;
+    // Only when 1907 comes or goes: the years panel hides street life by the same switch.
+    if (wasEmpty !== empty()) {
+      wasEmpty = empty();
+      near.visible = liveGroup.visible = illustrated() && !wasEmpty && !ctx.get("time")?.on();
+    }
+    if (!illustrated() || empty() || !ctx.ready() || !ensure()) return;
     clock += dt;
     // The Light menu's dusk look lights the lamps and vehicle lights (asked of the light module).
     const light = ctx.get("light");
@@ -2274,8 +2282,7 @@ export function createLife(ctx) {
       clearDynamic();
       clearFronts();
       clearLive();
-      near.visible = illustrated();
-      liveGroup.visible = illustrated();
+      near.visible = liveGroup.visible = illustrated() && !empty();
     },
     setLive,
     liveUpdate,

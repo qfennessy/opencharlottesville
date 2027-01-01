@@ -141,3 +141,47 @@ def tree_point(long, middle, short):
 def mast(height, width):
     """Is a crown found by laser a mast, a pole or a wire tower? A tree of 60 ft or more is over a quarter as wide as tall."""
     return height >= 60 and width * 4 < height
+
+
+# ---------- downtown in 1907 (then_1907.py) ----------
+SHOP = re.compile(r"grocer|drug|shoe|cloth|dry goods|furnishing|jewel|millin|restaurant|barber|music|book|hardware|furniture|meat|bakery|saloon|bank|store|theatre|confection|fruit|piano|wallpaper|"
+                  r"undertak|harness|telegraph|express|cigar|chinaware|plumbing|sewing|sample room|lunch|photograph|laundry|general merchandise|billiard|commission|upholster|vacant|insurance|department", re.I)
+WORKS = re.compile(r"livery|warehouse|shed|stable|blacksmith|shop|mill|kiln|repository|machine|press|wood|coal|boiler|engine|wagon|feed|oil|junk|vault|bake|storage|armory|creamery|depot|heater|oven|scales|marble", re.I)
+
+
+def then_kind(b, area):
+    """How a building of the map of 1907 is drawn: porch, house, church, shop, workplace, industrial or outbuilding. What the
+    map says of its use decides, and then what it is built of, its floors and its size in square feet."""
+    use = b.get("use", "")
+    if b.get("porch"):
+        return "porch"
+    if re.search(r"church|synagogue", use, re.I):
+        return "church"
+    if b.get("dwelling") or re.match("dwelling", use, re.I):
+        return "house"
+    if re.match(r"warehouse|wareroom|bake|feed", use, re.I):
+        return "industrial" if area > 450 else "outbuilding"
+    if SHOP.search(use) and area > 150:
+        return "shop"
+    if WORKS.search(use):
+        return "industrial" if area > 450 else "outbuilding"
+    if use or b["material"] != "wood" and b["floors"] >= 2 and area > 300:
+        return "workplace" if area > 250 else "outbuilding"
+    return "outbuilding" if area < 900 else "industrial"
+
+
+def then_height(b, kind, printed):
+    """Feet to the top of a building with no printed height. Business buildings take the middle of the heights that the same
+    map prints for that many floors (`printed`). A house or a shed gets 10 ft a floor, and a house its roof."""
+    floors = b.get("as_tall_as") or b["floors"]
+    if kind == "porch":
+        return 10
+    if kind in ("shop", "workplace", "industrial", "church") and b["material"] != "wood":
+        return round(printed.get(floors) or printed.get(int(floors), 12.5 * int(floors)) + (6 if floors % 1 else 0))
+    return round(10 * floors + (8 if kind == "house" else 2))
+
+
+def then_sign(use, kind):
+    """The words on a shop's sign: the map's own word for the business, or nothing."""
+    word = re.split(r",| and (?=a |tele)", use)[0].strip()
+    return word if kind == "shop" and not re.search(r"vacant|office|sample|^store$|above|dwelling", word, re.I) else ""

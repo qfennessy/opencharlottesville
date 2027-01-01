@@ -68,9 +68,12 @@
 | Tree crowns: place, height and width, found by a script in the laser points | USGS 3DEP lidar: Virginia Central 2024 (flown March and April 2025) in the squares downloaded, and VA_ChesapeakeBaySouth_2015 (flown November 2015, from the open copy on Amazon S3) in the rest of the city and University grounds | Public domain |
 | Tree crowns where no laser survey was read | Meta and World Resources Institute, Canopy Height Maps v2, 2026, imagery (c) 2016 Vantor | CC BY 4.0 |
 | Other cities to visit (`charlottesville/cities.json`) | [Open City Travel](https://github.com/mjspeck/open-city-travel), a list that each city's owner joins for themselves | CC0 1.0 |
+| Tracing of the map of 1907 | [sanborn-maps](https://github.com/crschmidt/sanborn-maps) by Christopher Schmidt, commit 4e23557. Used once to trace `build/map_1907.json`; none of its code is in the walk | MIT |
 | Viewer code | [OpenMedford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge) | MIT |
 | Car models | [Open Cars](https://github.com/qfennessy/open-cars), fourteen generic cars, copied into `charlottesville/cars/`. Built in Blender with [blender-vehicles](https://github.com/mcfletch/blender-vehicles) by Mike C. Fletcher. Which car stands where is made up | CC0 |
 | Sound clips | AI-generated, Stable Audio 3 Small SFX | Non-commercial condition, see the clip notes |
+
+Downtown in 1907 (`data/walk/then-1907.json`) is made from sheets 2 to 4 of the same map, added 2026-12-31. The outlines and wall materials were traced by colour with [sanborn-maps](https://github.com/crschmidt/sanborn-maps) by Christopher Schmidt (MIT). The floors, uses and printed heights were read by Claude, an AI model: 851 parts by eye on the map, 274 by a program that was right for 39 of 45 in a blind check, and 204 had no number that could be read. `build/map_1907.json` holds each reading, and `build/then_1907.py` turns them into the walk's file. The map's words for race are not in either file.
 
 The map of 1907 was cut at the sheet edges, turned, sized and joined by `build/old_map.py`. Nothing on it was changed. Of the buildings on it that still stand and that the assessor dates before 1908, 27 could be measured against today's outlines: half are within 6 ft and nine in ten within 13 ft. Its labels include racist words of its time, and the walk says so before it shows the map.
 
