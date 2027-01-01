@@ -270,7 +270,7 @@ export function createGround(ctx) {
     for (const k of ["touch", "walks", "paint"]) knife[k] = spans && {index: yield* cutterIndex(spans[k]), quads: spans[k].map(q => [q[0], boundsOf(q[0])])};
     const inKnife = (px, py) => !!spans && knife.walks.quads.some(([q, c]) => px >= c[0] && px <= c[2] && py >= c[1] && py <= c[3] && inConvex(q, px, py));
     // A line without the stretches that lie on a bridge, as shorter lines.
-    // In the view of 1907 today's kerbs are gone too: they would stand up through its streets (then.mjs).
+    // In the view of an old year today's kerbs are gone too: they would stand up through its streets (then.mjs).
     const offBridge = line => ctx.get("then").keep(line).flatMap(offDeck);
     const offDeck = line => {
       if (!spans || !reached(line, knife.walks)) return [line];

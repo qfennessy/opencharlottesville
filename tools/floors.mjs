@@ -8,7 +8,7 @@ import {createRequire} from "node:module";
 import {terrain} from "../charlottesville/walk/src/geo.mjs";
 import {drawnWalls, FACADES} from "../charlottesville/walk/src/facades.mjs";
 import {landmarkFaults, POSTS, SCANNED} from "../charlottesville/walk/src/scanned.mjs";
-import {driveGraph, drivewayIndex, furniturePlan, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
+import {driveGraph, drivewayIndex, furniturePlan, lampPlanner, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
 import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlottesville/walk/src/shopstreets.mjs";
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
 import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
@@ -260,8 +260,14 @@ if (lost2.length) roadFaults.push(`${lost2.length} streets have changed since da
 const kerbside = furniturePlan(graph, {walks, drives: drivewayIndex(raw["city:driveways"]), lamps: false}).parked.map(c => ({...c, u: Math.sin(c.h), v: Math.cos(c.h)}))
   .filter(c => [-8, 0, 8].some(d => onRoad(c.x + c.u * d, c.y + c.v * d))), astray = kerbside.filter(c => !onRoad(c.x, c.y)); // h is clockwise from north
 if (kerbside.length < 8000 || astray.length > kerbside.length / 100) roadFaults.push(`${astray.length} of ${kerbside.length} cars parked beside a City street stand off its pavement, such as at ${astray.slice(0, 3).map(c => Math.round(c.x) + "," + Math.round(c.y)).join(" ")}`);
+// Poles, lamps and street-name signs keep off it too. The few left at the round end of a street the walk leaves out (paved in life.mjs).
+const lots = polygonIndex([...raw["city:parking"] || read("data/city/parking.json").features, ...raw["osm:parking"] || read("data/osm/parking.json").features]);
+const lamper = lampPlanner(graph, {walks, lots, drives: drivewayIndex(raw["city:driveways"])}), posts = graph.edges.flatMap(e => lamper.edge(e)), inRoad = posts.filter(l => onRoad(l.x, l.y));
+const plates = furniturePlan(graph, {walks, lots, drives: drivewayIndex(raw["city:driveways"]), lamps: false}).names, platesInRoad = plates.filter(n => onRoad(n.x, n.y));
+if (posts.length < 20000 || inRoad.length > posts.length * 0.015) roadFaults.push(`${inRoad.length} of ${posts.length} lamps and poles stand on the pavement, such as at ${inRoad.slice(0, 3).map(l => Math.round(l.x) + "," + Math.round(l.y)).join(" ")}`);
+if (plates.length < 1900 || platesInRoad.length > plates.length * 0.09) roadFaults.push(`${platesInRoad.length} of ${plates.length} street-name signs stand on the pavement`);
 for (const f of roadFaults) console.log("FAIL", f);
-if (!roadFaults.length) console.log(`ok   ${roadSides.size} streets have the City's own edges, and ${kerbside.length - astray.length} of ${kerbside.length} cars parked beside them stand on the pavement`);
+if (!roadFaults.length) console.log(`ok   ${roadSides.size} streets have the City's own edges, and ${kerbside.length - astray.length} of ${kerbside.length} cars parked beside them stand on the pavement`), console.log(`ok   ${posts.length} lamps and poles and ${plates.length} street-name signs are planned, all but ${inRoad.length + platesInRoad.length} of them off the pavement`);
 
 // A bridge meets the ground at both ends, is no steeper than a street, and leaves room for what passes below it.
 // A railway bridge clears the street, the track never jumps or dips where the walk goes, and no street that crosses on the level is walled off.
@@ -404,24 +410,35 @@ if (shown < 5000 || [1, 2].some(k => painted.filter(v => v === k).length < 2000)
 for (const f of coverFaults) console.log("FAIL", f);
 if (!coverFaults.length) console.log(`ok   ${painted.length} squares of land cover beyond the city, ${shown} of them near enough to no building to show on foot`);
 
-// Downtown in 1907 (then.mjs): its buildings are inside its area and sound, none of today's stands among them, and no word for race is in it.
-const then = read("data/walk/then-1907.json"), thenFaults = [], within = (x, y) => inRings(x, y, [then.area]), hide = new Set(then.hide_rows);
+// The city on old maps (then.mjs): buildings are inside their area and sound, none of today's stands among them, and no word for race is in a file.
+const thenFaults = [];
 const middle = r => { let a = 0, x = 0, y = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const k = r[j] * r[i + 1] - r[i] * r[j + 1]; a += k; x += (r[j] + r[i]) * k; y += (r[j + 1] + r[i + 1]) * k; } return [x / a / 3, y / a / 3]; };
-for (const b of then.buildings) {
-  if (!within(...middle(b.ring))) thenFaults.push(`building ${b.id} of 1907 is outside its area`);
-  if (!(b.floors >= 1 && b.floors <= 6 && b.feet >= 8 && b.feet <= 110)) thenFaults.push(`building ${b.id} of 1907 has ${b.floors} floors and ${b.feet} ft`);
+// Each file with what was read on the map, the least parts of buildings, the least of today's left out, and names that must be there.
+// Names printed on a map of up to 1940 are published (owner, 2027-01-01).
+for (const [file, source, parts, away, names] of [
+  ["then-1907", "map_1907", 1000, 150, ["Norman Building", "Walker Building", "Geo. B. Marshall Jr.", "Wood, Vest & Co.", "Way Carriage Co.", "Central Coal Co."]],
+  ["then-1907-corner", "map_1907_corner", 250, 120, ["Anatomical Hall"]],
+  ["then-1920", "map_1920", 800, 150, ["National Bank of Charlottesville", "Jefferson Theatre", "Lafayette Theatre", "Piedmont Garage", "Peoples National Bank"]],
+]) {
+  const then = read(`data/walk/${file}.json`), faults = [], within = (x, y) => inRings(x, y, then.area), hide = new Set(then.hide_rows);
+  for (const b of then.buildings) {
+    if (!within(...middle(b.ring))) faults.push(`building ${b.id} is outside its area`);
+    if (!(b.floors >= 1 && b.floors <= 7 && b.feet >= 8 && b.feet <= 110)) faults.push(`building ${b.id} has ${b.floors} floors and ${b.feet} ft`);
+  }
+  if (/negro|colou?red|\bcol'?d\b|chinese|\bblack\b/i.test(JSON.stringify(then) + JSON.stringify(read(`build/${source}.json`)))) faults.push("a word for race is in its files");
+  for (const name of names) if (!then.buildings.some(b => b.name === name)) faults.push(name + " is on the map but not in the file");
+  let gone = 0;
+  for (const b of tileRows) {
+    const at = middle(b[5][0][0]);
+    if (!within(...at)) { if (hide.has(b[0]) && !b[5][0][0].some((v, k) => k % 2 && within(b[5][0][0][k - 1], v))) faults.push(`row ${b[0]} is hidden but stands elsewhere: run build/then.py`); continue; }
+    if (hide.has(b[0])) gone++;
+    else if (!then.still[b[0]]) faults.push(`row ${b[0]} of today still stands in it: run build/then.py`);
+  }
+  if (then.buildings.length < parts || gone < away) faults.push(`only ${then.buildings.length} buildings, and ${gone} of today's left out`);
+  if (!faults.length) console.log(`ok   ${then.place} in ${then.year}: ${then.buildings.length} parts of buildings, and ${gone} of today's left out`);
+  thenFaults.push(...faults.map(f => `${file}: ${f}`));
 }
-if (/negro|colou?red|\bcol'?d\b|chinese|\bblack\b/i.test(JSON.stringify(then) + JSON.stringify(read("build/map_1907.json")))) thenFaults.push("a word for race is in the files of 1907");
-let gone = 0;
-for (const b of tileRows) {
-  const at = middle(b[5][0][0]);
-  if (!within(...at)) { if (hide.has(b[0]) && !b[5][0][0].some((v, k) => k % 2 && within(b[5][0][0][k - 1], v))) thenFaults.push(`row ${b[0]} is hidden in 1907 but stands elsewhere: run build/then_1907.py`); continue; }
-  if (hide.has(b[0])) gone++;
-  else if (!then.still[b[0]]) thenFaults.push(`row ${b[0]} of today stands in 1907: run build/then_1907.py`);
-}
-if (then.buildings.length < 1000 || gone < 150) thenFaults.push(`only ${then.buildings.length} buildings of 1907, and ${gone} of today's left out`);
 // A line is cut where it leaves the kept ground, and keeps its own corners.
-if (JSON.stringify(cutLine([0, 0, 100, 0, 100, 100], [[50, -10, 50, 10]], x => x > 50)) !== "[[50,0,100,0,100,100]]") thenFaults.push("a street is not cut at the edge of 1907");
+if (JSON.stringify(cutLine([0, 0, 100, 0, 100, 100], [[50, -10, 50, 10]], x => x > 50)) !== "[[50,0,100,0,100,100]]") thenFaults.push("a street is not cut at the edge of an old map");
 for (const f of thenFaults.slice(0, 20)) console.log("FAIL", f);
-if (!thenFaults.length) console.log(`ok   downtown in 1907: ${then.buildings.length} parts of buildings, and ${gone} of today's left out`);
 process.exit(thenFaults.length || roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);

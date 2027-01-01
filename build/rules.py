@@ -1,6 +1,6 @@
 """The choices the build makes, kept apart so that build/test_rules.py can check them with nothing but Python:
 which roof height wins, which outline wins at the city line, and which fields are kept."""
-import re
+import re, math
 
 # ---------- which roof height wins (roof_levels.py) ----------
 LOW, HIGH = 7, 300   # feet above the ground: a measured height outside this is not a roof
@@ -143,26 +143,48 @@ def mast(height, width):
     return height >= 60 and width * 4 < height
 
 
-# ---------- downtown in 1907 (then_1907.py) ----------
+# ---------- the city on old maps (then.py) ----------
 SHOP = re.compile(r"grocer|drug|shoe|cloth|dry goods|furnishing|jewel|millin|restaurant|barber|music|book|hardware|furniture|meat|bakery|saloon|bank|store|theatre|confection|fruit|piano|wallpaper|"
-                  r"undertak|harness|telegraph|express|cigar|chinaware|plumbing|sewing|sample room|lunch|photograph|laundry|general merchandise|billiard|commission|upholster|vacant|insurance|department", re.I)
-WORKS = re.compile(r"livery|warehouse|shed|stable|blacksmith|shop|mill|kiln|repository|machine|press|wood|coal|boiler|engine|wagon|feed|oil|junk|vault|bake|storage|armory|creamery|depot|heater|oven|scales|marble", re.I)
+                  r"undertak|harness|telegraph|express|cigar|chinaware|plumbing|sewing|sample room|lunch|photograph|laundry|general merchandise|billiard|commission|upholster|vacant|insurance|department|tailor|cobbler|news|moving pictures|pool", re.I)
+WORKS = re.compile(r"livery|warehouse|shed|stable|blacksmith|shop|mill|kiln|repository|machine|press|wood|coal|boiler|engine|wagon|feed|oil|junk|vault|bake|storage|creamery|depot|heater|oven|scales|marble|garage|vulcaniz|bottling|factory|power house|greenhouse|ice house|freight", re.I)
+
+
+def unspike(points):
+    """An outline without its thin spikes: corners under 60 degrees with a side under 9 ft, which the trace of an old map
+    leaves where a line met a wall. points: [(x, y), ...] in feet, counter-clockwise, first point not repeated."""
+    points = list(points)
+    while len(points) > 4:
+        least = None
+        for i, (x, y) in enumerate(points):
+            (ax, ay), (bx, by) = points[i - 1], points[(i + 1) % len(points)]
+            a, b = math.hypot(ax - x, ay - y), math.hypot(bx - x, by - y)
+            if min(a, b) < 0.01 or min(a, b) >= 9 or (x - ax) * (by - y) - (y - ay) * (bx - x) <= 0:
+                continue
+            angle = math.degrees(math.acos(max(-1, min(1, ((ax - x) * (bx - x) + (ay - y) * (by - y)) / a / b))))
+            if angle < 60 and (least is None or angle < least[0]):
+                least = angle, i
+        if least is None:
+            break
+        del points[least[1]]
+    return points
 
 
 def then_kind(b, area):
-    """How a building of the map of 1907 is drawn: porch, house, church, shop, workplace, industrial or outbuilding. What the
+    """How a building of an old fire insurance map is drawn: porch, house, church, shop, workplace, industrial or outbuilding. What the
     map says of its use decides, and then what it is built of, its floors and its size in square feet."""
     use = b.get("use", "")
     if b.get("porch"):
         return "porch"
-    if re.search(r"church|synagogue", use, re.I):
+    if re.search(r"church|synagogue|chapel", use, re.I):
         return "church"
-    if b.get("dwelling") or re.match("dwelling", use, re.I):
+    if b.get("dwelling") or re.match("dwelling|servants", use, re.I):
         return "house"
     if re.match(r"warehouse|wareroom|bake|feed", use, re.I):
         return "industrial" if area > 450 else "outbuilding"
     if SHOP.search(use) and area > 150:
         return "shop"
+    if re.search("armory", use, re.I):
+        return "workplace"
     if WORKS.search(use):
         return "industrial" if area > 450 else "outbuilding"
     if use or b["material"] != "wood" and b["floors"] >= 2 and area > 300:

@@ -88,9 +88,9 @@
 <div id="placeBar" class="card" role="group" aria-label="Where you are, and the next place" hidden><div id="vicinity"></div><button id="nextPlace" type="button"></button></div>
 <div id="backTo" class="card" hidden><a id="backLink" href="../"></a><button id="backClose" type="button" aria-label="Hide the way back">×</button></div>
 <div id="notice" role="status" hidden></div>
-<section id="then" class="card" aria-label="Downtown today or in 1907" hidden>
-  <div class="thenRow"><b>Downtown</b><div role="group" aria-label="Year shown downtown"><button id="thenNow" type="button" class="on" aria-pressed="true">Today</button><button id="thenOld" type="button" aria-pressed="false" title="Downtown as the fire insurance map of October 1907 drew it">1907</button></div><button id="thenAbout" type="button">About</button></div>
-  <p id="thenNote" hidden>Buildings from the fire insurance map of October 1907. Everything farther out is today’s. <span id="thenKey" hidden>Yellow is wood, pink brick, blue stone and green a special fire risk, as on the map.</span></p>
+<section id="then" class="card" aria-label="Downtown today or in an earlier year" hidden>
+  <div class="thenRow"><b id="thenPlace">Downtown</b><div role="group" aria-label="Year shown"><button type="button" data-year="0" class="on" aria-pressed="true">Today</button><button type="button" data-year="1907" aria-pressed="false" title="As the fire insurance map of October 1907 drew it">1907</button><button type="button" data-year="1920" aria-pressed="false" title="As the fire insurance map of February 1920 drew it">1920</button></div><button id="thenAbout" type="button">About</button></div>
+  <p id="thenNote" hidden><span id="thenWhen"></span> <span id="thenKey" hidden>Yellow is wood, pink brick, blue stone or cement, grey iron, brown fireproof and green a special fire risk, as on the map.</span></p>
 </section>
 <section id="info" class="card" hidden aria-live="polite"></section>
 <section id="proposal" class="card" aria-label="Street proposal" hidden>

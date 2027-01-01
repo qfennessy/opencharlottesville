@@ -163,6 +163,6 @@ export const COURTHOUSE = {...P, draw: courthouse, replaces: true, unit: 1, fram
   note: "From the ground at the front to the tip of the weathervane, measured.",
   byHand: ["office windows"], illustration: "Colours, shutters, and the windows, doors and bands of the offices."};
 
-/** The same courthouse without its offices, for the view of 1907 (then.mjs). The map of that year shows both of its parts. */
-export const COURTHOUSE_1907 = {...COURTHOUSE, early: true, text: "On the map of October 1907, sheet 3, in two parts. Its shape here is from the measured drawings of the Historic American Buildings Survey, HABS VA-976, 1976, and its cupola from USGS lidar of 2024. What was changed between 1907 and 1976 is not known.",
-  byHand: [], illustration: "Colours and shutters."};
+/** The same courthouse without its offices, for the years of the old maps (then.mjs), which show its two parts. */
+export const courthouseThen = year => ({...COURTHOUSE, early: true, text: `On the map of ${{1907: "October 1907, sheet 3", 1920: "February 1920, sheet 20"}[year]}. Its shape here is from the measured drawings of the Historic American Buildings Survey, HABS VA-976, 1976, and its cupola from USGS lidar of 2024. What was changed between ${year} and 1976 is not known.`,
+  byHand: [], illustration: "Colours and shutters."});

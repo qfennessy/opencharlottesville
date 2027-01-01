@@ -22,6 +22,7 @@ import {busGeometry, railGeometry} from "../../../viewer/fleet-detail.mjs";
 import {lengthFt, loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {sideAt} from "./roads.mjs";
+import {edgeGrid} from "./streets.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {EATS, mallEdges, mallPlan} from "./mall.mjs";
@@ -230,15 +231,16 @@ export function createLife(ctx) {
     const walks = layers["city:sidewalks"] ? polygonIndex(layers["city:sidewalks"]) : null;
     const signals = signalPlan(g, (layers["osm:signals"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
     const drives = layers["city:driveways"] ? drivewayIndex(layers["city:driveways"]) : null;
+    const lots = polygonIndex([...layers["city:parking"] || [], ...layers["osm:parking"] || []]); // no pole stands on a parking lot
     const stops = features("mbta:stops").map(f => f.stop);
     const avoid = [
       ...(layers["osm:crossings"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10, 14]),
       ...stops.map(s => [s.point[0], s.point[1], 40]),
     ];
-    const f = furniturePlan(g, {avoid, drives, signals, walks, clear, lamps: false});
+    const f = furniturePlan(g, {avoid, drives, lots, signals, walks, clear, lamps: false});
     // Lamps are planned a tile at a time, when the tile is built.
     // A lamp may stand beside a bus stop pole, just not on it.
-    const lamper = lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives, walks, clear, posts: e => shopStreet(e) === "corner"});
+    const lamper = lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives, lots, walks, clear, posts: e => shopStreet(e) === "corner"});
     const key = (x, y) => tileKey(...tileOf(x, y));
     // Signal centres near each node, so a car can find the intersection it is approaching.
     const signalOf = new Map();
@@ -379,7 +381,7 @@ export function createLife(ctx) {
   // ---------- per tile furniture ----------
 
   let worstBuild = 0;
-  // No record says who or what was in the streets of 1907, so that view has no street life (then.mjs).
+  // No record says who or what was in the streets of 1907 or 1920, so those views have no street life (then.mjs).
   const empty = () => !!ctx.get("then")?.on();
   let wasEmpty = false;
   function tile(t) {
@@ -412,12 +414,24 @@ export function createLife(ctx) {
   function lampsIn(i, j) {
     return plan.lamper.box(i * 1000, j * 1000, (i + 1) * 1000, (j + 1) * 1000).filter(standing);
   }
+  // True when something stands on the pavement that the City outlines (the round end of a street, a wide corner), which
+  // the planner does not know. The outline comes with each square: before that, nothing is known to be on it.
+  const pavement = new Map();
+  function paved(o) {
+    return (o.paved ??= pavement.get(tileKey(...tileOf(o.x, o.y)))?.(o.x * 10, o.y * 10)) || false;
+  }
+  function readPavement(t) {
+    const roads = t.items.filter(i => i.layer === "city:roads").map(i => i.f.g);
+    if (!roads.length) return pavement.delete(t.key);
+    const grid = edgeGrid(roads);
+    pavement.set(t.key, (x, y) => grid.within(x, y) >= 0);
+  }
   // A lamp or utility pole whose post would stand inside a mapped structure (a building built out to the
   // back of a narrow sidewalk) is left out, and wires never run to it: otherwise the post is hidden in the
   // wall, the lamp arm comes out of the facade and the wires end in mid-air. Buildings build before street
   // life in each tile, so the records there are loaded; a lamp with no records near is kept.
   function standing(l) {
-    if (!(l.kept ??= kept(l))) return false;
+    if (!(l.kept ??= kept(l)) || paved(l)) return false;
     if (l.inside === undefined) {
       const b = ctx.get("buildings"), recs = b && b.near ? b.near(l.x, l.y, 12) : [];
       if (!recs.length) return true;
@@ -486,6 +500,7 @@ export function createLife(ctx) {
     }
   }
   function tileGroup(t) {
+    readPavement(t);
     const group = new THREE.Group();
     group.name = "street furniture " + t.key;
     const phone = ctx.phone();
@@ -504,7 +519,7 @@ export function createLife(ctx) {
     plan.counts.lamps += lampList.length;
     const lamps = lampMeshes(THREE, lampList, stand, phone, (x0, y0, x1, y1) => plan.lamper.box(x0, y0, x1, y1).filter(standing));
     if (lamps) group.add(lamps);
-    const names = nameMeshes(THREE, (plan.namesByTile.get(t.key) || []).filter(o => kept(o, 12)), stand);
+    const names = nameMeshes(THREE, (plan.namesByTile.get(t.key) || []).filter(o => kept(o, 12) && !paved(o)), stand);
     if (names) group.add(names);
     const stops = stopMeshes(THREE, plan.stopsByTile.get(t.key) || [], stand);
     if (stops) group.add(stops);
@@ -516,6 +531,7 @@ export function createLife(ctx) {
     return group.children.length ? group : null;
   }
   ctx.on("untile", key => {
+    pavement.delete(key);
     signalSets.delete(key);
     hider.drop("tile " + key);
     dropFronts(key);
@@ -2169,7 +2185,7 @@ export function createLife(ctx) {
       stations = stationSigns(THREE, data.stations, data.terrain.surface);
       ctx.world.add(stations);
     }
-    // Only when 1907 comes or goes: the years panel hides street life by the same switch.
+    // Only when an old year comes or goes: the years panel hides street life by the same switch.
     if (wasEmpty !== empty()) {
       wasEmpty = empty();
       near.visible = liveGroup.visible = illustrated() && !wasEmpty && !ctx.get("time")?.on();
