@@ -107,6 +107,8 @@ export function orientedBox(pts, area) {
 const PAINT = ["#f7f3e4", "#b3d3d0", "#d2c3a6", "#83a893", "#a9c0d4", "#e3d8ac", "#8fb0c8", "#f3ecd8", "#e8c8b0",
   "#a3b59c", "#dfe5df", "#6590ae", "#f6d68e", "#4f8093", "#86a67c", "#c6c39f", "#7298c4", "#efe2c6", "#c6d8bd",
   "#bd5f49", "#6f8f52", "#dba148", "#446e92", "#9c5a72", "#efcd6b", "#5a7a50", "#c4463a", "#36607f", "#e5b48e"];
+// Quiet paints for the houses of a neighbourhood that is gone (then.mjs). No record gives their colours, so none of them is loud.
+const QUIET = ["#f7f3e4", "#efe6d2", "#dfe5df", "#e6dcc0", "#d2c3a6", "#d9d4c4", "#c9c8b6"];
 const TRIM = ["#efe8d6", "#ede6db", "#fbf8f0", "#e7e4dc", "#f4efe2", "#2f3a33", "#e9dfc5", "#4a3f36"];
 const ACCENT = ["#3f5054", "#4f5a44", "#704738", "#354b57", "#745d50", "#454744", "#7a3b32", "#2f3f4f"];
 const BRICK = ["#ffffff", "#f3e6dc", "#e8ddd8", "#fbeee2"];
@@ -228,7 +230,8 @@ export function lookOf(row, cls, info, known = null, area = 0) {
   const seen = known?.colour ? linearColour(known.colour) : null;
   const cover = info?.roof && COVERS.find(([re]) => re.test(info.roof));
   const masonry = finish === "brick" || finish === "tan";
-  const wall = masonry ? BRICK[(seed >>> 4) % BRICK.length] :
+  const own = info?.house ? hash(info.house) : seed; // the parts of one house have the same paint
+  const wall = info?.house && !masonry ? QUIET[own % QUIET.length] : masonry ? BRICK[(seed >>> 4) % BRICK.length] :
     finish === "stucco" || finish === "block" ? STUCCO[(seed >>> 4) % STUCCO.length] : PAINT[(seed >>> 10) % PAINT.length];
   // An older masonry block (before 1950, or of no recorded year) keeps punched windows with stone sills
   // and lintels even where its assessor style reads as an office: the detail bays take an apartment
@@ -241,8 +244,8 @@ export function lookOf(row, cls, info, known = null, area = 0) {
   return {
     seed, finish, wall, shape, year, style, bayStyle,
     kind: finish === "boards" || finish === "shingle" ? "wood" : masonry ? "brick" : "stucco",
-    trim: trimFor(wall, seed),
-    accent: ACCENT[(seed >>> 3) % ACCENT.length],
+    trim: trimFor(wall, own),
+    accent: ACCENT[(own >>> 3) % ACCENT.length],
     cover: known?.colour || "",
     roofTint: seen ? seen.map(v => v / SHINGLE_LIGHT) : cover ? cover[1][(seed >>> 6) % cover[1].length] : ROOFS[(seed >>> 6) % ROOFS.length],
     flatTint: seen ? seen.map(v => v / FLAT_LIGHT) : Array(3).fill(0.62 + ((seed >>> 20) % 10) * 0.025),

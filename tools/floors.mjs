@@ -419,6 +419,7 @@ for (const [file, source, parts, away, names] of [
   ["then-1907", "map_1907", 1000, 150, ["Norman Building", "Walker Building", "Geo. B. Marshall Jr.", "Wood, Vest & Co.", "Way Carriage Co.", "Central Coal Co."]],
   ["then-1907-corner", "map_1907_corner", 250, 120, ["Anatomical Hall"]],
   ["then-1920", "map_1920", 800, 150, ["National Bank of Charlottesville", "Jefferson Theatre", "Lafayette Theatre", "Piedmont Garage", "Peoples National Bank"]],
+  ["then-1920-hill", "map_1920_hill", 100, 2, ["Zion Union Baptist Church"]],
 ]) {
   const then = read(`data/walk/${file}.json`), faults = [], within = (x, y) => inRings(x, y, then.area), hide = new Set(then.hide_rows);
   for (const b of then.buildings) {
