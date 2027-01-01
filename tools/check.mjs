@@ -252,6 +252,19 @@ for (const place of places) {
     await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+    // A place that is gone opens in the year of its map, and the next place turns back to today. The checks below are about today's city.
+    if (place === "vinegar-hill") {
+      const year = () => page.evaluate(() => cvilleWalk.modules.then.on()), turned = want => page.waitForFunction(y => cvilleWalk.modules.then.on() === y && cvilleWalk.stats().settled, want, {timeout: 60000 * SLOW, polling: 500}).catch(() => {});
+      if (await year() !== 1920) problems.push("Vinegar Hill does not open in 1920");
+      const choose = key => page.evaluate(k => document.querySelector(`#placeList [data-key="${k}"]`).click(), key);
+      for (const [key, want] of [["west-main", 0], [place, 1920]]) {
+        await choose(key);
+        await turned(want);
+        if (await year() !== want) problems.push(`the Places menu opens ${key} in ${await year() || "today's city"}`);
+      }
+      await page.evaluate(() => document.querySelector('#then [data-year="0"]').click());
+      await turned(0);
+    }
     // The place bar names the street the walker is on, in full, and clear of the buttons above it.
     const bar = await page.evaluate(() => {
       const el = document.querySelector("#vicinity b"), box = document.querySelector("#placeBar").getBoundingClientRect(), next = document.querySelector("#nextPlace"), mv = cvilleWalk.modules.movement, street = mv.street();
@@ -888,7 +901,7 @@ for (const place of places) {
     const OLD = {
       "downtown-mall": {spot: [2618, -2260, 297], years: {1907: ["October 1907", 60], 1920: ["February 1920", 40]}, left: /Vinegar Hill/},
       "the-corner": {spot: [-3150, -820, 330], years: {1907: ["October 1907", 10]}, left: /Jefferson Park Avenue/, back: 5},
-      "amtrak-station": {spot: [1060, -1640, 250], years: {1920: ["February 1920", 40]}, left: /rest of Vinegar Hill is not drawn[^]*first version/, back: 3}, // one block of Vinegar Hill
+      "vinegar-hill": {spot: [1060, -1640, 250], years: {1920: ["February 1920", 40]}, left: /rest of Vinegar Hill is not drawn[^]*first version/, back: 3}, // opens in 1920
     }[place];
     if (OLD && (width < 791 || options.mode === "geometry" || process.env.GPU)) {
       const [x, y] = OLD.spot;

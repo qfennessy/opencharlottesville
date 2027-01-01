@@ -63,6 +63,15 @@
    ]
   },
   {
+   "key": "vinegar-hill",
+   "name": "Vinegar Hill",
+   "point": [
+    10600,
+    -16400
+   ],
+   "then": 1920
+  },
+  {
    "key": "ting-pavilion",
    "name": "Ting Pavilion",
    "point": [
@@ -11301,7 +11310,7 @@
   "trees": 61293,
   "signs": 927,
   "north": 13500,
-  "places": 15,
+  "places": 16,
   "cols": 501,
   "rows": 481,
   "west": -11500,
