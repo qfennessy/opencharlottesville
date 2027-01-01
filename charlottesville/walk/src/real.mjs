@@ -79,6 +79,7 @@ function lists(c, n) {
       `The colours and details of the Rotunda, of Scott Stadium, of the Ting Pavilion, of the halls at the south end of the Lawn, of the two sports halls of the University, of the scanned landmarks and of the ${n(c.fronts)} fronts drawn by hand`,
       "Tree shapes, people, cars, buses and the stalls of parking lots",
       "Lamps, benches, café tables, signals, poles and wires",
+      "A bikeway that the City proposed in 2025 for a block of 5th Street SW, shown only when you choose it. It is a proposal, not a record of what is there",
       "Sky, weather, stars, light and sounds, and which windows, lamps and signs are lit at night",
     ],
     missing: [

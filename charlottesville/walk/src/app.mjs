@@ -34,6 +34,7 @@ import {createSurvey} from "./survey.mjs";
 import {createOldMap} from "./oldmap.mjs";
 import {createMapLayers} from "./maplayers.mjs";
 import {createTime} from "./time.mjs";
+import {createProposal} from "./proposal.mjs";
 
 const $ = s => document.querySelector(s);
 const phone = () => Math.min(innerWidth, innerHeight) < 640 || matchMedia("(pointer: coarse)").matches;
@@ -284,6 +285,7 @@ async function start() {
   modules.travel = createTravel(ctx);
   modules.report = createReport(ctx);
   modules.survey = createSurvey(ctx);
+  modules.proposal = createProposal(ctx);
   modules.time = createTime(ctx);
   modules.oldmap = createOldMap(ctx);
   modules.maplayers = createMapLayers(ctx);
@@ -294,6 +296,7 @@ async function start() {
   modules.ui.wire();
   modules.sound.wire();
   modules.survey.wire();
+  modules.proposal.wire();
   modules.travel.wire();
   modules.time.wire();
   modules.report.wire();
