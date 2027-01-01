@@ -101,8 +101,8 @@ export function realHTML(counts, n) {
     `</div><details class="real-all"><summary>Everything that is drawn, one by one</summary><ul>${STYLES.illustrated.illustrations.map(t => `<li>${t}</li>`).join("")}</ul></details>`;
 }
 
-/** The walk's Display menu note in Illustrated mode. */
-export const DRAWN_NOTE = `<b>${WORDS.drawn}:</b> the sky, light, surfaces, kerbs, wall colours, windows, posts and tree shapes are not records. Choose Geometry to take away what is drawn.`;
+/** The note under the switch in "What is real?", while the drawn parts show. */
+export const DRAWN_NOTE = `<b>${WORDS.drawn}:</b> the sky, light, surfaces, kerbs, wall colours, windows, posts and tree shapes are not records. Turn the switch on to take them away.`;
 
 /** The line on a building card: {recorded: [], estimated: [], missing: [], drawn: []}. It has to fit one line on a
     computer, so when something is estimated or missing and something drawn, what is recorded goes unsaid. */

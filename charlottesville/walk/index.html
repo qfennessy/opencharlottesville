@@ -21,78 +21,70 @@
 </head>
 <body data-mode="illustrated">
 <noscript><div class="plain"><h1>Charlottesville in 3D</h1><p>The walk needs JavaScript. You can read about these places without it:</p><ul>{{PLACE_LINKS}}</ul><p><a href="../">Home page</a></p></div><style>.plain{position:fixed;inset:0;z-index:99;overflow:auto;padding:24px;background:#fcf4e5}</style></noscript>
-<canvas id="scene" tabindex="0" aria-label="Street-level 3D view of Charlottesville. Drag to look. W A S D or the up and down arrows walk, the left and right arrows turn, Space starts and pauses Walk. Click a structure or the ground to read its record."></canvas>
+<canvas id="scene" tabindex="0" aria-label="Street-level 3D view of Charlottesville. Drag to look. W A S D or the up and down arrows walk, the left and right arrows turn, Page Up and Page Down look up and down, Space starts and stops Walk. Enter reads the building ahead. Click a structure or the ground to read its record."></canvas>
 <div id="backdrop" aria-hidden="true"></div>
-<header class="bar">
-  <div class="card" id="searchbox">
-    <a class="back" href="../" aria-label="Open Charlottesville home page" title="Home page"><span aria-hidden="true">←</span><span class="backName">Home</span></a>
-    <input id="search" type="search" placeholder="Search a street, place, shop or address" aria-label="Search a street, place, shop or address" autocomplete="off" spellcheck="false">
-    <div id="results" role="listbox" aria-label="Search results"></div>
-  </div>
-  <details id="views">
-    <summary><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>Places</summary>
-    <nav class="card" id="destinations" aria-label="Charlottesville places">
-      <button id="openMap" type="button" aria-haspopup="dialog">Choose on the city map <span aria-hidden="true">→</span></button>
-      <div id="placeList"></div>
-      <button id="openTravel" type="button" aria-haspopup="dialog">Visit another city <span aria-hidden="true">→</span></button>
-    </nav>
-  </details>
-  <div id="toolbar">
-    <div class="card" id="camView" role="group" aria-label="View">
-      <button id="street" type="button" class="on" aria-pressed="true" title="Street: at eye height on the street">Street</button><button id="roof" type="button" aria-pressed="false" title="Rooftops: an oblique view from above. Walk, Bike, turns and the keys still work. Drag to turn and tilt, scroll or pinch to come nearer.">Rooftops</button>
-    </div>
-    <div class="card" id="lightBar" title="Illustrated light only. Shadows are approximate."></div>
-    <div class="card" id="style" role="group" aria-label="Drawing">
-      <button id="art" type="button" class="on" aria-pressed="true" title="Illustrated: sky, light, surfaces, kerbs, walls, windows and trees drawn around the records">Illustrated</button><button id="mode" type="button" aria-pressed="false" title="Geometry: only what the records give, in neutral source colours">Geometry</button>
-    </div>
-    <button id="yearsButton" type="button" class="card" aria-pressed="false" aria-controls="years" title="Which buildings stood when, and buildings coloured by age">Years</button>
-    <button id="sfx" type="button" class="card" aria-pressed="false" aria-label="Sound effects" title="Sound effects off">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.2h4.2L12.5 5v14l-5.3-4.2H3Z" fill="currentColor"/><path class="waves" d="M15.6 8.6a4.6 4.6 0 0 1 0 6.8M18.3 6a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M15.5 9l6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-    </button>
-    <details id="display">
-      <summary>Display</summary>
-      <div id="displayPanel" class="card">
-        <p id="illustration">{{DRAWN_NOTE}}</p>
-        <fieldset id="clock">
-          <legend>Date and time</legend>
-          <label>Date <input id="clockDate" type="date" min="1900-01-01" max="2100-12-31"></label>
-          <label>Time <input id="clockTime" type="range" min="0" max="1439" step="5"> <output id="clockShown"></output></label>
-          <div><button id="clockNow" type="button" aria-pressed="false">Now</button> <button id="clockUsual" type="button" hidden>Usual light</button></div>
-          <p class="small"><span id="clockSun"></span> Charlottesville time. The places of the sun and moon are computed. The weather, stars and lights are drawn.</p>
-        </fieldset>
-        <h3>Show</h3>
-        <label id="city-label"><input id="city" type="checkbox" checked> City of Charlottesville layers</label>
-        <div id="displaySwitches"></div>
-        <label id="cars-label" title="Detailed cars are about a hundred times the drawing work of simple ones. Auto starts detailed, and goes to lighter ones and then to simple ones if frames run slow.">Cars
-          <select id="carDetail">
-            <option value="auto">Auto</option>
-            <option value="detailed">Detailed</option>
-            <option value="simple">Simple</option>
-          </select></label>
-        <p id="cars-note" class="small" role="status" hidden></p>
-        <h3>Walking</h3>
-        <label><input id="stroll" type="checkbox"> Stroll at walking pace</label>
-        <label><input id="capture" type="checkbox"> Capture mouse on click (Esc to exit)</label>
-        <details id="legend" class="legend">
-          <summary>Legend and sources</summary>
+{{SCREEN}}
+<section id="weather" class="card panel" role="dialog" aria-labelledby="weatherTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="weatherTitle">Time and weather</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <p class="onRecord small">Only what is on record is shown now, and no record gives the light. Show the rest to change it.</p>
+  <div id="lightBar"></div>
+  <fieldset id="clock">
+    <legend>Date and time</legend>
+    <label>Date <input id="clockDate" type="date" min="1900-01-01" max="2100-12-31"></label>
+    <label>Time <input id="clockTime" type="range" min="0" max="1439" step="5"> <output id="clockShown"></output></label>
+    <div><button id="clockNow" type="button" aria-pressed="false">Now</button> <button id="clockUsual" type="button" hidden>Usual light</button></div>
+    <p class="small"><span id="clockSun"></span> Charlottesville time. The places of the sun and moon are computed. The weather, stars and lights are drawn.</p>
+  </fieldset>
+</section>
+<section id="real" class="card panel" role="dialog" aria-labelledby="realTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="realTitle">What is real?</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <button id="records" type="button" class="row switch" role="switch" aria-checked="false">Show only what is on record</button>
+  <p id="illustration" class="small">{{DRAWN_NOTE}}</p>
+  <div id="geoKey" role="group" aria-label="What the colours mean" hidden></div>
+  <p class="onRecord small">Heights from Overture Maps and the tree crowns stay, though they are estimates.</p>
+  <button type="button" class="row" data-panel="sources-panel">Sources and licences</button>
+  {{REAL}}
+</section>
+<section id="share" class="card panel" role="dialog" aria-labelledby="shareTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="shareTitle">Share this spot</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <p>The link opens the walk here, looking the same way.</p>
+  <p class="spotRow"><button id="spotLink" type="button">Copy a link to this spot</button> <span id="spotSaid" role="status"></span></p>
+  <p class="small">It uses latitude and longitude, so other city projects can make one too.</p>
+  <h3>See a photo of this spot</h3>
+  <p><a class="photo" target="_blank" rel="noopener" title="Opens Google Street View in a new tab. Google picks the nearest photo, which can be old, some way off or indoors. Look, but take no measurements, names or pictures from it for the walk.">Street photo ↗</a></p>
+  <p class="photoSays small"></p>
+</section>
+<section id="settings" class="card panel" role="dialog" aria-labelledby="settingsTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="settingsTitle">Settings</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <h3>Walking</h3>
+  <label><input id="stroll" type="checkbox"> Walk at a slow stroll</label>
+  <label><input id="quick" type="checkbox"> Run and Bike twice as fast</label>
+  <label><input id="extrasSwitch" type="checkbox"> Show extra walking buttons</label>
+  <label><input id="letters" type="checkbox" checked> Letter keys walk and open the map</label>
+  <label><input id="capture" type="checkbox"> Capture mouse on click (Esc to exit)</label>
+  <h3>Show</h3>
+  <label id="city-label"><input id="city" type="checkbox" checked> City of Charlottesville layers</label>
+  <div id="displaySwitches"></div>
+  <label id="cars-label" title="Detailed cars are about a hundred times the drawing work of simple ones. Auto starts detailed, and goes to lighter ones and then to simple ones if frames run slow.">Cars
+    <select id="carDetail">
+      <option value="auto">Auto</option>
+      <option value="detailed">Detailed</option>
+      <option value="simple">Simple</option>
+    </select></label>
+  <p id="cars-note" class="small" role="status" hidden></p>
+  <p id="status" class="small"></p>
+</section>
+<section id="sources-panel" class="card panel" role="dialog" aria-labelledby="sourcesTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="sourcesTitle">Sources and licences</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+        <div id="legend" class="legend">
           <ul id="legend-list"></ul>
           <p class="small">Buildings are drawn from City of Charlottesville outlines and raised to the City's recorded height. Where a USGS laser survey of 2015 or 2024 shows a roof far from that height, the survey is used, and a large building with several roof levels is drawn with each of them. Buildings the City has no height for take one from the survey or from Overture Maps. University buildings outside the city line come from OpenStreetMap. So do some buildings in the city that the City's outlines leave out, or they come from Overture Maps. In Albemarle County, building outlines, parcels and addresses are the State's, from the <a href="https://vgin.vdem.virginia.gov" target="_blank" rel="noopener">Virginia Geographic Information Network</a> (VGIN, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>). They give no use, year or height, so heights there come from the surveys of 2024 and 2015 or from Overture Maps, and about one building in six has none. Rooms, lot sizes, values and past sales on a building's card are the City assessor's records for its parcel. The value is for tax, and is not a price. Find homes, on the city map, searches those records and measures distances along OpenStreetMap ways to CAT stops, City parks and the schools OpenStreetMap maps. Where the 2024 survey has not been read yet, a building that changed after 2015 may be drawn at its old height. A street or path that is not drawn is not mapped, which says nothing about the ground. Tree crowns are found in the USGS laser surveys of November 2015 and spring 2025, which measure each height; widths are estimated, and each tree's card names the year. Where no survey was read they come from a satellite canopy height map, so are approximate. Crowns gone by the City's 2025 land cover are left out, as far as that record reaches. Trees mapped one by one come from OpenStreetMap. Few have a recorded species. Bus stops and routes are the City's own map, not live positions. A tap on a stop gives the next departures in the <a href="https://charlottesville.gov/1843/GTFS-Data-for-Developers" target="_blank" rel="noopener">timetable of Charlottesville Area Transit</a>, which states no licence. They are scheduled times, not live ones. Storm drains are City records. Their shapes are drawn, and some are moved a few feet to meet the curb. The shapes of The Haven, Woolen Mills Chapel and the seats of McIntire Amphitheatre are measured from University of Virginia Library laser scans by Will Rourk and others (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>). Their colours, windows and doors are drawn. Monticello, with its windows and doors, follows the <a href="https://www.loc.gov/item/va0059/" target="_blank" rel="noopener">measured drawings</a> of the Historic American Buildings Survey (National Park Service, 1989 to 1992, no known restrictions). Its colours and the pattern of its railings are drawn. The fronts of the Paramount and Jefferson theaters, Miller's, the Whiskey Jar, Mudhouse, the Twisted Branch Tea Bazaar and the Anderson Brothers Building are drawn by hand. Their main heights are from the 2015 and 2024 surveys (public domain). The rest follows photographs on Wikimedia Commons by AgnosticPreachersKid, Artaxerxes and Smash the Iron Cage (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>), Artaxerxes (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>), Alex Proimos (<a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>) and Adam Jones (<a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a>). No photograph is shown. Beyond the city line, the forest, field, pavement and water on open ground come from the U.S. Geological Survey's <a href="https://www.usgs.gov/centers/eros/science/annual-nlcd" target="_blank" rel="noopener">Annual National Land Cover Database</a> of 2025 (public domain), in squares about 100 ft wide. Their colours are drawn.</p>
           <p class="small">An independent project made with the open-source method of <a href="https://openmedford.org/medford/how-it-was-made/" target="_blank" rel="noopener">Open Medford</a> and Open Cambridge (MIT licence). Not a City of Charlottesville or University of Virginia site, and not endorsed by either. City data is from <a href="https://opendata.charlottesville.org" target="_blank" rel="noopener">City of Charlottesville Open Data</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> and converted for this walk. The City's catalogue lists no licence for its bus routes.</p>
           <p id="sources" class="small"></p>
-        </details>
-        <p id="status" class="small"></p>
-      </div>
-    </details>
-  </div>
-</header>
-<div id="placeBar" class="card" role="group" aria-label="Where you are, and the next place" hidden><div id="vicinity"></div><button id="nextPlace" type="button"></button></div>
-<div id="backTo" class="card" hidden><a id="backLink" href="../"></a><button id="backClose" type="button" aria-label="Hide the way back">×</button></div>
-<div id="notice" role="status" hidden></div>
-<section id="then" class="card" aria-label="Downtown today or in an earlier year" hidden>
-  <div class="thenRow"><b id="thenPlace">Downtown</b><div role="group" aria-label="Year shown"><button type="button" data-year="0" class="on" aria-pressed="true">Today</button><button type="button" data-year="1907" aria-pressed="false" title="As the fire insurance map of October 1907 drew it">1907</button><button type="button" data-year="1920" aria-pressed="false" title="As the fire insurance map of February 1920 drew it">1920</button></div><button id="thenAbout" type="button">About</button></div>
-  <p id="thenNote" hidden><span id="thenWhen"></span> <span id="thenKey" hidden>Yellow is wood, pink brick, blue stone or cement, grey iron, brown fireproof and green a special fire risk, as on the map.</span></p>
+        </div>
 </section>
-<section id="info" class="card" hidden aria-live="polite"></section>
+<div id="backTo" class="card" data-in="signals" hidden><a id="backLink" href="../"></a><button id="backClose" type="button" aria-label="Hide the way back">×</button></div>
+<section id="info" class="card" tabindex="-1" hidden></section>
 <section id="proposal" class="card" aria-label="Street proposal" hidden>
   <button id="proposalClose" type="button" class="close" aria-label="Close the street proposal">×</button>
   <h2>5th Street SW</h2>
@@ -113,7 +105,11 @@
   <div id="surveyNear"><p class="small">Loading the survey…</p></div>
   <p class="small">City survey, summer 2023. Later repairs are not shown. It does not tell you that a route is accessible. Tap a marker for details.</p>
 </section>
-<section id="years" class="card" aria-label="Buildings by year" hidden>
+<section id="years" class="card" data-in="low" role="dialog" aria-label="Go back in time" hidden>
+  <div id="then" role="group" aria-label="Downtown today or in an earlier year" hidden>
+    <div class="thenRow"><b id="thenPlace">Downtown</b><div role="group" aria-label="Whole streets, from an old map"><button type="button" data-year="0" class="on" aria-pressed="true">Today</button><button type="button" data-year="1907" aria-pressed="false" title="As the fire insurance map of October 1907 drew it">1907</button><button type="button" data-year="1920" aria-pressed="false" title="As the fire insurance map of February 1920 drew it">1920</button></div><button id="thenAbout" type="button">About</button></div>
+    <p id="thenNote" hidden><span id="thenWhen"></span> <span id="thenKey" hidden>Yellow is wood, pink brick, blue stone or cement, grey iron, brown fireproof and green a special fire risk, as on the map.</span></p>
+  </div>
   <div class="yearTop">
     <button id="yearPlay" type="button" class="pine" aria-label="Play the years"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg></button>
     <b id="yearNow">Today</b>
@@ -127,38 +123,14 @@
     <button id="yearLink" type="button">Copy link</button>
   </div>
   <ul id="ageKey" hidden></ul>
-  <p class="small">Only buildings that still stand. Those torn down are missing, and the streets and trees are today’s. <span id="yearUnknown"></span> Many old years look like round guesses, such as 1920.</p>
+  <p class="small" id="yearNote">Only buildings that still stand. Those torn down are missing. <span class="more">The streets and trees are today’s. <span id="yearUnknown"></span> Many old years look like round guesses, such as 1920.</span></p>
 </section>
-<button id="map" type="button" aria-haspopup="dialog" title="Open the city map (M)">
-  <canvas id="overview" aria-hidden="true"></canvas>
-  <span>City map</span>
-</button>
-<div id="nav">
-  <div class="card">
-    <button id="reverse" type="button" title="Turn round" aria-label="Turn round">↶</button><button id="prev" type="button" title="Step back" aria-label="Step back">−</button>
-    <button id="walk" type="button" aria-pressed="false" title="Follow the street (Space)">▶&nbsp; Walk</button><button id="bike" type="button" aria-pressed="false" title="Ride the street by bike at 12 mph (Faster rides faster)"><svg aria-hidden="true" width="19" height="15" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="4.2"/><circle cx="19" cy="12" r="4.2"/><path d="M5 12l4-7h7l3 7M9 5l3.5 7H5m10.5-10H13"/></svg>Bike</button><button id="next" type="button" title="Step ahead" aria-label="Step ahead">+</button><button id="center" type="button" title="Look along the street" aria-label="Look along the street">◎</button>
-    <button id="faster" type="button" title="Walk faster · 2×">Faster · 1×</button>
-  </div>
-</div>
-<div id="junction">
-  <div id="helpers" class="card" role="group" aria-label="Street photo, and report a mistake">
-    <a id="photo" target="_blank" rel="noopener" title="Opens Google Street View in a new tab. Google picks the nearest photo, which can be old, some way off or indoors. Look, but take no measurements, names or pictures from it for the walk.">Street photo ↗</a><button id="reportOpen" type="button" aria-haspopup="dialog">Spotted a mistake?</button>
-    <p id="photoSays"></p>
-  </div>
-  <section id="trail" class="card" aria-label="Rivanna Trail" hidden>
-    <b></b>
-    <p id="trailSays" role="status"></p>
-    <button id="trailNext" type="button" class="pine"></button>
-    <p id="trailAccess" class="small"></p>
-  </section>
-  <div id="turns" class="card" role="group" aria-label="Choose a street" hidden></div>
-  <div id="turnPlan" class="card" hidden>
-    <span id="direction"></span>
-    <button id="goNow" type="button" class="pine" title="Skip ahead to this junction">Go now</button><button id="cancelTurn" type="button">Cancel</button>
-  </div>
-  <div class="card" id="turnCard"><button id="nextTurn" type="button" aria-expanded="false" aria-controls="turns"><span aria-hidden="true">↱</span> Turn</button></div>
-</div>
-<div id="geoKey" class="card" hidden aria-label="Geometry key"></div>
+<section id="trail" class="card" aria-label="Rivanna Trail" hidden>
+  <b></b>
+  <p id="trailSays" role="status"></p>
+  <button id="trailNext" type="button" class="pine"></button>
+  <p id="trailAccess" class="small"></p>
+</section>
 <footer class="foot">
   <p id="credits"></p>
 </footer>
@@ -219,17 +191,6 @@
     <button id="cityGo" type="button" class="pine" hidden>Go here</button>
   </div>
 </dialog>
-<dialog id="realDialog" aria-labelledby="realTitle">
-  <div class="cityTop">
-    <h2 id="realTitle">What is real?</h2>
-    <button id="realClose" type="button" aria-label="Close">×</button>
-  </div>
-  <div class="travelBody">
-    <p><button id="realGeometry" type="button" class="pine">See it in Geometry mode</button></p>
-    <p class="small">Geometry mode shows records only: no drawn windows, trees or people. Heights from Overture Maps and the tree crowns stay, though they are estimates.</p>
-    {{REAL}}
-  </div>
-</dialog>
 <dialog id="travel" aria-labelledby="travelTitle">
   <div class="cityTop">
     <h2 id="travelTitle">Visit another city</h2>
@@ -241,9 +202,6 @@
     <ul id="cities"></ul>
     <p class="small">Trains go only where a real passenger train can take you. The planes are pretend.</p>
     <p><a href="../#similar">More towns in 3D</a></p>
-    <h3>Bring someone here</h3>
-    <p>This link uses latitude and longitude, so other city projects can make one too.</p>
-    <p class="spotRow"><button id="spotLink" type="button">Copy a link to this spot</button> <span id="spotSaid" role="status"></span></p>
     <p class="small">The departures boards outside the Amtrak station and the airport are drawn. They show no train or flight times. The cities are from <a href="https://github.com/mjspeck/open-city-travel" target="_blank" rel="noopener">Open City Travel</a> (CC0).</p>
   </div>
 </dialog>

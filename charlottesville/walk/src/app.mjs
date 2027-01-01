@@ -23,6 +23,8 @@ import {createGreen} from "./green.mjs";
 import {createMovement} from "./movement.mjs";
 import {createLife} from "./life.mjs";
 import {createUI} from "./ui.mjs";
+import {createAccess} from "../../../screen/access.mjs";
+import {WORDS} from "./menu.mjs";
 import {createSound} from "./sound.mjs";
 import {createDecks} from "./decks.mjs";
 import {createDrains} from "./drains.mjs";
@@ -232,7 +234,6 @@ function frame(now) {
 
 function resize() {
   const css = document.documentElement.style;
-  css.setProperty("--bar", $(".bar").offsetHeight + "px");
   css.setProperty("--foot", $(".foot").offsetHeight + "px");
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
@@ -279,6 +280,7 @@ async function start() {
   modules.life = createLife(ctx);
   // Street sound effects follow the moved camera and street life; silent until a gesture (sound.mjs).
   modules.sound = W.sound = createSound(ctx);
+  modules.access = createAccess(ctx, WORDS);
   modules.ui = createUI(ctx);
   modules.drains = createDrains(ctx);
   modules.busstops = createBusStops(ctx);

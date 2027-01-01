@@ -51,11 +51,17 @@ python3 -m unittest discover -s build      # the choices the build makes
 
 `vercel.json` holds the settings for [Vercel](https://vercel.com/new): import this repository and keep the defaults. Each push to `main` then updates the site. The production address is open to anyone unless Deployment Protection is set to All Deployments.
 
+## The screen
+
+Five controls are always there: **Where to?**, **Menu**, the round map, **Walk** and **Bike**. Everything else is one tap inside one of them, or shows only when it is of use, such as the streets at a corner. `screen/` holds this first screen: `screen.html`, `screen.css`, `screen.mjs`, and `access.mjs` for screen readers. The files there are made to be the same in Open Charlottesville and Open Belmont, so make a change in both. Each town has its own lines of the Menu and its own words, here in `charlottesville/walk/src/menu.mjs`.
+
+A new feature gets a line in the Menu, a switch in Settings or a place on a card, not a button of its own. `node tools/check.mjs screens` goes through the screen at six sizes, by touch on a phone.
+
 ## What is real and what is drawn
 
-Records and illustration stay apart. **Geometry** mode draws records only. In **Illustrated** mode, facades, windows, doors, tree shapes, cars and people are drawn in, and the legend says so.
+Records and illustration stay apart. At first, facades, windows, doors, tree shapes, cars and people are drawn in. **Menu → What is real? → Show only what is on record** takes them away. In the code and in links that view is called Geometry (`?mode=geometry`), and the usual one Illustrated.
 
-**Light → Real sun**, or a date and a time under **Display**, puts the sun where it really stands over Charlottesville, on Charlottesville's clock, with a night after it sets. The places of the sun and the moon, the moon's phase, sunrise and sunset are computed, in our own code, to within half a degree of the [US Naval Observatory](https://aa.usno.navy.mil/data). The weather, the stars, the colours and which windows, lamps, signs and headlights are lit are drawn. A link keeps the choice: `walk/?date=2026-06-21&time=20:15`, or `walk/?light=time` for now.
+**Menu → Time and weather** has Real sun, and a date and a time. Either puts the sun where it really stands over Charlottesville, on Charlottesville's clock, with a night after it sets. The places of the sun and the moon, the moon's phase, sunrise and sunset are computed, in our own code, to within half a degree of the [US Naval Observatory](https://aa.usno.navy.mil/data). The weather, the stars, the colours and which windows, lamps, signs and headlights are lit are drawn. A link keeps the choice: `walk/?date=2026-06-21&time=20:15`, or `walk/?light=time` for now.
 
 Known gaps in this first version:
 

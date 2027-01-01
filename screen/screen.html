@@ -1,0 +1,25 @@
+<!-- The first screen (screen.mjs). The same file in Open Charlottesville and Open Belmont: change both. -->
+<button id="whereButton" class="card first" type="button" aria-haspopup="dialog" aria-controls="where"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Where to?</button>
+<section id="where" class="card panel left" role="dialog" aria-label="Where to?" tabindex="-1" hidden>
+  <div class="top"><input id="search" type="search" placeholder="Street, address, shop or place" aria-label="Search a street, address, shop or place" autocomplete="off" spellcheck="false" data-first><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div id="results" role="listbox" aria-label="Search results"></div>
+  <div id="whereList">
+    <button id="openMap" type="button" class="row" aria-haspopup="dialog">See all on the map</button>
+    <div id="placeList"></div>
+    <button id="nextPlace" type="button" class="row"></button>
+  </div>
+</section>
+<button id="menuButton" class="card first" type="button" aria-haspopup="dialog" aria-controls="menu"><svg width="20" height="16" viewBox="0 0 20 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2h16M2 8h16M2 14h16"/></svg>Menu</button>
+<section id="menu" class="card panel" role="dialog" aria-labelledby="menuTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="menuTitle">Menu</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <div id="menuList"></div>
+</section>
+<div id="signals"><div id="banners"></div><div id="notice" class="card" hidden></div></div>
+<p id="announce" class="sr" role="status"></p>
+<div id="corner" role="group" aria-label="Choose a street" hidden><div class="side"></div><div class="side ahead"></div><div class="side right"></div></div>
+<div id="low">
+  <p id="hint" hidden></p>
+  <div id="extras" class="card" role="group" aria-label="Extra walking buttons" hidden><button id="prev" type="button" title="Step back" aria-label="Step back">−</button><button id="next" type="button" title="Step ahead" aria-label="Step ahead">+</button><button id="center" type="button" title="Look along the street" aria-label="Look along the street">◎</button><button id="reverse" type="button" title="Turn around" aria-label="Turn around">↶</button></div>
+  <div id="go" class="card" role="group" aria-label="Move along the street"><button id="walk" type="button" title="Follow the street (Space)">Walk</button><button id="paceWalk" type="button" class="pace" aria-pressed="false" hidden>Walk</button><button id="paceRun" type="button" class="pace" aria-pressed="false" hidden>Run</button><button id="bike" type="button" class="pace" aria-pressed="false">Bike</button><button id="turnBack" type="button" class="pace" hidden>Turn around</button></div>
+</div>
+<button id="map" type="button" aria-haspopup="dialog"><canvas id="overview" aria-hidden="true"></canvas><span id="vicinity"></span></button>

@@ -22,7 +22,7 @@ export function buildLanding(root, dist) {
   const layer = (set, key) => m[set].layers.find(l => l.key === key).count;
   const extra = siteFiles({root, dist, site: SITE, json, esc, n, day});
   const values = {
-    REAL: realHTML(realCounts(json), n), DRAWN_NOTE,
+    REAL: realHTML(realCounts(json), n), DRAWN_NOTE, SCREEN: readFileSync(resolve(root, "screen/screen.html"), "utf8").trim(),
     SITE, STRUCTURED: extra.home, PLACE_LINKS: extra.placeLinks,
     PLACE_KEYS: JSON.stringify(m.places.map(p => p.key)),
     ...Object.fromEntries([["PLACES", p => !p.area], ["PLACES_AROUND", p => p.area]].map(([k, keep]) => [k, m.places.filter(keep).map(p => `<li><a href="walk/#${esc(p.key)}"><img src="img/${esc(p.key)}.jpg" alt="" width="640" height="400" loading="lazy"><span>${esc(p.name)}</span></a><a class="about" href="places/${esc(p.key)}/" aria-label="Facts about ${esc(p.name)}">Facts</a></li>`).join("\n      ")])),

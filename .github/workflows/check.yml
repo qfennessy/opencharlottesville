@@ -37,17 +37,17 @@ jobs:
   browser:
     name: Walk (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
           - {name: "desktop, Mall and Lawn", args: "downtown-mall the-lawn"}
-          - {name: "desktop, station and Belmont", args: "amtrak-station belmont"}
+          - {name: "desktop, station and Belmont", args: "amtrak-station belmont screens-1280x800"}
           # The names are fixed in the rule that protects main, so the Corner and West Main ride along with shorter jobs.
           - {name: "desktop, Route 29", args: "stonefield rio-hill the-corner west-main"}
-          - {name: "desktop, airport", args: "airport rivanna-trail pantops"}
-          - {name: "phone, Mall and Lawn", args: "--size 390x844 downtown-mall the-lawn screens"}
+          - {name: "desktop, airport", args: "airport rivanna-trail pantops screens-844x390"}
+          - {name: "phone, Mall and Lawn", args: "--size 390x844 downtown-mall the-lawn screens-390x844"}
           - {name: "phone, station and Belmont", args: "--size 390x844 amtrak-station belmont the-corner west-main vinegar-hill"}
           - {name: "records only", args: "--mode geometry downtown-mall amtrak-station belvedere belmont vinegar-hill"}
     steps:

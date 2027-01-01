@@ -64,12 +64,11 @@ export function cutLine(line, edges, keep) {
 
 export function createThen(ctx) {
   const {THREE, data} = ctx;
-  let on = 0, group = null, built = 0, busy = false, shown = "", far = null, active = [], loading = new Map();
+  let on = 0, group = null, built = 0, busy = false, next = null, shown = "", far = null, active = [], loading = new Map();
   const byRow = new Map(); // row -> the building, with its scene
   const wanted = Number(new URLSearchParams(location.search).get("then")), named = data.manifest.places.find(p => "#" + p.key === location.hash);
   // A link with a year, or a link to a place that is gone (Vinegar Hill), which opens in the year of its map.
   const asked = YEARS.includes(wanted) ? wanted : named?.then || 0;
-  let byPlace = !wanted && !!asked; // whether a place turned the year on: then the next place turns it off
   const away = s => { const {x, z} = ctx.camera.position; return Math.hypot(Math.max(s.box[0] - x, 0, x - s.box[2]), Math.max(s.box[1] + z, 0, -z - s.box[3])); }; // ft from the scene
   const near = () => SCENES.filter(s => away(s) < NEAR);
   /** The scene that the walker is in or nearest to, of the year shown, else of any year offered here. */
@@ -326,25 +325,28 @@ export function createThen(ctx) {
     for (const b of buttons()) {
       const year = Number(b.dataset.year);
       b.hidden = !years.has(year);
-      b.setAttribute("aria-pressed", String(year === on));
-      b.classList.toggle("on", year === on);
+      const now = year === on && (year || !ctx.get("time").on());
+      b.setAttribute("aria-pressed", String(!!now));
+      b.classList.toggle("on", !!now);
     }
-    $("#thenPlace").textContent = place;
+    $("#thenPlace").textContent = "Old map of " + place;
     $("#then").setAttribute("aria-label", `${place} today or in an earlier year`);
     $("#thenNote").hidden = !on;
     if (on && s) $("#thenWhen").textContent = `Buildings from the fire insurance map of ${s.when}. ` + (away(s) < NEAR ? "Everything farther out is today’s." : `It is drawn only for ${SCENES.filter(t => t.year === on).map(t => t.place.replace(/^D/, "d").replace(/^T/, "t")).join(" and ")}.`);
     document.body.classList.toggle("then", !!on);
   }
   async function set(value) {
-    if (busy || value === on || !ctx.ready()) return;
+    if (busy) return void (next = value);
+    if (value === on || !ctx.ready()) return;
     busy = true;
     const ui = ctx.get("ui");
     ui.notice(value ? `Drawing the city as in ${value}…` : "Drawing the city as it is today…", 5000);
     if (value && !await load(value)) {
       busy = false;
+      next = null;
       return ui.notice(`The city in ${value} could not load. Try again later.`);
     }
-    if (value && ctx.get("time").on()) $("#yearsClose").click();
+    if (value) ctx.get("time").stop();
     turn(ctx.state.then = value);
     readdress(value ? {then: value, year: "", ages: ""} : {then: ""}, ctx.state); // or a reload brings the other year back
     ui.hideInfo();
@@ -355,22 +357,31 @@ export function createThen(ctx) {
       build();
     } finally {
       busy = false;
-      if (/^Drawing the city/.test($("#notice").textContent)) $("#notice").hidden = true; // it lies over the switch on a narrow screen
+      if (/^Drawing the city/.test($("#notice").textContent)) $("#notice").hidden = true;
+      // What was asked for while this loaded: another year, or the years of today's buildings.
+      const then = on && ctx.get("time").on() ? 0 : next ?? on;
+      next = null;
+      set(then);
     }
   }
 
-  /** The walker jumped to a named place (movement.mjs). */
+  /** The walker chose a named place (movement.mjs): it opens today, or in the year of its own map. */
   function arrive(place) {
-    if (place?.then ? place.then === on : !byPlace) return;
-    byPlace = !!place?.then;
-    set(place?.then || 0);
+    if (!place || (place.then || 0) === on) return;
+    set(place.then || 0);
   }
 
   function wire() {
-    for (const b of buttons()) b.addEventListener("click", () => { byPlace = false; set(Number(b.dataset.year)); });
+    for (const b of buttons()) b.addEventListener("click", () => {
+      if (b.dataset.year === "0") ctx.get("time").stop();
+      set(Number(b.dataset.year));
+    });
     $("#thenAbout").addEventListener("click", async () => { const s = here(); if (s && await load(s.year)) ctx.get("ui").show(about(s), {then: "about"}); });
-    // The years panel is about the buildings that stand today, so the two are never on together.
-    $("#yearsButton").addEventListener("click", () => set(0));
+    // The years are about the buildings that stand today, so the two are never on together.
+    ctx.on("year", () => {
+      show();
+      if (on && ctx.get("time").on()) set(0);
+    });
   }
 
   function frame() {
