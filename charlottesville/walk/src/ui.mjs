@@ -573,7 +573,7 @@ export function createUI(ctx) {
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: USGS 3DEP lidar of 2015 and 2025 (public domain), and where no survey was read Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor; checked against City of Charlottesville Land Cover Classification 2025 (CC BY 4.0)",
       // --- end green.mjs ---
-      "Forest, field, pavement and water beyond the city: U.S. Geological Survey, Annual NLCD Collection 1, 2025 (public domain)", "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Bus times at a stop, scheduled and not live: Charlottesville Area Transit timetable and schedules page (no licence stated)", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
+      "Forest, field, pavement and water beyond the city: U.S. Geological Survey, Annual NLCD Collection 1, 2025 (public domain)", "Other cities to visit: Open City Travel (CC0)", "Bus routes and stops, rail lines: City of Charlottesville", "Bus times at a stop, scheduled and not live: Charlottesville Area Transit timetable and schedules page (no licence stated)", "Storm drains: City of Charlottesville (CC BY 4.0)", "Map of 1907, and the buildings of downtown in 1907: Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain); outlines traced with sanborn-maps by Christopher Schmidt (MIT)", "Sidewalk survey, 2023: City of Charlottesville, no licence stated",
       ...[...new Set(LAYERS.map(l => `City map layers: ${l.source} (${l.licence})`))],
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `City of Charlottesville layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
@@ -825,6 +825,8 @@ export function createUI(ctx) {
     return cardLine(parts);
   }
   function showBuilding(rec) {
+    const old = ctx.get("then").card(rec); // a building of 1907 (then.mjs)
+    if (old) return showInfo(old);
     const m = data.manifest;
     // Recorded height, or (Illustrated, buildings piece) the assessor storeys it is drawn from as illustration.
     const storeys = rec.drawnFrom || rec.storeys;
@@ -1063,6 +1065,13 @@ export function createUI(ctx) {
     // Open one building's card (tools/check.mjs).
     card: rec => showBuilding(ctx.W.selected = rec),
     addSwitch,
+    hideInfo,
+    show(html, selected) {
+      closeMenus();
+      ctx.W.selected = {...selected, keep: true};
+      showInfo(html);
+      setTimeout(() => ctx.W.selected && (ctx.W.selected.keep = false), 600);
+    },
     cityMap: () => cityMap,
     notice,
     frame(dt, now) {

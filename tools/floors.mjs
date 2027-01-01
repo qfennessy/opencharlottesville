@@ -19,6 +19,7 @@ import {edgeGrid, streetSection} from "../charlottesville/walk/src/streets.mjs";
 import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
 import {deckIndex} from "../charlottesville/walk/src/decks.mjs";
+import {cutLine} from "../charlottesville/walk/src/then.mjs";
 import {coverGrid} from "../charlottesville/walk/src/cover.mjs";
 import {inRings} from "../charlottesville/walk/src/geo.mjs";
 import {ownDeck, trailIndex} from "../charlottesville/walk/src/trail.mjs";
@@ -402,4 +403,25 @@ if (byHouse) coverFaults.push(`${byHouse} squares would colour the ground by a b
 if (shown < 5000 || [1, 2].some(k => painted.filter(v => v === k).length < 2000)) coverFaults.push(`only ${shown} squares of land cover are shown to the walker`);
 for (const f of coverFaults) console.log("FAIL", f);
 if (!coverFaults.length) console.log(`ok   ${painted.length} squares of land cover beyond the city, ${shown} of them near enough to no building to show on foot`);
-process.exit(roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);
+
+// Downtown in 1907 (then.mjs): its buildings are inside its area and sound, none of today's stands among them, and no word for race is in it.
+const then = read("data/walk/then-1907.json"), thenFaults = [], within = (x, y) => inRings(x, y, [then.area]), hide = new Set(then.hide_rows);
+const middle = r => { let a = 0, x = 0, y = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const k = r[j] * r[i + 1] - r[i] * r[j + 1]; a += k; x += (r[j] + r[i]) * k; y += (r[j + 1] + r[i + 1]) * k; } return [x / a / 3, y / a / 3]; };
+for (const b of then.buildings) {
+  if (!within(...middle(b.ring))) thenFaults.push(`building ${b.id} of 1907 is outside its area`);
+  if (!(b.floors >= 1 && b.floors <= 6 && b.feet >= 8 && b.feet <= 110)) thenFaults.push(`building ${b.id} of 1907 has ${b.floors} floors and ${b.feet} ft`);
+}
+if (/negro|colou?red|\bcol'?d\b|chinese|\bblack\b/i.test(JSON.stringify(then) + JSON.stringify(read("build/map_1907.json")))) thenFaults.push("a word for race is in the files of 1907");
+let gone = 0;
+for (const b of tileRows) {
+  const at = middle(b[5][0][0]);
+  if (!within(...at)) { if (hide.has(b[0]) && !b[5][0][0].some((v, k) => k % 2 && within(b[5][0][0][k - 1], v))) thenFaults.push(`row ${b[0]} is hidden in 1907 but stands elsewhere: run build/then_1907.py`); continue; }
+  if (hide.has(b[0])) gone++;
+  else if (!then.still[b[0]]) thenFaults.push(`row ${b[0]} of today stands in 1907: run build/then_1907.py`);
+}
+if (then.buildings.length < 1000 || gone < 150) thenFaults.push(`only ${then.buildings.length} buildings of 1907, and ${gone} of today's left out`);
+// A line is cut where it leaves the kept ground, and keeps its own corners.
+if (JSON.stringify(cutLine([0, 0, 100, 0, 100, 100], [[50, -10, 50, 10]], x => x > 50)) !== "[[50,0,100,0,100,100]]") thenFaults.push("a street is not cut at the edge of 1907");
+for (const f of thenFaults.slice(0, 20)) console.log("FAIL", f);
+if (!thenFaults.length) console.log(`ok   downtown in 1907: ${then.buildings.length} parts of buildings, and ${gone} of today's left out`);
+process.exit(thenFaults.length || roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);

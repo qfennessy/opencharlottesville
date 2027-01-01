@@ -200,7 +200,7 @@ export function createMovement(ctx) {
   ctx.on("jump", fresh);
   ctx.on("layers", fresh);
   function footing(s) {
-    const low = ctx.data.terrain.surface(s.x, s.y), decks = ctx.get("decks"), hits = decks ? decks.at(s.x, s.y) : [];
+    const low = ctx.data.terrain.surface(s.x, s.y) + (ctx.get("then")?.lift(s.x, s.y) || 0), decks = ctx.get("decks"), hits = decks ? decks.at(s.x, s.y) : [];
     if (!hits.length) {
       // A bridge that Geometry does not draw is still the one the walker is on when Illustrated brings it back.
       if (deck && !ctx.data.decks.at(s.x, s.y).some(h => h.d === deck)) deck = null;

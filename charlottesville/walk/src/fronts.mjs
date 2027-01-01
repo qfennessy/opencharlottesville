@@ -219,7 +219,7 @@ export function lookOf(row, cls, info, known = null) {
   else if (cls === "shop") finish = r < 50 ? "brick" : r < 70 ? "tan" : "stucco";
   else if (cls === "office" || cls === "workplace" || cls === "civic") finish = r < 45 ? "brick" : r < 70 ? "tan" : "stucco";
   else finish = r < 60 ? "block" : r < 80 ? "brick" : "stucco";
-  if (info?.walls && cls !== "outbuilding") finish = WALLS.find(([re]) => re.test(info.walls))[1];
+  if (info?.walls && (cls !== "outbuilding" || info.then)) finish = WALLS.find(([re]) => re.test(info.walls))[1];
   else if (info && !info.walls && cls === "civic") finish = "brick"; // schools, churches and the University are mostly brick here: illustration
   // OpenStreetMap's word that a building is brick, where the City states no wall material.
   if (known?.brick && !info?.walls && cls !== "outbuilding") finish = "brick";
@@ -232,7 +232,7 @@ export function lookOf(row, cls, info, known = null) {
   // and lintels even where its assessor style reads as an office: the detail bays take an apartment
   // style word for it (bayStyle) and its far walls the single-window mask.
   const oldMasonry = masonry && cls !== "industrial" && (!year || year < 1950);
-  const shape = cls === "industrial" || ((cls === "office" || cls === "workplace") && !oldMasonry) || style === "MODERN" || style === "CONDO-MID" ||
+  const shape = info?.then ? (cls === "shop" ? "paired" : "single") : cls === "industrial" || ((cls === "office" || cls === "workplace") && !oldMasonry) || style === "MODERN" || style === "CONDO-MID" ||
     (year >= 1960 && cls !== "house") ? "modern" :
     cls === "threedecker" || cls === "apartment" || cls === "shop" || /COLONIAL/.test(style) ? "paired" : "single";
   const bayStyle = oldMasonry && /MODERN|CONTEMP|CONDO-?MID|OFFICE|LAB/.test(style) ? "APARTMENT" : style;

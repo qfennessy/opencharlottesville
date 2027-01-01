@@ -75,6 +75,9 @@ function courthouse(THREE, S, L, base, mats, paints) {
   box(M.stone, 0, porch.out, -14.6, 14.6, base, 0, M.floor);
   box(M.stone, 0, porch.out + 1.2, -15.8, 15.8, base, -0.8, M.stone);
 
+  if (mats) courtWindows();
+  if (L.early) return; // as on the map of 1907: the offices came later
+
   // ---------- the offices ----------
   const [b0, b1] = O.b, [m0, m1] = O.middle, [f0, f1] = O.flat, [w0, w1] = O.wings, E = O.eave, over = 0.8;
   const cornice = (a0, a1, c0, c1) => { K.slab(M.trim, a0 - over, a1 + over, c0 - over, c1 + over, E - 1.6, E, null); };
@@ -94,8 +97,9 @@ function courthouse(THREE, S, L, base, mats, paints) {
     gable("a", M.roof, M.brick, a0, a1, mid - H - over, mid + H + over, E, low);
   }
   for (const [a0, a1, c0, c1] of L.passage) { box(M.brick, a0, a1, c0, c1, base, L.roof - 1, null); K.slab(M.trim, a0, a1, c0, c1, L.roof - 1, L.roof, M.roof); }
-  if (!mats) return;
+  if (mats) officeWindows();
 
+  function courtWindows() {
   // ---------- windows and doors of the courthouse, where the drawings have them ----------
   for (const b of porch.columns) K.column(porch.stand - 0.9, b, porch.r, 0, porch.top);
   const lintel = (plane, at, z, w, side = 0) => K.on(M.trim, plane, at, [[-w / 2 - 0.5, z], [w / 2 + 0.5, z], [w / 2 + 1, z + 1.7], [-w / 2 - 1, z + 1.7]], 0.12, side);
@@ -115,7 +119,9 @@ function courthouse(THREE, S, L, base, mats, paints) {
       for (let k = 0; k < 4; k++) box(M.stone, a - 3, a + 3, ...[wall, wall + s * (3 + k)].sort((p, q) => p - q), base, 0.9 - k * 0.55, M.stone);
     }
   }
+  }
 
+  function officeWindows() {
   // ---------- windows, dormers and the arched door of the offices ----------
   const rows = [[2.4, 7.6], [13.6, 18.8]], plain = {shut: false};
   for (const s of [-1, 1]) {
@@ -147,6 +153,7 @@ function courthouse(THREE, S, L, base, mats, paints) {
   const arch = r => [[-r, base], [r, base], ...Array.from({length: 13}, (_, k) => [r * Math.cos(Math.PI * k / 12), 4.4 + r * Math.sin(Math.PI * k / 12)])];
   K.on(M.trim, front, mid, arch(4.6), 0.08);
   K.on(M.dark, front, mid, arch(4), 0.12);
+  }
 }
 
 export const COURTHOUSE = {...P, draw: courthouse, replaces: true, unit: 1, frame: {at: P.at, front: P.front, zero: P.zero},
@@ -155,3 +162,7 @@ export const COURTHOUSE = {...P, draw: courthouse, replaces: true, unit: 1, fram
   about: "The part at the back was built in 1803 and the front in 1859, says the survey of 1976. From 1762 to 1865 enslaved people were sold on Court Square, and the sales were recorded here.",
   note: "From the ground at the front to the tip of the weathervane, measured.",
   byHand: ["office windows"], illustration: "Colours, shutters, and the windows, doors and bands of the offices."};
+
+/** The same courthouse without its offices, for the view of 1907 (then.mjs). The map of that year shows both of its parts. */
+export const COURTHOUSE_1907 = {...COURTHOUSE, early: true, text: "On the map of October 1907, sheet 3, in two parts. Its shape here is from the measured drawings of the Historic American Buildings Survey, HABS VA-976, 1976, and its cupola from USGS lidar of 2024. What was changed between 1907 and 1976 is not known.",
+  byHand: [], illustration: "Colours and shutters."};

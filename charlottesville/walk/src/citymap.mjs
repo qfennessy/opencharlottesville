@@ -81,7 +81,7 @@ export function createCityMap(ctx, {find, go, goHome}) {
   // ---------- the records ----------
 
   function gather() {
-    const raw = ctx.data.layers || {};
+    const raw = ctx.data.today || ctx.data.layers || {};
     if (layers && layersFor === raw) return;
     layersFor = raw;
     const fills = keys => keys.flatMap(key => raw[key] || []).filter(f => f.kind !== "line" && f.kind !== "point").map(f => {

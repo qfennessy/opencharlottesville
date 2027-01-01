@@ -32,7 +32,7 @@ export function realCounts(json) {
     estimatedHeights: count(estimatedHeight), noHeight: noCity + noCounty, noCity, noCounty,
     photoRoofs: roofs.filter(r => r[2] === 1 || r[2] === 3).length, laserRoofs: roofs.filter(r => r[3] && r[6] < 3).length + wings.length,
     measuredDecks: decks.filter(d => d.year).length, lineDecks: decks.filter(d => !d.year).length, fronts: FACADES.length,
-    steeples: json("walk/steeples.json").rows.length, homes: json("walk/rows.json").rows.reduce((s, r) => s + r[2].length, 0), skywalks: json("walk/skywalks.json").bridges.length, guessedUnder: json("walk/skywalks.json").bridges.filter(b => !b[5]).length,
+    steeples: json("walk/steeples.json").rows.length, then: json("walk/then-1907.json").buildings, homes: json("walk/rows.json").rows.reduce((s, r) => s + r[2].length, 0), skywalks: json("walk/skywalks.json").bridges.length, guessedUnder: json("walk/skywalks.json").bridges.filter(b => !b[5]).length,
   };
 }
 
@@ -58,10 +58,12 @@ function lists(c, n) {
       `The Rotunda’s shape, and the main heights of the ${n(c.fronts)} fronts drawn by hand`,
       "The shapes of The Haven, Woolen Mills Chapel and the amphitheatre’s seats, from laser scans",
       "The shapes of nine Pavilions on the Lawn, the West Range and Monticello, from the measured drawings of the Historic American Buildings Survey",
+      `Downtown in 1907: the outlines and uses of ${n(c.then.length)} parts of buildings, the materials of ${n(c.then.filter(b => b.material !== "special").length)}, the floors of ${n(c.then.filter(b => b.read !== "guess").length)} and ${n(c.then.filter(b => b.printed).length)} heights, read from a fire insurance map with the help of AI`,
       "What a building’s card gives from City records, such as year built, zoning, permits, values and sales",
     ],
     estimated: [
       `${n(c.estimatedHeights)} building heights, from Overture Maps`,
+      `Downtown in 1907: the other heights, from the floors, and ${n(c.then.filter(b => b.read === "guess").length)} numbers of floors`,
       "A height worked out from the number of storeys, where a building has no height",
       `${n(c.crowns - c.laserCrowns)} tree crowns where no laser survey was read: place, height and width read from satellite pictures`,
       `How wide those measured tree crowns are, from the ground each one covers`,
@@ -86,7 +88,7 @@ function lists(c, n) {
       `A height for ${n(c.noHeight)} buildings: ${n(c.noCity)} in the city and ${n(c.noCounty)} in Albemarle County`,
       "In Albemarle County, the year built and use on record: the State gives an outline, a parcel and an address",
       "What was built at Scott Stadium after the laser survey of 2015",
-      "Buildings torn down: the years panel shows only those that still stand",
+      "Buildings torn down: the years panel shows only those that still stand. Downtown in 1907 is the one exception, and it leaves out Vinegar Hill and the streets south of the railway",
     ],
   };
 }

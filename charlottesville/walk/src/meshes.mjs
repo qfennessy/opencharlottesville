@@ -83,8 +83,9 @@ export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
       bbox: [bx0, by0, bx1, by1], rings: b[5]});
     const mapped = box.height !== null;
     const bs = style.building;
-    const wall = !mapped ? bs.slab : illustrated ? bs.walls[hash(b[0]) % bs.walls.length] : bs.wall;
-    const roof = !mapped ? bs.slabRoof : bs.roof;
+    const given = illustrated ? null : opts.wall?.(b[0]); // the map's colour for a building of 1907 (then.mjs)
+    const wall = given ? given : !mapped ? bs.slab : illustrated ? bs.walls[hash(b[0]) % bs.walls.length] : bs.wall;
+    const roof = given ? new THREE.Color(given).multiplyScalar(0.86) : !mapped ? bs.slabRoof : bs.roof;
     // --- integration r3: Illustrated seats a structure with no height on the ground ---
     // Its marker follows the terrain at each corner (PAD_FT up, a neutral tone from style.mjs) instead
     // of a flat white slab 1.5 ft above the highest corner. No height is invented; Geometry is unchanged.
