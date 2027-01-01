@@ -1029,7 +1029,7 @@ export function createLife(ctx) {
     out.x = p.x + ty * off;
     out.y = p.y - tx * off;
     out.heading = Math.atan2(tx, ty);
-    return out;
+    return a.kind === "car" || a.kind === "truck" ? ctx.get("proposal")?.steer(out) || out : out;
   }
 
   // A person (a.trim) turns or crosses at the corner, short of the junction centre, and then walks across
@@ -1663,7 +1663,8 @@ export function createLife(ctx) {
     const moved = o.rear ? Math.hypot(a.rear.x - o.rear.x, a.rear.y - o.rear.y) : 0;
     o.rear = a.rear;
     const hx = Math.sin(a.heading), hy = Math.cos(a.heading);
-    const x = a.rear.x - hx * BUS_REAR_AXLE + hy * offset, y = a.rear.y - hy * BUS_REAR_AXLE - hx * offset;
+    const spot = {x: a.rear.x - hx * BUS_REAR_AXLE + hy * offset, y: a.rear.y - hy * BUS_REAR_AXLE - hx * offset, heading: a.heading};
+    const {x, y} = ctx.get("proposal")?.steer(spot) || spot;
     mesh.position.set(x, tread(x, y, a.heading) + lift, -y);
     mesh.rotation.y = -a.heading + Math.PI;
     // The wheels roll with the distance driven, at most a wheel turn a frame so a jump along the

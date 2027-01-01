@@ -197,6 +197,7 @@ export function writeState(s) {
   if (s.year) q.set("year", s.year);
   if (s.ages) q.set("ages", "1");
   if (s.then) q.set("then", s.then); // the year of an old map (then.mjs)
+  if (s.proposal) q.set("proposal", s.proposal); // a street as the City proposed it (proposal.mjs)
   const qs = q.toString().replace(/%3A/g, ":");
   const h = ((Math.round(s.heading) % 360) + 360) % 360;
   return (qs ? "?" + qs : "") + "#" + s.x.toFixed(1) + "," + s.y.toFixed(1) + "," + h;

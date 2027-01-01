@@ -292,9 +292,9 @@ export function createGround(ctx) {
       const b = boundsOf(ring);
       return cut.quads.some(([, c]) => c[0] < b[2] && c[2] > b[0] && c[1] < b[3] && c[3] > b[1]);
     };
-    const lay = function* (items, batch, h, color = white, kinds = null, kind = 0, cut = knife.touch) {
+    const lay = function* (items, batch, h, color = white, kinds = null, kind = 0, cut = knife.touch, hides = null) {
       const list = [];
-      near(items, x, y, r, (p, i) => list.push(i));
+      near(items, x, y, r, (p, i) => (hides && hides(p)) || list.push(i));
       for (const i of list) {
         batch.kind = kinds ? kinds[i] : kind;
         const tone = typeof color === "function" ? color(i) : color, by = typeof cut === "function" ? cut(i) : cut;
@@ -538,13 +538,14 @@ export function createGround(ctx) {
     // draws); s.wells stays in the street section for tests and other readers but is not laid here.
     walk.kind = 0;
     solid.paint = true;
-    const tint = s.markingPaint;
+    const tint = s.markingPaint, plan = ctx.get("proposal")?.paint(); // a proposed street (proposal.mjs) takes the place of today's paint
     // [ground r4] Paint 0.07 ft up: road and paint are draped on the terrain lattice with different
     // triangles, which disagree by a few millimetres on a slope; at 0.025 ft the asphalt cut notches
     // into the paint (the jog in the Medford Square centre line).
     // The City drew its paint from the air, so what lies on a bridge is the bridge's own. The lanes of OpenStreetMap, last, may pass below.
     const ownPaint = s.markings.length - s.laneMarks;
-    yield* lay(s.markings, solid, 0.07, tint ? i => paints[tint[i]] : paints[0], null, 0, i => (i < ownPaint ? knife.paint : knife.touch));
+    yield* lay(s.markings, solid, 0.07, tint ? i => paints[tint[i]] : paints[0], null, 0, i => (i < ownPaint ? knife.paint : knife.touch), plan?.hides);
+    if (plan) for (const [poly, colour] of plan.polys) if (Math.hypot(poly[0][0] / 10 - x, poly[0][1] / 10 - y) < r + 40) solid.plane(poly, colour === plan.polys[0][1] ? 0.07 : 0.085, new THREE.Color(colour));
     // The lines between the stalls of a parking lot (lots.mjs), over its asphalt.
     if (lotGrid && s.lots) {
       const inside = edgeGrid(walls(x, y, r).filter(w => w.length >= 6).map(w => [w])), covered = (px, py) => inside.within(px * 10, py * 10) >= 0;
@@ -664,6 +665,11 @@ export function createGround(ctx) {
     streets: drop,
     stats: () => ({block: blockStats, building: !!job}),
     /** True once the street section around the camera is drawn (always true in geometry mode). */
+    /** Builds the street section again where the walker stands, with the old one shown until it is ready. */
+    redraw() {
+      job = null;
+      if (block) block.stale = true;
+    },
     settled: () => ctx.state.mode !== "illustrated" || (!!block && !job && !block.stale),
   };
 }
