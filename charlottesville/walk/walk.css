@@ -668,6 +668,8 @@ body[data-riding] #nav,body[data-riding] #junction,body[data-riding] #placeBar{d
   body:has(:is(#info,#proposal,#survey):not([hidden])) #placeBar{max-width:calc(100vw - 274px)}
   #map{bottom:calc(var(--foot,24px) + 74px)}
   #junction{bottom:calc(var(--foot,24px) + 64px)}
+  /* The street bar keeps to the left of the buttons at the right, which wrap onto more lines in some fonts. */
+  #placeBar{right:auto;max-width:calc(100vw - 274px)}
   /* The round map keeps the left edge, for the years and the row of old years alike. */
   #years{left:104px;transform:none;width:calc(100vw - 112px)}
   body:has(#info:not([hidden])) #years{width:calc(100vw - 370px)}
