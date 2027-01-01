@@ -149,7 +149,8 @@ export function drapeTile(i, j, items, parcels, style, ground, triangulate, toRG
         for (let c = c0; c <= c1; c++)
           for (let r = r0; r <= r1; r++) {
             const ax = x0 + c * step, ay = y0 + r * step, bx = ax + step, by = ay + step;
-            for (const tri of [[[ax, ay], [bx, ay], [bx, by]], [[ax, ay], [bx, by], [ax, by]]]) {
+            const falls = ground.falls(Math.round((ax - ground.west) / step), Math.round((ground.north - by) / step));
+            for (const tri of falls ? [[[ax, ay], [bx, ay], [ax, by]], [[bx, ay], [bx, by], [ax, by]]] : [[[ax, ay], [bx, ay], [bx, by]], [[ax, ay], [bx, by], [ax, by]]]) {
               const outer = clipRing(poly[0], tri);
               if (!outer.length || Math.abs(ringArea(outer)) < 1e-4) continue;
               const holes = poly.slice(1).map(h => clipRing(h, tri)).filter(h => h.length && Math.abs(ringArea(h)) > 1e-4);

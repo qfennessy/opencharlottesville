@@ -27,6 +27,7 @@ STEP = 10        # feet between two heights
 REACH = 320      # feet a line may run on past the end of a bridge to meet the ground
 MEET = 0.35      # feet between deck and ground that count as met
 SEEN = dict(street=0.4, path=0.7)  # share of a bridge the laser must have reached: the smooth line fills the rest
+SIDE = 0.2       # how steeply the ground may slope across the street where a deck ends: decks.mjs lays the end on it
 LEAST = 2.5      # feet: a smaller dip is left as it is
 STRAIGHT = ""    # the year written where no survey measured the deck
 ROAD_FT = dict(motorway=44, trunk=40, primary=40, secondary=34, tertiary=30, unclassified=24, residential=24, living_street=20, service=12, track=10, busway=12)
@@ -275,6 +276,11 @@ for n, b in enumerate(found):
     why = ""
     if b["group"] == "path" and n in shared:
         why = "on the same bridge as " + (found[shared[n]]["name"] or "a street")
+    # The lowest ground under the two sides of the street.
+    wide = max(road_ft(w["t"]) for w in b["ways"]) / 2 if b["group"] == "street" else 0
+    u = np.gradient(xy, axis=0)
+    u /= np.hypot(*u.T)[:, None]
+    low = np.min([ground(xy[:, 0] - u[:, 1] * o, xy[:, 1] + u[:, 0] * o) for o in (-wide, 0, wide)], 0)
     for z, year, share in [] if why else [*b["got"], (line, STRAIGHT, 0)]:
         if (z - lay)[s0:s1 + 1].max() < (LEAST if b["group"] == "street" or year else 4):
             why = why or "no dip"
@@ -282,11 +288,13 @@ for n, b in enumerate(found):
                 break  # measured, and level with the ground
             continue
         # Out from each end until deck and ground meet, or the ground has come up a little over the deck.
-        i, j, met = s0, s1, z - lay
-        while i > 0 and not -1 < met[i] < MEET:
-            i -= 1
-        while j < len(xy) - 1 and not -1 < met[j] < MEET:
-            j += 1
+        # On a bank the middle meets it before the sides do, and a lane would end in the air: then it runs on to where they are down too,
+        # or to where they are nearest to it.
+        met, drop = z - lay, z - low
+        def end(way):  # noqa: E306
+            at = [k for k in way if -1 < met[k] < MEET]
+            return next((k for k in at if drop[k] <= wide * SIDE), next((k for k in at if drop[k] < min(drop[at]) + 0.5), way[-1]))
+        i, j = end(range(s0, -1, -1)), end(range(s1, len(xy)))
         apart, slope = [abs(z[k] - lay[k]) for k in (i, j)], np.abs(np.diff(z[i:j + 1])).max() / STEP
         if max(apart) > 1 or slope > (0.12 if b["group"] == "street" else 0.16):
             why = "ends %.1f and %.1f ft off the ground, slope %d%%" % (*apart, slope * 100)

@@ -215,20 +215,9 @@ def house(raw, name, title, struct, lidar, anchor, at, turns, front, boxes):
 
 def terrain():
     """The posts of the walk's ground, as viewer/geo.mjs builds them."""
-    read = lambda n: json.loads((ROOT / "data/layers" / n).read_text())
-    j, fine = read("terrain.json"), read("terrain-fine.json")
-    g = j["grid"]
-    z = np.array([np.cumsum(r) if j.get("differences") else r for r in j["values"]], float) / 10
-    R, C = z.shape[0] * 2 - 1, z.shape[1] * 2 - 1
-    v = np.empty((R, C))
-    v[::2, ::2], v[::2, 1::2] = z, (z[:, :-1] + z[:, 1:]) / 2
-    v[1::2, ::2], v[1::2, 1::2] = (z[1:] + z[:-1]) / 2, (z[1:, :-1] + z[:-1, 1:]) / 2
-    for k, row in enumerate(fine["values"]):
-        r = fine["row"] + k
-        skip = 1 if r & 1 else 2
-        for n, off in enumerate(row):
-            v[r, fine["col"] + skip - 1 + n * skip] += off / 10
-    return v, g["west"], g["north"], fine["step"]
+    from walk_ground import Ground
+    g = Ground(ROOT / "data")
+    return g.v, g.west, g.north, g.step
 
 
 def amphitheatre(raw):
@@ -274,41 +263,43 @@ TOPS = [123.62, 123.98, 124.36, 124.73, 125.1, 125.48, 125.86, 126.8]
 
 def posts():
     """Lower the fewest ground posts, by the least, so that the drawn ground stays below every step."""
+    from walk_ground import corners
     v, west, north, step = terrain()
     level = lambda r: ZERO + FT * ([LAWN] + [t for t, a in zip(TOPS, RADII) if r >= a])[-1]
-    pts, lim, rows = [], [], []
+    pts, lim = [], []
     for r in np.arange(20, 33.4, 0.25):
         for off in np.arange(-98, 98.1, 1.0):
             a = np.radians(FRONT + off)
             pts.append(AT + FT * r * np.array([np.cos(a), np.sin(a)]))
             lim.append(level(r - 0.76) - 0.1)
-    for x, y in pts:
-        fc, fs = (x - west) / step, (north - y) / step
-        c, r = int(np.floor(fc)), int(np.floor(fs))
-        u, w = fc - c, 1 - (fs - r)  # east of and north of the cell's south-west post
-        sw, se, nw, ne = (c, r + 1), (c + 1, r + 1), (c, r), (c + 1, r)
-        rows.append({sw: 1 - u, se: u - w, ne: w} if u >= w else {sw: 1 - w, nw: w - u, ne: u})
-    keys = list(dict.fromkeys(k for row in rows for k in row))
-    idx = {k: i for i, k in enumerate(keys)}
-    h0 = np.array([v[r, c] for c, r in keys])
-    pos = np.array([[west + c * step, north - r * step] for c, r in keys])
-    A = np.zeros((len(rows), len(keys)))
-    for i, row in enumerate(rows):
-        for k, f in row.items():
-            A[i, idx[k]] = f
-    orig = A @ h0
-    # Under the steps any drop is hidden. On the lawn a drop shows, so it costs and has a floor.
-    lawn = [i for i, p in enumerate(pts) if np.hypot(*(p - AT)) / FT < 27.9]
-    n, m = len(keys), len(lawn)
-    B = np.zeros((len(rows) + m, n + m))
-    B[:len(rows), :n] = -A
-    B[len(rows):, :n] = A[lawn]
-    B[len(rows):, n:] = -np.eye(m)
-    floor = orig[lawn] - (np.minimum(orig[lawn], ZERO + FT * LAWN) - 0.6)
-    cost = np.where(np.hypot(*(pos - AT).T) / FT > 33.45, 3.0, 1.0)
-    fit = linprog(np.r_[cost * 0.3, np.full(m, 0.05)], A_ub=B, b_ub=np.r_[np.array(lim) - orig, floor], bounds=[(0, None)] * (n + m), method="highs")
-    drop = fit.x[:n]
-    table = [[round(float(x)), round(float(y)), float(np.floor((h - d) * 10) / 10)] for (x, y), h, d in zip(pos, h0, drop) if d > 0.05]
+    now = v.copy()
+    for _ in range(12):  # a post that gives way can turn the split of a square, so the steps are looked at again
+        places, share = corners(now, west, north, step, *np.array(pts).T)
+        if _ and ((now.ravel()[places] * share).sum(0) < np.array(lim) + 0.05).all():
+            break
+        keys, idx = np.unique(places, return_inverse=True)
+        idx, h0 = idx.reshape(places.shape), v.ravel()[keys]
+        pos = np.array([[west + k % v.shape[1] * step, north - k // v.shape[1] * step] for k in keys])
+        A = np.zeros((len(pts), len(keys)))
+        for a, f in zip(idx, share):
+            A[np.arange(len(pts)), a] += f
+        orig = A @ h0
+        # Under the steps any drop is hidden. On the lawn a drop shows, so it costs and has a floor.
+        lawn = [i for i, p in enumerate(pts) if np.hypot(*(p - AT)) / FT < 27.9]
+        n, m = len(keys), len(lawn)
+        B = np.zeros((len(pts) + m, n + m))
+        B[:len(pts), :n] = -A
+        B[len(pts):, :n] = A[lawn]
+        B[len(pts):, n:] = -np.eye(m)
+        floor = orig[lawn] - (np.minimum(orig[lawn], ZERO + FT * LAWN) - 0.6)
+        cost = np.where(np.hypot(*(pos - AT).T) / FT > 33.45, 3.0, 1.0)
+        fit = linprog(np.r_[cost * 0.3, np.full(m, 0.05)], A_ub=B, b_ub=np.r_[np.array(lim) - orig, floor], bounds=[(0, None)] * (n + m), method="highs")
+        table = [[round(float(x)), round(float(y)), float(np.floor((h - d) * 10) / 10)] for (x, y), h, d in zip(pos, h0, fit.x[:n]) if d > 0.05]
+        now = v.copy()
+        for x, y, z in table:
+            now[round((north - y) / step), round((x - west) / step)] = z
+    else:
+        print("the posts still turn the squares: a spot of ground stands over a step")
     print("POSTS", json.dumps(table))
 
 

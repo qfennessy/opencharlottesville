@@ -1,7 +1,8 @@
 // Shapes laid on the ground are cut along the ground's own triangles (cells in walk/src/geo.mjs).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {cells, terrain, trailing} from "../charlottesville/walk/src/geo.mjs";
+import {cells, farGround, farLevel, terrain, trailing} from "../charlottesville/walk/src/geo.mjs";
+import {boxOf, heightsTable} from "../charlottesville/walk/src/meshes.mjs";
 
 const rough = terrain({grid: {west: -100, north: 200, step: 25}, values: Array.from({length: 16}, (_, r) => Array.from({length: 16}, (_, c) => ((r * 37 + c * 91) % 29) * 10)), min_ft: 0, max_ft: 29});
 const area = p => p.reduce((sum, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return sum + (x * v - u * y) / 2; }, 0);
@@ -15,6 +16,34 @@ test("every piece lies flat on the ground, and together they are the whole shape
       assert.ok(Math.abs(three.reduce((sum, q) => sum + rough.surface(...q), 0) / 3 - rough.surface(...mid)) < 1e-6);
     }
   }
+});
+
+test("the edge of a road along the side of a cut is straight, whichever way the cut runs", () => {
+  // A road and a bank 20 ft high beside it, at 45 degrees to the grid. If every square were split the same way, one of the two would roll.
+  for (const way of [1, -1]) {
+    const high = (x, y) => (x - way * y > 30 ? 200 : 0);
+    const t = terrain({grid: {west: -500, north: 500, step: 25}, values: Array.from({length: 41}, (_, r) => Array.from({length: 41}, (_, c) => high(c * 25 - 500, 500 - r * 25))), min_ft: 0, max_ft: 20});
+    for (let s = -200; s < 200; s += 5) {
+      assert.equal(t.surface(s + 10, way * (s - 10)), 0);
+      assert.equal(t.surface(s + 30, way * (s - 30)), 20);
+      assert.ok(Math.abs(t.surface(s + 18.75, way * (s - 18.75)) - 10) < 1e-4);
+    }
+  }
+});
+
+test("the far ground stands nowhere above the full ground", () => {
+  const t = terrain({grid: {west: 0, north: 1000, step: 25}, values: Array.from({length: 41}, (_, r) => Array.from({length: 41}, (_, c) => ((r * 37 + c * 91) % 29) * 10)), min_ft: 0, max_ft: 29});
+  for (const step of [100, 200]) {
+    const far = farGround(t, step);
+    for (let x = 1; x < 1000; x += 7) for (let y = 1; y < 1000; y += 7) assert.ok(farLevel(t, far, step, x, y) < t.surface(x, y) - 0.4);
+  }
+});
+
+test("a measured roof stays where the laser saw it when the ground is set to the street", () => {
+  const b = [7, "", "", "", "", [[[0, 0, 400, 0, 400, 400, 0, 400]]]], doc = {rows: [[7, 20, 1], [8, 20, 1]], ground: [[7, 35]]};
+  assert.equal(boxOf(b, heightsTable(doc), () => 500).top, 523.5);
+  assert.equal(boxOf(b, heightsTable(doc), () => 500).height, 20);
+  assert.equal(boxOf([8, ...b.slice(1)], heightsTable(doc), () => 500).top, 520);
 });
 
 test("the walker turns a square corner without a jump", () => {

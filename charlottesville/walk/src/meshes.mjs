@@ -28,6 +28,16 @@ export function roofParts(b, levels) {
   return l ? l.parts.map(([top, polys], k) => Object.assign([...b.slice(0, 5), polys, ...b.slice(6)], {top, whole: b[5], full: b.full, part: k, levels: l})) : [b];
 }
 
+/**
+ * heights.json as a Map from row to {ft, off}. A measured roof stays where the laser saw it: `off` is how far the ground that its height
+ * was measured from is over the ground drawn now (build/roof_ground.py).
+ */
+export function heightsTable(doc, record = ([row, ft]) => [row, {ft}]) {
+  const table = new Map(doc.rows.map(record));
+  for (const [row, tenths] of doc.ground || []) if (table.has(row)) table.get(row).off = tenths / 10;
+  return table;
+}
+
 /** The box a structure is drawn as, in feet: base, top and whether its height is mapped. */
 export function boxOf(b, heights, ground) {
   let lo = Infinity, hi = -Infinity, sx = 0, sy = 0, n = 0;
@@ -47,7 +57,7 @@ export function boxOf(b, heights, ground) {
   const middle = ground(sx / n / 10, sy / n / 10);
   if (b.top) return {base, top: b.top, height: b.top - middle}; // a measured level (landmarks.mjs)
   if (!h) return {base, top: hi + SLAB_FT, height: null};
-  const top = Math.max(middle + h.ft, base + 2);
+  const top = Math.max(middle + h.ft + (h.off || 0), base + 2);
   return {base, top, height: h.ft};
 }
 
@@ -179,7 +189,7 @@ export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
 }
 
 /** The ground of a tile: the terrain posts inside it, with the tile's painted texture. */
-export function groundMesh(THREE, i, j, ground, step, texture, style) {
+export function groundMesh(THREE, i, j, ground, {step, west, north, falls}, texture, style) {
   const n = Math.round(TILE_FT / step);
   const pos = [], uv = [], idx = [];
   for (let r = 0; r <= n; r++)
@@ -191,7 +201,9 @@ export function groundMesh(THREE, i, j, ground, step, texture, style) {
   for (let r = 0; r < n; r++)
     for (let q = 0; q < n; q++) {
       const a = r * (n + 1) + q, b = a + 1, c = a + n + 1, d = c + 1;
-      idx.push(a, b, d, a, d, c);
+      // Split as the walker's ground is (terrain() in geo.mjs). Row r counts north, and falls() counts south.
+      if (falls(Math.round((i * TILE_FT - west) / step) + q, Math.round((north - j * TILE_FT) / step) - r - 1)) idx.push(a, b, c, b, d, c);
+      else idx.push(a, b, d, a, d, c);
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));

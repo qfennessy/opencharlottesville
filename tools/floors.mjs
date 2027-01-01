@@ -5,13 +5,13 @@
 // parking garages, to find holes in their walls and missing rails or roll-up doors.
 import {readFileSync, readdirSync} from "node:fs";
 import {createRequire} from "node:module";
-import {terrain} from "../charlottesville/walk/src/geo.mjs";
+import {farGround, farLevel, terrain} from "../charlottesville/walk/src/geo.mjs";
 import {drawnWalls, FACADES} from "../charlottesville/walk/src/facades.mjs";
 import {landmarkFaults, POSTS, SCANNED} from "../charlottesville/walk/src/scanned.mjs";
 import {driveGraph, drivewayIndex, furniturePlan, lampPlanner, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
 import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlottesville/walk/src/shopstreets.mjs";
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
-import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
+import {boxOf, heightsTable, roofParts} from "../charlottesville/walk/src/meshes.mjs";
 import {steeplesTable} from "../charlottesville/walk/src/steeples.mjs";
 import {opened, skywalksTable} from "../charlottesville/walk/src/skywalks.mjs";
 import {homeBox, homesOf, rowFronts, rowsTable} from "../charlottesville/walk/src/rowhouses.mjs";
@@ -28,8 +28,8 @@ import {footprintsOf} from "../charlottesville/walk/src/movement.mjs";
 
 const THREE = createRequire(new URL("../viewer/package.json", import.meta.url))("three");
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
-const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), POSTS).surface;
-const heights = new Map(read("data/walk/heights.json").rows.map(([row, ft]) => [row, {ft}]));
+const manifest = read("data/walk/manifest.json"), land = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), POSTS), ground = land.surface;
+const heights = heightsTable(read("data/walk/heights.json"));
 const levels = new Map(read("data/walk/levels.json").rows.map(([row, , parts]) => [row, {parts}]));
 const skywalks = skywalksTable(read("data/walk/skywalks.json"));
 for (const [row, parts] of skywalks.levels) if (levels.has(row)) levels.set(row, {parts});
@@ -276,11 +276,13 @@ const rails = read("data/layers/service-shapes.json").shapes.map(s => s.line);
 for (const d of decks3d.list) {
   const at = k => [d.p[2 * k], d.p[2 * k + 1]], steep = Math.max(...d.z.slice(1).map((z, k) => Math.abs(z - d.z[k]))) / 10;
   for (const k of d.join ? [d.n - 1] : [0, d.n - 1]) if (Math.abs(d.air[k]) > (d.kind === "rail" ? 1.6 : 0.5)) wrong.push([d, "ends " + d.air[k].toFixed(1) + " ft off the ground", at(k)]);
-  // Nor does one side of it: where a street slopes across, a deck that is level would stand over its low side like a step. A steeper side is a bank.
+  // Nor does one side of it: where a street slopes across, a deck that is level would stand over its low side like a step. Nor may a lane end in
+  // the air over a bank, where the middle of the street meets the ground before its side does. Watson Avenue and Long Street do: they stand on
+  // walls right over the 250 Bypass, and posts 25 ft apart cannot hold a wall.
   if (d.kind === "street") for (const k of d.join ? [d.n - 1] : [0, d.n - 1]) for (let off = -d.road / 2; off <= d.road / 2; off += d.road / 8) {
     const [x, y, z] = d.point(k, off), on = k ? 1 : -1, [ux, uy] = d.dir[k], past = [[x, y], [x + ux * on * 2, y + uy * on * 2]];
     const step = z - Math.max(ground(x, y), ...past.flatMap(q => decks3d.at(...q)).filter(h => h.d !== d).map(h => h.z));
-    if (step > 1.1 && step < Math.abs(off) * 0.25) wrong.push([d, "has a step of " + step.toFixed(1) + " ft across its end", [x, y]]);
+    if (step > (/^(Watson Avenue|Long Street)$/.test(d.name) ? 8 : 1.1)) wrong.push([d, "has a step of " + step.toFixed(1) + " ft across its end", [x, y]]);
   }
   if (steep > {path: 0.17, street: 0.14, rail: 0.05}[d.kind]) wrong.push([d, "has a slope of " + Math.round(steep * 100) + "%", at(0)]);
 }
@@ -307,14 +309,46 @@ for (const line of rails) {
 function at2(d, k) {
   return d.point(k, 0).slice(0, 2);
 }
+// Streets lie level from side to side. Every 20 ft along one, the ground 10 ft out may not be over 2 ft above or below the middle. A few
+// hundred places are so for a reason: a bank or a wall that starts beside a narrow street, or a bridge. Many more mean that the posts at
+// streets were not set together (build/fine_ground.py, 3,671 before it did), or that the squares on banks are split the wrong way (falls in geo.mjs).
+const leaning = [];
+{
+  let asked = 0;
+  for (const f of raw["osm:streets"]) {
+    if (!/^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$/.test(f.tags.highway) || (f.tags.bridge ?? "no") !== "no" || (f.tags.tunnel ?? "no") !== "no") continue;
+    for (const l of typeof f.g[0] === "number" ? [f.g] : f.g) for (let i = 2; i < l.length; i += 2) {
+      const ax = l[i - 2] / 10, ay = l[i - 1] / 10, dx = l[i] / 10 - ax, dy = l[i + 1] / 10 - ay, n = Math.hypot(dx, dy), u = dx / n, v = dy / n;
+      for (let s = 10; s < n; s += 20, asked++) {
+        const x = ax + u * s, y = ay + v * s, z = ground(x, y);
+        if (Math.max(...[10, -10].map(o => Math.abs(ground(x - v * o, y + u * o) - z))) > 2) leaning.push(`${f.tags.name || f.id} at ${Math.round(x)},${Math.round(y)}`);
+      }
+    }
+  }
+  console.log(leaning.length > 800 ? `FAIL streets lean over 1 ft in 5 at ${leaning.length} of ${asked} places, such as ${leaning[0]}` : `ok   streets lean over 1 ft in 5 at only ${leaning.length} of ${asked} places`);
+}
+// The far ground (distance.mjs) is drawn under the full ground near the edge of what is loaded. It may not stand over a street there.
+const covered = [];
+for (const step of [100, 200]) {
+  const far = farGround(land, step);
+  for (const f of raw["osm:streets"]) for (const l of typeof f.g[0] === "number" ? [f.g] : f.g) for (let i = 2; i < l.length; i += 2) {
+    const ax = l[i - 2] / 10, ay = l[i - 1] / 10, dx = l[i] / 10 - ax, dy = l[i + 1] / 10 - ay, n = Math.hypot(dx, dy);
+    for (let s = 0; s < n; s += 20) {
+      const x = ax + dx * s / n, y = ay + dy * s / n, ft = farLevel(land, far, step, x, y) - ground(x, y);
+      if (ft > 0) covered.push(`${f.tags.name || f.id} at ${Math.round(x)},${Math.round(y)}, ${ft.toFixed(1)} ft over it`);
+    }
+  }
+}
+console.log(covered.length ? `FAIL the far ground covers a street at ${covered.length} places, such as ${covered[0]}` : "ok   the far ground lies below every street, on a computer and on a phone");
 // Along every street, in steps of 4 ft, the road never jumps: a lane under the edge of a bridge stays on the ground.
+// North Moores Creek Lane does: it crosses the creek where no map has a bridge, so it goes down the banks as they were surveyed.
 for (const f of raw["osm:streets"]) if (f.kind === "line") for (const l of f.g) {
   let last = null;
   for (let i = 2; i < l.length; i += 2) {
     const ax = l[i - 2] / 10, ay = l[i - 1] / 10, dx = l[i] / 10 - ax, dy = l[i + 1] / 10 - ay, steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4));
     for (let s = 0; s <= steps; s++) {
       const x = ax + dx * s / steps, y = ay + dy * s / steps, z = decks3d.level(x, y, dx, dy) ?? ground(x, y);
-      if (last !== null && Math.abs(z - last) > 3) wrong.push([{name: f.tags.name || f.id}, "jumps " + (z - last).toFixed(1) + " ft", [x, y]]);
+      if (last !== null && Math.abs(z - last) > (f.tags.name === "North Moores Creek Lane" ? 4 : 3)) wrong.push([{name: f.tags.name || f.id}, "jumps " + (z - last).toFixed(1) + " ft", [x, y]]);
       last = z;
       const h = f.kind === "line" && !decks3d.on(x, y, dx, dy) && decks3d.at(x, y).find(h => h.d.kind === "rail" && Math.abs(h.off) < 8);
       if (!h || h.air < 2) continue;
@@ -448,4 +482,4 @@ for (const [file, source, parts, away, names] of [
 // A line is cut where it leaves the kept ground, and keeps its own corners.
 if (JSON.stringify(cutLine([0, 0, 100, 0, 100, 100], [[50, -10, 50, 10]], x => x > 50)) !== "[[50,0,100,0,100,100]]") thenFaults.push("a street is not cut at the edge of an old map");
 for (const f of thenFaults.slice(0, 20)) console.log("FAIL", f);
-process.exit(thenFaults.length || roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || trod.length ? 1 : 0);
+process.exit(thenFaults.length || roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || leaning.length > 800 || covered.length || trod.length ? 1 : 0);

@@ -2,8 +2,8 @@
 // rather than a white band. Illustrated mode only; Geometry mode hides it, since it is simplified.
 //
 // - Distant ground: the USGS terrain grid (data.terrain) as one mesh at its full 125 ft spacing, the
-//   same triangles the ground tiles use, drawn only beyond the loaded range (a shader discard inside
-//   it), so it never fights the near ground. Its colour is illustration; beyond the city line it follows the
+//   drawn only beyond the loaded range (a shader discard inside it) and kept below the near ground
+//   where the two overlap (farGround in geo.mjs), so it never covers a street. Its colour is illustration; beyond the city line it follows the
 //   land cover map (cover.mjs).
 // - Distant skyline: MassGIS outlines simplified to turned boxes (data/medford/walk/skyline/boxes.gz,
 //   built by medford_walk/skyline.py), raised to the City's recorded height (data.heights, so the City
@@ -14,6 +14,7 @@
 // Interface: createDistance(ctx) -> {mode(), frame(), streets(), stats()}
 import {orientedBox, outlines} from "./fronts.mjs";
 import {eraMaterial} from "./time.mjs";
+import {farGround} from "./geo.mjs";
 import {fromSteps} from "./steps.mjs";
 
 const SKYLINE = "data/walk/skyline.json";
@@ -51,12 +52,12 @@ export function createDistance(ctx) {
     // Phones take half the posts. Inside the walk range the mesh is discarded, so the coarser
     // triangles only ever show past the ground tiles.
     const t = data.terrain, step = ctx.phone() ? 200 : 100;
-    const cols = Math.floor((t.bounds.east - t.west) / step) + 1, rows = Math.floor((t.north - t.bounds.south) / step) + 1;
+    const {cols, rows, z: level, falls} = farGround(t, step);
     const pos = new Float32Array(cols * rows * 3), col = new Float32Array(cols * rows * 3);
     const low = new THREE.Color(0x8c9278), high = new THREE.Color(0x6f805c), c = new THREE.Color(), over = new THREE.Color();
     for (let r = 0; r < rows; r++)
       for (let k = 0; k < cols; k++) {
-        const x = t.west + k * step, y = t.north - r * step, z = t.surface(x, y) - 1.5, i = r * cols + k;
+        const x = t.west + k * step, y = t.north - r * step, i = r * cols + k, z = level[i] - 1;
         pos.set([x, z, -y], 3 * i);
         // Higher ground in Medford is mostly the wooded Fells: a little greener with height. Illustration.
         c.copy(low).lerp(high, Math.min(1, Math.max(0, (z - 380) / 250)));
@@ -69,11 +70,11 @@ export function createDistance(ctx) {
         col.set([c.r, c.g, c.b], 3 * i);
       }
     const index = [];
-    // Each cell is split from its south-west to its north-east post, as the ground tiles are.
     for (let r = 0; r < rows - 1; r++)
       for (let k = 0; k < cols - 1; k++) {
         const nw = r * cols + k, ne = nw + 1, sw = nw + cols, se = sw + 1;
-        index.push(sw, se, ne, sw, ne, nw);
+        if (falls[nw]) index.push(nw, sw, se, nw, se, ne);
+        else index.push(sw, se, ne, sw, ne, nw);
       }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -121,7 +122,7 @@ export function createDistance(ctx) {
         if (n >= skyline.instanceMatrix.count) break;
         const [row, i, j, x, y, hl, hw, turn, top] = b;
         if (built.has(i + "_" + j) || then?.hidesRow(row)) continue;
-        const z = data.terrain.surface(x, y) - 1, ft = top ? top - z : heights.get(row)?.ft + 1;
+        const h = heights.get(row), z = data.terrain.surface(x, y) - 1, ft = top ? top - z : h?.ft + (h?.off || 0) + 1;
         if (!(ft > 0)) continue;
         if ((x - cx) ** 2 + (y - cy) ** 2 > far * far) continue;
         q.setFromAxisAngle(up, (turn * Math.PI) / 180);

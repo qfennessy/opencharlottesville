@@ -146,6 +146,7 @@ N0 = END["buildings"]
 END.pop("left_out", 0)
 F.update(parcels=F["parcels"][:END["fronts"]], styles=F["styles"][:END["styles"]], uses=F["uses"][:END["uses"]], structures=[s for s in F["structures"] if s[0] <= N0])
 H["rows"] = [r for r in H["rows"] if r[0] <= N0]
+H.pop("ground", 0)               # roof_ground.py measures it again
 SKY["rows"], ADDR["addresses"], CANOPY["rows"], SIGNS["signs"] = SKY["rows"][:END["skyline"]], ADDR["addresses"][:END["addresses"]], CANOPY["rows"][:END["trees"]], SIGNS["signs"][:END["signs"]]
 g = TERRAIN["grid"]
 cut, side = round((g["north"] - END["north"]) / g["step"]), round((END["west"] - g["west"]) / g["step"])
@@ -212,7 +213,12 @@ def ground(x, y):
 
 step = g["step"]
 north = math.ceil((AREA.bounds[3] + 2500) / 500) * 500
-old = np.array(TERRAIN["values"], float) / 10
+# The city's own posts, from its survey as in build_data.py. Those in terrain.json may be set to the streets already (fine_ground.py),
+# and a second run would start from them.
+with rasterio.open(SRC.parent / "dem.tif") as ds:
+    own_dem, t1 = ndi.uniform_filter(ds.read(1).astype(float) * 3937 / 1200, 3), ds.transform
+px, py = np.meshgrid(END["west"] + np.arange(END["cols"]) * step + ORIGIN[0], END["north"] - np.arange(END["rows"]) * step + ORIGIN[1])
+old = np.rint(ndi.map_coordinates(own_dem, [(py - t1.f) / t1.e - 0.5, (px - t1.c) / t1.a - 0.5], order=1, mode="nearest") * 10) / 10
 seam = np.abs(ground(g["west"] + np.arange(END["cols"]) * step, np.full(END["cols"], END["north"])) - old[0])
 print("terrain seam, ft: median", round(float(np.median(seam)), 2), "worst", round(float(seam.max()), 2))
 west = min(END["west"], math.floor((AREA.bounds[0] - 2500) / 500) * 500)
@@ -221,7 +227,7 @@ cols = max(side + END["cols"], math.ceil((AREA.bounds[2] + 2500 - west) / 500) *
 extra = round((north - END["north"]) / step)
 south = min(END["north"] - (len(old) - 1) * step, math.floor((AREA.bounds[1] - 2500) / 500) * 500)
 X, Y = np.meshgrid(west + np.arange(cols) * step, north - np.arange(round((north - south) / step) + 1) * step)
-own = np.s_[extra:extra + len(old), side:side + old.shape[1]]          # the city's own posts are kept as they are
+own = np.s_[extra:extra + len(old), side:side + old.shape[1]]          # the city's own posts
 # Far from the walk only the far hills show. A post every 400 ft, joined by straight lines, keeps the file small.
 coarse = round(400 / step)
 far = shapely.distance(AREA.union(DONE).simplify(50), shapely.points(X, Y)) > 2200
@@ -278,6 +284,7 @@ g.update(west=west, north=north, rows=len(whole), cols=cols)
 TERRAIN["min_ft"], TERRAIN["max_ft"] = round(float(Z.min()), 1), round(float(Z.max()), 1)
 # After the first of a row, each value is the difference from the one before it: half the size to download.
 TERRAIN["values"], TERRAIN["differences"] = np.diff(whole, axis=1, prepend=0).tolist(), 1
+TERRAIN.pop("fit", None)  # fine_ground.py sets the posts at streets again
 dump("layers/terrain.json", TERRAIN)
 
 # ---------- buildings ----------

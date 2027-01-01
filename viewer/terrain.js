@@ -362,7 +362,7 @@ export function* drapeGeometrySteps(geometry, terrain, center) {
     if (Math.floor(tri[1][0]) === i && Math.floor(tri[2][0]) === i &&
       Math.floor(tri[1][1]) === j && Math.floor(tri[2][1]) === j) {
       if (i < lo[0] || i >= hi[0] || j < lo[1] || j >= hi[1]) continue;
-      const side = (p) => (terrain.rising ? p[0] + p[1] >= i + j + 1 : p[0] - p[1] >= i - j);
+      const rises = terrain.rises?.(i, j), side = (p) => (rises ? p[0] + p[1] >= i + j + 1 : p[0] - p[1] >= i - j);
       if (side(tri[0]) === side(tri[1]) && side(tri[1]) === side(tri[2])) {
         emit(tri);
         continue;
@@ -370,7 +370,7 @@ export function* drapeGeometrySteps(geometry, terrain, center) {
     }
     bands(tri, 0, (strip, i) =>
       bands(strip, 1, (cell, j) => {
-        const [low, high] = terrain.rising ? split(cell, 1, 1, i + j + 1) : split(cell, 1, -1, i - j);
+        const [low, high] = terrain.rises?.(i, j) ? split(cell, 1, 1, i + j + 1) : split(cell, 1, -1, i - j);
         emit(low);
         emit(high);
       }));
