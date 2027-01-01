@@ -31,8 +31,13 @@ export function createReport(ctx) {
     if (roof) photo.removeAttribute("href");
     else photo.href = photoLink();
     photo.setAttribute("aria-disabled", String(roof));
-    says.textContent = roof ? "Street photo needs the Street view." : "Photo opens Google. Look, don’t copy.";
+    // No car drives the Downtown Mall, and Google's link cannot ask for outdoor photos only.
+    says.textContent = roof ? "Street photo needs the Street view." : mall() ? "Opens Google, here often an indoor photo. Look, don’t copy." :
+      "Photo opens Google. Look, don’t copy.";
   }
+
+  // The City's outline of the Mall stops at each cross street, so a little way round counts too.
+  const mall = () => [[0, 0], [45, 0], [-45, 0]].some(([dx, dy]) => ctx.data.streets?.onMall(ctx.state.x + dx, ctx.state.y + dy));
 
   /** The open card in a few words: its address or record numbers. "" with no card. */
   function card() {

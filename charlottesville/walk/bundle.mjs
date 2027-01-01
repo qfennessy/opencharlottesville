@@ -8,7 +8,9 @@ import {fileURLToPath} from "node:url";
 import {buildLanding} from "../landing/build.mjs";
 import {STEPS_OVER, TABLES, inColumns, inSteps} from "./src/steps.mjs";
 import {steepRows} from "./src/geo.mjs";
-import {crownSquares} from "./src/green-plan.mjs";
+import {canopyRows, crownSquares} from "./src/green-plan.mjs";
+import {createLots, inStall} from "./src/lots.mjs";
+import {edgeGrid} from "./src/streets.mjs";
 import {bucket} from "./src/geo.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, "../.."), dist = resolve(root, "dist"), walk = resolve(dist, "walk");
@@ -73,6 +75,13 @@ for (const f of new Set(TABLES.map(t => t[0]))) {
 mkdirSync(resolve(walk, "data/walk/crowns"));
 for (const [name, doc] of crownSquares(JSON.parse(read("data/walk/canopy.json")), readdirSync(resolve(root, "data/walk/tiles")).map(f => f.replace(".json", ""))))
   writeFileSync(resolve(walk, `data/walk/crowns/${name}.json`), JSON.stringify(doc));
+// The trunks that a drawn parking stall would hit. The crowns load later than the ground, so the stalls get these with the manifest.
+{
+  const shapes = ["city", "osm"].flatMap(d => JSON.parse(read(`data/${d}/parking.json`)).features).filter(f => Array.isArray(f.g?.[0])).map(f => f.g);
+  const lot = edgeGrid(shapes), lots = createLots(JSON.parse(read("data/osm/streets.json")).features, {inLot: (x, y) => lot.within(x * 10, y * 10) >= 0});
+  manifest.stall_trees = canopyRows(JSON.parse(read("data/walk/canopy.json"))).filter(t => lots.near(t.x, t.y, 14).some(s => inStall(s, t.x, t.y))).map(t => [t.x, t.y]);
+  writeFileSync(resolve(walk, "data/walk/manifest.json"), JSON.stringify(manifest));
+}
 // The building outlines of the city map (citymap.mjs), from the walk tiles: whole feet, each point as a step from the last.
 const rings = [], rows = [];
 for (const f of readdirSync(resolve(root, "data/walk/tiles")))

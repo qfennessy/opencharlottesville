@@ -1,8 +1,8 @@
 // Parking stalls in parking lots, and the cars in them. OpenStreetMap maps the lane between two rows of stalls (an
 // "aisle"), not the stalls, so all of this is illustration: stalls 9 ft wide and 18 ft deep on both sides of each mapped
-// aisle, wherever they fit. They keep off other lanes and streets, sidewalks, buildings and unpaved ground.
+// aisle, wherever they fit. They keep off other lanes and streets, sidewalks, buildings, unpaved ground and tree trunks.
 //
-// Pure functions in feet, no three.js. Interface: createLots(streets, {inLot, onWalk}) -> {near(x, y, r), cars(i, j)}
+// Pure functions in feet, no three.js. Interface: createLots(streets, {inLot, onWalk, trunks}) -> {near(x, y, r), cars(i, j)}
 //   near    the stalls within r of a point: [{x, y, ux, uy, nx, ny, ends}], (ux, uy) along the aisle, (nx, ny) into the
 //           stall, `ends` the sides that need a painted line: [-1], [1] or both
 //   cars    the parked cars of a 200 ft square, as life.mjs keeps them: [{x, y, h, seed, lot: true}]
@@ -13,8 +13,12 @@ const WIDE = 9, DEEP = 18, LANE = 12, OUT = LANE + DEEP / 2; // a stall, half th
 const FULL = 0.42;                                           // the share of stalls with a car
 export const CELL = 200;
 
-export function createLots(streets, {inLot = () => true, onWalk = () => false} = {}) {
-  const parts = grid(120), aisles = grid(400), own = [];
+/** True where a tree trunk at (x, y) would stand in stall s or on its lines. */
+export const inStall = (s, x, y) => Math.abs((x - s.x) * s.ux + (y - s.y) * s.uy) < WIDE / 2 + 1.5 && Math.abs((x - s.x) * s.nx + (y - s.y) * s.ny) < DEEP / 2 + 1.5;
+
+export function createLots(streets, {inLot = () => true, onWalk = () => false, trunks = []} = {}) {
+  const parts = grid(120), aisles = grid(400), stems = grid(120), own = [];
+  for (const t of trunks) stems.add(t, t[0], t[1], t[0], t[1]);
   let id = 0;
   for (const f of streets) {
     const t = f.tags || {}, half = roadWidth(t) / 2;
@@ -44,6 +48,8 @@ export function createLots(streets, {inLot = () => true, onWalk = () => false} =
     const corners = [[-4, -8.5], [4, -8.5], [4, 7.5], [-4, 7.5]].map(c => at(...c)), all = [[s.x, s.y], ...corners];
     if (!all.every(p => inLot(...p)) || all.some(p => onWalk(...p))) return false;
     let ok = true;
+    // A trunk in a stall, or so near its line that it would stand on the paint.
+    stems.near(s.x, s.y, 14, t => ((ok &&= !inStall(s, t[0], t[1]))));
     parts.near(s.x, s.y, 60, p => {
       if (!ok) return;
       const dx = p.b[0] - p.a[0], dy = p.b[1] - p.a[1], len = Math.hypot(dx, dy) || 1, along = Math.abs((dx * s.ux + dy * s.uy) / len) > 0.95;

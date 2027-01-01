@@ -333,7 +333,12 @@ export function createGround(ctx) {
     const roads = s.fitRoads ? s.fitRoads(x, y, r) : s.roads;
     const pads = nearOf(s.paintPads || []);
     yield;
-    const cutters = yield* cutterIndex([...roads, ...pads, ...wetTris, ...poolTris, ...(spans ? spans.touch : [])]);
+    // What lies along the City's own edge of a street (roads.mjs), drawn below. The slope from a street up to a driveway or a
+    // parking lot is asphalt, so the lawn is cut back from it too: it lay a little over the slope and showed as a green line.
+    const walkGrid = s.walkGrid?.(), beside = s.surface?.edges(x, y, r, walkGrid, (px, py) => s.driveGrid?.within(px, py) >= 0 || s.lotGrid.within(px, py) >= 0);
+    yield;
+    const slopes = (beside?.mouths || []).map(q => [q.filter((_, i) => { const k = i & ~1, j = (k + 2) % 8; return q[k] !== q[j] || q[k + 1] !== q[j + 1]; })]).filter(([q]) => q.length >= 6);
+    const cutters = yield* cutterIndex([...roads, ...pads, ...slopes, ...wetTris, ...poolTris, ...(spans ? spans.touch : [])]);
     // A slightly lower continuous lawn closes the gaps between the mapped pieces and the yards. It is
     // laid in 100 ft squares cut back from the carriageway and the water: the terrain drape samples
     // the lawn and the road at different points, and over a crowned or sloping street the lawn would
@@ -419,8 +424,6 @@ export function createGround(ctx) {
     yield* lay(roads, road, 0);
     yield* lay(s.paintPads || [], road, 0);
     // Along the City's own edge of a street: the kerb, the grass behind it, or a shoulder (roads.mjs).
-    const walkGrid = s.walkGrid?.(), beside = s.surface?.edges(x, y, r, walkGrid, (px, py) => s.driveGrid?.within(px, py) >= 0 || s.lotGrid.within(px, py) >= 0);
-    yield;
     yield* lay(beside?.verges || [], grass, 0.25);
     for (const [ax, ay, bx, by, cx, cy, dx, dy] of beside?.shoulders || []) {
       if (!inKnife(ax, ay)) grass.quad([ax / 10, ay / 10, -0.03], [bx / 10, by / 10, -0.03], [cx / 10, cy / 10, 0.22], [dx / 10, dy / 10, 0.22], white);

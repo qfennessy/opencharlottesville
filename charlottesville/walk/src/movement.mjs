@@ -22,7 +22,7 @@
 //   setCapture(on), view(), setView("street" | "roof"), riding(), setRiding(on)}
 // Events emitted: walking (bool), moved, street (name), pace (pace), turn (item | null), notice (text),
 //   escape, pick ({x, y}), view ("street" | "roof"), riding (bool), jump (a move to another place).
-import {EYE_FT, tilesNear} from "./geo.mjs";
+import {EYE_FT, tilesNear, trailing} from "./geo.mjs";
 import {bearing, createWalls, rejoin} from "../../../viewer/roam.mjs";
 import {faster, followTurn, walkRate} from "../../../viewer/walking.mjs";
 import {BIKE_EYE_HEIGHT, CRUISE_SPEED} from "../../../viewer/bike.mjs";
@@ -36,11 +36,9 @@ const FARTHEST = 700;            // ft a walker may roam from any mapped street
 const STEP = 28;                 // ft for the − and + buttons, as in Cambridge
 const SNAP = 260;                // ft: a place or start further than this from a street is not moved to it
 const OUTSIDE = 1500;            // ft: a link from another city to a spot further than this from a street is outside this one
-const TRAIL = 9;                 // ft: the walked point trails the centreline, rounding kinks and corners
 const AHEAD = 38;                // ft: Walk looks at the route this far on
 const CAR_GAP = 2;               // ft: held keys walk round a parked car's body this far off it (life.mjs parkedAround)
 const GAP = 11;                  // ft: held keys stop this far from a wall (clear of a stoop's steps and railings; nearer, a window fills the view)
-const SIDE = 2.5;                // ft: the walked point keeps within this of the centreline, side to side (round a corner it no longer cuts to the kerb)
 const KEEP = 8;                  // ft: walking a main street on a phone, the eye keeps this far right of the centreline
 const ROOF = {range: 260, angle: 38 * RAD, near: 110, far: 750, low: 16 * RAD, high: 80 * RAD}; // the Rooftops view, as in Cambridge
 const ON_TRAIL = 4;           // ft: a place this near the Rivanna Trail, and no nearer a street, is on the trail
@@ -415,7 +413,7 @@ export function createMovement(ctx) {
   }
 
   // Along the street by feet (negative goes back). Walks back to the street first after roaming.
-  // smooth: the walked point follows the centreline TRAIL feet behind (Walk, held − and +);
+  // smooth: the walked point follows the centreline a little behind (trailing in geo.mjs) (Walk, held − and +);
   // otherwise it lands on it (a step of the buttons).
   function step(feet, smooth = true) {
     const n = nav();
@@ -449,18 +447,7 @@ export function createMovement(ctx) {
     if (!foot) {
       if (!smooth) line = null;
       else {
-        const from = line || [prev.x, prev.y];
-        const k = 1 - Math.exp(-moved / TRAIL);
-        line = [from[0] + (now.x - from[0]) * k, from[1] + (now.y - from[1]) * k];
-        // Side to side, no more than SIDE feet off the centreline: past a corner the trailing point
-        // would otherwise cut across toward the inside kerb.
-        if (now.dx || now.dy) {
-          const nx = now.dy, ny = -now.dx, side = (line[0] - now.x) * nx + (line[1] - now.y) * ny;
-          if (Math.abs(side) > SIDE) {
-            const cut = side - Math.sign(side) * SIDE;
-            line = [line[0] - nx * cut, line[1] - ny * cut];
-          }
-        }
+        line = trailing(line || [prev.x, prev.y], now, moved);
       }
     }
     const next = at();

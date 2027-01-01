@@ -259,6 +259,19 @@ for (const place of places) {
       const p = mv.position(), [here, ft] = cvilleWalk.ctx.data.manifest.places.map(q => [q.name, Math.hypot(q.point[0] / 10 - p.x, q.point[1] / 10 - p.y)]).sort((a, b) => a[1] - b[1])[0];
       return {street, here: ft < 1500 ? here : "", near: mv.away() > 60, text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth || next.scrollWidth > next.clientWidth, over: box.top < above, out: box.left < 0 || box.right > innerWidth};
     });
+    // The key of Records only is clear of the other panels, and stays so where the window is narrower.
+    if (options.mode === "geometry") {
+      for (const w of width >= 791 ? [800, 1080, width] : [width]) {
+        await page.setViewportSize({width: w, height});
+        const covered = () => page.evaluate(() => {
+          const at = s => document.querySelector(s).getBoundingClientRect(), key = at("#geoKey");
+          return ["#placeBar", "#helpers", "header"].filter(s => { const r = at(s); return r.width && key.left < r.right && key.right > r.left && key.top < r.bottom && key.bottom > r.top; }).concat(key.width && key.left >= 0 && key.right <= innerWidth ? [] : ["the edge of the window"]);
+        });
+        let hit = await covered();
+        for (let k = 0; hit.length && k < 20 * SLOW; k++) await page.waitForTimeout(250), hit = await covered(); // the panels move down with the row of buttons, a frame later
+        if (hit.length) problems.push(`the key of Records only is under ${hit.join(" and ")} at ${w} px`);
+      }
+    }
     // The row of buttons fits the window at the widths where its layout changes.
     if (place === "downtown-mall" && width >= 791 && options.mode !== "geometry") {
       for (const w of [800, 960, 985, 1055, 1110, 1140]) {
@@ -961,6 +974,9 @@ for (const place of places) {
       problems.push("the mistake report is wrong: " + JSON.stringify([out.issue, out.title, out.spot, out.mail]));
     if (!/^    id: where$/m.test(await readFile(new URL("../.github/ISSUE_TEMPLATE/mistake.yml", import.meta.url), "utf8"))) problems.push("the report fills a box that the GitHub form does not have");
     if (out.covered || !out.inside) problems.push("the Street photo and mistake buttons are covered or off the screen");
+    // The words follow the walker twice a second, later on a slow machine. An earlier test may have sent the walker to the Mall.
+    const words = await page.waitForFunction(() => { const {x, y} = cvilleWalk.ctx.state; return /indoor/.test(document.querySelector("#photoSays").textContent) === Math.hypot(x - 2618, y + 2260) < 60; }, null, {timeout: 10000 * SLOW, polling: 250}).catch(() => null);
+    if (!words) problems.push("the words by the Street photo button are wrong: " + await page.evaluate(() => [document.querySelector("#photoSays").textContent, cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, location.hash].join(" ")));
     if (out.above.href !== null || out.above.disabled !== "true" || !/Street view/.test(out.above.says)) problems.push("the street photo link is not off above the roofs: " + JSON.stringify(out.above));
     if (out.spot) {
       // The link in the report puts the walker back on that spot, facing the same way. A card's records come along.

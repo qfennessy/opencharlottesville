@@ -85,7 +85,7 @@ export function roadSurface(triangles) {
       return within((2 * x) / q.length, (2 * y) / q.length);
     },
     /**
-     * What is drawn along the edges round a point: {kerbs, drops} as flat lines, {verges} as polygons, and {shoulders, mouths} as
+     * What is drawn along the edges round a point: {kerbs, drops} as flat lines (drops where a driveway or a lot is behind), {verges} as polygons, and {shoulders, mouths} as
      * [ax, ay, bx, by, cx, cy, dx, dy] with a and b on the road. `walks` is the edgeGrid of the City's sidewalks and
      * `paved(x, y)` says whether a driveway or a parking lot is there.
      */
@@ -110,8 +110,8 @@ export function roadSurface(triangles) {
               const d = walks ? walks.ray(...to(3), nx, ny, VERGE) : Infinity;
               const way = MOUTH.find(m => m < d && paved(...to(m)));
               now = d < Infinity ? (way ? "drops" : "kerbs") : way ? "mouths" : "shoulders";
-              if (d < Infinity) depth = d + 5;
-              else if (way) depth = way + 5;
+              if (way) depth = way + 15; // well onto the lot or driveway, whose edge does not run quite along the street
+              else if (d < Infinity) depth = d + 5;
             }
             const line = now === "kerbs" || now === "drops" ? now : null, e = [px + nx * depth, py + ny * depth, qx + nx * depth, qy + ny * depth];
             if (line !== kind) end();
@@ -123,7 +123,7 @@ export function roadSurface(triangles) {
               // Anticlockwise, with the first two points on the road.
               const lay = (ax, ay, bx, by, cx, cy, dx, dy) => {
                 const q = [ax, ay, bx, by, cx, cy, dx, dy].map(Math.round), turned = ringArea(q) < 0 ? [q[2], q[3], q[0], q[1], q[6], q[7], q[4], q[5]] : q;
-                line ? out.verges.push([turned]) : out[now].push(turned);
+                now === "kerbs" ? out.verges.push([turned]) : out[now === "drops" ? "mouths" : now].push(turned);
               };
               lay(px, py, qx, qy, e[2], e[3], e[0], e[1]);
               // The wedge at an outer corner.

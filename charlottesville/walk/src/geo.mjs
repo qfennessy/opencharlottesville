@@ -316,3 +316,17 @@ export function step(x, y, dx, dy, r, structures) {
   if (!blocked(x, y + dy, r, structures)) return [x, y + dy];
   return [x, y];
 }
+
+const TRAIL = 9;   // ft: the walked point trails the centreline, rounding kinks and corners
+const SIDE = 2.5;  // ft: it keeps within this of the centreline, side to side, so that round a corner it does not cut to the kerb
+
+/**
+ * Where the walker stands after the point on the centreline moved on by `moved` feet to `now` ({x, y, dx, dy}): a little behind it.
+ * At a square corner that is still 9 ft back along the old street, far to the side of the new one, so the walker comes in to SIDE
+ * over some feet of walking and not at once.
+ */
+export function trailing(from, now, moved) {
+  const k = 1 - Math.exp(-moved / TRAIL), x = from[0] + (now.x - from[0]) * k, y = from[1] + (now.y - from[1]) * k;
+  const side = (x - now.x) * now.dy - (y - now.y) * now.dx, cut = Math.sign(side) * Math.min(Math.max(0, Math.abs(side) - SIDE), moved * 0.6);
+  return [x - now.dy * cut, y + now.dx * cut];
+}

@@ -17,7 +17,7 @@ import {BY_CITY, cardLine, estimatedHeight} from "./real.mjs";
 import {createCityMap} from "./citymap.mjs";
 import {LAYERS} from "./maplayers.mjs";
 import {createMinimap} from "./minimap.mjs";
-import {createSearch} from "./search.mjs";
+import {createSearch, norm} from "./search.mjs";
 import {turnLabel} from "../../../viewer/walking.mjs";
 
 // The sound effect sources (sound.mjs), from the same place.
@@ -865,7 +865,7 @@ export function createUI(ctx) {
       // [gauntlet buildings] a front steered by the recorded use (fronts.mjs TRADES)
       row("Front", f && f.trade && ctx.style().name === "illustrated" ?
         `<span class="illus">Drawn as a ${esc(f.trade)}, because the City records its use as ${esc(f.use)}.</span>` : "") +
-      row("Address", rec.name && rec.address ? esc(titleCase(rec.address)) : "") +
+      row("Address", rec.name && rec.address && norm(rec.name) !== norm(rec.address) ? esc(titleCase(rec.address)) : "") +
       row("Walls", rec.walls ? esc(plain(rec.walls)) : rec.roof?.known?.brick ? "Brick<small> (OpenStreetMap)</small>" : "") +
       row("Roof", rec.roofCover ? esc(plain(rec.roofCover)) : "") +
       roofRows(rec, row) +
