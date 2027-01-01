@@ -119,19 +119,20 @@ export function createLife(ctx) {
   // A car's turn and lean on the road: heading h (radians from north) with its nose and side tipped to
   // the ground under its ends and sides, so a car on a hill sits on all four wheels. Writes into q.
   const slopeF = new THREE.Vector3(), slopeR = new THREE.Vector3(), slopeU = new THREE.Vector3(), slopeB = new THREE.Matrix4();
-  // The nose and side tip with the road but no steeper than a street (1 in 8): a kerb under one wheel
-  // does not stand the car on its side.
+  // The side tips no steeper than 1 in 8, so a kerb under one wheel does not stand the car on its side. The nose goes
+  // with the street, and the steepest here climb 1 in 4.
   const onSlope = (q, x, y, h, half = 5, side = 2.6) => {
     const s = Math.sin(h), c = Math.cos(h);
-    const tip = v => Math.max(-0.125, Math.min(0.125, v));
-    const rise = tip((tread(x + s * half, y + c * half, h) - tread(x - s * half, y - c * half, h)) / (2 * half)) * 2 * half;
-    const lean = tip((tread(x + c * side, y - s * side, h) - tread(x - c * side, y + s * side, h)) / (2 * side)) * 2 * side;
+    const tip = (v, most) => Math.max(-most, Math.min(most, v));
+    const rise = tip((tread(x + s * half, y + c * half, h) - tread(x - s * half, y - c * half, h)) / (2 * half), 0.25) * 2 * half;
+    const lean = tip((tread(x + c * side, y - s * side, h) - tread(x - c * side, y + s * side, h)) / (2 * side), 0.125) * 2 * side;
     slopeF.set(s, rise / (2 * half), -c).normalize();
     slopeR.set(c, lean / (2 * side), s);
     slopeU.crossVectors(slopeR, slopeF).normalize();
     slopeR.crossVectors(slopeF, slopeU).normalize();
     return q.setFromRotationMatrix(slopeB.makeBasis(slopeR, slopeU, slopeF.negate()));
   };
+  const ABOUT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
   let stations = null, plan = null;
   const signalSets = new Map(); // tile key -> [signal {set, s}]
   const near = new THREE.Group();
@@ -143,10 +144,11 @@ export function createLife(ctx) {
   // Detailed car models (cars.mjs). Until they load, or if they fail, the simple vehicles.js cars stay.
   // carDetail: "auto" (detailed until frames run slow), "detailed" or "simple" (setCarDetail).
   // Nothing is fetched until the page calls setCarDetail, so tests and Geometry-only use load no models.
-  let fleet = null, loading = false, carDetail = "auto", autoOff = false, slowStrikes = 0, started = false;
+  let fleet = null, loading = false, carDetail = "auto", autoOff = false, lighter = false, slowStrikes = 0, started = false;
   const timed = [];
   let timedMs = 0, lastNow = 0;
   const fineOn = () => !!fleet && (carDetail === "detailed" || (carDetail === "auto" && !autoOff));
+  const closeFt = () => lighter ? 0 : DETAIL.ft[ctx.phone() ? 1 : 0]; // within this a car is one of the detailed models
   function resetParked() {
     if (parkedMeshes) for (const s of parkedMeshes) for (const m of s.meshes) near.remove(m);
     parkedMeshes = null;
@@ -162,7 +164,7 @@ export function createLife(ctx) {
     }, e => console.warn("Detailed cars did not load; using the simple ones.", e));
   }
   function applyCarDetail() {
-    if (!fineOn()) for (const c of cars) unDetail(c);
+    if (!fineOn() || lighter) for (const c of cars) if (!fineOn() || !c.model?.far) unDetail(c);
     resetParked();
     wantCars();
   }
@@ -170,7 +172,7 @@ export function createLife(ctx) {
     if (!["auto", "detailed", "simple"].includes(mode) || (started && mode === carDetail)) return carState();
     started = true;
     carDetail = mode;
-    autoOff = false;
+    autoOff = lighter = false;
     slowStrikes = 0;
     timed.length = 0;
     timedMs = 0;
@@ -178,14 +180,14 @@ export function createLife(ctx) {
     return carState();
   }
   function carState() {
-    return {mode: carDetail, drawing: fineOn() ? "detailed" : "simple", autoOff, loaded: !!fleet};
+    return {mode: carDetail, drawing: !fineOn() ? "simple" : lighter ? "lighter" : "detailed", autoOff, loaded: !!fleet};
   }
   // Auto: time frames only while detailed cars are on screen.
   // `now` is the frame's own timestamp: the shell caps dt at 0.1 s, which would hide a slow machine.
   function timeFrame(now) {
     const ms = now - lastNow;
     lastNow = now;
-    if (carDetail !== "auto" || autoOff || !fineOn() || !(ms > 0) || ms > SLOW_FRAMES.ignore) return;
+    if (carDetail !== "auto" || autoOff || !fineOn() || !(ms > 0) || ms > SLOW_FRAMES.ignore || ctx.W.loading) return; // while streets load, frames are slow for other reasons
     timed.push(ms);
     timedMs += ms;
     if (timedMs < SLOW_FRAMES.windowMs) return;
@@ -194,7 +196,10 @@ export function createLife(ctx) {
     timedMs = 0;
     slowStrikes = verdict.strikes;
     if (!verdict.slow) return;
-    autoOff = true;
+    // First the lighter models, a fifth of the work, and only if frames stay slow the simple cars.
+    autoOff = lighter;
+    lighter = true;
+    slowStrikes = 0;
     applyCarDetail();
     ctx.emit("cars", carState());
   }
@@ -744,7 +749,7 @@ export function createLife(ctx) {
     }
     const trucks = parkedMeshes.filter(s => s.truck), autos = parkedMeshes.filter(s => !s.truck && !s.fine);
     parkedWaits = false;
-    const reach = DETAIL.ft[ctx.phone() ? 1 : 0], farReach = DETAIL.far.ft[ctx.phone() ? 1 : 0];
+    const reach = closeFt(), farReach = DETAIL.far.ft[ctx.phone() ? 1 : 0];
     const counts = new Map();
     parkedClose.length = 0;
     parkedDrawn.length = 0;
@@ -1132,7 +1137,7 @@ export function createLife(ctx) {
   let detailed = 0;
   function detail(c, d) {
     if (c.kind !== "car" || !fineOn()) return;
-    const k = ctx.phone() ? 1 : 0, reach = DETAIL.ft[k], fine = c.model && !c.model.far, {type} = pick(c.id);
+    const k = ctx.phone() ? 1 : 0, reach = closeFt(), fine = c.model && !c.model.far, {type} = pick(c.id);
     if (d > DETAIL.far.ft[k] + 40) return unDetail(c);
     let next = null;
     if (!fine && d < reach && detailed < DETAIL.moving[k]) next = fleet.moving(c.id) || void wantNear(type);
@@ -1442,7 +1447,10 @@ export function createLife(ctx) {
         const steer = wrap(p.heading - c.shown); // easing round a corner: the bars turn into it, the rider leans
         c.npc.place(p.x, p.y, c.shown, tread(p.x, p.y, c.shown) + ROAD_Z)
           .update(dt, {speed: c.v, steer: clamp(-steer * 2, -0.4, 0.4), lean: clamp(steer * 0.8, -0.25, 0.25), look: ctx.camera.position});
-      } else poseActor(c.actor, {x: p.x, y: p.y, heading: c.shown, elevation: tread(p.x, p.y, c.shown) + ROAD_Z}, c.bike ? -c.wheel : c.wheel);
+      } else {
+        poseActor(c.actor, {x: p.x, y: p.y, heading: c.shown, elevation: tread(p.x, p.y, c.shown) + ROAD_Z}, c.bike ? -c.wheel : c.wheel);
+        onSlope(c.actor.quaternion, p.x, p.y, c.shown, c.len * 0.32); // from axle to axle: level, its uphill wheels would be in the road
+      }
       // A car the walker is about to stand inside (the walker walks the street line) is not drawn through
       // the camera: hidden within BODY_CLEAR ft of its body, shown again a foot further off. Beside it, or
       // in front of or behind it in a queue, it stays in view.
@@ -1666,7 +1674,7 @@ export function createLife(ctx) {
     const spot = {x: a.rear.x - hx * BUS_REAR_AXLE + hy * offset, y: a.rear.y - hy * BUS_REAR_AXLE - hx * offset, heading: a.heading};
     const {x, y} = ctx.get("proposal")?.steer(spot) || spot;
     mesh.position.set(x, tread(x, y, a.heading) + lift, -y);
-    mesh.rotation.y = -a.heading + Math.PI;
+    onSlope(mesh.quaternion, x, y, a.heading, 12).multiply(ABOUT); // a bus model faces backwards
     // The wheels roll with the distance driven, at most a wheel turn a frame so a jump along the
     // route does not spin them; drawn only near the camera.
     o.roll = ((o.roll || 0) + Math.min(moved, 10) / BUS_WHEEL_R) % (Math.PI * 2);
@@ -1946,17 +1954,17 @@ export function createLife(ctx) {
     let n = 0;
     for (const c of cars) {
       if (!c.at || n >= 120) continue;
-      q.setFromAxisAngle(up, -c.shown);
+      onSlope(q, c.at.x, c.at.y, c.shown); // the shade lies on the slope too
       b.setMatrixAt(n++, m.compose(p.set(c.at.x, tread(c.at.x, c.at.y, c.at.heading) + ROAD_Z + 0.03, -c.at.y), q, sc.set(c.bike ? 2.2 : 7.6, 1, c.len + 2.5)));
     }
     for (const o of buses) {
       if (!o.at || n >= 120) continue;
-      q.setFromAxisAngle(up, -o.at[2]);
+      onSlope(q, o.at[0], o.at[1], o.at[2], 12);
       b.setMatrixAt(n++, m.compose(p.set(o.at[0], (o.at.length > 2 ? tread(o.at[0], o.at[1], o.at[2]) : ground(o.at[0], o.at[1])) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
     }
     for (const o of liveNow.values()) {
       if (o.kind !== "bus" || !o.at || n >= 120) continue;
-      q.setFromAxisAngle(up, -o.at[2]);
+      onSlope(q, o.at[0], o.at[1], o.at[2], 12);
       b.setMatrixAt(n++, m.compose(p.set(o.at[0], (o.at.length > 2 ? tread(o.at[0], o.at[1], o.at[2]) : ground(o.at[0], o.at[1])) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
     }
     // [integration r2] Soft contact under each person's feet, on the sidewalk they walk on.

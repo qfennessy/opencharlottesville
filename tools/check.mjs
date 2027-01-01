@@ -846,6 +846,26 @@ for (const place of places) {
       });
       if (!(Math.abs(got.top - 538.2) < 1.5) || got.records !== 1) problems.push("the tent is not drawn once from its measurements: " + JSON.stringify(got));
     }
+    if (place === "belmont" && options.mode !== "geometry") {
+      // A simple car leans with its street: kept level, its uphill wheels were up to 8 inches in the road. 4th Street NW is steep.
+      const cars = await page.evaluate(async () => {
+        const {ctx, modules} = cvilleWalk, v = new ctx.THREE.Vector3(), box = new ctx.THREE.Box3(), mode = modules.life.carState().mode, out = [];
+        modules.movement.goTo(940, -1560, 140);
+        modules.life.setCarDetail("simple");
+        for (let k = 0; k < 60 && out.length < 80; k++) {
+          await new Promise(done => setTimeout(done, 400));
+          for (const o of ctx.world.getObjectByName("street life").children) {
+            const shape = !o.isInstancedMesh && o.visible && o.children[0]?.geometry?.attributes?.position, long = shape ? box.setFromBufferAttribute(shape).getSize(v).z : 0;
+            if (long < 14 || long > 27 || ctx.get("decks").level(o.position.x, -o.position.z, 0, 1) !== null) continue;
+            o.updateMatrixWorld(true);
+            out.push(Math.min(...[[-3, -1], [3, -1], [-3, 1], [3, 1]].map(([x, z]) => (v.set(x, 0, z * long * 0.32).applyMatrix4(o.matrixWorld), v.y - ctx.data.terrain.surface(v.x, -v.z)))));
+          }
+        }
+        modules.life.setCarDetail(mode);
+        return {seen: out.length, sunk: out.filter(d => d < -0.2).length};
+      });
+      if (!cars.seen || cars.sunk > cars.seen / 20) problems.push(`${cars.sunk} of ${cars.seen} readings have a car's wheels in the road`);
+    }
     if (place === "scott-stadium") {
       // The stadium is drawn once, up to its light masts, and the ground under it leaves the field and the seats clear.
       const got = await page.evaluate(() => {
