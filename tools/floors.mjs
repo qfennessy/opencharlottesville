@@ -412,6 +412,8 @@ for (const b of then.buildings) {
   if (!(b.floors >= 1 && b.floors <= 6 && b.feet >= 8 && b.feet <= 110)) thenFaults.push(`building ${b.id} of 1907 has ${b.floors} floors and ${b.feet} ft`);
 }
 if (/negro|colou?red|\bcol'?d\b|chinese|\bblack\b/i.test(JSON.stringify(then) + JSON.stringify(read("build/map_1907.json")))) thenFaults.push("a word for race is in the files of 1907");
+// Names printed on a map of up to 1940 are published (owner, 2027-01-01).
+for (const name of ["Norman Building", "Walker Building", "Geo. B. Marshall Jr.", "Wood, Vest & Co.", "Way Carriage Co.", "Central Coal Co."]) if (!then.buildings.some(b => b.name === name)) thenFaults.push(name + " is on the map of 1907 but not in its file");
 let gone = 0;
 for (const b of tileRows) {
   const at = middle(b[5][0][0]);

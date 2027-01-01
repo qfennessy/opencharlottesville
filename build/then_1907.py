@@ -106,7 +106,7 @@ for k in inside:
     kinds[kind] += 1
     rows.append({"id": b["id"], "kind": kind, "floors": b["floors"], "material": b["material"], "read": b["read"], "ring": ring(list(shapely.geometry.polygon.orient(s).exterior.coords)),
                  **({"feet": b["feet"], "printed": 1} if b.get("feet") else {"feet": then_height(b, kind, printed)}),
-                 **{key: b[key] for key in ("use", "basement", "as_tall_as") if b.get(key)}, **({"sign": sign} if (sign := then_sign(b.get("use", ""), kind)) else {})})
+                 **{key: b[key] for key in ("use", "name", "basement", "as_tall_as") if b.get(key)}, **({"sign": sign} if (sign := then_sign(b.get("use", ""), kind)) else {})})
 if not court_parts:
     sys.exit("The courthouse is missing from the map's buildings.")
 

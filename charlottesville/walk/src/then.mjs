@@ -256,13 +256,13 @@ export function createThen(ctx) {
   const count = n => (n % 1 ? Math.floor(n) + "½" : String(n));
   function buildingCard(b) {
     const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "", art = ctx.style().name === "illustrated", porch = b.kind === "porch";
-    const title = b.use || (b.kind === "house" ? "Dwelling" : porch ? "Porch" : "Building with no use on the map");
+    const title = b.name || b.use || (b.kind === "house" ? "Dwelling" : porch ? "Porch" : "Building with no use on the map");
     const height = b.printed ? `${b.feet} ft<small>As the map prints it${b.kind === "church" ? ", to the eaves. The roof above is drawn" : ""}.</small>`
       : `About ${b.feet} ft <b>estimated</b><small>${porch ? "The map gives none for a porch." : ["house", "outbuilding"].includes(b.kind) || b.material === "wood" ? "10 ft for each floor on the map, and a little for the roof." : "From the floors: the middle height that this map prints for other buildings with as many."}</small>`;
     const floors = `${count(b.floors)}${b.basement ? ", and a basement" : ""}<small>${b.as_tall_as ? `One floor, as tall as ${count(b.as_tall_as)}. ` : ""}${READ[b.read][0].toUpperCase() + READ[b.read].slice(1)}.</small>`;
-    return `<h2 id="infoTitle">${esc(title)}</h2><p class="sub">As the map of October 1907 draws it</p><dl class="facts">${row("Floors", floors)}${row("Height", height)}${row("Built of", BUILT[b.material])}` +
+    return `<h2 id="infoTitle">${esc(title)}</h2><p class="sub">As the map of October 1907 draws it</p><dl class="facts">${row("Use", b.name && b.use)}${row("Floors", floors)}${row("Height", height)}${row("Built of", BUILT[b.material])}` +
       (b.sign && art ? row("Sign", "The map’s word for the business. What the sign said is not known.") : "") + `</dl>` +
-      `<p class="real">${cardLine({recorded: ["outline", ...(b.read === "guess" ? [] : ["floors"]), ...(b.material === "special" ? [] : ["material"]), ...(b.printed ? ["height"] : [])],
+      `<p class="real">${cardLine({recorded: [...(b.name ? ["name"] : []), "outline", ...(b.read === "guess" ? [] : ["floors"]), ...(b.material === "special" ? [] : ["material"]), ...(b.printed ? ["height"] : [])],
         estimated: [...(b.printed ? [] : ["height"]), ...(b.read === "guess" ? ["floors"] : [])], drawn: art ? (porch ? ["posts", "colours"] : ["roof", "windows", "doors", "colours"]) : []})}</p>` + sheet(b);
   }
   const groundCard = what => `<h2 id="infoTitle">Downtown in 1907</h2><p class="sub">You tapped ${what}</p><p>The map shows where the streets and lots were. What the ground looked like is drawn, and it lies on today’s ground, which may have changed.</p>` + sheet({sheet: 2});
