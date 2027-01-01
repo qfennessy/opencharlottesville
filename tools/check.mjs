@@ -263,11 +263,12 @@ for (const place of places) {
     if (options.mode === "geometry") {
       for (const w of width >= 791 ? [800, 1080, width] : [width]) {
         await page.setViewportSize({width: w, height});
-        await page.waitForTimeout(300); // the panels move down with the row of buttons
-        const hit = await page.evaluate(() => {
+        const covered = () => page.evaluate(() => {
           const at = s => document.querySelector(s).getBoundingClientRect(), key = at("#geoKey");
           return ["#placeBar", "#helpers", "header"].filter(s => { const r = at(s); return r.width && key.left < r.right && key.right > r.left && key.top < r.bottom && key.bottom > r.top; }).concat(key.width && key.left >= 0 && key.right <= innerWidth ? [] : ["the edge of the window"]);
         });
+        let hit = await covered();
+        for (let k = 0; hit.length && k < 20 * SLOW; k++) await page.waitForTimeout(250), hit = await covered(); // the panels move down with the row of buttons, a frame later
         if (hit.length) problems.push(`the key of Records only is under ${hit.join(" and ")} at ${w} px`);
       }
     }
@@ -961,12 +962,11 @@ for (const place of places) {
         const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         return !e.contains(hit);
       });
-      const says = document.querySelector("#photoSays").textContent;
       modules.movement.setView("roof");
       const above = {href: photo.getAttribute("href"), disabled: photo.getAttribute("aria-disabled"), says: document.querySelector("#photoSays").textContent};
       modules.movement.setView("street");
       return {pano: pano.href, lat, lon, heading: Number(pano.searchParams.get("heading")), want: Math.round(ctx.state.heading) % 360, rel: photo.rel + " " + photo.target,
-        issue: issue.origin + issue.pathname, title: issue.searchParams.get("title"), form: issue.searchParams.get("template"), mail, open, body: issue.searchParams.get("where"), spot: spot && spot.slice(1).map(Number), covered, inside: box.left >= 0 && box.right <= innerWidth, above, says};
+        issue: issue.origin + issue.pathname, title: issue.searchParams.get("title"), form: issue.searchParams.get("template"), mail, open, body: issue.searchParams.get("where"), spot: spot && spot.slice(1).map(Number), covered, inside: box.left >= 0 && box.right <= innerWidth, above};
     });
     if (!out.pano.startsWith("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=") || !(out.lat > 37.9 && out.lat < 38.2 && out.lon > -78.6 && out.lon < -78.3) ||
       out.heading !== out.want || out.rel !== "noopener _blank") problems.push("the street photo link is wrong: " + out.pano);
@@ -974,7 +974,9 @@ for (const place of places) {
       problems.push("the mistake report is wrong: " + JSON.stringify([out.issue, out.title, out.spot, out.mail]));
     if (!/^    id: where$/m.test(await readFile(new URL("../.github/ISSUE_TEMPLATE/mistake.yml", import.meta.url), "utf8"))) problems.push("the report fills a box that the GitHub form does not have");
     if (out.covered || !out.inside) problems.push("the Street photo and mistake buttons are covered or off the screen");
-    if (/indoor/.test(out.says) !== (place === "downtown-mall")) problems.push("the words by the Street photo button are wrong: " + out.says);
+    // The words follow the walker twice a second, later on a slow machine. An earlier test may have sent the walker to the Mall.
+    const words = await page.waitForFunction(() => { const {x, y} = cvilleWalk.ctx.state; return /indoor/.test(document.querySelector("#photoSays").textContent) === Math.hypot(x - 2618, y + 2260) < 60; }, null, {timeout: 10000 * SLOW, polling: 250}).catch(() => null);
+    if (!words) problems.push("the words by the Street photo button are wrong: " + await page.evaluate(() => [document.querySelector("#photoSays").textContent, cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, location.hash].join(" ")));
     if (out.above.href !== null || out.above.disabled !== "true" || !/Street view/.test(out.above.says)) problems.push("the street photo link is not off above the roofs: " + JSON.stringify(out.above));
     if (out.spot) {
       // The link in the report puts the walker back on that spot, facing the same way. A card's records come along.
