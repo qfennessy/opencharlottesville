@@ -9,7 +9,7 @@
 //
 // Interface: createThen(ctx) -> {ready(), on(): the year or 0, set(year), wire(), mode(), frame(), hides(x, y), hidesRow(row),
 //   lift(x, y), trim(features, key), rows(key), heights(map), info(row), sign(row), wall(row), card(rec), boxes(), keep(line)}
-import {inRings, tileKey, tileOf} from "./geo.mjs";
+import {cells, inRings, tileKey, tileOf} from "./geo.mjs";
 import {cardLine} from "./real.mjs";
 import {orientedBox, outlines} from "./fronts.mjs";
 
@@ -167,16 +167,15 @@ export function createThen(ctx) {
       tri(colour, [...a, foot(...a)], [...c, foot(...c)], [...c, z]);
       tri(colour, [...a, foot(...a)], [...c, z], [...a, z]);
     });
-    const flat = (colour, rings, z, split = 0) => {
+    // With `grid` (the terrain) a shape is cut along the edges of the ground's own triangles, so it lies on the ground
+    // everywhere. Cut any other way, its pieces bridge the hollows and the ground shows through at the humps.
+    const flat = (colour, rings, z, grid = null) => {
       const [outer, ...holes] = rings.map(r => r.map(p => new THREE.Vector2(...p))), pts = [outer, ...holes].flat();
-      const cut = (a, b, c) => {
-        const d = [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)], most = Math.max(...d);
-        if (!split || most < split) return tri(colour, ...[a, b, c].map(p => [p.x, p.y, z(p.x, p.y)]));
-        const k = d.indexOf(most), [p, q, r] = [[a, b, c], [b, c, a], [c, a, b]][k], h = p.clone().add(q).multiplyScalar(0.5);
-        cut(p, h, r);
-        cut(h, q, r);
-      };
-      for (const t of THREE.ShapeUtils.triangulateShape(outer, holes)) cut(...t.map(i => pts[i]));
+      for (const t of THREE.ShapeUtils.triangulateShape(outer, holes)) {
+        const whole = t.map(i => [pts[i].x, pts[i].y]);
+        for (const piece of grid ? cells(whole, grid) : [whole])
+          for (let k = 2; k < piece.length; k++) tri(colour, ...[piece[0], piece[k - 1], piece[k]].map(p => [...p, z(...p)]));
+      }
     };
     const mesh = (name, userData) => {
       const g = new THREE.BufferGeometry();
@@ -208,10 +207,10 @@ export function createThen(ctx) {
   }
 
   function ground({doc, year, when}) {
-    const art = ctx.style().name === "illustrated", surface = data.terrain.surface, out = [], split = doc.area.length > 1 ? 22 : 15; // the University is four times as large
+    const art = ctx.style().name === "illustrated", surface = data.terrain.surface, out = [];
     const lay = (name, sets, colour, lift, what) => {
       const m = builder();
-      for (const rings of sets) m.flat(colour, rings.map(pairs), (x, y) => surface(x, y) + lift, split);
+      for (const rings of sets) m.flat(colour, rings.map(pairs), (x, y) => surface(x, y) + lift, data.terrain);
       const mesh = m.mesh(name, {kind: "then", record: {then: name}, describe: () => groundCard(what, {doc, year}), source: "Sanborn map of " + when});
       if (art) {
         mesh.userData.illustration = `ground, streets and sidewalks of ${year}: their colours and edges`;

@@ -8,7 +8,7 @@ import {createRequire} from "node:module";
 import {terrain} from "../charlottesville/walk/src/geo.mjs";
 import {drawnWalls, FACADES} from "../charlottesville/walk/src/facades.mjs";
 import {landmarkFaults, POSTS, SCANNED} from "../charlottesville/walk/src/scanned.mjs";
-import {driveGraph, drivewayIndex, furniturePlan, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
+import {driveGraph, drivewayIndex, furniturePlan, lampPlanner, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
 import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlottesville/walk/src/shopstreets.mjs";
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
 import {boxOf, roofParts} from "../charlottesville/walk/src/meshes.mjs";
@@ -260,8 +260,14 @@ if (lost2.length) roadFaults.push(`${lost2.length} streets have changed since da
 const kerbside = furniturePlan(graph, {walks, drives: drivewayIndex(raw["city:driveways"]), lamps: false}).parked.map(c => ({...c, u: Math.sin(c.h), v: Math.cos(c.h)}))
   .filter(c => [-8, 0, 8].some(d => onRoad(c.x + c.u * d, c.y + c.v * d))), astray = kerbside.filter(c => !onRoad(c.x, c.y)); // h is clockwise from north
 if (kerbside.length < 8000 || astray.length > kerbside.length / 100) roadFaults.push(`${astray.length} of ${kerbside.length} cars parked beside a City street stand off its pavement, such as at ${astray.slice(0, 3).map(c => Math.round(c.x) + "," + Math.round(c.y)).join(" ")}`);
+// Poles, lamps and street-name signs keep off it too. The few left at the round end of a street the walk leaves out (paved in life.mjs).
+const lots = polygonIndex([...raw["city:parking"] || read("data/city/parking.json").features, ...raw["osm:parking"] || read("data/osm/parking.json").features]);
+const lamper = lampPlanner(graph, {walks, lots, drives: drivewayIndex(raw["city:driveways"])}), posts = graph.edges.flatMap(e => lamper.edge(e)), inRoad = posts.filter(l => onRoad(l.x, l.y));
+const plates = furniturePlan(graph, {walks, lots, drives: drivewayIndex(raw["city:driveways"]), lamps: false}).names, platesInRoad = plates.filter(n => onRoad(n.x, n.y));
+if (posts.length < 20000 || inRoad.length > posts.length * 0.015) roadFaults.push(`${inRoad.length} of ${posts.length} lamps and poles stand on the pavement, such as at ${inRoad.slice(0, 3).map(l => Math.round(l.x) + "," + Math.round(l.y)).join(" ")}`);
+if (plates.length < 1900 || platesInRoad.length > plates.length * 0.09) roadFaults.push(`${platesInRoad.length} of ${plates.length} street-name signs stand on the pavement`);
 for (const f of roadFaults) console.log("FAIL", f);
-if (!roadFaults.length) console.log(`ok   ${roadSides.size} streets have the City's own edges, and ${kerbside.length - astray.length} of ${kerbside.length} cars parked beside them stand on the pavement`);
+if (!roadFaults.length) console.log(`ok   ${roadSides.size} streets have the City's own edges, and ${kerbside.length - astray.length} of ${kerbside.length} cars parked beside them stand on the pavement`), console.log(`ok   ${posts.length} lamps and poles and ${plates.length} street-name signs are planned, all but ${inRoad.length + platesInRoad.length} of them off the pavement`);
 
 // A bridge meets the ground at both ends, is no steeper than a street, and leaves room for what passes below it.
 // A railway bridge clears the street, the track never jumps or dips where the walk goes, and no street that crosses on the level is walled off.

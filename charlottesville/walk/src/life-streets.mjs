@@ -471,6 +471,27 @@ export function onRoad(g, x, y, margin = 0.3) {
   return hit;
 }
 
+/**
+ * True when (x, y) lies on the pavement of any street, as far out as the City's outline of its streets goes on that side
+ * (sideAt), or within `margin` feet (negative: outside) of it. Use this for what must stand off the road.
+ */
+export function onPavement(g, x, y, margin = -1) {
+  if (onRoad(g, x, y, margin)) return true;
+  let hit = false;
+  g.index.near(x, y, 45, e => {
+    if (hit || !e.sides) return;
+    const {pts, cum} = e;
+    for (let k = 2; k < pts.length && !hit; k += 2) {
+      const ax = pts[k - 2], ay = pts[k - 1], dx = pts[k] - ax, dy = pts[k + 1] - ay, L2 = dx * dx + dy * dy || 1;
+      const t = ((x - ax) * dx + (y - ay) * dy) / L2;
+      if (t < 0 || t > 1) continue;
+      const off = ((x - ax) * dy - (y - ay) * dx) / Math.sqrt(L2); // over 0 to the right of the line
+      if (Math.abs(off) < sideAt(e.sides, e.from + cum[k / 2 - 1] + t * Math.sqrt(L2), off > 0 ? 1 : -1) - margin) hit = true;
+    }
+  });
+  return hit;
+}
+
 /** A lookup of City polygons (driveways, sidewalks; flat tenths rings) by point. */
 export const polygonIndex = features => drivewayIndex(features);
 
@@ -541,7 +562,7 @@ export function roadOffset(walks, e, s, side, x, y, nx, ny) {
  * Main streets get davit lamps on both sides, staggered; side streets wooden utility poles on one side; streets
  * that `posts(e)` picks get short lantern posts on both sides.
  */
-export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: walkClear = () => true, posts = () => false} = {}) {
+export function lampPlanner(g, {avoid = [], drives = null, lots = null, walks = null, clear: walkClear = () => true, posts = () => false} = {}) {
   const clear = clearance(avoid);
   const p = {x: 0, y: 0, dx: 1, dy: 0};
   const junctionClear = (e, n) => {
@@ -576,9 +597,9 @@ export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: 
         const kerb = roadOffset(walks, e, s, side, p.x, p.y, nx, ny);
         const off = kerb + (post ? 1.6 : major ? 2.2 : 2.6);
         const x = p.x + nx * off, y = p.y + ny * off;
-        if (clear(x, y) || (drives && drives.hit(x, y, 2)) || !walkClear(x, y)) continue;
+        if (clear(x, y) || (drives && drives.hit(x, y, 2)) || (lots && lots.hit(x, y)) || !walkClear(x, y)) continue;
         // Off every other carriageway, unless the City maps a sidewalk right there.
-        if (walks ? !walks.hit(x, y, 0.3) && onRoad(g, x, y, -1) : onRoad(g, x, y, -1)) continue;
+        if (walks ? !walks.hit(x, y, 0.3) && onPavement(g, x, y) : onPavement(g, x, y)) continue;
         if (sideTaken(x, y, -nx, -ny, spacing)) continue;
         const lamp = {x, y, u: -nx, v: -ny, kind: post ? "post" : major ? "davit" : "utility", edge: e.id};
         lamps.push(lamp);
@@ -615,9 +636,9 @@ export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: 
  * blades [{x, y, names: [a, b], angle}]. `avoid` lists [x, y, r] points to keep clear (crossings,
  * signals, stops); `drives` is a drivewayIndex.
  */
-export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks = null, clear: walkClear = () => true, lamps: withLamps = true} = {}) {
+export function furniturePlan(g, {avoid = [], drives = null, lots = null, signals = [], walks = null, clear: walkClear = () => true, lamps: withLamps = true} = {}) {
   const parked = [], names = [];
-  const lamper = withLamps ? lampPlanner(g, {avoid, drives, walks, clear: walkClear}) : null;
+  const lamper = withLamps ? lampPlanner(g, {avoid, drives, lots, walks, clear: walkClear}) : null;
   const lamps = [];
   const clear = clearance(avoid);
   const signalAt = clearance(signals.map(s => [s.x, s.y, 120]));
@@ -690,10 +711,10 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
     const k0 = Math.min(off / Math.max(0.5, sin), off * 1.8);
     // Out past the kerb of a flared or skewed corner when the first spot is still carriageway.
     let x = 0, y = 0, ok = false;
-    for (const k of [k0, k0 * 1.25, k0 * 1.55]) {
+    for (const k of [k0, k0 * 1.25, k0 * 1.55, k0 * 1.9, k0 * 2.3]) {
       x = n.x + cx * k;
       y = n.y + cy * k;
-      if (!onRoad(g, x, y, -1)) {
+      if (!onPavement(g, x, y) && !(lots && lots.hit(x, y))) {
         ok = true;
         break;
       }

@@ -112,6 +112,29 @@ export function widen(line, w, joins = true) {
   return out;
 }
 
+/**
+ * A path without the piece of it that lies on a street. OpenStreetMap ends a path at the middle line of the street it
+ * comes to; drawn so, a strip of concrete stops halfway over the road. edge(x, y): tenths of a foot to the nearest
+ * street's edge, negative on it.
+ */
+export function offStreet(line, edge) {
+  const cut = l => {
+    if (!(edge(l[0], l[1]) < -40)) return l;
+    for (let k = 2, gone = 0; k < l.length; k += 2) {
+      const x = l[k - 2], y = l[k - 1], dx = l[k] - x, dy = l[k + 1] - y, len = Math.hypot(dx, dy);
+      for (let d = 0; d < len; d += 5) {
+        if (gone + d > 500) return l; // along the street, not up to it
+        const at = [x + (dx * d) / len, y + (dy * d) / len];
+        if (edge(...at) >= 0) return [...at.map(Math.round), ...l.slice(k)];
+      }
+      gone += len;
+    }
+    return l;
+  };
+  const turned = l => l.reduce((out, _, i) => (i & 1 ? out : [l[i], l[i + 1], ...out]), []);
+  return turned(cut(turned(cut([...line]))));
+}
+
 /** Segments of a set of lines in a 50 ft grid, for nearest-street queries. */
 function segmentIndex(items) {
   const cell = 500, grid = new Map();
@@ -860,7 +883,7 @@ export function streetSection(layers, trees = []) {
   const index = segmentIndex(streets.flatMap(f => lines(f.g).map(line => ({line, half: roadWidth(f.tags) * 5}))));
   // Outside the city (c, set by build/county.py) no outline of a sidewalk exists, so a mapped line is drawn 5 ft wide.
   const walkLines = get("osm:sidewalks").filter(f => f.kind === "line" && (!city || f.c));
-  const walks = [...(city ? areas(["city:sidewalks"]) : []), ...walkLines.flatMap(f => lines(f.g).flatMap(l => widen(l, 5)))];
+  const walks = [...(city ? areas(["city:sidewalks"]) : []), ...walkLines.flatMap(f => lines(f.g).flatMap(l => widen(offStreet(l, index.edge), 5)))];
   // The finish (kerb fitting, surface kinds, tree pits, paint pairs) costs a few hundred milliseconds,
   // so each piece is worked out the first time a block asks for it.
   let grid;
@@ -907,12 +930,12 @@ export function streetSection(layers, trees = []) {
   // The Downtown Mall: City sidewalk outline inside the City's own Mall outline, drawn as brick.
   const mall = city ? get("city:sidewalks").filter(shapes).flatMap(f => polygonsOf(lines(f.g)).map(() => f.p.Type === "MALL")) : [];
   const kindsOfWalks = () => city ? walkKinds(walks, sidewalkLines, walkGrid()).map((k, i) => (mall[i] ? 2 : k))
-    : sidewalkLines.flatMap(f => lines(f.g).flatMap(l => widen(l, 5).map(() => surfaceKind(f.tags.surface === "asphalt" || BRICK.test(f.tags.surface || "") ? f.tags.surface : null))));
+    : sidewalkLines.flatMap(f => lines(f.g).flatMap(l => widen(offStreet(l, index.edge), 5).map(() => surfaceKind(f.tags.surface === "asphalt" || BRICK.test(f.tags.surface || "") ? f.tags.surface : null))));
   const footpaths = [], pathKinds = [];
   for (const f of get("osm:paths")) {
     if (f.kind !== "line" || f.tags.highway === "steps" || f.deck) continue;
     const kind = surfaceKind(f.tags.surface, 3);
-    for (const l of lines(f.g)) for (const q of widen(l, 5)) footpaths.push(q), pathKinds.push(kind);
+    for (const l of lines(f.g)) for (const q of widen(offStreet(l, index.edge), 5)) footpaths.push(q), pathKinds.push(kind);
   }
   const paved = f => (f.tags && f.tags.leisure === "plaza") || PAVED_AREA.test((f.tags && f.tags.surface) || "");
   // Hard courts: a pitch for a court sport is drawn as asphalt even when OpenStreetMap gives no
