@@ -215,20 +215,9 @@ def house(raw, name, title, struct, lidar, anchor, at, turns, front, boxes):
 
 def terrain():
     """The posts of the walk's ground, as viewer/geo.mjs builds them."""
-    read = lambda n: json.loads((ROOT / "data/layers" / n).read_text())
-    j, fine = read("terrain.json"), read("terrain-fine.json")
-    g = j["grid"]
-    z = np.array([np.cumsum(r) if j.get("differences") else r for r in j["values"]], float) / 10
-    R, C = z.shape[0] * 2 - 1, z.shape[1] * 2 - 1
-    v = np.empty((R, C))
-    v[::2, ::2], v[::2, 1::2] = z, (z[:, :-1] + z[:, 1:]) / 2
-    v[1::2, ::2], v[1::2, 1::2] = (z[1:] + z[:-1]) / 2, (z[1:, :-1] + z[:-1, 1:]) / 2
-    for k, row in enumerate(fine["values"]):
-        r = fine["row"] + k
-        skip = 1 if r & 1 else 2
-        for n, off in enumerate(row):
-            v[r, fine["col"] + skip - 1 + n * skip] += off / 10
-    return v, g["west"], g["north"], fine["step"]
+    from walk_ground import Ground
+    g = Ground(ROOT / "data")
+    return g.v, g.west, g.north, g.step
 
 
 def amphitheatre(raw):

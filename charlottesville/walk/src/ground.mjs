@@ -168,7 +168,7 @@ export function createGround(ctx) {
     const h = data.terrain.height, q = data.terrain.step;
     const fold = (x, y) => Math.max(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => Math.abs(h(x, y) + h(x + a * q, y + b * q) - h(x + a * q, y) - h(x, y + b * q)) / 2));
     const height = illustrated ? (x, y) => h(x, y) - SINK - Math.min(2, fold(x, y)) : h;
-    const ground = groundMesh(THREE, t.i, t.j, height, data.terrain.step, tex, st);
+    const ground = groundMesh(THREE, t.i, t.j, height, data.terrain, tex, st);
     ground.userData.painted = drawn;
     ground.userData.parcels = t.data.p;
     ground.receiveShadow = true;

@@ -17,6 +17,19 @@ test("every piece lies flat on the ground, and together they are the whole shape
   }
 });
 
+test("the edge of a road along the side of a cut is straight, whichever way the cut runs", () => {
+  // A road and a bank 20 ft high beside it, at 45 degrees to the grid. If every square were split the same way, one of the two would roll.
+  for (const way of [1, -1]) {
+    const high = (x, y) => (x - way * y > 30 ? 200 : 0);
+    const t = terrain({grid: {west: -500, north: 500, step: 25}, values: Array.from({length: 41}, (_, r) => Array.from({length: 41}, (_, c) => high(c * 25 - 500, 500 - r * 25))), min_ft: 0, max_ft: 20});
+    for (let s = -200; s < 200; s += 5) {
+      assert.equal(t.surface(s + 10, way * (s - 10)), 0);
+      assert.equal(t.surface(s + 30, way * (s - 30)), 20);
+      assert.ok(Math.abs(t.surface(s + 18.75, way * (s - 18.75)) - 10) < 1e-4);
+    }
+  }
+});
+
 test("the walker turns a square corner without a jump", () => {
   // North along x = 0 to (0, 0), then east: a fifth of a foot each frame.
   let at = [0, -60], far = 0, side = 0;

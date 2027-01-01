@@ -43,7 +43,7 @@ export function viewerTerrain(t, normal) {
   };
   return {
     enabled: true,
-    rising: true, // terrain() splits a square from its south-west to its north-east corner, so large pieces must be cut there too
+    rises: (i, j) => !t.falls(i, j), // which way terrain() splits a square, because large pieces must be cut there too
     data: {grid: {west: t.west, north: t.north}},
     elevationAt: (x, y) => t.surface(x, y),
     slopeAt,

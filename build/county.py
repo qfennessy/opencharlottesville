@@ -278,6 +278,7 @@ g.update(west=west, north=north, rows=len(whole), cols=cols)
 TERRAIN["min_ft"], TERRAIN["max_ft"] = round(float(Z.min()), 1), round(float(Z.max()), 1)
 # After the first of a row, each value is the difference from the one before it: half the size to download.
 TERRAIN["values"], TERRAIN["differences"] = np.diff(whole, axis=1, prepend=0).tolist(), 1
+TERRAIN.pop("fit", None)  # fine_ground.py sets the posts at streets again
 dump("layers/terrain.json", TERRAIN)
 
 # ---------- buildings ----------
