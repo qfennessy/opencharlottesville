@@ -18,7 +18,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
-from rules import then_height, then_kind, then_sign
+from rules import then_height, then_kind, then_sign, unspike
 
 DATA, HERE = Path(sys.argv[1]), Path(__file__).parent
 points = lambda text: [tuple(map(float, p.split(","))) for p in text.split()]  # feet on the walk's grid
@@ -154,6 +154,9 @@ for name, scene in SCENES.items():
             continue
         if s.area < 30 or s.buffer(-1.7).is_empty:  # a scrap of the trace, not a building
             continue
+        trimmed = Polygon(unspike(list(shapely.geometry.polygon.orient(s).exterior.coords)[:-1]))
+        if trimmed.is_valid and trimmed.area > 0.85 * s.area:
+            s = trimmed
         kind = then_kind(b, s.area)
         kinds[kind] += 1
         rows.append({"id": b["id"], "kind": kind, "floors": b["floors"], "material": b["material"], "read": b["read"], "ring": ring(list(shapely.geometry.polygon.orient(s).exterior.coords)),

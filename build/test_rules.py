@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fetch_city import LAYERS  # noqa: E402
-from rules import SURVEYS, condominium, crown_survey, mast, tree_point, office, unit_storeys, in_city, keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, then_height, then_kind, then_sign, tree_over_shed  # noqa: E402
+from rules import SURVEYS, condominium, crown_survey, mast, tree_point, office, unit_storeys, in_city, keep_tags, mapped_outline, old_survey_usable, permit, settle_height, state_outline_wins, then_height, then_kind, then_sign, tree_over_shed, unspike  # noqa: E402
 from signs import personal  # noqa: E402
 
 PRIVATE = re.compile(r"owner|creator|editor|edited.?(by|user)|contact|phone|e-?mail|applicant|contractor|taxpayer|mailing|inspector|surveyor|staff|description|comment|project_?name", re.I)
@@ -156,6 +156,13 @@ class Fields(unittest.TestCase):
         self.assertEqual(then_height(dict(material="brick", floors=2), "shop", {2: 24}), 24)
         self.assertEqual(then_height(dict(material="wood", floors=2), "house", {2: 24}), 28)
         self.assertEqual(then_height(dict(material="brick", floors=1, as_tall_as=2), "shop", {1: 13, 2: 24}), 24)
+
+    def test_a_spike_of_the_trace_goes_and_a_corner_stays(self):
+        house = [(0, 0), (30, 0), (30, 20), (0, 20)]
+        self.assertEqual(unspike(house), house)
+        self.assertEqual(unspike([(0, 0), (30, 0), (33, -5), (30, 20), (0, 20)]), [(0, 0), (30, 0), (30, 20), (0, 20)])
+        wedge = [(0, 0), (40, 0), (0, 30)]  # a house on a pointed lot has long sides
+        self.assertEqual(unspike(wedge), wedge)
 
     def test_a_sign_of_1907_names_a_business(self):
         self.assertEqual(then_sign("Groceries, dwelling above", "shop"), "Groceries")

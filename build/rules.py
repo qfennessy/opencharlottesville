@@ -1,6 +1,6 @@
 """The choices the build makes, kept apart so that build/test_rules.py can check them with nothing but Python:
 which roof height wins, which outline wins at the city line, and which fields are kept."""
-import re
+import re, math
 
 # ---------- which roof height wins (roof_levels.py) ----------
 LOW, HIGH = 7, 300   # feet above the ground: a measured height outside this is not a roof
@@ -147,6 +147,26 @@ def mast(height, width):
 SHOP = re.compile(r"grocer|drug|shoe|cloth|dry goods|furnishing|jewel|millin|restaurant|barber|music|book|hardware|furniture|meat|bakery|saloon|bank|store|theatre|confection|fruit|piano|wallpaper|"
                   r"undertak|harness|telegraph|express|cigar|chinaware|plumbing|sewing|sample room|lunch|photograph|laundry|general merchandise|billiard|commission|upholster|vacant|insurance|department|tailor|cobbler|news|moving pictures|pool", re.I)
 WORKS = re.compile(r"livery|warehouse|shed|stable|blacksmith|shop|mill|kiln|repository|machine|press|wood|coal|boiler|engine|wagon|feed|oil|junk|vault|bake|storage|creamery|depot|heater|oven|scales|marble|garage|vulcaniz|bottling|factory|power house|greenhouse|ice house|freight", re.I)
+
+
+def unspike(points):
+    """An outline without its thin spikes: corners under 60 degrees with a side under 9 ft, which the trace of an old map
+    leaves where a line met a wall. points: [(x, y), ...] in feet, counter-clockwise, first point not repeated."""
+    points = list(points)
+    while len(points) > 4:
+        least = None
+        for i, (x, y) in enumerate(points):
+            (ax, ay), (bx, by) = points[i - 1], points[(i + 1) % len(points)]
+            a, b = math.hypot(ax - x, ay - y), math.hypot(bx - x, by - y)
+            if min(a, b) < 0.01 or min(a, b) >= 9 or (x - ax) * (by - y) - (y - ay) * (bx - x) <= 0:
+                continue
+            angle = math.degrees(math.acos(max(-1, min(1, ((ax - x) * (bx - x) + (ay - y) * (by - y)) / a / b))))
+            if angle < 60 and (least is None or angle < least[0]):
+                least = angle, i
+        if least is None:
+            break
+        del points[least[1]]
+    return points
 
 
 def then_kind(b, area):

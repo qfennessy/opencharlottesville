@@ -76,6 +76,38 @@ export function terrain(json, fine = null, lower = []) {
   return {height, surface, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
 }
 
+/**
+ * A convex shape [[x, y], ...] cut along the edges of the triangles that terrain() is made of: the lines of its posts
+ * both ways, and the line across each square from its south-west to its north-east post. Each piece is flat on the ground.
+ */
+export function cells(shape, {west, north, step}) {
+  let parts = [shape];
+  for (const at of [([x]) => (x - west) / step, ([, y]) => (y - north) / step, ([x, y]) => (x - west - y + north) / step]) {
+    const next = [];
+    for (let part of parts) {
+      const d = part.map(at), last = Math.ceil(Math.max(...d) - 1e-6);
+      for (let k = Math.floor(Math.min(...d) + 1e-6) + 1; k < last; k++) {
+        const below = [], above = [];
+        part.forEach((p, i) => {
+          const q = part[(i + 1) % part.length], a = at(p) - k, b = at(q) - k;
+          if (a <= 1e-9) below.push(p);
+          if (a >= -1e-9) above.push(p);
+          if ((a < -1e-9 && b > 1e-9) || (a > 1e-9 && b < -1e-9)) {
+            const t = a / (a - b), m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+            below.push(m);
+            above.push(m);
+          }
+        });
+        if (below.length > 2) next.push(below);
+        part = above;
+      }
+      if (part.length > 2) next.push(part);
+    }
+    parts = next;
+  }
+  return parts;
+}
+
 export const tileOf = (x, y) => [Math.floor(x / TILE_FT), Math.floor(y / TILE_FT)];
 export const tileKey = (i, j) => i + "_" + j;
 
