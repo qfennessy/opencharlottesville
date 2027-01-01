@@ -816,7 +816,7 @@ for (const place of places) {
       // The tent is drawn once, up to its arch, and the open space under it has no wall.
       const got = await page.evaluate(() => {
         const {ctx, modules} = cvilleWalk, drawn = ctx.world.getObjectByName("Ting Pavilion");
-        return {top: drawn && new ctx.THREE.Box3().setFromObject(drawn).max.y, records: modules.buildings.near(3647, -2680, 60).filter(r => r.measured).length};
+        return {top: drawn && new ctx.THREE.Box3().setFromObject(drawn).max.y, records: modules.buildings.near(3647, -2680, 60).filter(r => r.measured && /Pavilion/.test(r.name)).length, names: modules.buildings.near(3647, -2680, 60).filter(r => r.measured).map(r => r.name)};
       });
       if (!(Math.abs(got.top - 538.2) < 1.5) || got.records !== 1) problems.push("the tent is not drawn once from its measurements: " + JSON.stringify(got));
     }
@@ -869,6 +869,42 @@ for (const place of places) {
       if (!got.tops.some(t => Math.abs(t - 611.6) < 0.5) || !(got.feet > 120 && got.feet < 140)) problems.push("the steeple on Jefferson Street is not drawn: " + JSON.stringify(got));
       const arches = await page.evaluate(() => { let n = 0; cvilleWalk.ctx.world.traverse(o => { if (o.name === "Church windows") n++; }); return n; });
       if (options.mode === "geometry" ? arches : arches < 3) problems.push(arches + " churches with tall windows near the Mall");
+    }
+    if (place === "downtown-mall" && (width < 791 || options.mode === "geometry" || process.env.GPU)) {
+      // Downtown in 1907: the switch brings its buildings with their cards and takes away today's, and then back again.
+      // GitHub draws in software, and there this took the desktop job to 14 of its 15 minutes, so it runs there on a phone's size and in Geometry.
+      await page.evaluate(() => { document.querySelector("#info .close")?.click(); cvilleWalk.modules.movement.goTo(2618, -2260, 297); });
+      const state = () => page.evaluate(() => {
+        const {ctx, modules} = cvilleWalk, close = r => Math.hypot((r.bbox[0] + r.bbox[2]) / 2 - 2618, (r.bbox[1] + r.bbox[3]) / 2 + 2260) < 350;
+        const list = modules.buildings.near(2618, -2260, 500).filter(close), old = list.filter(r => r.row >= 1e6);
+        return {old: old.length, today: list.length - old.length, hidden: list.filter(r => modules.then.hidesRow(r.row)).length, link: ctx.link().includes("then=1907"), ground: !!ctx.world.getObjectByName("Downtown in 1907")};
+      });
+      const settle = on => page.waitForFunction(on => cvilleWalk.modules.then.on() === on && cvilleWalk.stats().settled && cvilleWalk.modules.buildings.near(2618, -2260, 500).some(r => r.row >= 1e6) === on, on, {timeout: 90000 * SLOW, polling: 500}).catch(() => problems.push("downtown does not turn to " + (on ? "1907" : "today")));
+      if (!await page.locator("#then").isVisible()) problems.push("the switch to 1907 does not show on the Mall");
+      else {
+        await page.locator("#thenOld").click();
+        await settle(true);
+        await page.waitForTimeout(1500);
+        const old = await state();
+        if (old.old < 60 || old.today > 3 || old.hidden || !old.link || !old.ground) problems.push("downtown in 1907 is wrong: " + JSON.stringify(old));
+        await page.screenshot({path: join(options.out, `then-1907-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+        const text = await page.evaluate(() => {
+          const {modules, card} = cvilleWalk;
+          card(modules.buildings.near(2618, -2260, 300).find(r => modules.then.sign(r.row)));
+          const t = document.querySelector("#info").innerText;
+          document.querySelector("#info .close").click();
+          return t;
+        });
+        if (!/map of October 1907/.test(text) || !/Floors/.test(text) || !/Height/.test(text) || /Assessor|parcel/i.test(text)) problems.push("a building of 1907 has the wrong card: " + text.slice(0, 200));
+        if (options.mode === "geometry" && /Drawn:/.test(text)) problems.push("Geometry says something of 1907 is drawn");
+        await page.locator("#thenAbout").click();
+        if (!/Vinegar Hill/.test(await page.locator("#info").innerText())) problems.push("the note on 1907 does not say what is left out");
+        await page.evaluate(() => document.querySelector("#info .close").click());
+        await page.locator("#thenNow").click();
+        await settle(false);
+        const now = await state();
+        if (now.old || now.today < 20 || now.link || now.ground) problems.push("downtown does not come back to today: " + JSON.stringify(now));
+      }
     }
     if (place === "court-square") {
       // The sidewalk survey: turn it on, then tap the nearest curb ramp in view and read its card.

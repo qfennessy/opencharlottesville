@@ -113,10 +113,10 @@ export function createFindHomes(ctx, api) {
 
   async function distances() {
     if (near) return near;
-    if (!ctx.data.layers["osm:streets"]) throw new Error("the streets are still loading");
+    if (!ctx.data.today?.["osm:streets"]) throw new Error("the streets are still loading");
     const [bus, parks, schools] = await Promise.all([json("data/layers/bus-routes.json"), json("data/city/parks-rec.json"), json("data/walk/schools.json")]);
     const flat = g => (!g.length ? [] : typeof g[0] === "number" ? [g] : g.flatMap(flat));
-    return (near ||= createNear(walkLines(ctx.data.layers), {
+    return (near ||= createNear(walkLines(ctx.data.today), {
       stops: bus.stops.map(s => ({name: s.name, x: s.point[0], y: s.point[1]})),
       parks: parks.features.map(f => ({name: f.p.NAME, rings: flat(f.g)})),
       schools: schools.schools.map(s => ({name: s.name, rings: [s.g]})),
