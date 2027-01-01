@@ -262,6 +262,14 @@ for (const place of places) {
         await turned(want);
         if (await year() !== want) problems.push(`the Places menu opens ${key} in ${await year() || "today's city"}`);
       }
+      const address = () => page.evaluate(() => location.search + location.hash);
+      await page.evaluate(() => document.querySelector('#then [data-year="0"]').click());
+      await turned(0);
+      // A reload, or a link copied from the address bar, opens the year on the screen.
+      if (/then=|#vinegar-hill/.test(await address())) problems.push("the page's address still asks for 1920 after Today: " + await address());
+      await page.evaluate(() => document.querySelector('#then [data-year="1920"]').click());
+      await turned(1920);
+      if (!/[?&]then=1920\b/.test(await address())) problems.push("the page's address does not say 1920: " + await address());
       await page.evaluate(() => document.querySelector('#then [data-year="0"]').click());
       await turned(0);
     }
@@ -839,6 +847,16 @@ for (const place of places) {
       if (ranges.records !== 8 || ranges.tops.some((t, k) => Math.abs(t - [591.8, 593.7, 577.2, 599.75][k]) > 1.2)) problems.push("the Ranges are not drawn once: " + JSON.stringify(ranges));
     }
     if (place === "ting-pavilion") {
+      // Walk has somewhere to go from the opening view: it once stopped after 13 ft.
+      const walked = await page.evaluate(async () => {
+        const {modules} = cvilleWalk, a = modules.movement.position();
+        document.querySelector("#walk").click();
+        await new Promise(done => setTimeout(done, 6000));
+        const b = modules.movement.position();
+        document.querySelector("#walk").click();
+        return {feet: Math.hypot(b.x - a.x, b.y - a.y), says: document.querySelector("#notice").hidden ? "" : document.querySelector("#notice").textContent};
+      });
+      if (walked.feet < 15 || /End of this street/.test(walked.says)) problems.push("Walk stops by the opening view: " + JSON.stringify(walked));
       // The tent is drawn once, up to its arch, and the open space under it has no wall.
       const got = await page.evaluate(() => {
         const {ctx, modules} = cvilleWalk, drawn = ctx.world.getObjectByName("Ting Pavilion");
@@ -901,6 +919,16 @@ for (const place of places) {
         return record && drawn && new ctx.THREE.Box3().setFromObject(drawn).max.y - record.top;
       });
       if (!(top > 70 && top < 73)) problems.push("the Rotunda's skylight is " + top + " ft above its terraces, not 71");
+      // Its card once said "Roof shape: drawn, flat", which is what the walk would draw on its bare outline.
+      const card = await page.evaluate(() => {
+        const {modules} = cvilleWalk, of = [...modules.buildings.near(-4061, -347, 80), ...modules.buildings.near(-4200, -650, 620)].filter(r => r.measured).map(r => {
+          modules.ui.card(r);
+          return document.querySelector("#info").innerText;
+        });
+        document.querySelector("#info .close").click();
+        return {cards: of.length, roofs: of.filter(t => /Roof (shape|colour)/i.test(t)).length, dome: of.some(t => /Rotunda/.test(t) && /80 ft/.test(t))};
+      });
+      if (card.cards < 5 || card.roofs || !card.dome) problems.push("the card of a landmark drawn whole speaks of another roof: " + JSON.stringify(card));
     }
     if (place === "downtown-mall") {
       // The steeple of First United Methodist Church, up to its measured tip, on the record of its church.
@@ -1009,7 +1037,7 @@ for (const place of places) {
     if (!/^    id: where$/m.test(await readFile(new URL("../.github/ISSUE_TEMPLATE/mistake.yml", import.meta.url), "utf8"))) problems.push("the report fills a box that the GitHub form does not have");
     if (out.covered || !out.inside) problems.push("the Street photo and mistake buttons are covered or off the screen");
     // The words follow the walker twice a second, later on a slow machine. An earlier test may have sent the walker to the Mall.
-    const words = await page.waitForFunction(() => { const {x, y} = cvilleWalk.ctx.state; return /indoor/.test(document.querySelector("#photoSays").textContent) === Math.hypot(x - 2618, y + 2260) < 60; }, null, {timeout: 10000 * SLOW, polling: 250}).catch(() => null);
+    const words = await page.waitForFunction(() => { const {x, y} = cvilleWalk.ctx.state; return /indoor/.test(document.querySelector("#photoSays").textContent) === (x > 2200 && x < 3490 && Math.abs(y + 2109 + (x - 2242) * 0.4016) < 60); }, null, {timeout: 10000 * SLOW, polling: 250}).catch(() => null);
     if (!words) problems.push("the words by the Street photo button are wrong: " + await page.evaluate(() => [document.querySelector("#photoSays").textContent, cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, location.hash].join(" ")));
     if (out.above.href !== null || out.above.disabled !== "true" || !/Street view/.test(out.above.says)) problems.push("the street photo link is not off above the roofs: " + JSON.stringify(out.above));
     if (out.spot) {

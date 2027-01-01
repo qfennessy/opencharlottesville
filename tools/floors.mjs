@@ -276,6 +276,12 @@ const rails = read("data/layers/service-shapes.json").shapes.map(s => s.line);
 for (const d of decks3d.list) {
   const at = k => [d.p[2 * k], d.p[2 * k + 1]], steep = Math.max(...d.z.slice(1).map((z, k) => Math.abs(z - d.z[k]))) / 10;
   for (const k of d.join ? [d.n - 1] : [0, d.n - 1]) if (Math.abs(d.air[k]) > (d.kind === "rail" ? 1.6 : 0.5)) wrong.push([d, "ends " + d.air[k].toFixed(1) + " ft off the ground", at(k)]);
+  // Nor does one side of it: where a street slopes across, a deck that is level would stand over its low side like a step. A steeper side is a bank.
+  if (d.kind === "street") for (const k of d.join ? [d.n - 1] : [0, d.n - 1]) for (let off = -d.road / 2; off <= d.road / 2; off += d.road / 8) {
+    const [x, y, z] = d.point(k, off), on = k ? 1 : -1, [ux, uy] = d.dir[k], past = [[x, y], [x + ux * on * 2, y + uy * on * 2]];
+    const step = z - Math.max(ground(x, y), ...past.flatMap(q => decks3d.at(...q)).filter(h => h.d !== d).map(h => h.z));
+    if (step > 1.1 && step < Math.abs(off) * 0.25) wrong.push([d, "has a step of " + step.toFixed(1) + " ft across its end", [x, y]]);
+  }
   if (steep > {path: 0.17, street: 0.14, rail: 0.05}[d.kind]) wrong.push([d, "has a slope of " + Math.round(steep * 100) + "%", at(0)]);
 }
 let over = 0;

@@ -10,7 +10,7 @@ export const VIEWS = {
   "the-corner": {x: -3339, y: -487, heading: 106, street: "University Avenue"},
   "west-main": {x: -1209, y: -1557, heading: 101, street: "West Main Street"},
   "vinegar-hill": {x: 940, y: -1560, heading: 140, street: "4th Street Northwest"},
-  "ting-pavilion": {x: 3480, y: -2620, heading: 105, street: "East Main Street"},
+  "ting-pavilion": {x: 3340, y: -2549, heading: 112, street: "East Main Street"},
   "court-square": {x: 3374, y: -1922, heading: 11, street: "East Jefferson Street"},
   "belmont": {x: 3940, y: -4224, heading: 159, street: "Monticello Road"},
   "ix-art-park": {x: 2121, y: -3911, heading: 318, street: "IX Art Park"},

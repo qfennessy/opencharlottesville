@@ -9,7 +9,7 @@
 //
 // Interface: createThen(ctx) -> {ready(), on(): the year or 0, set(year), wire(), mode(), frame(), hides(x, y), hidesRow(row),
 //   lift(x, y), trim(features, key), rows(key), heights(map), info(row), sign(row), wall(row), card(rec), boxes(), keep(line)}
-import {cells, inRings, tileKey, tileOf} from "./geo.mjs";
+import {cells, inRings, readdress, tileKey, tileOf} from "./geo.mjs";
 import {cardLine} from "./real.mjs";
 import {orientedBox, outlines} from "./fronts.mjs";
 
@@ -346,6 +346,7 @@ export function createThen(ctx) {
     }
     if (value && ctx.get("time").on()) $("#yearsClose").click();
     turn(ctx.state.then = value);
+    readdress(value ? {then: value, year: "", ages: ""} : {then: ""}, ctx.state); // or a reload brings the other year back
     ui.hideInfo();
     show();
     data.tiles.clear(); // each tile is read again, with or without what stands there today

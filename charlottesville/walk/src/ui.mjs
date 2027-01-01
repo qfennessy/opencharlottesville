@@ -705,7 +705,7 @@ export function createUI(ctx) {
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
   function useOf(use) {
-    const m = /^\s*imputed\s*-\s*(.*)$/i.exec(use || ""), osm = /^OpenStreetMap building=(.*)$/.exec(use || "");
+    const m = /^\s*imputed\s*-\s*(.*)$/i.exec(use || ""), osm = /^OpenStreetMap \w+=(.*)$/.exec(use || "");
     if (osm) return osm[1] === "yes" ? "" : plain(osm[1].replace(/_/g, " ")) + " (OpenStreetMap)"; // "yes" says only that it is a building
     return m ? plain(m[1]) + ` (${BY_CITY})` : plain(use || "");
   }
@@ -792,7 +792,7 @@ export function createUI(ctx) {
   /** What of a roof is measured, tagged or drawn as a guess (data/walk/roofs.json). */
   function roofRows(rec, row) {
     const r = rec.roof, k = r?.known;
-    if (!r) return "";
+    if (!r || rec.measured) return ""; // a landmark drawn whole has its own roof, not the one worked out for its outline
     const drawing = ctx.style().name === "illustrated", guess = t => drawing ? `<span class="illus">${t}</span>` : "";
     const words = form => ({flat: "Flat", gable: "Gable", hip: "Hip"}[form]);
     const slope = v => `rising ${Math.max(1, Math.round(v * 12))} in 12`;

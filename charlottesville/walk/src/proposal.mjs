@@ -10,6 +10,7 @@
 //   steer(at) -> moves a southbound car or bus into the one lane left,
 //   path(at, riding) -> how far to the right of the walked line someone rides or walks here, in feet, or null}
 import {CUTS} from "./fifth-street-sizes.mjs";
+import {readdress} from "./geo.mjs";
 
 export const PLAN = {bike: 6, buffer: 4};
 const WHITE = 0xeee9d9, YELLOW = 0xf2c23e, GREEN = 0x3f9f5f, BLUE = 0x5b6db0;
@@ -137,13 +138,7 @@ export function createProposal(ctx) {
     ctx.get("ground").redraw();
   }
   // The page's address follows the card, so that a reload or a copied address opens the same comparison at the same spot.
-  function address() {
-    const q = new URLSearchParams(location.search), {proposal, x, y, heading} = ctx.state;
-    if (proposal) q.set("proposal", proposal);
-    else q.delete("proposal");
-    const text = q.toString().replace(/%3A/g, ":");
-    history.replaceState(null, "", location.pathname + (text ? "?" + text : "") + `#${x.toFixed(1)},${y.toFixed(1)},${((Math.round(heading) % 360) + 360) % 360}`);
-  }
+  const address = () => readdress({proposal: ctx.state.proposal}, ctx.state);
   const choose = (...to) => (set(...to), address());
   const go = () => (ctx.get("movement").goTo(...START), setTimeout(address, 300)); // once the walker is there
   /** Bike from one end of the block to the other, in the lane that goes that way: 1 south, -1 north. */
