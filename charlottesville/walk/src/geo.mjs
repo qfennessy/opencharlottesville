@@ -203,6 +203,14 @@ export function writeState(s) {
   return (qs ? "?" + qs : "") + "#" + s.x.toFixed(1) + "," + s.y.toFixed(1) + "," + h;
 }
 
+/** Puts a change of what is shown in the page's own address, {name: value or ""}, with the spot, so that a reload or a copied address opens the same. */
+export function readdress(change, s) {
+  const q = new URLSearchParams(location.search);
+  for (const [name, value] of Object.entries(change)) value ? q.set(name, value) : q.delete(name);
+  const text = q.toString().replace(/%3A/g, ":");
+  history.replaceState(null, "", location.pathname + (text ? "?" + text : "") + "#" + writeState(s).split("#")[1]);
+}
+
 /** Even-odd point in rings given as flat [x0, y0, x1, y1, ...] lists. */
 export function inRings(x, y, rings) {
   let inside = false;

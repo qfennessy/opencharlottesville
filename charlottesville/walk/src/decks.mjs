@@ -17,6 +17,8 @@ const CELL = 100;        // ft, the squares the index looks a point up in
 const ALONG = 0.82;      // cosine of the angle within which something is going the deck's way (35 degrees)
 const RAISED = 2.5;      // ft over the ground from which a deck has a rail, and a prop beside it nothing to stand on
 const TOUCH = 1.5;       // ft: a deck lower than this takes the place of the ground under it
+const EASE = 4, EVERY = 4; // stations over which the end of a deck turns level, and feet between the places where its end is fitted to the ground
+const BANKED = 0.25;     // a side that falls more steeply than 1 in 4 is a bank beside the street, not the street
 const HEADROOM = 7;      // ft a walker needs to pass below
 const WALK_UP = 0.39;    // the raise of a sidewalk in ground.mjs
 const DEPTH = {street: 4, path: 1, rail: 3}, BANK = 1.5, BANK_FT = 60; // a bank falls 1 ft in 1.5, and is at most 60 ft wide
@@ -40,7 +42,7 @@ export function deckIndex(doc, ground) {
     d.point = (k, off) => {
       const a = Math.min(n - 2, Math.floor(k)), t = k - a, [ux, uy] = dir[Math.round(k)] || dir[a];
       const x = p[2 * a] + (p[2 * a + 2] - p[2 * a]) * t - uy * off, y = p[2 * a + 1] + (p[2 * a + 3] - p[2 * a + 1]) * t + ux * off;
-      return [x, y, Math.max(d.z[a] + (d.z[a + 1] - d.z[a]) * t, ground(x, y))];
+      return [x, y, Math.max(d.z[a] + (d.z[a + 1] - d.z[a]) * t - dip(d, k, off), ground(x, y))];
     };
     /** Feet of air under the middle of the deck at each station, and whether the bridge is open below there. */
     d.air = d.z.map((z, k) => z - ground(p[2 * k], p[2 * k + 1]));
@@ -63,6 +65,37 @@ export function deckIndex(doc, ground) {
     return d;
   });
 
+  /**
+   * Feet that a deck lies lower at station k, `off` ft left of its middle. A deck has one height across, but the street before it may
+   * slope to one side: level there, it would stand over the low side of the street like a step. So each end is laid on the ground,
+   * and turns level over the first 40 ft or more, before the bridge is open below.
+   */
+  function dip(d, k, off) {
+    if (!d.ends) return 0;
+    let ft = 0;
+    for (const e of d.ends) {
+      const far = Math.abs(k - e.k);
+      if (far >= e.reach) continue;
+      const i = Math.max(0, Math.min(e.gaps.length - 1, (off + d.right) / (d.left + d.right) * (e.gaps.length - 1))), a = Math.min(e.gaps.length - 2, Math.floor(i));
+      ft += (e.gaps[a] + (e.gaps[a + 1] - e.gaps[a]) * (i - a)) * (1 - far / e.reach);
+    }
+    return ft;
+  }
+  const ends = list.map(d => d.kind === "rail" ? null : (d.join ? [d.n - 1] : [0, d.n - 1]).map(k => {
+    const over = off => {
+      const [x, y, z] = d.point(k, off);
+      // The other half of a divided street, or the street it joins, carries on from here at the same height.
+      const more = Math.abs(off) > 2 ? at(...d.point(k, off + Math.sign(off) * 1.5).slice(0, 2)).filter(h => h.d !== d && Math.abs(h.z - z) < 3).map(h => h.z) : [];
+      return Math.max(0, z - Math.max(ground(x, y), ...more));
+    };
+    const half = d.road / 2 || Math.min(d.left, d.right), banked = s => over(s * half) > half * BANKED, sides = {1: banked(1), [-1]: banked(-1)};
+    const parts = Math.max(2, Math.ceil((d.left + d.right) / EVERY)), offs = Array.from({length: parts + 1}, (_, i) => -d.right + (d.left + d.right) * i / parts);
+    const gaps = offs.map(off => sides[Math.sign(off)] ? 0 : over(off));
+    const open = d.open.map((o, i) => o ? Math.abs(i - k) : Infinity), room = Math.min(...open, d.n - 1);
+    return {k, gaps, reach: Math.max(2, Math.min(room, Math.max(EASE, Math.ceil(Math.max(...gaps) * 1.5))))};
+  }));
+  list.forEach((d, i) => { d.ends = ends[i]; });
+
   /** Every deck over a point: [{d, z, k, off, ux, uy, air, open}], `off` ft left of its middle line. `more` ft are added to its sides. */
   function at(x, y, more = 0) {
     const here = cells.get(Math.floor(x / CELL) + "_" + Math.floor(y / CELL));
@@ -77,7 +110,7 @@ export function deckIndex(doc, ground) {
       if (off > d.left + more || -off > d.right + more) continue;
       const miss = Math.abs(raw - t);
       if (best.has(d) && best.get(d).miss <= miss) continue;
-      const g = ground(x, y), z = Math.max(d.z[k] + (d.z[k + 1] - d.z[k]) * t, g);
+      const g = ground(x, y), z = Math.max(d.z[k] + (d.z[k + 1] - d.z[k]) * t - dip(d, k + t, off), g);
       best.set(d, {d, z, k: k + t, off, ux: dx / l, uy: dy / l, air: z - g, open: d.open[k] && d.open[k + 1], miss});
     }
     return [...best.values()];
