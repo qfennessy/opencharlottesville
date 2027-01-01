@@ -21,6 +21,7 @@ const SCENES = [
   {year: 1907, file: "then-1907", place: "Downtown", box: [1812, -2910, 4200, -1060]},
   {year: 1907, file: "then-1907-corner", place: "The Corner", box: [-5508, -1587, -2270, 913]},
   {year: 1920, file: "then-1920", place: "Downtown", box: [1835, -2900, 4173, -1026]},
+  {year: 1920, file: "then-1920-hill", place: "Vinegar Hill", box: [885, -1879, 1323, -1286]},
 ];
 export const YEARS = [...new Set(SCENES.map(s => s.year))];
 const LIFT = 0.62; // ft that the old ground is drawn over today’s: more than a kerb
@@ -146,7 +147,7 @@ export function createThen(ctx) {
   function info(row) {
     const b = byRow.get(row);
     return b && {then: true, loc: "", use: "", address: "", walls: WALLS[b.material], roof: "", name: b.kind === "church" ? b.name || b.use : "", style: "", stories: Math.max(1, b.as_tall_as || b.floors), year: b.scene.year, units: 1,
-      front: FRONT[b.kind] || b.kind, useDesc: "", main: true, share: 100, astray: false};
+      front: FRONT[b.kind] || b.kind, useDesc: "", main: true, share: 100, astray: false, house: b.house};
   }
 
   // ---------- drawing the ground and the porches ----------
@@ -277,29 +278,36 @@ export function createThen(ctx) {
     const height = b.printed ? `${b.feet} ft<small>As the map prints it${b.kind === "church" ? ", to the eaves. The roof above is drawn" : ""}.</small>`
       : `About ${b.feet} ft <b>estimated</b><small>${porch ? "The map gives none for a porch." : ["house", "outbuilding"].includes(b.kind) || b.material === "wood" ? "10 ft for each floor on the map, and a little for the roof." : "From the floors: the middle height that this map prints for other buildings with as many."}</small>`;
     const floors = `${count(b.floors)}${b.basement ? ", and a basement" : ""}<small>${b.as_tall_as ? `One floor, as tall as ${count(b.as_tall_as)}. ` : ""}${READ[b.read][0].toUpperCase() + READ[b.read].slice(1)}.</small>`;
-    return `<h2 id="infoTitle">${esc(title)}</h2><p class="sub">As the map of ${b.scene.when} draws it</p><dl class="facts">${row("Use", b.name && b.use)}${row("Floors", floors)}${row("Height", height)}${row("Built of", BUILT[b.material])}` +
-      (b.sign && art ? row("Sign", "The map’s word for the business. What the sign said is not known.") : "") + `</dl>` +
+    return `<h2 id="infoTitle">${esc(title)}</h2><p class="sub">As the map of ${b.scene.when} draws it</p><dl class="facts">${row("Use", b.name && b.use)}${row("Number", b.number && esc(b.number) + "<small>As the map prints it.</small>")}${row("Floors", floors)}${row("Height", height)}${row("Built of", BUILT[b.material])}` +
+      (b.sign && art ? row("Sign", "The map’s word for the business. What the sign said is not known.") : "") + `</dl>` + (b.doubt ? `<p class="small" style="margin-bottom:10px"><b>Not certain:</b> ${esc(b.doubt)}</p>` : "") +
       `<p class="real">${cardLine({recorded: [...(b.name ? ["name"] : []), "outline", ...(b.read === "guess" ? [] : ["floors"]), ...(b.material === "special" ? [] : ["material"]), ...(b.printed ? ["height"] : [])],
         estimated: [...(b.printed ? [] : ["height"]), ...(b.read === "guess" ? ["floors"] : [])], drawn: art ? (porch ? ["posts", "colours"] : ["roof", "windows", "doors", "colours"]) : []})}</p>` + sheet(b);
   }
-  const groundCard = (what, scene) => `<h2 id="infoTitle">${scene.doc.place} in ${scene.year}</h2><p class="sub">You tapped ${what}</p><p>The map shows where the streets and lots were. What the ground looked like is drawn, and it lies on today’s ground, which may have changed.</p>` + sheet({sheet: scene.doc.sheets[3] ? 3 : 21}, scene);
+  const groundCard = (what, scene) => `<h2 id="infoTitle">${scene.doc.place} in ${scene.year}</h2><p class="sub">You tapped ${what}</p><p>The map shows where the streets and lots were. What the ground looked like is drawn, and it lies on today’s ground, which may have changed.</p>` + sheet({sheet: [3, 21, 10].find(n => scene.doc.sheets[n])}, scene);
   const many = (n, one) => `${n.toLocaleString("en-US")} ${one}`;
   // What each scene shows, what still stands there, and what is left out.
-  const HILL = `<p>Two neighbourhoods beside it are left out for now: Vinegar Hill, and the streets around Garrett Street south of the railway. Both were cleared in the 20th century, and we want to ask people who know their history first.</p>`;
+  const LEFT = "Both were cleared in the 20th century, and people who know their history should have a say in how they are shown.";
+  const HILL = `<p>Two neighbourhoods beside it are left out for now: Vinegar Hill, and the streets around Garrett Street south of the railway. ${LEFT}</p>`;
+  const PART = `<p>Of Vinegar Hill, to the west, one block is drawn. The rest of it is left out for now, and so are the streets around Garrett Street south of the railway. ${LEFT}</p>`;
   const STORY = {
     "then-1907": ["around Main Street, Court Square and the railway station", "three sheets", `<p>The Haven (then the Christian Church), the jail and the courthouse still stand. They are drawn from later surveys of them.</p>` + HILL],
     "then-1907-corner": ["at the Corner and the University", "two sheets", `<p>The Rotunda, the Lawn, the Ranges and the halls at the south end stood in 1907 too. They are drawn from later surveys of them, just as in today’s walk, and so are the gardens and trees between them.</p>
       <p>Left out for now: West Main Street east of 12½ Street, and the houses south of Lynchburg Road, which is now Jefferson Park Avenue.</p>`],
     "then-1920": ["around Main Street, Court Square and the railway station", "four sheets", d => `<p>Cars had come since 1907. This map marks ${many(d.buildings.filter(b => /garage/i.test(b.use)).length, "parts of buildings as garages")}, and the same streets on the map of 1907 have none.</p>
-      <p>The National Bank on Main Street, with seven floors, was still being built, and the map has it from its plans. The public library on Jefferson Street was only planned, so it is left out. The Haven (then the Christian Church), the jail and the courthouse are drawn from later surveys of them.</p>` + HILL],
+      <p>The National Bank on Main Street, with seven floors, was still being built, and the map has it from its plans. The public library on Jefferson Street was only planned, so it is left out. The Haven (then the Christian Church), the jail and the courthouse are drawn from later surveys of them.</p>` + PART],
+    "then-1920-hill": ["on one block of Vinegar Hill, between 4th Street, Williams Street, 3rd Street and Commerce Street", "one sheet", `<p>Vinegar Hill was a center of Black life in Charlottesville. Voters narrowly approved clearing it in 1960, and demolition began in 1964.
+      <small>Sources: <a href="https://weblink.charlottesville.org/Public/0/edoc/793320/2019_Vinegar%20Hill%20Poster%201_HRC.pdf" target="_blank" rel="noopener">the City’s Historic Resources Committee, 2019</a>, and <a href="https://encyclopediavirginia.org/entries/urban-renewal-in-charlottesville/" target="_blank" rel="noopener">Encyclopedia Virginia</a>.</small></p>
+      <p>A map made for insurers says nothing about the people who lived here. It marks some buildings by race, in the words of its day, and they are not repeated here. The block changed between 1920 and the 1960s. The rest of Vinegar Hill is not drawn.</p>
+      <p>This is a first version. Did you or your family know this place? <a href="mailto:qfennessy@gmail.com?subject=Vinegar%20Hill%20in%20Open%20Charlottesville">Tell us what is wrong or missing</a>.</p>`],
   };
   function about(s) {
-    const {doc, when} = s, [where, sheets, rest] = STORY[s.file];
-    return `<h2 id="infoTitle">${doc.place} in ${when}</h2>
+    const {doc, when} = s, [where, sheets, rest] = STORY[s.file], hill = s.file === "then-1920-hill", printed = doc.buildings.filter(b => b.printed).length;
+    const story = typeof rest === "function" ? rest(doc) : rest; // of Vinegar Hill the story comes first, and then how it was made
+    return `<h2 id="infoTitle">${doc.place} in ${when}</h2>${hill ? story : ""}
     <p>These are the buildings that a fire insurance map shows ${where}: ${many(doc.buildings.filter(b => b.kind !== "porch").length + (doc.courthouse ? 1 : 0), "parts of buildings")} on ${sheets}. Insurers used such maps to judge the risk of fire, so the map says what each was built of, how many floors it had and often what it was used for.</p>
-    <p><b>From the map:</b> outlines, materials, uses, most floors and ${doc.buildings.filter(b => b.printed).length} heights. <b>Estimated:</b> the other heights, from the floors. <b>Drawn:</b> windows, doors, roofs, colours, porch posts, signs and the ground. The map shows no trees and no people, so there are none. Most walls are within 13 ft of where they stood.</p>
-    ${typeof rest === "function" ? rest(doc) : rest}
-    <p class="small">Map: Sanborn Map Company, Library of Congress, public domain. Outlines traced with <a href="https://github.com/crschmidt/sanborn-maps" target="_blank" rel="noopener">sanborn-maps</a> by Christopher Schmidt.</p>` + sheet({sheet: Object.keys(doc.sheets)[0]}, s);
+    <p><b>From the map:</b> outlines, materials, uses, ${hill ? "" : "most "}floors and ${printed === 1 ? "one height" : printed + " heights"}. <b>Estimated:</b> the other heights, from the floors. <b>Drawn:</b> windows, doors, roofs, colours, porch posts, signs and the ground. The map shows no trees and no people, so there are none. Most walls are within ${hill ? 15 : 13} ft of where they stood.</p>
+    ${hill ? "" : story}
+    <p class="small">Map: Sanborn Map Company, Library of Congress, public domain. ${hill ? "Outlines traced by eye, by an AI model." : `Outlines traced with <a href="https://github.com/crschmidt/sanborn-maps" target="_blank" rel="noopener">sanborn-maps</a> by Christopher Schmidt.`}</p>` + sheet({sheet: Object.keys(doc.sheets)[0]}, s);
   }
   /** The card of an old building, or null for one of today's. */
   const card = rec => (rec.row < FIRST_ROW ? null : byRow.get(rec.row).kind === "courthouse" ? courtCard(rec.measured, byRow.get(rec.row)) : buildingCard(byRow.get(rec.row)));
@@ -309,7 +317,7 @@ export function createThen(ctx) {
 
   const buttons = () => document.querySelectorAll("#then [data-year]");
   /** The years offered where the walker is, and the year shown even when its scene is far away. */
-  const offered = () => new Set([0, on, ...near().map(s => s.year)]);
+  const offered = () => { const place = here()?.place; return new Set([0, on, ...near().filter(s => s.place === place).map(s => s.year)]); };
   function show() {
     const years = offered(), s = here(), place = s?.place || "Downtown";
     for (const b of buttons()) {

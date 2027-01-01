@@ -887,7 +887,8 @@ for (const place of places) {
     // GitHub draws in software, and there this took the desktop job to 14 of its 15 minutes, so it runs there on a phone's size and in Geometry.
     const OLD = {
       "downtown-mall": {spot: [2618, -2260, 297], years: {1907: ["October 1907", 60], 1920: ["February 1920", 40]}, left: /Vinegar Hill/},
-      "the-corner": {spot: [-3150, -820, 330], years: {1907: ["October 1907", 10]}, left: /Jefferson Park Avenue/},
+      "the-corner": {spot: [-3150, -820, 330], years: {1907: ["October 1907", 10]}, left: /Jefferson Park Avenue/, back: 5},
+      "amtrak-station": {spot: [1060, -1640, 250], years: {1920: ["February 1920", 40]}, left: /rest of Vinegar Hill is not drawn[^]*first version/, back: 3}, // one block of Vinegar Hill
     }[place];
     if (OLD && (width < 791 || options.mode === "geometry" || process.env.GPU)) {
       const [x, y] = OLD.spot;
@@ -898,7 +899,7 @@ for (const place of places) {
         return {old: old.length, today: list.length - old.length, hidden: list.filter(r => modules.then.hidesRow(r.row)).length, link: ctx.link().includes("then=" + (year || "")), ground: !!ctx.world.getObjectByName("The city in " + year)};
       }, [x, y, year]);
       const settle = year => page.waitForFunction(([x, y, year]) => cvilleWalk.modules.then.on() === year && cvilleWalk.stats().settled && cvilleWalk.modules.buildings.near(x, y, 500).some(r => r.row >= 1e6) === !!year, [x, y, year], {timeout: 90000 * SLOW, polling: 500}).catch(() => problems.push(place + " does not turn to " + (year || "today")));
-      await page.waitForFunction(() => !document.querySelector("#then").hidden, null, {timeout: 15000 * SLOW}).catch(() => {});
+      await page.waitForFunction(years => !document.querySelector("#then").hidden && [...document.querySelectorAll("#then [data-year]")].filter(b => !b.hidden).map(b => b.dataset.year).join() === years, ["0", ...Object.keys(OLD.years)].join(), {timeout: 15000 * SLOW}).catch(() => {});
       const offered = await page.evaluate(() => [...document.querySelectorAll("#then [data-year]")].filter(b => !b.hidden).map(b => b.dataset.year).join());
       if (!await page.locator("#then").isVisible() || offered !== ["0", ...Object.keys(OLD.years)].join()) problems.push(`the switch at ${place} offers ${offered || "nothing"}`);
       else {
@@ -911,7 +912,7 @@ for (const place of places) {
           await page.screenshot({path: join(options.out, `then-${place}-${year}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
           const text = await page.evaluate(([x, y]) => {
             const {modules, card} = cvilleWalk;
-            card(modules.buildings.near(x, y, 400).find(r => modules.then.sign(r.row)));
+            card(modules.buildings.near(x, y, 400).find(r => r.row >= 1e6));
             const t = document.querySelector("#info").innerText;
             document.querySelector("#info .close").click();
             return t;
@@ -926,7 +927,7 @@ for (const place of places) {
         await page.locator('#then [data-year="0"]').click();
         await settle(0);
         const now = await state(0);
-        if (now.old || now.today < (place === "the-corner" ? 5 : 20) || now.link || now.ground) problems.push(place + " does not come back to today: " + JSON.stringify(now));
+        if (now.old || now.today < (OLD.back || 20) || now.link || now.ground) problems.push(place + " does not come back to today: " + JSON.stringify(now));
       }
     }
     if (place === "court-square") {

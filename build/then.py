@@ -4,8 +4,9 @@ Reads the buildings as traced and read from the maps (build/map_*.json) and writ
 SCENES, for then.mjs: the area, its buildings, its streets, and today's buildings to leave out there.
 Run it after county.py, because it names today's buildings by their row. It takes about 10 seconds.
 
-Left out on purpose: Vinegar Hill, and everything south of the railway around Garrett Street. Both neighbourhoods were
-cleared in the 20th century, and the people who know their history have not been asked yet. At the University, the
+Vinegar Hill is one block, in 1920 (the owner decided on 2027-01-01 to show it and to ask the Jefferson School African
+American Heritage Center to review it). The rest of it, and everything south of the railway around Garrett Street, are left
+out on purpose. Both neighbourhoods were cleared in the 20th century. At the University, the
 Lawn, the Ranges and the halls south of it are a hole in the area: today's walk draws them from later surveys.
 Never add a map's words for race or ethnicity to a building's use or name.
 """
@@ -89,6 +90,14 @@ SCENES = {
         ("Maple Street", 30, "3683,-1334 3958,-1436 4173,-1516"), ("7th Street", 45, "3973,-1440 3932,-1575"),
         ("8th Street", 45, "4180,-1490 4147,-1584"),
         ], still={"City BIN 245671": "The Haven, built as the Christian Church", **JAIL}, drawn={48, 47, 300, 301, 239, 240, 244, 174}),
+    "then-1920-hill": dict(year=1920, month="February", place="Vinegar Hill", map="map_1920_hill.json", numbers=(10,), scans="g089951920", heights="map_1920.json", quiet=True,  # quiet: one plain paint for all parts of a house
+        # Block 192 of the map, as far as the far side of each old street. 4th Street is still there, so the west edge stops at its east side.
+        sheets=[(10, (0.16015 * 1200 / 2150, -0.05853 * 1200 / 2150, 645.7, -775.1), "3441,1930 5200,2650 5840,4430 3541,5600")],
+        area=[points("1084,-1286 1203,-1400 1323,-1504 1321,-1704 1322,-1826 1105,-1863 885,-1879")], read=points, streets=[
+        ("Williams Street", 30, "1079,-1300 1193,-1410 1312,-1511"), ("3rd Street", 18, "1311,-1511 1311,-1703 1311,-1818"),
+        ("Commerce Street", 33, "1311,-1818 1109,-1846 890,-1863"), ("Smith's Row", 17, "1143,-1592 1189,-1711"),
+        ("a lane", 9, "1187,-1422 1145,-1575 1143,-1592"), ("a lane", 14, "1189,-1711 1300,-1703"),
+        ]),
 }
 COURTHOUSE = "City BIN 4397378"  # drawn from its survey without the offices added later: then.mjs
 
@@ -161,7 +170,7 @@ for name, scene in SCENES.items():
         kinds[kind] += 1
         rows.append({"id": b["id"], "kind": kind, "floors": b["floors"], "material": b["material"], "read": b["read"], "ring": ring(list(shapely.geometry.polygon.orient(s).exterior.coords)),
                      **({"feet": b["feet"], "printed": 1} if b.get("feet") else {"feet": then_height(b, kind, printed)}),
-                     **{key: b[key] for key in ("use", "name", "basement", "as_tall_as") if b.get(key)}, **({"sign": sign} if (sign := then_sign(b.get("use", ""), kind)) else {})})
+                     **{key: b[key] for key in ("use", "name", "number", "doubt", "basement", "as_tall_as") if b.get(key)}, **({"house": b["group"]} if scene.get("quiet") else {}), **({"sign": sign} if (sign := then_sign(b.get("use", ""), kind)) else {})})
     if bool(court_parts) != ("court" in scene):
         sys.exit("The courthouse is missing from the map's buildings.")
 
@@ -180,7 +189,7 @@ for name, scene in SCENES.items():
     for street, width, text in scene["streets"]:
         lanes.setdefault(street, []).append((LineString(scene["read"](text)), width))
     lots = unary_union([l.buffer(w / 2, cap_style="flat", join_style="mitre") for v in lanes.values() for l, w in v]).intersection(AREA)
-    way = unary_union([l.buffer(w / 2 - (10 if w > 45 else 7), cap_style="flat", join_style="mitre") for v in lanes.values() for l, w in v]).intersection(AREA).difference(solid.buffer(3))
+    way = unary_union([l.buffer(w / 2 - (10 if w > 45 else 7 if w > 24 else 0), cap_style="flat", join_style="mitre") for v in lanes.values() for l, w in v]).intersection(AREA).difference(solid.buffer(3))
     way = way.buffer(-2).buffer(4, join_style="mitre").buffer(-2).simplify(0.5)
     shops = unary_union([shapes[k] for k in inside if then_kind(parts[k], shapes[k].area) in ("shop", "workplace")])
     walk = lots.union(shops.buffer(9).intersection(lots.buffer(14))).intersection(AREA).difference(way).difference(solid).buffer(-0.5).buffer(0.5).simplify(0.4)
