@@ -3,6 +3,8 @@
 // Checks the place pages and the files for search engines and agents.
 // Then opens each place in the walk, waits for the scene to settle, taps a building or a surveyed curb ramp, saves a screenshot and
 // fails on a page error, a missing file, a request to another site, or a card without its City facts.
+// The place `screens` checks that nothing lies over a close button, a street name, the Walk button or a search answer on a phone held
+// sideways (844x390 and other sizes), and taps a search answer on an upright phone too. It picks its own sizes.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
@@ -45,8 +47,8 @@ const cards = page => page.evaluate(() => {
   document.querySelector("#info .close").click();
   return {bad, estimated, kinds: seen.size};
 });
-async function open() {
-  const page = await browser.newPage({viewport: {width, height}, hasTouch: width < 600}), problems = [];
+async function open(touch = width < 600) {
+  const page = await browser.newPage({viewport: {width, height}, hasTouch: touch}), problems = [];
   page.setDefaultTimeout(30000 * SLOW);
   page.on("pageerror", e => problems.push("page error: " + e.message));
   page.on("response", r => r.status() > 399 && problems.push(r.status() + " " + r.url()));
@@ -243,7 +245,116 @@ async function atNight(page, problems, place) {
   if (day.light.look !== "springAfterRain" || day.lamps) problems.push("Usual light does not bring back the day: " + JSON.stringify(day.light));
 }
 
-for (const place of places) {
+// ---------- a phone, upright and held sideways (from Open Belmont) ----------
+
+/** What lies over each of these, or is cut off by the screen: {"#yearsClose": "toolbar"}; "not there" when it is not drawn. */
+const hidden = (page, list) => page.evaluate(list => Object.fromEntries(list.flatMap(q => {
+  const e = document.querySelector(q), r = e?.getBoundingClientRect(), by = new Set();
+  if (!r?.width || getComputedStyle(e).visibility === "hidden") return [[q, "not there"]];
+  // Round corners show what is behind, so the points keep to a diamond. What an element stands on does not cover it.
+  for (let u = 0.1; u < 1; u += 0.1) for (let v = 0.1; v < 1; v += 0.1) if (Math.abs(u - 0.5) + Math.abs(v - 0.5) < 0.46) {
+    const t = document.elementFromPoint(r.left + r.width * u, r.top + r.height * v);
+    if (!t) by.add("the edge of the screen");
+    else if (!e.contains(t) && (!t.contains(e) || t.matches("body,html"))) by.add(t.closest("[id]")?.id || t.className);
+  }
+  return by.size ? [[q, [...by].join(" and ")]] : [];
+})), list);
+async function screenChecks() {
+  const {page, problems} = await open(true);
+  const visit = async (link, [w, h]) => {
+    await page.goto("about:blank");
+    await page.setViewportSize({width: w, height: h});
+    await page.goto(`${origin}/walk/${link}`);
+    await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
+    await page.waitForTimeout(500);
+  };
+  const clear = async (what, ...list) => {
+    const got = await hidden(page, list);
+    if (Object.keys(got).length) problems.push(`${what}, covered: ${JSON.stringify(got)}`);
+  };
+  const shot = name => page.screenshot({path: join(options.out, `phone-${name}.jpg`), type: "jpeg", quality: 80});
+  const UPRIGHT = [390, 844], SIDEWAYS = [844, 390], OTHERS = [[932, 430], [740, 360], [667, 375]];
+  const BAR = ["#vicinity", "#nextPlace"], WALK = ["#nav .card", "#map"], THEN = ["#then [data-year='0']", "#then [data-year='1920']", "#thenAbout"];
+  const onSizes = async test => {
+    for (const size of [SIDEWAYS, ...OTHERS]) {
+      await page.setViewportSize({width: size[0], height: size[1]});
+      await page.waitForTimeout(400);
+      await test(size.join("x"), size[0] > 790);
+    }
+    await page.setViewportSize({width: SIDEWAYS[0], height: SIDEWAYS[1]});
+    await page.waitForTimeout(400);
+  };
+  // Can the end of a panel be scrolled into view?
+  const toEnd = async (what, box, last) => {
+    await page.evaluate(q => { const e = document.querySelector(q); e.scrollTop = e.scrollHeight; }, box);
+    await clear(`the end of ${what}`, last);
+    await page.evaluate(q => (document.querySelector(q).scrollTop = 0), box);
+  };
+  try {
+    // A tap on the first answer of a search opens it, with one answer and with a full list.
+    for (const size of [UPRIGHT, SIDEWAYS]) for (const words of ["215 E Main", "Main"]) {
+      const what = `the search for "${words}" at ${size.join("x")}`;
+      await visit("#rotunda", size);
+      await page.locator("#search").fill(words);
+      await page.waitForFunction(() => document.querySelector("#results button"), null, {timeout: 8000 * SLOW});
+      await page.waitForTimeout(600);
+      await clear(what, "#results button");
+      if (size === UPRIGHT) await shot("search-" + words.length);
+      const at = await page.evaluate(() => { const r = document.querySelector("#results button").getBoundingClientRect(), {x, y, view} = cvilleWalk.ctx.state; return {tap: [r.left + Math.min(110, r.width / 2), r.top + r.height / 2], x, y, view}; });
+      await page.touchscreen.tap(...at.tap);
+      await page.waitForTimeout(1200);
+      const now = await page.evaluate(() => ({x: cvilleWalk.ctx.state.x, y: cvilleWalk.ctx.state.y, view: cvilleWalk.ctx.state.view, open: !!document.querySelector("#results button")}));
+      if (Math.hypot(now.x - at.x, now.y - at.y) < 500 || now.view !== at.view || now.open) problems.push(`${what}: a tap on the first answer does not open it: ${JSON.stringify(now)}`);
+    }
+    // The menus of the top bar still open over everything.
+    await visit("#rotunda", UPRIGHT);
+    for (const [menu, item] of [["#views", "#placeList button"], ["#display", "#displayPanel select"]]) {
+      await page.locator(`${menu}>summary`).click();
+      await clear(`the menu ${menu}`, item);
+      await page.locator(`${menu}>summary`).click();
+    }
+    // The years: the year, its close button and, where there is room, the street stay in view.
+    await visit("?year=1922#vinegar-hill", SIDEWAYS);
+    await onSizes(async (size, wide) => {
+      await clear(`the years at ${size}`, "#yearsClose", "#yearPlay", "#yearNow", "#yearRange", ...WALK, ...(wide ? BAR : []));
+      await toEnd(`the years at ${size}`, "#years", "#years .small");
+    });
+    await shot("years");
+    await page.locator("#yearsClose").click();
+    // The row of old years, on today and on 1920, and a note that shows for a moment.
+    for (const year of ["today", "1920"]) {
+      await onSizes(size => clear(`the row of old years on ${year} at ${size}`, ...THEN, ...BAR, ...WALK, "#nextTurn"));
+      if (year === "today") await page.locator(THEN[1]).click();
+      await page.waitForTimeout(1500);
+    }
+    await shot("then");
+    await page.locator(THEN[0]).click();
+    await page.waitForFunction(() => { const r = document.querySelector("#notice").getBoundingClientRect(); return r.width && /today/.test(document.querySelector("#notice").textContent); }, null, {timeout: 5000 * SLOW}).catch(() => problems.push("no note says that the city is drawn as it is today"));
+    await clear("the row of old years under the note", ...THEN);
+    // A building's card.
+    await visit("?view=roof#downtown-mall", SIDEWAYS);
+    await page.evaluate(() => {
+      const {modules, card} = cvilleWalk, at = modules.movement.position();
+      card(modules.buildings.near(at.x, at.y, 300)[0]);
+    });
+    await onSizes(size => clear(`a building's card at ${size}`, "#info h2", "#info .close", ...THEN, ...BAR, ...WALK));
+    await shot("card");
+    // The proposal for 5th Street can be read to its end.
+    await visit("?proposal=1#940.0,-1560.0,140", SIDEWAYS);
+    await page.evaluate(() => (document.querySelector("#proposal details").open = true));
+    await onSizes(async size => {
+      await clear(`the proposal at ${size}`, "#proposal h2", "#proposal .close", ...BAR, ...WALK);
+      await toEnd(`the proposal at ${size}`, "#proposal", "#proposal details>:last-child");
+    });
+    await shot("proposal");
+  } catch (e) {
+    problems.push(e.message.split("\n")[0]);
+  }
+  await report("a phone, upright and held sideways", page, problems);
+}
+
+if (places.includes("screens")) await screenChecks();
+for (const place of places.filter(p => p !== "screens")) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));

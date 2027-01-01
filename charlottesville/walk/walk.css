@@ -24,7 +24,7 @@ button:active{transform:translateY(1px)}
 /* header: search, places, drawing toggle, display */
 .bar{position:fixed;left:20px;right:20px;top:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;z-index:6}
 .bar>*{pointer-events:auto}
-#searchbox{width:min(380px,36vw);min-width:170px;position:relative}
+#searchbox{width:min(380px,36vw);min-width:170px;position:relative;z-index:3}
 #searchbox .back{border-right:1px solid var(--edge);border-radius:9px 0 0 9px;padding:10px;color:var(--pine)}
 #search{min-width:0;flex:1;padding:10px 6px 10px 10px;border:0;background:none;font-size:15px;font-weight:650;outline:none}
 #search{text-overflow:ellipsis}
@@ -631,3 +631,48 @@ body[data-riding] #nav,body[data-riding] #junction,body[data-riding] #placeBar{d
 @media (prefers-reduced-motion:reduce){#cover{transition:none}}
 /* [gauntlet feel r3] The last frame, held over the view while the other drawing is built. */
 #hold{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+
+/* A phone held sideways: one thing never lies on another. A building's card, the 5th Street proposal and the sidewalk
+   survey take the right side, and the bars make room at their left. */
+@media (orientation:landscape) and (max-height:530px){
+  #info,body:has(.board:not([hidden])) #info,body:has(.reports:not([hidden])) #info,#proposal:not([hidden]),#survey{left:auto;right:8px;width:270px;top:calc(var(--head,110px) + 8px);
+    max-height:calc(100dvh - var(--head,110px) - var(--foot,24px) - 12px);overflow-y:auto;overscroll-behavior:contain}
+  #proposal details[open]{max-height:none}
+  body:has(:is(#info,#proposal,#survey):not([hidden])) #nav{left:104px;transform:none}
+  body:has(:is(#info,#proposal,#survey):not([hidden])) #placeBar{display:flex;visibility:visible;left:8px;right:auto;transform:none;max-width:calc(100vw - 294px)}
+  body:has(:is(#info,#proposal,#survey,#years):not([hidden])) #junction{display:none}
+  /* Its empty left side lay over Faster and took the tap. */
+  #junction{pointer-events:none}#junction>*{pointer-events:auto}
+  /* The years: what does not fit between the bars scrolls, and the year and its close button stay. */
+  #years{padding:5px 12px 6px;overflow-y:auto;overscroll-behavior:contain;max-height:calc(100dvh - var(--head,110px) - var(--foot,24px) - 94px)}
+  .yearTop{position:sticky;top:-5px;z-index:1;background:var(--paper)}
+  #yearPlay{height:40px}
+  #yearRange{height:26px;margin-top:0}
+  .yearRow{margin-top:0}
+  body:has(#info:not([hidden])) #years{left:104px;transform:none;width:calc(100vw - 390px)}
+  body:has(#years:not([hidden])) #then{display:none}
+  /* A short note stands over the Walk button, clear of the row of old years. */
+  #notice{top:auto;bottom:calc(var(--foot,24px) + 76px)}
+}
+@media (orientation:landscape) and (max-height:530px) and (min-width:791px) and (max-width:985px){
+  /* The buttons take two rows here, and the second leaves its left half free for the street bar. */
+  #toolbar{pointer-events:none}
+  #toolbar>*{pointer-events:auto}
+  #placeBar{top:66px;left:10px;transform:none;max-width:calc(100vw - 256px)}
+  #then{top:calc(var(--head,110px) + 18px);left:10px;transform:none}
+}
+@media (orientation:landscape) and (max-height:530px) and (min-width:986px){#years{max-height:calc(100dvh - var(--head,70px) - var(--foot,24px) - 166px)}}
+@media (orientation:landscape) and (max-height:530px) and (max-width:790px){
+  #info,body:has(.board:not([hidden])) #info,body:has(.reports:not([hidden])) #info,#proposal:not([hidden]),#survey{width:250px}
+  body:has(:is(#info,#proposal,#survey):not([hidden])) #nav{left:8px}
+  body:has(:is(#info,#proposal,#survey):not([hidden])) #placeBar{max-width:calc(100vw - 274px)}
+  #map{bottom:calc(var(--foot,24px) + 74px)}
+  #junction{bottom:calc(var(--foot,24px) + 64px)}
+  /* The round map keeps the left edge, for the years and the row of old years alike. */
+  #years{left:104px;transform:none;width:calc(100vw - 112px)}
+  body:has(#info:not([hidden])) #years{width:calc(100vw - 370px)}
+  #then{top:calc(var(--head,110px) + 64px);left:104px;transform:none;max-width:calc(100vw - 372px)}
+  #then .thenRow{gap:2px;white-space:nowrap}#then .thenRow b{display:none}#then button{padding:6px 10px}
+  /* No room for both: the street bar waits until the years close. */
+  body:has(#years:not([hidden])) #placeBar{visibility:hidden}
+}
