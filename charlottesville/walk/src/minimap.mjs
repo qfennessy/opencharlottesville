@@ -3,16 +3,22 @@
 // (data.streets.paths), the town line, the named places and an arrow for the heading. With the
 // map of 1907 on (oldmap.mjs), it shows that instead. Everything on it is a record; nothing is illustration. A click or tap opens the city map (citymap.mjs).
 //
-// Interface: createMinimap(ctx, canvas) -> {draw(force)}
+// From the air it shows more of the city, and more the higher one is: the streets everywhere, the buildings where they are loaded, and the water.
+//
+// Interface: createMinimap(ctx, canvas) -> {draw(force), view()}
+import {facing} from "./compass.mjs";
 import {AIR_FT} from "./style.mjs";
 
-const SIZE = 344, C = SIZE / 2, K = 0.49; // px per ft
-const REACH = 560; // ft gathered around the anchor
+const SIZE = 344, C = SIZE / 2, FOOT = 0.49; // px per ft on foot
+const ACROSS = 275; // px gathered around the anchor
+/** How many feet the map shows across, `up` ft over the ground in the air. */
+export const spanAt = up => 1400 + 5 * Math.max(0, up);
 
 export function createMinimap(ctx, canvas) {
   const g = canvas.getContext("2d");
   canvas.width = canvas.height = SIZE;
   let lots = [], shapes = [], roads = [], anchor = null, tilesSeen = -1, yearSeen = -1, pathsSeen = null, oldSeen = -1, shown = "";
+  let at = null, K = FOOT, drawnAt = FOOT, REACH = ACROSS / FOOT; // px per ft now, px per ft of the picture that is kept, and how far that one reaches
   const near = (box, x, y) => box[0] < x + REACH && box[2] > x - REACH && box[1] < y + REACH && box[3] > y - REACH;
   const boxOf = (rings, out) => {
     for (const r of rings) for (let k = 0; k < r.length; k += 2) {
@@ -54,13 +60,13 @@ export function createMinimap(ctx, canvas) {
 
   // The record layers are drawn once around an anchor into a larger offscreen canvas; each frame
   // only shifts it and draws the places and the arrow.
-  const OFF = Math.ceil(2 * REACH * K), off = document.createElement("canvas");
+  const OFF = 2 * ACROSS, off = document.createElement("canvas");
   off.width = off.height = OFF;
   const o = off.getContext("2d");
   function paint() {
-    const [ax, ay] = anchor;
+    const [ax, ay] = anchor, K = drawnAt, wide = K < FOOT * 0.9, line = (ft, px) => Math.max(ft * 10, px / K * 10);
     o.setTransform(1, 0, 0, 1, 0, 0);
-    o.fillStyle = "#f9f7ee";
+    o.fillStyle = wide ? "#dfe5d7" : "#f9f7ee"; // from higher up no lots are drawn: all the land has their colour
     o.fillRect(0, 0, OFF, OFF);
     o.save();
     o.translate(OFF / 2 - K * ax, OFF / 2 + K * ay);
@@ -71,12 +77,18 @@ export function createMinimap(ctx, canvas) {
       if (close) o.closePath();
     };
     o.beginPath();
-    for (const p of lots) for (const poly of p) for (const r of poly) ring(r, true);
+    if (!wide) for (const p of lots) for (const poly of p) for (const r of poly) ring(r, true);
     o.fillStyle = "#dfe5d7";
     o.fill("evenodd");
     o.strokeStyle = "#bccbbd";
     o.lineWidth = 10;
     o.stroke();
+    if (wide) for (const [key, colour] of [["osm:parks", "#c3d8b4"], ["osm:water", "#a5c8d6"]]) {
+      o.beginPath();
+      for (const f of ctx.data.layers?.[key] || []) if (f.kind !== "line" && near(box(f, [f.g]), ax, ay)) for (const r of f.g) ring(r, true);
+      o.fillStyle = colour;
+      o.fill("evenodd");
+    }
     // The airport's aprons, taxiways and runway.
     const air = ctx.data.layers?.["osm:aeroway"] || [];
     o.fillStyle = o.strokeStyle = "#cfccc4";
@@ -98,14 +110,14 @@ export function createMinimap(ctx, canvas) {
     for (const r of roads) ring(r, false);
     o.strokeStyle = "#fffef7";
     o.lineCap = o.lineJoin = "round";
-    o.lineWidth = 152;
+    o.lineWidth = line(15.2, 4);
     o.stroke();
     if (ctx.data.boundary) {
       o.beginPath();
       for (const r of ctx.data.boundary) ring(r, true);
       o.strokeStyle = "#c4521f";
-      o.lineWidth = 22;
-      o.setLineDash([60, 40]);
+      o.lineWidth = line(2.2, 3);
+      o.setLineDash([line(6, 9), line(4, 6)]);
       o.stroke();
       o.setLineDash([]);
     }
@@ -120,19 +132,25 @@ export function createMinimap(ctx, canvas) {
 
   function draw(force) {
     if (!canvas.offsetWidth) return;
-    const s = ctx.get("movement").position();
-    const key = Math.round(s.x * 2) + "," + Math.round(s.y * 2) + "," + Math.round(s.yaw * 100) + "," + ctx.W.tiles.size + "," + ctx.get("survey").version() + "," + ctx.get("time").version() + "," + ctx.get("oldmap").version();
+    const ride = ctx.W.ride?.air && ctx.W.ride.where?.(), s = ride ? {x: ride[0], y: ride[1], yaw: facing(ctx.camera)} : ctx.get("movement").position();
+    K = ride ? SIZE / spanAt(ride[2]) : FOOT;
+    // A new picture only where the height changed by a quarter. In between, the one there is grows or shrinks.
+    const want = ride ? SIZE / (spanAt(0) * 1.25 ** Math.ceil(Math.log(spanAt(ride[2]) / spanAt(0)) / Math.log(1.25) - 0.02)) : FOOT, zoomed = want !== drawnAt;
+    if (zoomed) (drawnAt = want), (REACH = ACROSS / want);
+    const key = Math.round(s.x * 2) + "," + Math.round(s.y * 2) + "," + Math.round(s.yaw * 100) + "," + K.toFixed(4) + "," + ctx.W.tiles.size + "," + ctx.get("survey").version() + "," + ctx.get("time").version() + "," + ctx.get("oldmap").version();
     if (!force && key === shown) return;
     shown = key;
-    if (!anchor || Math.hypot(s.x - anchor[0], s.y - anchor[1]) > 150 || ctx.W.tiles.size !== tilesSeen || ctx.get("time").version() !== yearSeen || ctx.get("oldmap").version() !== oldSeen ||
+    at = {x: s.x, y: s.y, yaw: s.yaw};
+    if (!anchor || zoomed || Math.hypot(s.x - anchor[0], s.y - anchor[1]) > REACH * 0.27 || ctx.W.tiles.size !== tilesSeen || ctx.get("time").version() !== yearSeen || ctx.get("oldmap").version() !== oldSeen ||
         (ctx.data.streets && ctx.data.streets.paths) !== pathsSeen) {
       gather(s.x, s.y);
       paint();
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = "#f9f7ee";
+    g.fillStyle = ride ? "#dfe5d7" : "#f9f7ee";
     g.fillRect(0, 0, SIZE, SIZE);
-    g.drawImage(off, C - OFF / 2 - K * (s.x - anchor[0]), C - OFF / 2 + K * (s.y - anchor[1]));
+    const big = OFF * K / drawnAt;
+    g.drawImage(off, C - big / 2 - K * (s.x - anchor[0]), C - big / 2 + K * (s.y - anchor[1]), big, big);
     for (const [px, py, colour] of ctx.get("survey").dots()) {
       const x = C + K * (px - s.x), y = C - K * (py - s.y);
       if (Math.hypot(x - C, y - C) > 165) continue;
@@ -149,7 +167,7 @@ export function createMinimap(ctx, canvas) {
       g.strokeStyle = "#fff";
       g.lineWidth = 4;
       g.beginPath();
-      g.arc(x, y, 11, 0, 2 * Math.PI);
+      g.arc(x, y, ride ? 8 : 11, 0, 2 * Math.PI);
       g.fill();
       g.stroke();
     }
@@ -174,5 +192,5 @@ export function createMinimap(ctx, canvas) {
     g.fillText("N", C, 36);
   }
 
-  return {draw};
+  return {draw, view: () => ({...at, feet: SIZE / K})}; // what it shows now, for the checks
 }

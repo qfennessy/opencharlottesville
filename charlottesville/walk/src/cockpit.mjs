@@ -1,8 +1,9 @@
 // What the drone, the jet pack and the car (drone.mjs, jetpack.mjs, drive.mjs) have in common: the bar with its buttons, the sticks for a thumb, a saved
 // picture, and what changes in the walk while somebody is in the air or in the car.
 //
-// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn, car}) -> {bar, pads, crowd(), used(name, of), enter({look, zoom}), leave(go), frame(x, y), seen(dt)}
+// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn, car}) -> {bar, pads, crowd(), used(name, of), enter({look, zoom, where}), leave(go), frame(x, y), seen(dt)}
 //            turn(by): turns the flyer by so many radians. With it there is a compass (compass.mjs), and seen(dt) is called once the camera stands
+//            where(): [x, y, ft over the ground], for the round map
 //            stick(element, set): set([x, y]) from -1 to 1 while it is held, set(null) after
 //            savePicture(ctx, name)
 import {farPicture} from "./air.mjs";
@@ -12,7 +13,17 @@ import {panelOpen} from "./keys.mjs";
 const READ_MS = 8000;
 
 const CSS = `
-body.flying :is(#low,#corner,#map){display:none}
+body.flying :is(#low,#corner),body.flying:not(.aloft) #map{display:none}
+/* The round map in the air: in its corner with the pad beside it, over the pad where there is no room for both, and on a phone at the top. */
+body.aloft #map{z-index:5;bottom:max(26px,calc(var(--foot,18px) + 8px))}
+@media (min-width:1240px) and (min-height:521px){body.aloft .flightPads{left:214px}body.aloft #vicinity{max-width:182px}}
+@media (max-width:1239px) and (min-height:521px){body.aloft #map{bottom:calc(var(--padsUp) + var(--stick) + 12px)}body.aloft #vicinity{max-width:200px}}
+@media (max-width:899px),(max-height:520px){body.aloft #map{top:calc(var(--edgeGap) + 60px);bottom:auto;justify-items:start}body.aloft #overview{width:88px;height:88px;border-width:2px}body.aloft #vicinity{max-width:118px;margin-top:-10px;padding:3px 8px;border-radius:8px}body.aloft #vicinity b{font-size:14px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}body.aloft #vicinity small{font-size:12px}}
+@media (max-width:899px) and (min-height:521px){body.aloft #signals{left:136px;transform:none;justify-items:start;max-width:calc(100vw - 148px)}body.aloft #notice{max-width:100%}}
+@media (max-height:520px){body.aloft #vicinity b{-webkit-line-clamp:1}}
+
+@media (max-width:372px),(max-height:340px){body.aloft #overview{width:72px;height:72px}body.aloft #vicinity{max-width:104px}}
+@media (max-height:340px){body.aloft #map{top:calc(var(--edgeGap) + 54px)}body.aloft #vicinity{margin-top:-15px}body.aloft #vicinity small{display:none}}
 body.flying{--stick:132px;--padsUp:max(30px,calc(var(--foot,18px) + 10px));--up:calc(max(var(--stick),var(--bar,120px)) + var(--padsUp) + 12px)}
 .flight{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:max(26px,calc(var(--foot,18px) + 8px));display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:14px;width:min(520px,calc(100vw - 340px))}
 .flight[hidden],.flightPads[hidden]{display:none}
@@ -128,6 +139,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car
       W.ride = {on: true, air: !car, ...ride};
       ctx.emit("view", "street"); // the haze thins (light.mjs)
       document.body.classList.add("flying");
+      document.body.classList.toggle("aloft", !car);
       bar.hidden = box.hidden = false;
       compass?.show(true);
       used.clear();
@@ -145,7 +157,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car
       camera.clearViewOffset();
       shift = "";
       camera.rotation.z = 0;
-      document.body.classList.remove("flying");
+      document.body.classList.remove("flying", "aloft");
       bar.hidden = box.hidden = true;
       compass?.show(false);
       go?.();
