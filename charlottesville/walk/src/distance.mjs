@@ -27,13 +27,18 @@ async function getBoxes() {
 }
 
 // Hide the near field: the loaded tiles draw it. Horizontal distance from the camera, per fragment.
-function beyond(material, near) {
+// From the air a picture of the streets lies over it (farPicture in air.mjs). `air`: {on, map, box: west, south, size}.
+function beyond(material, near, air) {
   material.onBeforeCompile = shader => {
-    shader.uniforms.farFrom = near;
-    shader.vertexShader = "varying vec2 vFarAt;\n" + shader.vertexShader.replace("#include <project_vertex>",
-      "#include <project_vertex>\nvFarAt = (modelMatrix * vec4(transformed, 1.)).xz - cameraPosition.xz;");
-    shader.fragmentShader = "uniform float farFrom;\nvarying vec2 vFarAt;\n" + shader.fragmentShader.replace("void main() {",
-      "void main() {\n  if (dot(vFarAt, vFarAt) < farFrom * farFrom) discard;");
+    Object.assign(shader.uniforms, {farFrom: near, airOn: air.on, airMap: air.map, airBox: air.box});
+    shader.vertexShader = "varying vec2 vFarAt, vFarPlace;\n" + shader.vertexShader.replace("#include <project_vertex>",
+      "#include <project_vertex>\nvFarPlace = (modelMatrix * vec4(transformed, 1.)).xz;\nvFarAt = vFarPlace - cameraPosition.xz;");
+    shader.fragmentShader = "uniform float farFrom, airOn;\nuniform vec3 airBox;\nuniform sampler2D airMap;\nvarying vec2 vFarAt, vFarPlace;\n" + shader.fragmentShader.replace("void main() {",
+      "void main() {\n  if (dot(vFarAt, vFarAt) < farFrom * farFrom) discard;").replace("#include <color_fragment>", `#include <color_fragment>
+  if (airOn > .5) {
+    vec2 at = (vec2(vFarPlace.x, -vFarPlace.y) - airBox.xy) / airBox.z, rim = min(at, 1. - at);
+    if (min(rim.x, rim.y) > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(airMap, at).rgb, smoothstep(0., .08, min(rim.x, rim.y)));
+  }`);
   };
   material.customProgramCacheKey = () => "medford-distance";
   return material;
@@ -45,7 +50,7 @@ export function createDistance(ctx) {
   group.name = "distance";
   group.visible = false;
   scene.add(group);
-  const near = {value: 1e9};
+  const near = {value: 1e9}, air = {on: {value: 0}, map: {value: null}, box: {value: new THREE.Vector3()}};
   let land = null, skyline = null, boxes = null, loading = null, dirty = true, shown = 0;
 
   function* buildLand() {
@@ -84,7 +89,7 @@ export function createDistance(ctx) {
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
     g.setIndex(index);
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, beyond(new THREE.MeshLambertMaterial({vertexColors: true}), near));
+    const m = new THREE.Mesh(g, beyond(new THREE.MeshLambertMaterial({vertexColors: true}), near, air));
     m.name = "Distant ground";
     m.userData = {illustration: "distant ground: USGS terrain beyond the walk range, in an illustrated colour; beyond the city, forest, field, pavement and water from the USGS land cover map", kind: "distance"};
     m.frustumCulled = false;
@@ -199,6 +204,7 @@ export function createDistance(ctx) {
   return {
     mode,
     frame,
+    air,
     streets: () => (dirty = true),
     settled: () => !group.visible || (!!land && (!!boxes || failed)),
     stats: () => ({skyline: shown, ground: !!land}),

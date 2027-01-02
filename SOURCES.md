@@ -71,6 +71,7 @@
 | Tree crowns where no laser survey was read | Meta and World Resources Institute, Canopy Height Maps v2, 2026, imagery (c) 2016 Vantor | CC BY 4.0 |
 | Other cities to visit (`charlottesville/cities.json`) | [Open City Travel](https://github.com/mjspeck/open-city-travel), a list that each city's owner joins for themselves | CC0 1.0 |
 | Tracing of the map of 1907 | [sanborn-maps](https://github.com/crschmidt/sanborn-maps) by Christopher Schmidt, commit 4e23557. Used to trace `build/map_1907.json`, `map_1907_corner.json` and `map_1920.json`; none of its code is in the walk | MIT |
+| The drone: how it flies, its shape and its camera (`viewer/drone.mjs`, `drone-impacts.mjs`, `drone-model.mjs`) | [Open Cambridge](https://github.com/burhanazeem/open-cambridge), commit fca54b0, with changes that each file names. The drone is drawn, and is no record | MIT |
 | Viewer code | [OpenMedford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge) | MIT |
 | Car models | [Open Cars](https://github.com/qfennessy/open-cars), fourteen generic cars, copied into `charlottesville/cars/`. Built in Blender with [blender-vehicles](https://github.com/mcfletch/blender-vehicles) by Mike C. Fletcher. Which car stands where is made up | CC0 |
 | Sound clips | AI-generated, Stable Audio 3 Small SFX | Non-commercial condition, see the clip notes |

@@ -683,6 +683,8 @@ export function createGround(ctx) {
 
   return {
     tile,
+    /** One tile of the ground as painted from afar, for the view from the air (air.mjs). */
+    paint: (pen, res, i, j) => paintTile(pen, res, i, j, data.items.get(tileKey(i, j)), null, farStyle(ctx.style())),
     surfaces: () => surfaces().mats,
     frame,
     mode: drop,

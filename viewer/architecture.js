@@ -17,6 +17,7 @@ export const art = {
   day: { value: 1 },
   glow: { value: 0 },
   late: { value: 0 }, // more rooms stand dark (rooms.js ocLate)
+  shut: { value: 0 }, // 1 while flying: the glass shows no room (rooms.js ocShut)
   depth: { value: 1 },
 };
 
@@ -91,7 +92,7 @@ export function shadeArchitecture(material, kind = "wall") {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { ocOn: art.on, ocDepth: art.depth, ocSun: art.sun, ocCool: art.cool, ocWarm: art.warm });
     if (facade) Object.assign(shader.uniforms,
-      { ocHigh: art.high, ocLow: art.low, ocLite: art.lite, ocDay: art.day, ocGlow: art.glow, ocLate: art.late });
+      { ocHigh: art.high, ocLow: art.low, ocLite: art.lite, ocDay: art.day, ocGlow: art.glow, ocLate: art.late, ocShut: art.shut });
     // wallInfo holds the eave height and a seed. Meshes without it read zero, meaning no eave.
     shader.vertexShader = `
       attribute vec2 wallInfo;

@@ -230,9 +230,9 @@ export function createLight(ctx) {
   // reaches over 1,000 ft of roofs, where the street's haze would grey out the square.
   const haze = roof => {
     lighting.setFog(false, roof);
-    if (roof) fog.density *= 0.5;
+    if (roof) fog.density *= ctx.W.ride?.air ? 0.3 : 0.5; // from the air farther still
   };
-  ctx.on("view", v => ctx.state.mode === "illustrated" && haze(v === "roof"));
+  ctx.on("view", v => ctx.state.mode === "illustrated" && haze(v === "roof" || !!ctx.W.ride?.air));
   // The real sun: the same lighting module, given colours and a direction worked out for the instant (night.mjs).
   function realSun() {
     const at = shown();
@@ -277,7 +277,7 @@ export function createLight(ctx) {
         art.lite.value = true;
       }
       // [gauntlet feel r4] The Rooftops view takes Cambridge's lighter roof haze (viewer/lighting.js setFog).
-      haze(ctx.get("movement").view() === "roof");
+      haze(ctx.get("movement").view() === "roof" || !!ctx.W.ride?.air);
       scene.background = background;
       scene.fog = fog;
     } else {
@@ -340,6 +340,9 @@ export function createLight(ctx) {
   }
 
   return {
+    /** While something flies, no window shows its room (viewer/rooms.js ocShut). */
+    blinds: down => (art.shut.value = down ? 1 : 0),
+    dark: () => 1 - art.day.value,
     mode,
     frame,
     follow,

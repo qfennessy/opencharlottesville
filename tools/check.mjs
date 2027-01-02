@@ -7,12 +7,14 @@
 // panel or card lies over another, the size of each button, and the eight things most visitors come to do. It picks its own sizes.
 // `screens-390x844` does one of them. GitHub does three, and leaves out the old links, which take it minutes. The place `keyboard` goes
 // through the walk without a mouse, at 1280x800. The place `homes` goes through Find homes, and the place
-// `address` through Back, Forward, a reload, and links and jumps with no good heading.
+// `address` through Back, Forward, a reload, and links and jumps with no good heading. The place `drone` flies from the Rotunda over the Lawn to
+// Scott Stadium and back, and makes 210 random flights that may go through nothing. `drone-390x844` does that at the size of a phone, whatever --size says.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {chromium} from "playwright-core";
+import {flights} from "./flights.mjs";
 import {serve} from "./serve.mjs";
 
 const args = process.argv.slice(2), options = {size: "1280x720", mode: "illustrated", out: "shots"}, places = [];
@@ -50,8 +52,8 @@ const cards = page => page.evaluate(() => {
   document.querySelector("#info .close").click();
   return {bad, estimated, kinds: seen.size};
 });
-async function open(touch = width < 600) {
-  const page = await browser.newPage({viewport: {width, height}, hasTouch: touch}), problems = [];
+async function open(touch = width < 600, size = {width, height}) {
+  const page = await browser.newPage({viewport: size, hasTouch: touch}), problems = [];
   page.setDefaultTimeout(30000 * SLOW);
   page.on("pageerror", e => problems.push("page error: " + e.message));
   page.on("response", r => r.status() > 399 && problems.push(r.status() + " " + r.url()));
@@ -90,10 +92,13 @@ const sparing = page => page.addInitScript(() => {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  const gl = WebGL2RenderingContext.prototype;
+  const gl = WebGL2RenderingContext.prototype, {viewport} = gl;
+  // The picture from which the drone reads the heights of the roofs (air.mjs) is always drawn. It is 512 wide and high.
+  let roofs = false;
+  gl.viewport = function (x, y, w, h) { roofs = w === 512 && h === 512; viewport.call(this, x, y, w, h); };
   for (const name of ["clear", "drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) {
     const was = gl[name];
-    gl[name] = function (...all) { if (draw) was.apply(this, all); };
+    gl[name] = function (...all) { if (draw || roofs) was.apply(this, all); };
   }
 });
 // A line of the Menu, by its id or the panel it opens.
@@ -653,6 +658,171 @@ async function keyboardChecks(page, problems, visit) {
   if (await page.locator("#notice").isVisible() && /End of this street/.test(await page.locator("#notice").innerText())) problems.push("End of this street stays after a jump");
 }
 
+// ---------- the drone ----------
+
+async function droneChecks(page, problems, size) {
+  const asked = [], touch = size.width < 600, wait = (what, test, arg) => page.waitForFunction(test, arg, {timeout: 60000 * SLOW, polling: 200}).catch(async () => problems.push(what + ": " + await page.evaluate(() => JSON.stringify(cvilleWalk.modules.flight.drone()?.state() || null))));
+  page.on("request", r => asked.push(new URL(r.url()).pathname));
+  await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#rotunda`);
+  await settled(page);
+  if (asked.some(a => /drone/.test(a))) problems.push("the drone loads before anybody chooses it");
+  const before = await page.evaluate(() => [cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, cvilleWalk.ctx.camera.near, cvilleWalk.ctx.camera.far]);
+  const fly = async () => {
+    await menu(page, "fly");
+    await wait("the drone does not take off", () => { const s = cvilleWalk.modules.flight.drone()?.state(); return s && !s.waiting && s.rise === null; });
+  };
+  await fly();
+  if (!asked.some(a => /drone\.js$/.test(a))) problems.push("drone.js is not asked for");
+  // Whatever words the buttons show, none leaves the card or the screen, is cut, or lies under a pad or anything else, at four sizes.
+  const fits = () => page.evaluate(([parts, touch]) => {
+    const all = [...document.querySelectorAll(parts + ",#flight :is(button,p,output),#flightPads div,#notice")].filter(e => e.checkVisibility() && e.offsetWidth), R = e => e.getBoundingClientRect(), name = e => e.id || e.dataset.stick || e.className || e.tagName, bad = [], card = R(document.querySelector("#flight"));
+    all.forEach((e, k) => {
+      const a = R(e), inside = e.closest("#flight");
+      if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1 || (inside && (a.right > card.right || a.bottom > card.bottom))) bad.push(name(e) + " leaves the card or the screen");
+      if (inside && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)) bad.push(name(e) + " is cut");
+      if (e.matches("#flight button,#flightPads div") && Math.min(a.width, a.height) < 43.5) bad.push(name(e) + " is too small");
+      for (const f of all.slice(k + 1)) if (!e.contains(f) && !f.contains(e)) {
+        const b = R(f);
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) bad.push(`${name(e)} and ${name(f)} lie on each other`);
+      }
+    });
+    return bad;
+  }, [PARTS, touch]);
+  const settle = async w => {
+    await wait("the pads do not stand over the credits at a width of " + w, w => innerWidth === w && parseFloat(document.documentElement.style.getPropertyValue("--foot")) === document.querySelector(".foot").offsetHeight, w);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  };
+  const sizes = touch ? [[390, 844], [844, 390], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
+  for (const [w, h] of sizes) {
+    await page.setViewportSize({width: w, height: h});
+    // The pads stand over the credits by their real height, which the page measures before it paints. On a slow machine this script can look sooner than that.
+    await settle(w);
+    for (const [land, eye] of [["Land", "Camera"], ["Stop landing", "See the drone"], ["Take off", "Camera"]]) {
+      await page.waitForTimeout(100);
+      await page.evaluate(([land, eye]) => {
+        for (const [id, text] of [["flightLand", land], ["flightEye", eye], ["flightHigh", "400"], ["flightFast", "42"]]) document.getElementById(id).textContent = text;
+      }, [land, eye]);
+      const bad = await fits();
+      if (bad.length) problems.push(`the drone's buttons at ${w}x${h} (${land}): ${bad.join(", ")}`);
+    }
+    // With larger letters, as on some phones, the credits take more lines. All of it moves up, and the link in the credits still works.
+    await page.evaluate(() => { document.querySelector(".foot").style.fontSize = "18px"; });
+    await settle(w);
+    const bad = await fits();
+    if (!await page.evaluate(() => { const a = document.querySelector(".foot a").getBoundingClientRect(); return document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2)?.closest(".foot a"); })) bad.push("the link in the credits is covered");
+    if (bad.length) problems.push(`the drone's buttons at ${w}x${h} with large credits: ${bad.join(", ")}`);
+    await page.evaluate(() => { document.querySelector(".foot").style.fontSize = ""; });
+  }
+  await page.setViewportSize(size);
+  await page.evaluate(() => cvilleWalk.modules.flight.drone().eye(false)); // its own word again
+  // Up with the left stick and ahead with the right one, by keys or by touch.
+  const stick = async (side, key, down) => touch ? page.evaluate(([side, down]) => {
+    const pad = document.querySelector(`#flightPads [data-stick=${side}]`), b = pad.getBoundingClientRect();
+    pad.setPointerCapture = () => {};
+    const send = (type, y) => pad.dispatchEvent(new PointerEvent(type, {pointerId: 7, pointerType: "touch", bubbles: true, cancelable: true, clientX: b.left + b.width / 2, clientY: y}));
+    if (down) send("pointerdown", b.top + b.height / 2), send("pointermove", b.top + 4);
+    else send("pointerup", b.top + 4);
+  }, [side, down]) : page.keyboard[down ? "down" : "up"](key);
+  const height = ([x, y, ft]) => { const s = cvilleWalk.modules.flight.drone().state(); return s.z - cvilleWalk.ctx.data.terrain.surface(s.x, s.y) > ft && Math.hypot(s.x - x, s.y - y) < 40; };
+  await stick("left", "w", true);
+  await wait("the left stick does not climb", height, [before[0], before[1], 50]);
+  await stick("left", "w", false);
+  await stick("right", "ArrowUp", true);
+  await wait("the right stick does not fly", ([x, y]) => { const s = cvilleWalk.modules.flight.drone().state(); return Math.hypot(s.x - x, s.y - y) > 60; }, before);
+  await stick("right", "ArrowUp", false);
+  await wait("the drone does not hold its place", () => { const s = cvilleWalk.modules.flight.drone().state(); return Math.hypot(s.vx, s.vy, s.vz) < 0.1; });
+  await page.evaluate(() => window.drawCity?.());
+  await page.screenshot({path: join(options.out, `drone-${size.width}x${size.height}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+  // With the Menu or the search open the keys are theirs, and the drone waits in the air.
+  for (const button of ["#menuButton", "#whereButton"]) {
+    await page.locator(button).click();
+    const was = await page.evaluate(() => cvilleWalk.modules.flight.drone().state());
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowRight"]) await page.keyboard.down(key);
+    await page.waitForTimeout(1200);
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowRight"]) await page.keyboard.up(key);
+    const far = await page.evaluate(s => { const d = cvilleWalk.modules.flight.drone().state(); return Math.hypot(d.x - s.x, d.y - s.y, d.z - s.z) + Math.abs(d.yaw - s.yaw); }, was);
+    if (far > 0.5) problems.push(`the keys move the drone while ${button} is open: ${far}`);
+    await page.keyboard.press("Escape");
+  }
+  // The pads work with a mouse too. At the edge they are fast.
+  if (!touch) {
+    const pad = await page.locator("#flightPads [data-stick=left]").boundingBox(), [cx, cy] = [pad.x + pad.width / 2, pad.y + pad.height / 2], high = () => page.evaluate(() => cvilleWalk.modules.flight.drone().state().z), was = await high();
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx, pad.y + 3);
+    await wait("the left pad does not climb with a mouse", z => cvilleWalk.modules.flight.drone().state().z > z + 20, was);
+    if (!await page.evaluate(() => cvilleWalk.modules.flight.drone().pads.left?.fast)) problems.push("the edge of a pad is not fast");
+    await page.mouse.up();
+  } else {
+    // The words about the pads: gone once each was used, and back with a tap.
+    const shown = () => page.evaluate(() => !document.querySelector("#flightHelp").hidden), gone = !await shown();
+    await page.evaluate(() => document.querySelector("#flightHow").click());
+    if (!gone || !await shown()) problems.push("the words about the pads do not go and come back");
+  }
+  // Random flights where the way goes: by the Rotunda, at the railway bridge over University Avenue, and at Scott Stadium.
+  const tried = async (what, x, y, seed) => {
+    await page.evaluate(([x, y]) => cvilleWalk.modules.flight.drone().put({x, y, z: cvilleWalk.ctx.data.terrain.surface(x, y) + 200}), [x, y]);
+    await page.waitForTimeout(500);
+    await wait("the city below does not load at " + what, () => { const d = cvilleWalk.modules.flight.drone(), s = d.state(); return cvilleWalk.street() && d.air.covers(s.x, s.y) && d.air.fresh(); });
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(flights, {n: 70, seed});
+    if (r.steps < 15000 || r.bumps < 50 || r.triangles < 500) problems.push(`the random flights at ${what} show nothing: ${JSON.stringify(r)}`);
+    problems.push(...r.faults.slice(0, 3).map(f => `${what}: ${f}`));
+  };
+  await tried("the Rotunda", -4060, -252, 11);
+  await tried("University Avenue", -2978, -883, 12);
+  // To the stadium and back, a second of flight for each frame. The city below must be there all the way.
+  const way = await page.evaluate(async points => {
+    const W = cvilleWalk, d = W.modules.flight.drone(), ground = W.ctx.data.terrain.surface, known = new Set(W.manifest.tiles.map(t => t.tile.join("_"))), out = {frames: 0, bare: 0, reached: 0};
+    d.put({x: points[0][0], y: points[0][1], z: ground(...points[0]) + 200});
+    for (const [x, y] of points.slice(1)) for (let n = 0; n < 400; n++) {
+      await new Promise(requestAnimationFrame);
+      let s = d.state();
+      if (Math.hypot(x - s.x, y - s.y) < 60) { out.reached++; break; }
+      out.frames++;
+      const key = Math.floor(s.x / 1000) + "_" + Math.floor(s.y / 1000);
+      if (known.has(key) && !W.tiles.has(key)) out.bare++;
+      for (let k = 0; k < 30 && d.air.covers(s.x, s.y); k++) s = d.fly({...s, yaw: Math.atan2(x - s.x, y - s.y)}, {ahead: 1, climb: s.z - ground(s.x, s.y) < 180 ? 1 : 0}, 1 / 30);
+      const {view, home, down, ...craft} = s;
+      d.put(craft);
+    }
+    return out;
+  }, [[-4060, -252], [-4300, -1100], [-7000, -2000], [-4300, -1100], [-4060, -252]]);
+  if (way.reached < 4 || way.bare) problems.push("the flight from the Rotunda to the stadium and back: " + JSON.stringify(way));
+  await tried("Scott Stadium", -7100, -1920, 13); // its goal posts are the thinnest solid things
+  // Down onto the field. A picture is saved, and Home ends the flight where it began.
+  await page.evaluate(() => { const d = cvilleWalk.modules.flight.drone(), {x, y} = d.state(); d.put({x, y, z: d.air.floor(x, y, 2000) + 25, vx: 0, vy: 0, vz: 0}); });
+  await page.locator("#flightLand").click();
+  await wait("the drone does not land", () => cvilleWalk.modules.flight.drone().state().landed);
+  const picture = page.waitForEvent("download", {timeout: 30000 * SLOW});
+  await page.locator("#flightPicture").click();
+  if (!/\.jpg$/.test(await picture.then(p => p.suggestedFilename(), () => ""))) problems.push("Picture saves no picture");
+  await page.locator("#flightHome").click();
+  const home = await page.evaluate(() => [cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, cvilleWalk.ctx.camera.near, cvilleWalk.ctx.camera.far]);
+  if (home.some((v, k) => Math.abs(v - before[k]) > 2) || await page.locator("#flight").isVisible() || !await page.locator("#walk").isVisible()) problems.push(`Home does not bring the walker back: ${home}, not ${before}`);
+  await settled(page);
+  // Stop flying, in the air: the visitor walks on from the street below.
+  await fly();
+  await page.evaluate(() => { const d = cvilleWalk.modules.flight.drone(), {x, y, z} = d.state(); d.put({x: x + 150, y, z: z + 150}); });
+  await page.locator("#flightStop").click();
+  await page.waitForTimeout(300 * SLOW);
+  const out = await page.evaluate(() => [cvilleWalk.modules.flight.flying(), cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, cvilleWalk.ctx.camera.position.y - cvilleWalk.ctx.data.terrain.surface(cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y)]);
+  if (out[0] || Math.hypot(out[1] - before[0] - 150, out[2] - before[1]) > 200 || out[3] > 8 || await page.locator("#flight").isVisible() || !await page.locator("#walk").isVisible()) problems.push("Stop flying does not lead back to the street: " + out);
+  await settled(page);
+  // A jump ends a flight, and the visitor is where they jumped to.
+  await fly();
+  await page.evaluate(() => cvilleWalk.modules.movement.goPlace(-3339, -487, 0));
+  const jumped = await page.evaluate(() => [cvilleWalk.modules.flight.flying(), Math.hypot(cvilleWalk.ctx.state.x + 3339, cvilleWalk.ctx.state.y + 487) < 60]);
+  if (jumped.join() !== "false,true") problems.push("a jump does not end the flight: " + jumped);
+}
+
+const isDrone = p => /^drone(-|$)/.test(p);
+for (const p of places.filter(isDrone)) {
+  const [w, h] = (p.split("-")[1] || options.size).split("x").map(Number), size = {width: w, height: h}, {page, problems} = await open(w < 600, size);
+  await sparing(page);
+  await droneChecks(page, problems, size).catch(e => problems.push(said(e)));
+  await report(`the drone at ${w}x${h}`, page, problems);
+}
 if (places.includes("keyboard")) {
   const {page, problems} = await open();
   await sparing(page);
@@ -678,7 +848,7 @@ if (places.includes("address")) {
 }
 const isScreens = p => /^screens(-|$)/.test(p);
 for (const p of places.filter(isScreens)) await screenChecks(p.split("-")[1]);
-for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "homes" && p !== "address")) {
+for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "homes" && p !== "address" && !isDrone(p))) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));

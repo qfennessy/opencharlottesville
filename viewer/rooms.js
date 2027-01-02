@@ -16,7 +16,7 @@ vec4 ocDice(float seed){ return vec4(ocHash(seed),ocHash(seed+1.7),ocHash(seed+3
 // The building worker only needs geometry. Let esbuild omit this interpolated shader.
 export const roomGLSL = /* @__PURE__ */ (() => `
 ${diceGLSL}
-uniform float ocDay, ocGlow, ocLate;
+uniform float ocDay, ocGlow, ocLate, ocShut;
 float ocHash2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float ocBox(vec2 p, vec2 a, vec2 b, float s){
   vec2 q = smoothstep(a-s,a+s,p)*(1.-smoothstep(b-s,b+s,p));
@@ -30,6 +30,8 @@ vec3 ocRoom(vec2 p, vec3 d, vec4 room, vec4 pane, vec4 dice, vec3 sunIn, bool li
   float W = room.x*.5, H = room.y, seed = room.z;
   bool shop = room.w>.5 && room.w<1.5, office = room.w>1.5;
   float a = dice.x, b = dice.y, c = dice.z, e = dice.w;
+  // Seen from a drone every blind is down: nobody looks into a room from the air. A lit room only glows after dark.
+  if (ocShut>.5) return mix(vec3(.34,.33,.30),vec3(.46,.44,.39),a)*(.08+.62*ocDay) + vec3(1.,.70,.40)*ocGlow*.34*step(.42+ocLate,b);
   float D = shop ? 13.+3.*a : 9.5+3.*a;
   // One screen pixel in feet at the glass. Fine detail dissolves before it can shimmer.
   float px = length(d)*.0011, soft = px+.015, far = smoothstep(.08,.34,px);

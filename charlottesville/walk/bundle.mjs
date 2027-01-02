@@ -28,9 +28,19 @@ const result = await esbuild.build({
     ["Boston Drive (sky cloud banks in viewer/lighting.js)", "viewer/BOSTON-DRIVE-LICENSE"]]
     .map(([name, f]) => name + ": " + read(f).trim().replace(/\*\//g, "* /")).join("\n\n") + " */"},
 });
+// What flies loads when it is chosen (flight.mjs). It takes three.js from the walk, which has it already.
+const shared = {name: "three from the walk", setup(build) {
+  build.onResolve({filter: /^three$/}, () => ({path: "three", namespace: "walk"}));
+  build.onLoad({filter: /.*/, namespace: "walk"}, () => ({contents: "module.exports = window.cvilleWalk.ctx.THREE;", loader: "js"}));
+}};
+const drone = await esbuild.build({
+  absWorkingDir: root, outdir: walk, entryPoints: {drone: "charlottesville/walk/src/drone.mjs"}, bundle: true, write: false, minify: !process.env.PLAIN, format: "iife",
+  platform: "browser", target: "es2022", nodePaths: [resolve(viewer, "node_modules")], legalComments: "none", plugins: [shared],
+  banner: {js: "/*! The drone of Charlottesville Walk, from Open Cambridge: " + read("LICENSE").trim().replace(/\*\//g, "* /") + " */"},
+});
 rmSync(dist, {recursive: true, force: true});
 mkdirSync(walk, {recursive: true});
-for (const f of result.outputFiles) writeFileSync(f.path, f.text);
+for (const f of [...result.outputFiles, ...drone.outputFiles]) writeFileSync(f.path, f.text);
 // The first screen's own styles come after the town's.
 writeFileSync(resolve(walk, "walk.css"), read("charlottesville/walk/walk.css") + read("screen/screen.css"));
 for (const [from, to] of [["data", "data"], ["LICENSE", "LICENSE.txt"]])
