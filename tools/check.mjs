@@ -691,6 +691,9 @@ async function droneChecks(page, problems, size) {
   const sizes = touch ? [[390, 844], [844, 390], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
   for (const [w, h] of sizes) {
     await page.setViewportSize({width: w, height: h});
+    // The pads stand over the credits, whose new height is known a frame later. On a slow machine that frame can be seen.
+    await wait(`the pads do not stand over the credits at ${w}x${h}`, w => innerWidth === w && parseFloat(document.documentElement.style.getPropertyValue("--foot")) === document.querySelector(".foot").offsetHeight, w);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     for (const [land, eye] of [["Land", "Camera"], ["Stop landing", "See the drone"], ["Take off", "Camera"]]) {
       await page.waitForTimeout(100);
       await page.evaluate(([land, eye]) => {
