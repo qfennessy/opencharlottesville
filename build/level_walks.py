@@ -9,7 +9,7 @@ bridge_decks.py and rail_bridges.py, and before roof_ground.py. It can be run ag
 The height is read along the middle of each sidewalk, and may leave the height of the street's edge by no more than LIFT feet, plus
 VERGE feet for each foot of grass between the two. Behind more than WIDE feet of grass it has a height of its own.
 The pavement of a street stays within CROWN feet for each foot of its height in the middle, so a bank beside it does not take its edge down.
-Nothing changes under a bridge or by the railway. From Open Belmont's script of the same name, which leaves the pavement as it is.
+Nothing changes under a bridge or by the railway, and less than that within SPAN feet of it, so that no step or notch is left where the change ends. From Open Belmont's script of the same name, which leaves the pavement as it is.
 """
 import json, sys
 from concurrent.futures import ProcessPoolExecutor
@@ -31,9 +31,12 @@ LIFT, VERGE = 0.1, 0.06   # feet
 WIDE, OWN = 8, 0.5        # feet: behind more grass than this a sidewalk has a height of its own, up or down the bank beside the street
 RIM = 7.1                 # feet: posts this close to a sidewalk are set level with it
 BANK, TALL, WALL = 1.2, 6, 3  # feet the ground may climb or fall for each foot behind that, so the bank is a slope and not a cliff, but one over TALL feet is steeper: WALL feet for each
-WORSE = 1 / 4             # where a sidewalk or a street would lean more than this (twice this on pavement), and more than before, two of them lie side by side at different heights, and the ground stays as it was
-JUMP, AROUND, FADE, RIM_ROAD = 2.5, 12, 40, 6    # feet: where the middle of a street or a driveway would climb this much in 4 ft, and more than before, the ground stays as it was, the second around it, and comes back over the third; the last is the edge of a road
+WORSE = 1 / 4             # where a sidewalk or a street would lean more than this and more than before, two of them lie side by side at different heights, and the ground stays as it was
+ROUGH, ROUGHER = 0.35, 0.15 # where pavement would climb more than the first in any direction, and by the second more than before, the ground stays as it was
+JUMP, AROUND, FADE, RIM_ROAD = 2.5, 12, 40, 1  # feet: where the middle of a street or a driveway would climb this much in 4 ft, and more than before, the ground stays as it was, the second around it, and comes back over the third; the last is the edge of a road
+SPAN = 45                 # feet: from a bridge, over which the change grows from nothing
 APART = 4                 # feet: a sidewalk with more than WIDE feet of grass before it, and surveyed this much higher or lower than that is not beside the street but on a ramp or a wall of its own, and stays
+FEW = 20                  # square feet of it that must lean before a square gets finer posts
 CROWN, LANES, LOT = 0.06, 20, 0.5  # feet: how far the pavement may lie over or under the middle of its street for each foot between the two, out to LANES feet, and for each foot after that
 BARE = 0.35               # ft in 1: the survey climbs no more than this across a sidewalk on a height of its own
 TERRACE = 2               # feet: where a wide sidewalk or a plaza behind the first one would be cut into by more than this, the survey stands: it is a ramp or steps
@@ -99,6 +102,14 @@ def under(p):
     """Whether each point lies under a bridge, or by the railway."""
     out = np.zeros(len(p), bool)
     out[spans.query(shapely.points(p), "intersects")[0]] = True
+    return out
+
+
+def clear(p):
+    """From 0 at a bridge or the railway to 1 at SPAN feet from it."""
+    out = np.ones(len(p))
+    k, far = spans.query_nearest(shapely.points(p), max_distance=SPAN, return_distance=True, all_matches=False)
+    out[k[0]] = far / SPAN
     return out
 
 
@@ -183,9 +194,10 @@ def posts(at):
     far, k = tree.query(p)
     off[(far < 20) & apart[k] & (paved > 1)] = 0
     some = np.abs(off) >= 0.05
-    some[some] = ~under(p[some])
+    off[some] *= clear(p[some])
+    some = np.abs(off) >= 0.05
     spots = []
-    for grid, every in ((piece.walk, 3), (piece.road, 4)):
+    for grid, every in ((piece.walk, 2), (piece.road, 2)):
         r, c = np.nonzero(grid[::every, ::every])
         q = np.c_[piece.west + c * every + 0.5, piece.north - r * every - 0.5]
         deep = distance_transform_edt(grid)[::every, ::every][r, c] if len(r) else r
@@ -276,7 +288,7 @@ if __name__ == "__main__":
     seen = np.isfinite(far) & ~((np.arange(len(spots)) >= walked) & (far > 40))
     walked = np.arange(len(spots))[seen] < walked
     spots, across = spots[seen], side[k[seen]]
-    most = np.where(walked, WORSE, np.where(deep[seen, 0] > RIM_ROAD, 2 * WORSE, np.inf))  # the edge of a road over a wall may lean
+    within = deep[seen, 0] > RIM_ROAD  # the very edge of a road over a wall may lean
     column, row = moved[:, 0].astype(int), moved[:, 1].astype(int)
     wide = C * N
     place = row * wide + column
@@ -325,15 +337,21 @@ if __name__ == "__main__":
             out.append((squares + d)[np.abs(want).max(1) > EDGE])
         return np.concatenate(out)
 
+    def steep(g):
+        """How much the ground climbs at each point, whichever way it does."""
+        e, w, n, s = (g(*(spots + np.array(d) / 2).T) for d in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        return np.hypot(e - w, n - s)
+
     limit = np.where(walked, LEAN, TIPPED)
+    rough = steep(ground)
     was = leaning(ground)
     lean = was > limit
     print("before:", said(lean))
     full, left_alone = by, np.full(len(by), 1e9)  # feet from each post to the nearest place that is left alone
-    squares, steps, left = np.zeros(0, int), [], 4
+    squares, steps, left = np.zeros(0, int), [], 8
     for turn in range(30):
-        at, several = np.unique(square(spots[lean]), return_counts=True)
-        at = np.union1d(at[several > 2], square(spots[(was if not turn else now) > WORSE]))
+        at, which = np.unique(square(spots[lean]), return_inverse=True)
+        at = np.union1d(at[np.bincount(which) * 4 > FEW], square(spots[(was if not turn else now) > WORSE]))
         if turn:  # one that still leans in a finer square leans because of the square beside it
             p = spots[lean]
             q = square(p)
@@ -347,8 +365,11 @@ if __name__ == "__main__":
         finer, off = made(squares)
         now = leaning(finer)
         jumps = climbs(finer) > np.maximum(JUMP, before + 0.3)
-        # Only a few times where two sidewalks lie side by side: each time the edge of what is left alone moves on, and would eat a whole bank.
-        worse = now > np.maximum(most, was + 0.05) if few and left else now < 0
+        # Only some times where two sidewalks lie side by side: each time the edge of what is left alone moves on, and would eat a whole bank.
+        worse = now < 0
+        if few and left:
+            climb_now = steep(finer)
+            worse = np.where(walked, (now > np.maximum(WORSE, was + 0.05)) | within & (climb_now > np.maximum(WORSE, rough + ROUGHER)), within & (climb_now > np.maximum(ROUGH, rough + ROUGHER)))
         steps = np.vstack([middle[jumps], spots[worse]])
         if len(steps):  # the next turn makes the squares anew without these posts
             x, y = WEST + place % wide * FINE, NORTH - place // wide * FINE

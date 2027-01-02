@@ -445,6 +445,41 @@ let tips = false;
   console.log(`${tips ? "FAIL" : "ok  "} ${leans} of ${asked} points on sidewalks (${(leans / asked * 100).toFixed(1)}%) lean over 1 ft in 12 from side to side, and ${tipped.length} over 1 in 3${tips ? ": run build/level_walks.py" : ""}`);
   if (process.argv.includes("--sidewalks")) for (const t of tipped.sort((a, b) => b.lean - a.lean).slice(0, 40)) console.log(`     ${t.lean.toFixed(2)} ft in 1, ${t.name}, ${t.at}`);
 }
+// The finer ground at sidewalks may make none of them, and no street, clearly steeper than the ground of 25 ft did. Where the two meet it could leave a
+// fold or a notch, as it once did in Emmet Street under McCormick Road and at the end of the bridge of Melbourne Road.
+let rougher = 0;
+{
+  const EACH = 2, IN = 2, NEAR = 45, MOST = 5, LIMIT = {"city:sidewalks": 0.25, "city:roads": 0.35}, MORE = 0.15; // ft between points, ft inside the edge, ft from a bridge, places that may be steeper, ft in 1, and by how much
+  const walks = read("data/layers/terrain-walks.json"), old = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), null, POSTS), {west, north} = read("data/layers/terrain.json").grid, step = 25;
+  const climb = (g, x, y) => Math.hypot(g(x + 0.5, y) - g(x - 0.5, y), g(x, y + 0.5) - g(x, y - 0.5)), places = [];
+  // Inside an outline, and not in a hole of it, as the grass and houses in a ring of sidewalk round a block are.
+  const insideOf = features => {
+    const cells = new Map(), cell = (x, y) => Math.floor(x / 250) + "," + Math.floor(y / 250);
+    for (const f of features) {
+      const rings = typeof f.g[0] === "number" ? [f.g] : f.g, side = k => rings[0].filter((v, i) => i % 2 === k).map(v => v / 10), xs = side(0), ys = side(1), [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      for (let x = Math.floor(x0 / 250); x <= x1 / 250; x++) for (let y = Math.floor(y0 / 250); y <= y1 / 250; y++) cells.set(x + "," + y, [...cells.get(x + "," + y) || [], rings]);
+    }
+    return (x, y) => (cells.get(cell(x, y)) || []).some(rings => inRings(x * 10, y * 10, rings));
+  };
+  const over = Object.keys(LIMIT).map(k => [LIMIT[k], k === "city:roads" ? "street" : "sidewalk", insideOf(raw[k] || read("data/city/roads.json").features)]);
+  let asked = 0;
+  for (const [r, c, ...z] of walks.squares) for (let k = 0; k < z.length / 25; k++)
+    for (let i = EACH / 2; i < step; i += EACH) for (let j = EACH / 2; j < step; j += EACH) {
+      const x = west + (c + k) * step + i, y = north - r * step - j, now = climb(ground, x, y);
+      asked++;
+      if (now < 0.25) continue;
+      const was = climb(old.surface, x, y);
+      if (now < was + MORE) continue;
+      const on = over.find(([limit, , index]) => now > limit && [[0, 0], [IN, 0], [-IN, 0], [0, IN], [0, -IN]].every(([a, b]) => index(x + a, y + b)));
+      if (!on || places.some(p => Math.hypot(p.x - x, p.y - y) < 25 && (p.now = Math.max(p.now, now)))) continue;
+      places.push({x, y, now, was, what: on[1], bridge: [0, 1, 2, 3, 4, 5, 6, 7].some(a => [NEAR / 2, NEAR].some(d => decks3d.at(x + d * Math.sin(a * Math.PI / 4), y + d * Math.cos(a * Math.PI / 4)).length))});
+    }
+  const by = places.filter(p => p.bridge);
+  rougher = by.length || places.length > MOST ? 1 : 0;
+  for (const p of [...by, ...places.filter(p => !p.bridge).sort((a, b) => b.now - b.was - a.now + a.was)].slice(0, 20))
+    console.log(`     a ${p.what} climbs ${p.now.toFixed(2)} ft in 1, before ${p.was.toFixed(2)}, at ${Math.round(p.x)},${Math.round(p.y)}${p.bridge ? " by a bridge" : ""}`);
+  console.log(`${rougher ? "FAIL" : "ok  "} the finer ground makes a sidewalk or a street clearly steeper at ${places.length} places (at most ${MOST}), ${by.length || "none"} of them by a bridge (${asked} points)`);
+}
 // The far ground (distance.mjs) is drawn under the full ground near the edge of what is loaded. It may not stand over a street there.
 const covered = [];
 for (const step of [100, 200]) {
@@ -600,4 +635,4 @@ for (const [file, source, parts, away, names] of [
 // A line is cut where it leaves the kept ground, and keeps its own corners.
 if (JSON.stringify(cutLine([0, 0, 100, 0, 100, 100], [[50, -10, 50, 10]], x => x > 50)) !== "[[50,0,100,0,100,100]]") thenFaults.push("a street is not cut at the edge of an old map");
 for (const f of thenFaults.slice(0, 20)) console.log("FAIL", f);
-process.exit(placeFaults.length || high || thenFaults.length || roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || leaning.length > 800 || tips || hanging > HANGING || covered.length || trod.length ? 1 : 0);
+process.exit(placeFaults.length || high || thenFaults.length || roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || leaning.length > 800 || tips || rougher || hanging > HANGING || covered.length || trod.length ? 1 : 0);

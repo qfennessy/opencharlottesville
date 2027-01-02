@@ -24,7 +24,7 @@ import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {sideAt} from "./roads.mjs";
 import {edgeGrid} from "./streets.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraphSteps, drivewayIndex, frontage, furnitureSteps, hash, kerbsidePlan, measure,
-  BODY_HALF, lampPlanner, nearestEdge, onRoad, crossingIndex, islandReach, roundIsland, overlaps, truckPlace, polygonIndex, signalPhase, signalSteps, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
+  BODY_HALF, lampPlanner, nearestEdge, onRoad, crossingIndex, islandReach, roundIsland, overlaps, truckPlace, wheelsDown, polygonIndex, signalPhase, signalSteps, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {EATS, mallEdges, mallPlan} from "./mall.mjs";
 import {pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "./shopstreets.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
@@ -775,7 +775,7 @@ export function createLife(ctx) {
           if (d > r || bodyGap(c, x, y) < BODY_CLEAR) continue;
           // Only a hit is kept: a miss may mean the records there are not loaded yet.
           if (!c.blocked && blockedByStructure(c)) c.blocked = true;
-          if (c.blocked) continue;
+          if (c.blocked || !(c.level ??= wheelsDown((a, b) => tread(a, b, c.h), c.x, c.y, c.h))) continue;
           // At the kerb a car stands only near a building. One whose records are not loaded yet comes later.
           if (c.kerb && !(c.home ||= byBuilding(c))) continue;
           // The set is rebuilt every 2 s: never fill a stall round a rider or car that is in it now

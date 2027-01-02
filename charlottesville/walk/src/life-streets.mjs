@@ -584,6 +584,14 @@ function truckFits(g, walks, p) {
   }));
 }
 
+const WHEEL = [4.6, 2.6], HANGS = 0.3; // ft from the middle of a car to its wheels, along and to the side, and the most that one may be off the ground
+/** Whether a car that leans with the ground (onSlope in life.mjs) has all four wheels on it: false where the edge of a street falls away. */
+export function wheelsDown(level, x, y, h) {
+  const u = Math.sin(h), v = Math.cos(h), at = (a, b) => level(x + u * a + v * b, y + v * a - u * b), [a, b] = WHEEL, z = at(0, 0);
+  const most = (d, n) => Math.max(-n, Math.min(n, d)), rise = most((at(a, 0) - at(-a, 0)) / (2 * a), 0.25) * a, lean = most((at(0, b) - at(0, -b)) / (2 * b), 0.125) * b;
+  return [[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([s, t]) => Math.abs(z + s * rise + t * lean - at(s * a, t * b)) < HANGS);
+}
+
 /** A lookup of City polygons (driveways, sidewalks; flat tenths rings) by point. */
 export const polygonIndex = features => drivewayIndex(features);
 
