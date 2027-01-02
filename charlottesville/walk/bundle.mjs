@@ -85,7 +85,7 @@ for (const [name, doc] of crownSquares(JSON.parse(read("data/walk/canopy.json"))
 {
   const held = new Map(), doc = f => held.get(f) || held.set(f, JSON.parse(read(f))).get(f), homeOf = new Map();
   for (const f of readdirSync(resolve(root, "data/walk/tiles"))) for (const [key, t] of Object.entries(doc("data/walk/tiles/" + f))) for (const b of t.b) homeOf.set(b[0], key.split("_").map(Number));
-  const posts = groundPosts(doc("data/layers/terrain.json"), doc("data/layers/terrain-fine.json"), POSTS), {v, at, ...grid} = posts;
+  const posts = groundPosts(doc("data/layers/terrain.json"), doc("data/layers/terrain-fine.json"), doc("data/layers/terrain-walks.json"), POSTS), {v, at, walks, ...grid} = posts;
   const {squares, common} = squaresOf({read: doc, layers: [...manifest.osm.layers, ...manifest.city.layers].filter(l => l.key !== "walkways").map(l => l.path), homeOf, posts});
   mkdirSync(resolve(walk, "data/walk/first"));
   for (const [key, sq] of squares) writeFileSync(resolve(walk, `data/walk/first/${key}.json`), JSON.stringify(sq));

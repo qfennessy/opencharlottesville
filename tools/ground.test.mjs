@@ -31,6 +31,27 @@ test("the edge of a road along the side of a cut is straight, whichever way the 
   }
 });
 
+test("a square with posts every 5 ft has them where the file says, and meets the squares beside it without a gap", () => {
+  const plain = {grid: {west: 0, north: 200, step: 25}, values: Array.from({length: 9}, (_, r) => Array.from({length: 9}, (_, c) => ((r * 37 + c * 91) % 29) * 10)), min_ft: 0, max_ft: 29};
+  // Two squares side by side, in the third row. Their north edge, and the west edge of the first, stay on the ground of 25 ft.
+  const off = (k, r, c) => (r && (k || c) ? 10 + r * 3 + c : 0), run = [2, 3];
+  for (const k of [0, 1]) for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) run.push(off(k, r, c));
+  const was = terrain(plain), now = terrain(plain, null, {squares: [run]}), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, `${a} is not ${b}`);
+  for (const k of [0, 1]) for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+    const x = 75 + k * 25 + c * 5, y = 150 - r * 5;
+    near(now.surface(x, y), was.surface(x, y) + off(k, r, c) / 10);
+  }
+  // Just inside and just outside each edge, and between the two squares, the ground has one height.
+  for (let s = 0.5; s < 25; s++) for (const [x, y, dx, dy] of [[75 + s, 150, 0, 1], [100 + s, 150, 0, 1], [75 + s, 125, 0, 1], [75, 125 + s, 1, 0], [100, 125 + s, 1, 0], [125, 125 + s, 1, 0]])
+    assert.ok(Math.abs(now.surface(x + dx * 1e-4, y + dy * 1e-4) - now.surface(x - dx * 1e-4, y - dy * 1e-4)) < 0.01, `a gap at ${x},${y}`);
+  for (const [x, y] of [[60, 140], [140, 130], [90, 110], [90, 160]]) assert.equal(now.surface(x, y), was.surface(x, y));
+  // A shape on it is cut along the small squares too, so that it lies flat on the ground.
+  for (const p of cells([[70, 120], [120, 122], [110, 155]], now)) for (let k = 2; k < p.length; k++) {
+    const three = [p[0], p[k - 1], p[k]], mid = [0, 1].map(i => three.reduce((sum, q) => sum + q[i], 0) / 3);
+    near(three.reduce((sum, q) => sum + now.surface(...q), 0) / 3, now.surface(...mid));
+  }
+});
+
 test("the far ground stands nowhere above the full ground", () => {
   const t = terrain({grid: {west: 0, north: 1000, step: 25}, values: Array.from({length: 41}, (_, r) => Array.from({length: 41}, (_, c) => ((r * 37 + c * 91) % 29) * 10)), min_ft: 0, max_ft: 29});
   for (const step of [100, 200]) {

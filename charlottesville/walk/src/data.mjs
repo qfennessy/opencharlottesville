@@ -33,7 +33,7 @@ const ROOT = "";
 
 // index.html asks the browser for these while the program itself is still on its way.
 const FIRST = ["data/walk/manifest.json", FOLDER + "common.json"];
-const GROUND = ["data/layers/terrain.json", "data/layers/terrain-fine.json"];
+const GROUND = ["data/layers/terrain.json", "data/layers/terrain-fine.json", "data/layers/terrain-walks.json"];
 /** Lets the page draw a frame between two pieces of work. */
 // A pause in which the page can answer. Once the walk is on screen it also draws a picture, or several pieces of work run on as one.
 let onScreen = false;
@@ -89,6 +89,7 @@ export function viewerTerrain(t, normal) {
   return {
     enabled: true,
     rises: (i, j) => !t.falls(i, j), // which way terrain() splits a square, because large pieces must be cut there too
+    fine: t.parts, // and into how many small squares each way it is cut first
     data: {grid: {west: t.west, north: t.north}},
     elevationAt: (x, y) => t.surface(x, y),
     slopeAt,
@@ -137,7 +138,7 @@ export function createData(ctx) {
     // If one does not come, the whole walk loads first.
     const got = await Promise.all(squares.map(async key => [key, await getJSON(FOLDER + key + ".json")])).catch(err => console.warn("The first street loads with the rest: " + err.message));
     if (got) first = joined(common, new Map(got), grid);
-    data.terrain = terrainOf(grid, first ? first.ground : {v: (await wholeGround()).v, wide: grid.cols, high: grid.rows, col: 0, row: 0});
+    data.terrain = terrainOf(grid, first ? first.ground : {...await wholeGround(), wide: grid.cols, high: grid.rows, col: 0, row: 0});
     if (!first) (data.whole = true), tell();
     data.viewerTerrain = viewerTerrain(data.terrain, () => new ctx.THREE.Vector3());
     data.cover = await cover;
@@ -149,7 +150,7 @@ export function createData(ctx) {
     onScreen = typeof requestAnimationFrame === "function";
     const ground = wholeGround();
     for (const ref of [...data.manifest.osm.layers, ...data.manifest.city.layers]) if (ref.key !== "walkways" && !WHOLE.includes(ref.path)) ask(ref.path);
-    data.terrain.fill((await ground).v);
+    data.terrain.fill(await ground);
     first = null;
     await data.loadLayers(city);
     data.whole = true;

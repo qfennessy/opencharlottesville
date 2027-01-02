@@ -91,8 +91,11 @@ test("the light never jumps to another side", () => {
 test("the light under a street lamp lies on the ground", () => {
   // The walk's own ground: a lamp every 1,300 ft over the whole of it, in the city (posts 25 ft apart) and in the county (50 ft).
   const read = name => JSON.parse(readFileSync(new URL(`../data/layers/${name}.json`, import.meta.url)));
-  const {surface} = terrain(read("terrain"), read("terrain-fine")), heads = [];
+  const {surface} = terrain(read("terrain"), read("terrain-fine"), read("terrain-walks")), heads = [];
   for (let x = -18000; x < 15000; x += 1307) for (let y = -14000; y < 24000; y += 1301) heads.push([x, y, 0, x % 2 ? 30 : 12]);
+  const walks = read("terrain-walks").squares, city = read("terrain").grid; // and lamps where the ground has a post every 5 ft
+  for (let k = 0; k < walks.length; k += 20) heads.push([city.west + walks[k][1] * 25 + 11, city.north - walks[k][0] * 25 - 8, 0, 30]);
+  assert.ok(heads.some(h => surface.parts(h[0], h[1]) > 1));
   const g = lightPools(THREE, heads, surface).geometry, at = g.attributes.position, uv = g.attributes.uv, ix = g.index.array;
   let worst = 0, steep = 0;
   for (let i = 0; i < ix.length; i += 3) for (const w of [[0.98, 0.01, 0.01], [0.49, 0.49, 0.02], [0.02, 0.49, 0.49], [0.49, 0.02, 0.49], [1 / 3, 1 / 3, 1 / 3]]) {

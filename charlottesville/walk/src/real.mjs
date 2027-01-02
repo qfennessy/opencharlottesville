@@ -70,6 +70,7 @@ function lists(c, n) {
       `The underside of ${n(c.guessedUnder)} of the bridges between buildings, which the laser did not show`,
       `The walls between ${n(c.homes)} homes that share a building, such as row houses: drawn on the lines between their lots`,
       "Where the sun and the moon stand at a date and time you choose: worked out, not observed",
+      "The height of a sidewalk or the edge of a street beside a bank: kept close to level with the middle of the street, because the survey spreads the bank over it",
       "In the county, and on private drives in the city: street widths, from the number of lanes or the kind of street, where none is mapped",
       `${n(c.lineDecks)} bridge decks that were not measured: a straight line between their ends`,
       "Forest, field, pavement and water beyond the city, read from satellite pictures",

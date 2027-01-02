@@ -288,6 +288,26 @@ export function* drapeGeometrySteps(geometry, terrain, center) {
     }
     return [below, above];
   }
+  // Each square of the ground is split into two triangles, and one with finer posts of its own (terrain.fine) first into small squares.
+  const fine = terrain.fine || (() => 1);
+  function square(poly, i, j) {
+    const rises = terrain.rises?.(i, j), m = fine(i, j), halves = (cell, a, b) => {
+      if (cell.length < 3) return;
+      for (const half of rises ? split(cell, 1, 1, i + j + (a + b + 1) / m) : split(cell, 1, -1, i - j + (a - b) / m)) emit(half);
+    };
+    if (m === 1) return halves(poly, 0, 0);
+    let east = poly;
+    for (let a = 0; a < m && east.length > 2; a++) {
+      const [strip, rest] = a < m - 1 ? split(east, 1, 0, i + (a + 1) / m) : [east, []];
+      let south = strip;
+      for (let b = 0; b < m && south.length > 2; b++) {
+        const [cell, more] = b < m - 1 ? split(south, 0, 1, j + (b + 1) / m) : [south, []];
+        halves(cell, a, b);
+        south = more;
+      }
+      east = rest;
+    }
+  }
   function emit(poly) {
     const n = poly.length;
     if (n < 3) return;
@@ -359,7 +379,7 @@ export function* drapeGeometrySteps(geometry, terrain, center) {
     }
     // Most curb and paint triangles already lie inside one lattice triangle.
     const i = Math.floor(tri[0][0]), j = Math.floor(tri[0][1]);
-    if (Math.floor(tri[1][0]) === i && Math.floor(tri[2][0]) === i &&
+    if (fine(i, j) === 1 && Math.floor(tri[1][0]) === i && Math.floor(tri[2][0]) === i &&
       Math.floor(tri[1][1]) === j && Math.floor(tri[2][1]) === j) {
       if (i < lo[0] || i >= hi[0] || j < lo[1] || j >= hi[1]) continue;
       const rises = terrain.rises?.(i, j), side = (p) => (rises ? p[0] + p[1] >= i + j + 1 : p[0] - p[1] >= i - j);
@@ -369,11 +389,7 @@ export function* drapeGeometrySteps(geometry, terrain, center) {
       }
     }
     bands(tri, 0, (strip, i) =>
-      bands(strip, 1, (cell, j) => {
-        const [low, high] = terrain.rises?.(i, j) ? split(cell, 1, 1, i + j + 1) : split(cell, 1, -1, i - j);
-        emit(low);
-        emit(high);
-      }));
+      bands(strip, 1, (cell, j) => square(cell, i, j)));
   }
   const g = new T.BufferGeometry();
   names.forEach((name, k) => g.setAttribute(name, new T.BufferAttribute(out[k].slice(0, made * sizes[k]), sizes[k])));

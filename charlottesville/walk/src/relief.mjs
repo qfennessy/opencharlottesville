@@ -7,7 +7,8 @@
 //
 // reliefSteps(THREE, plans, opts) is a generator: it yields between structures so a frame never spends
 // long on it, and returns a Group of instanced meshes. opts: {eye: [x, y], fine, mats, sky, ground,
-// mobile}.
+// mobile}. With opts.flights, a list, it draws nothing and adds every flight of outside steps to that list: how many steps, how
+// high each is, which way it turns, and how far the lowest stands over the ground (tools/floors.mjs).
 import {detailBay, belt} from "../../../viewer/details.js";
 import {storefront} from "../../../viewer/shop.js";
 import {deepBay, depthLimits} from "../../../viewer/depth.js";
@@ -50,6 +51,31 @@ export function shopDisplay(sign, seed, cls, trade = null) {
   if (sign) return [SHOP, [0, 5, 1, 2][(seed >>> 9) % 4]];
   if (cls === "office" || cls === "workplace" || (seed >>> 3) % 6 === 0) return [OFFICE, 0];
   return [SHOP, (seed >>> 9) % 6];
+}
+
+const STRAIGHT = 10, RISER = 0.7; // steps, and feet: a flight with more steps than this turns along the wall, and the most that one step rises on a bank
+
+/**
+ * A flight of steps down from a door: as many as `drop` ft in front of the door need, and `most` at the most. On a bank the
+ * ground is lower at the foot, so the flight goes on down to where it meets the ground. Where that would take it over the
+ * sidewalk, it turns along the wall, as real steps up a bank do. fall(k, turn): how far the ground at the foot of k steps lies
+ * below the door, straight out (turn 0) or along the wall (-1 or 1). past(k, turn): what it costs, in steps, that those steps
+ * would leave the wall or meet another.
+ */
+export function flight(drop, most, fall, past) {
+  const first = Math.min(most, Math.max(1, Math.round(drop / 0.62)));
+  if (fall(first, 0) <= drop + 0.3) return {steps: first, riser: drop / first, drop, turn: 0};
+  let best = null;
+  for (const turn of [0, -1, 1]) {
+    if (turn && best?.steps <= Math.max(STRAIGHT, first)) break;
+    for (let k = turn ? 2 : first; k <= 48; k++) {
+      const down = Math.max(0, fall(k, turn)), cost = k + (turn ? past(k, turn) : k > Math.max(STRAIGHT, first) ? 6 : 0);
+      if (down > k * Math.max(RISER, k === first && !turn ? drop / first : 0)) continue;
+      if (!best || cost < best.cost) best = {steps: k, riser: down / k, drop: down, turn, cost};
+      break;
+    }
+  }
+  return best || {steps: first, riser: drop / first, drop, turn: 0};
 }
 
 export function* reliefSteps(THREE, plans, opts) {
@@ -144,7 +170,7 @@ export function* reliefSteps(THREE, plans, opts) {
       const bodyH = levelZ(p, p.levels);
       if (wood && near)
         for (const s of [-1, 1]) box(s * (w.len / 2 - 0.2), bodyH / 2, 0.06, 0.42, bodyH, 0.12, L.trim);
-      const porch = front ? porchLevels(p) : 0;
+      const porch = front ? porchLevels(p, ground) : 0;
       const door = front && (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ||
         p.cls === "civic" || p.cls === "workplace" || (p.cls === "office" && !shopWalls.has(wi))) ? doorBay(p, w) : wi === side ? sideBay : -1;
       // A two-storey box bay window on some wood houses: the front bay farthest from the door.
@@ -377,10 +403,11 @@ export function* reliefSteps(THREE, plans, opts) {
       // turned columns, railings with balusters, a lattice skirt and steps down from the lowest deck.
       function porchFront(pw, levels, doorSide, near) {
         const D = porchDepth(p), trim = L.trim, deck = "#8d867c", s = p.storey;
-        const gx = w.x0 + ex * cu + w.nx * D, gy = w.y0 + ey * cu + w.ny * D;
-        const drop = Math.max(0.6, p.floor - ground(gx, gy));
-        box(0, -drop / 2 - 0.4, D / 2, pw - 0.3, drop - 0.8, D - 0.3, "#6f685f");
-        const stepsAt = doorSide * (pw / 4);
+        const gap = (out, side) => p.floor - ground(w.x0 + ex * (cu + side) + w.nx * out, w.y0 + ey * (cu + side) + w.ny * out);
+        const under = Math.max(0.6, gap(D, 0)), stepsAt = doorSide * (pw / 4);
+        const {steps, riser, drop, turn} = flight(under, 8, (k, turn) => turn ? gap(D - 2.3, turn * (pw / 2 + k - 1)) : gap(D + (k - 1) * 0.95, stepsAt),
+          (k, turn) => past(turn * pw / 2, turn * (pw / 2 + k - 1), D - 2.3));
+        box(0, -under / 2 - 0.4, D / 2, pw - 0.3, under - 0.8, D - 0.3, "#6f685f");
         // Where the house's own roof comes down lower, the porch roof meets the wall under its edge, and has no gable that would stand over it.
         const roof = porchRoof(p, levels), fall = roof.fall, top = roof.top - 0.15, ceiling = Math.min(levels * s - 0.1, top - fall - 0.1), 
           rise = Math.min(3.2, pw * 0.2, p.levels > levels ? 2.1 : Infinity); // a gable keeps under the windows of the storey over it
@@ -391,7 +418,7 @@ export function* reliefSteps(THREE, plans, opts) {
           for (const x of pw > 13 ? [-pw / 2 + 0.35, 0, pw / 2 - 0.35] : [-pw / 2 + 0.35, pw / 2 - 0.35])
             box(x, y + tall / 2, D - 0.35, 0.5, tall - 0.7, 0.5, trim);
           // Railings: front (with a gap for the steps on the lowest deck) and both ends.
-          const runs = l ? [[-pw / 2 + 0.6, pw / 2 - 0.6]] :
+          const runs = l || turn ? [[-pw / 2 + 0.6, pw / 2 - 0.6]] :
             [[-pw / 2 + 0.6, stepsAt - 2.2], [stepsAt + 2.2, pw / 2 - 0.6]];
           for (const [a, b] of runs) {
             if (b - a < 0.6) continue;
@@ -401,9 +428,11 @@ export function* reliefSteps(THREE, plans, opts) {
             else box((a + b) / 2, y + 1.72, D - 0.38, b - a, 2.3, 0.06, trim);
           }
           for (const sg of [-1, 1]) {
-            box(sg * (pw / 2 - 0.35), y + 3.0, (D - 0.35) / 2, 0.3, 0.22, D - 0.6, trim);
-            if (near) for (let z = 0.3; z < D - 0.6; z += 0.45) box(sg * (pw / 2 - 0.35), y + 1.72, z, 0.12, 2.35, 0.12, trim);
-            else box(sg * (pw / 2 - 0.35), y + 1.72, (D - 0.35) / 2, 0.06, 2.3, D - 0.6, trim);
+            const open = !l && sg === turn ? D - 4.3 : D - 0.6; // the steps leave at this end
+            if (open < 0.6) continue;
+            box(sg * (pw / 2 - 0.35), y + 3.0, open / 2 + 0.12, 0.3, 0.22, open, trim);
+            if (near) for (let z = 0.3; z < open; z += 0.45) box(sg * (pw / 2 - 0.35), y + 1.72, z, 0.12, 2.35, 0.12, trim);
+            else box(sg * (pw / 2 - 0.35), y + 1.72, open / 2 + 0.12, 0.06, 2.3, open, trim);
           }
         }
         // Porch roof: a shed roof in the house's roof colour, sloping 1.2 ft down from the wall to a
@@ -415,9 +444,15 @@ export function* reliefSteps(THREE, plans, opts) {
         for (const sx of [-1, 1]) slope(0, -fall / (D + 0.6), sx * (pw / 2 + 0.42), top - fall / 2 - 0.3, (D + 0.6) / 2, 0.14, 0.6, D + 0.6, trim);
         if (levels === 1 && near !== null && top - fall + rise + 0.3 <= roof.room) pediment(0, top - fall - 0.05, D + 0.45, pw + 0.7, rise, trim);
         // Steps from the lowest deck to the ground.
-        const steps = Math.min(8, Math.max(1, Math.round(drop / 0.62))), riser = drop / steps;
-        for (let j = 1; j < steps; j++)
-          box(stepsAt, (-drop - j * riser) / 2, D + (j - 0.5) * 0.95, 4.0, drop - j * riser, 0.95, "#9c958a");
+        opts.flights?.push({steps, riser, turn, up: gap(turn ? D - 2.3 : D + (steps - 1) * 0.95, turn ? turn * (pw / 2 + steps - 1) : stepsAt) - drop + riser});
+        // The stone under them goes down to the ground on both sides.
+        if (turn) for (let j = 1; j < steps; j++) {
+          const side = turn * (pw / 2 + j - 0.5), foot = Math.max(drop, j * riser + 0.3, gap(D - 0.5, side + turn / 2) + 0.2);
+          box(side, (-foot - j * riser) / 2, D - 2.3, 1.0, foot - j * riser, 3.6, "#9c958a");
+        }
+        const foot = Math.max(drop, ...[-2, 2].map(side => gap(D + (steps - 1) * 0.95, stepsAt + side) + 0.2));
+        if (!turn) for (let j = 1; j < steps; j++)
+          box(stepsAt, (-foot - j * riser) / 2, D + (j - 0.5) * 0.95, 4.0, foot - j * riser, 0.95, "#9c958a");
       }
       // A pediment: two rake boards rising to a peak and a stepped tympanum, centred at x, base at y,
       // its face at z out from the wall.
@@ -450,6 +485,33 @@ export function* reliefSteps(THREE, plans, opts) {
           room = null;
           if (l < storeys - 1) box(0, (l + 1) * p.storey, D + 0.05, bw, 0.4, 0.14, trim);
         }
+      }
+      // What is in the way of steps along this wall, `out` ft from it, from a to b ft beside the door: another wall of the house, or its corner.
+      function past(a, b, out) {
+        const at = (x, y) => [(x - w.x0) * ex + (y - w.y0) * ey - cu, (x - w.x0) * w.nx + (y - w.y0) * w.ny], lo = Math.min(a, b), hi = Math.max(a, b);
+        const hit = p.walls.some(v => {
+          if (v === w) return false;
+          const [u0, o0] = at(v.x0, v.y0), [u1, o1] = at(v.x1, v.y1), clip = o => u0 + (u1 - u0) * (o - o0) / (o1 - o0);
+          return [out - 1, out + 1].some(o => o0 > o !== o1 > o && clip(o) > lo && clip(o) < hi);
+        });
+        return hit ? 12 : cu + lo < -2 || cu + hi > w.len + 2 ? 4 : 0;
+      }
+      // A landing with its steps along the wall, and an iron railing on the open sides.
+      function along(half, deep, steps, riser, drop, turn, stone, near) {
+        const low = side => bz - ground(w.x0 + ex * (cu + side) + w.nx * deep, w.y0 + ey * (cu + side) + w.ny * deep) + 0.2;
+        box(0, -Math.max(0.5, low(-half), low(half)) / 2, deep / 2, 2 * half, Math.max(0.5, low(-half), low(half)), deep, stone);
+        for (let j = 1; j < steps; j++) {
+          const foot = Math.max(drop, j * riser + 0.3, low(turn * (half + j)));
+          box(turn * (half + j - 0.5), -(foot + j * riser) / 2, deep - 1.6, 1.0, foot - j * riser, 3.2, stone);
+        }
+        if (!near) return;
+        const H = 2.9, run = steps - 1.25, z = deep - 0.15, end = -turn * (half - 0.1), x = turn * half;
+        for (const [px, py, pz] of [[end, 0, 0.25], [end, 0, z], [x, 0, z], [x + turn * run, -run * riser, z]]) box(px, py + H / 2, pz, 0.14, H, 0.14, RAIL);
+        box(end, H, z / 2 + 0.12, 0.1, 0.12, z - 0.25, RAIL);
+        box(0, H, z, 2 * half, 0.12, 0.1, RAIL);
+        for (const [y, h] of [[H, 0.12], [0.35, 0.08]]) slope(-turn * riser, 0, x + turn * run / 2, y - run * riser / 2, z, run, h, 0.1, RAIL);
+        for (let d = 0.7; d < z - 0.05; d += 0.55) box(end, H / 2, d, 0.05, H, 0.05, RAIL);
+        for (let d = 0.45 - 2 * half; d < run - 0.1; d += 0.5) box(x + turn * d, d < 0 ? H / 2 : (H + 0.35) / 2 - d * riser, z, 0.05, d < 0 ? H : H - 0.35, 0.05, RAIL);
       }
       function entry(p, w, box, pane, width, near, porch = 0) {
         const dw = 3.1, dh = Math.min(7.2, p.storey - 1.6);
@@ -512,14 +574,18 @@ export function* reliefSteps(THREE, plans, opts) {
           if (near) for (const s of [-1, 1]) box(s * (dw / 2 + 0.7), dh + 0.85, 0.45, 0.22, 0.75, 0.8, trim);
         }
         // Stoop: risers from the first floor down to the ground at the foot of the steps.
-        const gx = w.x0 + ex * cu + w.nx * 4, gy = w.y0 + ey * cu + w.ny * 4;
-        const drop = Math.max(0, bz - ground(gx, gy));
-        const steps = Math.min(8, Math.max(1, Math.round(drop / 0.62)));
-        const riser = drop / steps;
+        const fall = (out, side) => bz - ground(w.x0 + ex * (cu + side) + w.nx * out, w.y0 + ey * (cu + side) + w.ny * out);
+        const half = dw / 2 + 1.1, deep = 3.2;
+        const {steps, riser, drop, turn} = flight(Math.max(0, fall(4, 0)), 8, (k, turn) => turn ? fall(deep - 1.6, turn * (half + k - 1)) : fall(deep + k - 1, 0),
+          (k, turn) => past(turn * half, turn * (half + k - 1), deep - 1.6));
         const stone = wood ? "#b8b0a2" : "#a9a196";
-        box(0, -drop / 2, 1.6, dw + 2.2, drop, 3.2, stone);
+        opts.flights?.push({steps, riser, turn, up: (turn ? fall(deep - 1.6, turn * (half + steps - 1)) : fall(deep + steps - 1, 0)) - drop + riser});
+        if (turn) return along(half, deep, steps, riser, drop, turn, stone, near);
+        // The stone goes down to the ground at the foot, so that no step hangs in the air.
+        const foot = Math.max(drop, ...[-half, half].map(side => fall(deep + steps - 1, side) + 0.2));
+        box(0, -foot / 2, deep / 2, 2 * half, foot, deep, stone);
         for (let j = 1; j < steps; j++)
-          box(0, -drop + (steps - j) * riser / 2, 3.2 + j * 1.0 - 0.5, dw + 2.2 + j * 0.02, (steps - j) * riser, 1.0, stone);
+          box(0, -(foot + j * riser) / 2, deep + j * 1.0 - 0.5, 2 * half + j * 0.02, foot - j * riser, 1.0, stone);
         if (near && steps >= 3)
           for (const s of [-1, 1]) {
             // Iron railing: a newel at the landing edge and at the foot, a level rail over the landing and
@@ -541,6 +607,7 @@ export function* reliefSteps(THREE, plans, opts) {
       }
     });
   }
+  if (opts.flights) return;
   yield;
   return yield* assemble(THREE, {blocks, glass, labels, mats, sky: opts.sky, name: "front relief",
     illustration: "window bays, doors, stoops, porches, bay windows, belts, shopfronts, awnings, sign boards and cornice brackets"});

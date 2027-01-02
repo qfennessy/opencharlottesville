@@ -8,6 +8,7 @@ export const TILE_FT = 1000;
 export const EYE_FT = 5.5;
 export const SLAB_FT = 1.5;
 const STEEP = 2.02; // ft. Posts are on twentieths of a foot, so no square is ever exactly at it
+const PARTS = 5; // a square with finer ground at a sidewalk has this many small squares each way
 
 /**
  * The ground as the site sends it (bundle.mjs): each value is how much its step from the west differs from the same
@@ -24,11 +25,12 @@ export function flatRows(json) {
 /**
  * A terrain sampler over data/layers/terrain.json. Heights in feet NAVD88. `fine` (terrain-fine.json, build/fine_ground.py)
  * adds the posts halfway between, inside the city and along streets. Elsewhere those lie on the coarse surface, so there is one grid and no seam.
+ * `walks` (terrain-walks.json, build/level_walks.py) gives some of its squares a post every 5 ft, so that a sidewalk below a bank lies level.
  */
 export const terrain = (...all) => terrainOf(groundPosts(...all));
 
-/** The heights of all posts, from the files: {v, rows, cols, west, north, step, min, max, at(col, row)}. */
-export function groundPosts(json, fine = null, lower = []) {
+/** The heights of all posts, from the files: {v, rows, cols, west, north, step, min, max, walks, at(col, row)}. terrainOf() puts the finer ground in. */
+export function groundPosts(json, fine = null, walks = null, lower = []) {
   let g = json.grid, rows = json.values.length, cols = json.values[0].length, v = new Float32Array(rows * cols);
   if (json.differences === 2) json = flatRows(json);
   // With "differences" each value after the first of a row is the step from the one before it (build/county.py).
@@ -59,22 +61,65 @@ export function groundPosts(json, fine = null, lower = []) {
     if (Number.isInteger(c) && Number.isInteger(r)) v[r * cols + c] = Math.min(v[r * cols + c], z);
   }
   return {v, rows, cols, west: g.west, north: g.north, step: g.step, min: json.min_ft, max: json.max_ft,
-    at: (c, r) => v[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))]};
+    walks: walks && walkRows(walks, cols), at: (c, r) => v[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))]};
+}
+
+/** The squares of terrain-walks.json: {squares: row * cols + column of each, in order, off: the 25 posts of each, in tenths of a foot over the grid}. */
+function walkRows({squares: runs}, cols) {
+  const each = PARTS * PARTS, n = runs.reduce((sum, r) => sum + (r.length - 2) / each, 0), squares = new Int32Array(n), off = new Int16Array(n * each);
+  let k = 0;
+  for (const [r, c, ...row] of runs) {
+    off.set(row, k * each);
+    for (let m = 0; m < row.length / each; m++) squares[k++] = r * cols + c + m;
+  }
+  return {squares, off};
 }
 
 /**
  * The ground to walk on, from its posts. `part` is a piece of the grid, {v, wide, high, col, row}, for while the rest is on its way
- * (first.mjs): outside it the nearest post of the piece counts. fill(v) then gives all of them.
+ * (first.mjs): outside it the nearest post of the piece counts. fill({v, walks}) then gives all of them, and changes v.
  */
-export function terrainOf({v, rows, cols, west, north, step, min, max}, part = {v, wide: cols, high: rows, col: 0, row: 0}) {
+export function terrainOf({v, rows, cols, west, north, step, min, max, walks}, part = {v: v.slice(), wide: cols, high: rows, col: 0, row: 0, walks}) {
   const g = {west, north, step};
   let {v: z, wide, high, col, row} = part;
   const at = (c, r) => z[Math.min(high - 1, Math.max(0, r - row)) * wide + Math.min(wide - 1, Math.max(0, c - col))];
-  const fill = all => ([z, wide, high, col, row] = [all, cols, rows, 0, 0]);
+  const fill = all => {
+    [z, wide, high, col, row] = [all.v, cols, rows, 0, 0];
+    refine(all.walks);
+  };
+  // The squares with finer posts: {z: its 6 by 6 posts from the north-west, falls}. `which` gives the number of a square in that list, from 1 on, at
+  // row * cols + column. It is a plain array because this is asked for every point of every street, wall and tree.
+  let finer = [], which = null;
+  const fineAt = (c, r) => (which !== null && c >= 0 && c < cols && r >= 0 && r < rows && which[r * cols + c] ? finer[which[r * cols + c] - 1] : undefined);
+  function refine(walks) {
+    [finer, which] = [[], null];
+    if (!walks) return;
+    const {squares, off} = walks, n = PARTS + 1, place = new Map();
+    squares.forEach((s, k) => place.set(s, k));
+    squares.forEach((s, k) => {
+      const r = Math.floor(s / cols), c = s % cols, nw = at(c, r), ne = at(c + 1, r), sw = at(c, r + 1), se = at(c + 1, r + 1), down = falls(c, r), up = new Float32Array(n * n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const u = i / PARTS, w = j / PARTS; // east and south
+        const flat = down ? (u >= w ? nw + u * (ne - nw) + w * (se - ne) : nw + w * (sw - nw) + u * (se - sw)) : u + w <= 1 ? nw + u * (ne - nw) + w * (sw - nw) : se + (1 - u) * (sw - se) + (1 - w) * (ne - se);
+        // The posts on the east and south edge are those of the next square.
+        const home = i < PARTS && j < PARTS ? k : place.get(s + (i === PARTS ? 1 : 0) + (j === PARTS ? cols : 0));
+        up[j * n + i] = flat + (home === undefined ? 0 : off[home * PARTS * PARTS + (j % PARTS) * PARTS + i % PARTS] / 10);
+      }
+      finer.push({s, z: up, falls: down});
+    });
+    which = new Uint16Array(rows * cols);
+    finer.forEach((f, k) => (which[f.s] = k + 1));
+    // The posts of the grid move with the finer ground, once every square is made from them as they were.
+    squares.forEach((s, k) => {
+      const c = s % cols - col, r = Math.floor(s / cols) - row;
+      if (c >= 0 && c < wide && r >= 0 && r < high) z[r * wide + c] += off[k * PARTS * PARTS] / 10;
+    });
+  }
   /** Ground height at a point in local feet, bilinear between grid posts, clamped at the edge. */
   function height(x, y) {
     const fc = (x - g.west) / g.step, fr = (g.north - y) / g.step;
     const c = Math.floor(fc), r = Math.floor(fr), tc = fc - c, tr = fr - r;
+    if (fineAt(c, r)) return surface(x, y);
     const a = at(c, r), b = at(c + 1, r), d = at(c, r + 1), e = at(c + 1, r + 1);
     return a * (1 - tc) * (1 - tr) + b * tc * (1 - tr) + d * (1 - tc) * tr + e * tc * tr;
   }
@@ -83,7 +128,28 @@ export function terrainOf({v, rows, cols, west, north, step, min, max}, part = {
    * On the side of a cut that would run up and down the bank, and the edge of a road there would roll like waves.
    * build/walk_ground.py does the same.
    */
-  const falls = (c, r) => Math.abs(at(c, r + 1) - at(c + 1, r)) - Math.abs(at(c, r) - at(c + 1, r + 1)) > STEEP;
+  const falls = (c, r) => fineAt(c, r)?.falls ?? Math.abs(at(c, r + 1) - at(c + 1, r)) - Math.abs(at(c, r) - at(c + 1, r + 1)) > STEEP;
+  /** Into how many small squares each way is the square south-east of post (c, r) cut? Each of them is split as falls() says. */
+  const parts = (c, r) => (fineAt(c, r) ? PARTS : 1);
+  /** The posts of the grid, each as far down as the finer ground beside it dips below the grid: no ground is lower than these (farGround). */
+  function lowest() {
+    if (!which) return at;
+    const low = z.slice(), n = PARTS + 1; // all posts again, for a moment: farGround asks for each of them many times
+    for (const f of finer) {
+      const s = f.s;
+      const c = s % cols, r = Math.floor(s / cols), nw = at(c, r), ne = at(c + 1, r), sw = at(c, r + 1), se = at(c + 1, r + 1);
+      let dip = 0;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const u = i / PARTS, w = j / PARTS;
+        dip = Math.max(dip, (f.falls ? (u >= w ? nw + u * (ne - nw) + w * (se - ne) : nw + w * (sw - nw) + u * (se - sw)) : u + w <= 1 ? nw + u * (ne - nw) + w * (sw - nw) : se + (1 - u) * (sw - se) + (1 - w) * (ne - se)) - f.z[j * n + i]);
+      }
+      if (dip) for (const [a, b] of [[c, r], [c + 1, r], [c, r + 1], [c + 1, r + 1]]) {
+        const k = (Math.min(high - 1, Math.max(0, b - row))) * wide + Math.min(wide - 1, Math.max(0, a - col));
+        low[k] = Math.min(low[k], at(a, b) - dip);
+      }
+    }
+    return (c, r) => low[Math.min(high - 1, Math.max(0, r - row)) * wide + Math.min(wide - 1, Math.max(0, c - col))];
+  }
   /**
    * Height of the drawn ground mesh at a point: each square is two triangles, split as falls() says, as groundMesh
    * builds it. Overlays and the walker use this, so they sit exactly on the drawn surface.
@@ -93,12 +159,22 @@ export function terrainOf({v, rows, cols, west, north, step, min, max}, part = {
     const c = Math.floor(fc), s = Math.floor(fs);
     const u = fc - c, w = fs - s;
     const r = -s; // the post row of the cell's south edge, counted south from the north edge
-    const za = at(c, r), zb = at(c + 1, r), zc = at(c, r - 1), zd = at(c + 1, r - 1);
-    if (falls(c, r - 1)) return u + w <= 1 ? za + u * (zb - za) + w * (zc - za) : zd + (1 - u) * (zc - zd) + (1 - w) * (zb - zd);
+    const f = fineAt(c, r - 1);
+    if (f) {
+      const n = PARTS + 1, i = Math.min(PARTS - 1, Math.floor(u * PARTS)), j = Math.min(PARTS - 1, Math.floor(w * PARTS)), k = (PARTS - j) * n + i;
+      return split(f.z[k], f.z[k + 1], f.z[k - n], f.z[k - n + 1], u * PARTS - i, w * PARTS - j, f.falls);
+    }
+    return split(at(c, r), at(c + 1, r), at(c, r - 1), at(c + 1, r - 1), u, w, falls(c, r - 1));
+  }
+  surface.parts = (x, y) => parts(Math.floor((x - g.west) / g.step), Math.floor((g.north - y) / g.step)); // as parts(), for the square at a point
+  /** The height in a square, from its posts SW, SE, NW and NE, at the shares u east and w north. */
+  function split(za, zb, zc, zd, u, w, down) {
+    if (down) return u + w <= 1 ? za + u * (zb - za) + w * (zc - za) : zd + (1 - u) * (zc - zd) + (1 - w) * (zb - zd);
     return u >= w ? za + u * (zb - za) + w * (zd - zb) : za + w * (zc - za) + u * (zd - zc);
   }
   const bounds = {west: g.west, north: g.north, east: g.west + (cols - 1) * g.step, south: g.north - (rows - 1) * g.step};
-  return {height, surface, falls, fill, post: at, step, west, north, bounds, min, max};
+  refine(part.walks);
+  return {height, surface, falls, parts, fill, post: at, lowest, step, west, north, bounds, min, max};
 }
 
 /**
@@ -108,9 +184,9 @@ export function terrainOf({v, rows, cols, west, north, step, min, max}, part = {
  */
 export const farGround = (...all) => finish(farGroundSteps(...all));
 export function* farGroundSteps(t, step, under = 0.5) {
-  const m = step / t.step, cols = Math.floor((t.bounds.east - t.west) / step) + 1, rows = Math.floor((t.north - t.bounds.south) / step) + 1;
+  const post = t.lowest(), m = step / t.step, cols = Math.floor((t.bounds.east - t.west) / step) + 1, rows = Math.floor((t.north - t.bounds.south) / step) + 1;
   const z = new Float32Array(cols * rows), falls = new Uint8Array(cols * rows);
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) z[r * cols + c] = t.post(c * m, r * m) - under;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) z[r * cols + c] = post(c * m, r * m) - under;
   // The spots of a square to look at: each post of the full ground in it, and the middle of each small square that the line across the
   // large one runs through, because that may be split the other way. With each, the shares of the large square's posts (NW, NE, SW, SE).
   const spots = [];
@@ -123,7 +199,7 @@ export function* farGroundSteps(t, step, under = 0.5) {
   const look = (r, c) => {
     for (let k = 0; k < n; k++) {
       const a = c * m + spots[k][0], b = r * m + spots[k][1];
-      here[k] = (spots[k][2] ? Math.min(t.post(a, b) + t.post(a + 1, b + 1), t.post(a + 1, b) + t.post(a, b + 1)) / 2 : t.post(a, b)) - under;
+      here[k] = (spots[k][2] ? Math.min(post(a, b) + post(a + 1, b + 1), post(a + 1, b) + post(a, b + 1)) / 2 : post(a, b)) - under;
     }
   };
   const most = (part, a) => {
@@ -168,7 +244,7 @@ export function farLevel(t, {cols, rows, z, falls}, step, x, y) {
  * A convex shape [[x, y], ...] cut along the edges of the triangles that terrain() is made of: the lines of its posts
  * both ways, and the line across each square. Each piece is flat on the ground.
  */
-export function cells(shape, {west, north, step, falls}) {
+export function cells(shape, {west, north, step, falls, parts: fine = () => 1}) {
   const cut = (part, at, k) => {
     const below = [], above = [];
     part.forEach((p, i) => {
@@ -184,23 +260,31 @@ export function cells(shape, {west, north, step, falls}) {
     return [below, above];
   };
   const east = ([x]) => (x - west) / step, south = ([, y]) => (north - y) / step;
-  let parts = [shape];
-  for (const at of [east, south]) {
-    const next = [];
-    for (let part of parts) {
-      const d = part.map(at), last = Math.ceil(Math.max(...d) - 1e-6);
-      for (let k = Math.floor(Math.min(...d) + 1e-6) + 1; k < last; k++) {
-        const [below, above] = cut(part, at, k);
-        if (below.length > 2) next.push(below);
-        part = above;
+  /** A shape cut along the lines of posts that stand 1 / m of a square apart. */
+  const squares = (shape, m) => {
+    let parts = [shape];
+    for (const line of [east, south]) {
+      const next = [], at = p => line(p) * m;
+      for (let part of parts) {
+        const d = part.map(at), last = Math.ceil(Math.max(...d) - 1e-6);
+        for (let k = Math.floor(Math.min(...d) + 1e-6) + 1; k < last; k++) {
+          const [below, above] = cut(part, at, k);
+          if (below.length > 2) next.push(below);
+          part = above;
+        }
+        if (part.length > 2) next.push(part);
       }
-      if (part.length > 2) next.push(part);
+      parts = next;
     }
-    parts = next;
-  }
-  return parts.flatMap(part => {
-    const [c, r] = [east, south].map(at => Math.floor(part.reduce((sum, p) => sum + at(p), 0) / part.length));
-    return (falls(c, r) ? cut(part, p => east(p) - south(p), c - r) : cut(part, p => east(p) + south(p), c + r + 1)).filter(p => p.length > 2);
+    return parts;
+  };
+  const middle = (part, m) => [east, south].map(at => Math.floor(part.reduce((sum, p) => sum + at(p), 0) / part.length * m));
+  return squares(shape, 1).flatMap(part => {
+    const [c, r] = middle(part, 1), m = fine(c, r), down = falls(c, r);
+    return (m > 1 ? squares(part, m) : [part]).flatMap(small => {
+      const [i, j] = m > 1 ? middle(small, m) : [c, r];
+      return down ? cut(small, p => (east(p) - south(p)) * m, i - j) : cut(small, p => (east(p) + south(p)) * m, i + j + 1);
+    }).filter(p => p.length > 2);
   });
 }
 

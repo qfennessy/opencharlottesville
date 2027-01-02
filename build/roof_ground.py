@@ -20,7 +20,7 @@ MOST = 8     # feet: where the two grounds are farther apart, the walk's is from
 kept = RAW / "ground-posts.npy"
 if not kept.exists():
     sys.exit("Run build/county.py and build/fine_ground.py first: they keep the ground that the heights start from.")
-ground, posts = Ground(DATA), np.load(kept) / 10
+ground, posts = Ground(DATA, walks=True), np.load(kept) / 10
 at_posts = lambda v, x, y: ndi.map_coordinates(v, [(ground.north - y) / ground.step / 2, (x - ground.west) / ground.step / 2], order=1, mode="nearest")  # noqa: E731
 with rasterio.open(RAW / "county" / "dem.tif") as ds:
     dem, tr = ndi.uniform_filter(ds.read(1).astype(float) * 3937 / 1200, 3), ds.transform

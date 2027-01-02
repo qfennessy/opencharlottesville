@@ -165,9 +165,23 @@ export function createGround(ctx) {
     const group = new THREE.Group();
     // The block's pieces split a square of ground the other way in places, so on the side of a steep cut this ground, seen
     // under them, would come through the lawn. It lies lower there, by as much as the two ways of splitting differ.
-    const h = data.terrain.height, q = data.terrain.step;
-    const fold = (x, y) => Math.max(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => Math.abs(h(x, y) + h(x + a * q, y + b * q) - h(x + a * q, y) - h(x, y + b * q)) / 2));
-    const height = illustrated ? (x, y) => h(x, y) - SINK - Math.min(2, fold(x, y)) : h;
+    const {height: h, step: q, west, north, post} = data.terrain, folds = new Map(); // post (column, row from the north) -> feet
+    const fold = (c, r) => {
+      const key = c * 1e5 + r;
+      let ft = folds.get(key);
+      if (ft === undefined) {
+        ft = 0;
+        for (const a of [1, -1]) for (const b of [1, -1]) ft = Math.max(ft, Math.abs(post(c, r) + post(c + a, r + b) - post(c + a, r) - post(c, r + b)) / 2);
+        folds.set(key, (ft = Math.min(2, ft)));
+      }
+      return ft;
+    };
+    // A post of the finer ground at a sidewalk lies as much lower as the posts of its square do, so there is no gap at the edge.
+    const sunk = (x, y) => {
+      const e = (x - west) / q, s = (north - y) / q, c = Math.floor(e + 1e-6), r = Math.floor(s + 1e-6), u = e - c, w = s - r;
+      return Math.abs(u) < 1e-6 && Math.abs(w) < 1e-6 ? fold(c, r) : (1 - w) * ((1 - u) * fold(c, r) + u * fold(c + 1, r)) + w * ((1 - u) * fold(c, r + 1) + u * fold(c + 1, r + 1));
+    };
+    const height = illustrated ? (x, y) => h(x, y) - SINK - sunk(x, y) : h;
     const ground = groundMesh(THREE, t.i, t.j, height, data.terrain, tex, st);
     ground.userData.painted = drawn;
     ground.userData.parcels = t.data.p;

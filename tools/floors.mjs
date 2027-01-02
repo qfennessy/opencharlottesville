@@ -1,8 +1,10 @@
 // Checks the ground floor of every building in the city against the drawn ground, without a browser:
 //   node tools/floors.mjs
 // A shopfront must stand on the ground in front of it, the slope must not cover a drawn window, and a street wall
-// of brick or stone must not have tall blank wall under its lowest windows. It also builds the shapes of the shops and
+// of brick or stone must not have tall blank wall under its lowest windows. No wall may end over the ground, and no
+// outside step may hang over it. Sidewalks lie close to level from side to side: --sidewalks lists the worst. It also builds the shapes of the shops and
 // parking garages, to find holes in their walls and missing rails or roll-up doors.
+import {reliefSteps} from "../charlottesville/walk/src/relief.mjs";
 import {readFileSync, readdirSync} from "node:fs";
 import {createRequire} from "node:module";
 import {farGround, farLevel, terrain} from "../charlottesville/walk/src/geo.mjs";
@@ -30,7 +32,7 @@ import {footprintsOf} from "../charlottesville/walk/src/movement.mjs";
 
 const THREE = createRequire(new URL("../viewer/package.json", import.meta.url))("three");
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
-const manifest = read("data/walk/manifest.json"), land = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), POSTS), ground = land.surface;
+const manifest = read("data/walk/manifest.json"), land = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), read("data/layers/terrain-walks.json"), POSTS), ground = land.surface;
 const heights = heightsTable(read("data/walk/heights.json"));
 const levels = new Map(read("data/walk/levels.json").rows.map(([row, , parts]) => [row, {parts}]));
 const skywalks = skywalksTable(read("data/walk/skywalks.json"));
@@ -66,9 +68,12 @@ const toSegment = (x, y, ax, ay, bx, by) => {
 const roofDoc = read("data/walk/roofs.json"), roofs = roofsTable(roofDoc), roofFaults = [], rows = new Set();
 let measuredDrawn = 0, measuredPitched = 0, wingsDrawn = 0;
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
+const AIR = 1, OVER = 1; // feet that the foot of a wall, and the lowest outside step, may stand over the ground
+let flights = 0, turned = 0, hanging = 0, banked = 0;
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 let porches = 0, high = 0; // porches, and those whose roof stands over the edge of the roof of the house
 let decks = 0, doors = 0, buildings = 0, shops = 0, plain = 0, blank = 0;
+const hung = [], HANGING = 0;
 const bad = new Map(), found = new Map(); // fronts drawn by hand -> [feet of wall they cover, whether one is the wall where the front begins]
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
 // The shapes themselves: every shop wall is whole from its floor to its eave, and rails and roll-up doors stand out from theirs.
@@ -138,7 +143,19 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       }
       if (p.trade?.doors) doors++;
       const shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(k => p.walls[k].len >= 8) : [];
-      const porch = porchLevels(p), front = p.walls[p.front];
+      const steps = [];
+      for (const _ of reliefSteps(THREE, [p], {eye: [b[5][0][0][0] / 10, b[5][0][0][1] / 10], fine: 400, ground, flights: steps}));
+      for (const f of steps) {
+        flights++;
+        if (f.turn) turned++;
+        if (f.up > Math.max(OVER, f.riser + 0.35)) hanging++, hung.push([f.up, b[1], b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))]);
+      }
+      for (const w of p.walls) for (let u = 0; !w.inner && u < w.len; u += 2) {
+        const ft = p.base - ground(w.x0 + (w.x1 - w.x0) * u / w.len, w.y0 + (w.y1 - w.y0) * u / w.len);
+        if (ft > AIR) sunk(b, "air under a wall,", ft);
+      }
+      if (porchLevels(p, () => -Infinity) && !porchLevels(p, ground)) banked++;
+      const porch = porchLevels(p, ground), front = p.walls[p.front];
       if (porch) {
         // The edge of the roof is looked up again here, every half foot along the porch.
         const {cu, wide} = porchSpan(p, front), top = p.floor + porchRoof(p, porch).top;
@@ -182,6 +199,8 @@ console.log(`${buildings} buildings, ${decks} parking garages, ${doors} with rol
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + (/missing|long/.test(what) ? "" : " ft from the ground") + " at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
 
+hung.sort((a, b) => b[0] - a[0]);
+console.log(`${hanging > HANGING ? "FAIL" : "ok  "} ${flights - hanging} of ${flights} flights of outside steps reach the ground; ${turned} turn along the wall; ${banked} houses get no porch, because the ground climbs over its floor${hanging ? `. The worst stops ${hung[0][0].toFixed(1)} ft over it at ${hung[0][2]}` : ""}`);
 console.log(`${high ? "FAIL" : "ok  "} ${high || "none"} of ${porches} porches has a roof above the edge of the roof of its house`);
 
 // Roof colours and shapes (build/roof_look.py): the file belongs to these buildings, most measured slopes are drawn, and
@@ -382,6 +401,85 @@ const leaning = [];
   }
   console.log(leaning.length > 800 ? `FAIL streets lean over 1 ft in 5 at ${leaning.length} of ${asked} places, such as ${leaning[0]}` : `ok   streets lean over 1 ft in 5 at only ${leaning.length} of ${asked} places`);
 }
+// Sidewalks lie close to level from side to side, and the grass behind them takes the climb (build/level_walks.py). One point every 4 ft on the
+// City's sidewalks, and the lean there square to the nearest street. A sidewalk on a ramp of its own, at a steep corner or by a bridge still leans.
+let tips = false;
+{
+  const LEAN = 1 / 12, STEEP = 1 / 3, MOST = 0.045, STEEPEST = 0.005, CELL = 60, EVERY = 4; // ft in 1, and the shares of points that may lean more than each
+  const near = new Map(), key = (x, y) => Math.floor(x / CELL) * 1e5 + Math.floor(y / CELL), tipped = [];
+  for (const f of raw["osm:streets"]) {
+    if (/^(footway|path|steps|cycleway|pedestrian|corridor|proposed|construction|track)$/.test(f.tags.highway) || (f.tags.bridge ?? "no") !== "no" || (f.tags.tunnel ?? "no") !== "no") continue;
+    for (const l of typeof f.g[0] === "number" ? [f.g] : f.g) for (let i = 2; i < l.length; i += 2) {
+      const [ax, ay, bx, by] = l.slice(i - 2, i + 2).map(v => v / 10), n = Math.hypot(bx - ax, by - ay);
+      for (let s = Math.min(3, n / 2); s < n; s += 6) {
+        const p = [ax + (bx - ax) * s / n, ay + (by - ay) * s / n, (ay - by) / n, (bx - ax) / n, f.tags.name || f.id], k = key(p[0], p[1]);
+        near.has(k) ? near.get(k).push(p) : near.set(k, [p]);
+      }
+    }
+  }
+  let asked = 0, leans = 0;
+  for (const f of raw["city:sidewalks"]) {
+    const rings = (typeof f.g[0] === "number" ? [f.g] : f.g).map(r => r.map(v => v / 10)), ys = rings[0].filter((v, k) => k % 2);
+    for (let y = Math.ceil(Math.min(...ys) / EVERY) * EVERY; y < Math.max(...ys); y += EVERY) {
+      const cross = []; // where the outline crosses this line, from west to east: inside is between the first and the second, and so on
+      for (const r of rings) for (let k = 0, n = r.length; k < n; k += 2) {
+        const ax = r[k], ay = r[k + 1], bx = r[(k + 2) % n], by = r[(k + 3) % n];
+        if (ay > y !== by > y) cross.push(ax + (bx - ax) * (y - ay) / (by - ay));
+      }
+      cross.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < cross.length; k += 2) for (let x = Math.ceil(cross[k] / EVERY) * EVERY; x < cross[k + 1]; x += EVERY) {
+        let to = null, far = CELL;
+        for (const dx of [-CELL, 0, CELL]) for (const dy of [-CELL, 0, CELL]) for (const p of near.get(key(x + dx, y + dy)) || []) {
+          const d = Math.hypot(p[0] - x, p[1] - y);
+          if (d < far) [to, far] = [p, d];
+        }
+        if (!to) continue;
+        const [, , u, v, name] = to, lean = Math.abs(ground(x + u * 0.05, y + v * 0.05) - ground(x - u * 0.05, y - v * 0.05)) / 0.1;
+        asked++;
+        if (lean > LEAN) leans++;
+        if (lean > STEEP) tipped.push({lean, name, at: Math.round(x) + "," + Math.round(y)});
+      }
+    }
+  }
+  tips = leans > asked * MOST || tipped.length > asked * STEEPEST;
+  console.log(`${tips ? "FAIL" : "ok  "} ${leans} of ${asked} points on sidewalks (${(leans / asked * 100).toFixed(1)}%) lean over 1 ft in 12 from side to side, and ${tipped.length} over 1 in 3${tips ? ": run build/level_walks.py" : ""}`);
+  if (process.argv.includes("--sidewalks")) for (const t of tipped.sort((a, b) => b.lean - a.lean).slice(0, 40)) console.log(`     ${t.lean.toFixed(2)} ft in 1, ${t.name}, ${t.at}`);
+}
+// The finer ground at sidewalks may make none of them, and no street, clearly steeper than the ground of 25 ft did. Where the two meet it could leave a
+// fold or a notch, as it once did in Emmet Street under McCormick Road and at the end of the bridge of Melbourne Road.
+let rougher = 0;
+{
+  const EACH = 2, IN = 2, NEAR = 45, MOST = 5, LIMIT = {"city:sidewalks": 0.25, "city:roads": 0.35}, MORE = 0.15; // ft between points, ft inside the edge, ft from a bridge, places that may be steeper, ft in 1, and by how much
+  const walks = read("data/layers/terrain-walks.json"), old = terrain(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), null, POSTS), {west, north} = read("data/layers/terrain.json").grid, step = 25;
+  const climb = (g, x, y) => Math.hypot(g(x + 0.5, y) - g(x - 0.5, y), g(x, y + 0.5) - g(x, y - 0.5)), places = [];
+  // Inside an outline, and not in a hole of it, as the grass and houses in a ring of sidewalk round a block are.
+  const insideOf = features => {
+    const cells = new Map(), cell = (x, y) => Math.floor(x / 250) + "," + Math.floor(y / 250);
+    for (const f of features) {
+      const rings = typeof f.g[0] === "number" ? [f.g] : f.g, side = k => rings[0].filter((v, i) => i % 2 === k).map(v => v / 10), xs = side(0), ys = side(1), [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      for (let x = Math.floor(x0 / 250); x <= x1 / 250; x++) for (let y = Math.floor(y0 / 250); y <= y1 / 250; y++) cells.set(x + "," + y, [...cells.get(x + "," + y) || [], rings]);
+    }
+    return (x, y) => (cells.get(cell(x, y)) || []).some(rings => inRings(x * 10, y * 10, rings));
+  };
+  const over = Object.keys(LIMIT).map(k => [LIMIT[k], k === "city:roads" ? "street" : "sidewalk", insideOf(raw[k] || read("data/city/roads.json").features)]);
+  let asked = 0;
+  for (const [r, c, ...z] of walks.squares) for (let k = 0; k < z.length / 25; k++)
+    for (let i = EACH / 2; i < step; i += EACH) for (let j = EACH / 2; j < step; j += EACH) {
+      const x = west + (c + k) * step + i, y = north - r * step - j, now = climb(ground, x, y);
+      asked++;
+      if (now < 0.25) continue;
+      const was = climb(old.surface, x, y);
+      if (now < was + MORE) continue;
+      const on = over.find(([limit, , index]) => now > limit && [[0, 0], [IN, 0], [-IN, 0], [0, IN], [0, -IN]].every(([a, b]) => index(x + a, y + b)));
+      if (!on || places.some(p => Math.hypot(p.x - x, p.y - y) < 25 && (p.now = Math.max(p.now, now)))) continue;
+      places.push({x, y, now, was, what: on[1], bridge: [0, 1, 2, 3, 4, 5, 6, 7].some(a => [NEAR / 2, NEAR].some(d => decks3d.at(x + d * Math.sin(a * Math.PI / 4), y + d * Math.cos(a * Math.PI / 4)).length))});
+    }
+  const by = places.filter(p => p.bridge);
+  rougher = by.length || places.length > MOST ? 1 : 0;
+  for (const p of [...by, ...places.filter(p => !p.bridge).sort((a, b) => b.now - b.was - a.now + a.was)].slice(0, 20))
+    console.log(`     a ${p.what} climbs ${p.now.toFixed(2)} ft in 1, before ${p.was.toFixed(2)}, at ${Math.round(p.x)},${Math.round(p.y)}${p.bridge ? " by a bridge" : ""}`);
+  console.log(`${rougher ? "FAIL" : "ok  "} the finer ground makes a sidewalk or a street clearly steeper at ${places.length} places (at most ${MOST}), ${by.length || "none"} of them by a bridge (${asked} points)`);
+}
 // The far ground (distance.mjs) is drawn under the full ground near the edge of what is loaded. It may not stand over a street there.
 const covered = [];
 for (const step of [100, 200]) {
@@ -537,4 +635,4 @@ for (const [file, source, parts, away, names] of [
 // A line is cut where it leaves the kept ground, and keeps its own corners.
 if (JSON.stringify(cutLine([0, 0, 100, 0, 100, 100], [[50, -10, 50, 10]], x => x > 50)) !== "[[50,0,100,0,100,100]]") thenFaults.push("a street is not cut at the edge of an old map");
 for (const f of thenFaults.slice(0, 20)) console.log("FAIL", f);
-process.exit(placeFaults.length || high || thenFaults.length || roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || leaning.length > 800 || covered.length || trod.length ? 1 : 0);
+process.exit(placeFaults.length || high || thenFaults.length || roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || leaning.length > 800 || tips || rougher || hanging > HANGING || covered.length || trod.length ? 1 : 0);
