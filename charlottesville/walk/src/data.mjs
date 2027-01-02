@@ -18,7 +18,7 @@ import {TILE_FT, bucket, nearLayers, numbered, terrain, tileKey, tileOf, tilesNe
 import {deckIndex} from "./decks.mjs";
 import {coverGrid} from "./cover.mjs";
 import {createLots} from "./lots.mjs";
-import {streetSection} from "./streets.mjs";
+import {streetSection, walkGraph} from "./streets.mjs";
 import {fromSteps, placed} from "./steps.mjs";
 import {trailIndex} from "./trail.mjs";
 import {opened, skywalksTable} from "./skywalks.mjs";
@@ -202,7 +202,7 @@ export function createData(ctx) {
     all.onWalk = (x, y) => data.section(x, y).onWalk(x, y);
     all.lots = createLots(raw["osm:streets"] || [], {inLot: (x, y) => data.section(x, y).lotGrid.within(x * 10, y * 10) >= 0, onWalk: all.onWalk,
       trunks: [...data.manifest.stall_trees || [], ...trees.map(t => [t.x, t.y])]});
-    data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
+    data.nav = data.streets.paths.length ? createNavigator(walkGraph(data.streets.paths, raw["osm:paths"] || [])) : null;
     return data;
   };
 
@@ -249,6 +249,8 @@ export function createData(ctx) {
   };
 
   data.take = take;
+  // Whether path i of data.nav is a footway rather than a street (walkGraph).
+  data.footway = i => i >= (data.streets?.paths.length ?? Infinity);
   // How far the street section is drawn round the walker (ground.mjs), and what the first view waits for (app.mjs).
   data.block = () => (ctx.phone() ? 420 : 640);
   data.radius = mode => (ctx.phone() ? 1400 : 2000) * (mode === "illustrated" ? 0.75 : 1);

@@ -409,6 +409,21 @@ async function screenChecks(only) {
         await press("#turnBack");
         await need("Turn around does not turn", wait(y => Math.cos(cvilleWalk.modules.movement.position().yaw - y) < -0.9, way).then(() => true));
       }
+      // On the Lawn, Walk follows the paths and does not stop at a wall. In a closed yard it has to stop, and says how to go on.
+      await is(() => cvilleWalk.modules.movement.goPlace(-4275.8, -853, 0));
+      await settled(page);
+      await press("#walk");
+      await need("Walk does not lead along the Lawn", wait(() => cvilleWalk.modules.movement.walking() && Math.hypot(cvilleWalk.ctx.state.x + 4205, cvilleWalk.ctx.state.y + 700) > 110).then(() => true));
+      await press("#walk");
+      await is(() => cvilleWalk.modules.movement.goTo(3869, 5851, 90));
+      await settled(page);
+      await press("#walk");
+      await need("a wall stops Walk without a way on", wait(() => /in the way/.test(document.querySelector("#notice").textContent) && !document.querySelector("#turnBack").hidden).then(() => true));
+      const way2 = await page.locator("#notice").innerText();
+      if (touch && /W A S D|key/i.test(way2)) problems.push("a message on a touch screen names a key: " + way2);
+      await press("#turnBack");
+      await need("Turn around does not lead out of a closed yard", wait(() => Math.hypot(cvilleWalk.ctx.state.x - 3869, cvilleWalk.ctx.state.y - 5851) > 100).then(() => true));
+      await visit("#downtown-mall");
       // 5: see it from above, and come back.
       await line("above");
       await need("See it from above does not show the way back", wait(() => cvilleWalk.ctx.state.view === "roof" && [...document.querySelectorAll(".banner")].some(b => !b.hidden && b.textContent === "Back to the street")).then(() => true));

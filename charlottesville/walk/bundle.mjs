@@ -83,6 +83,16 @@ for (const [name, doc] of crownSquares(JSON.parse(read("data/walk/canopy.json"))
   const shapes = ["city", "osm"].flatMap(d => JSON.parse(read(`data/${d}/parking.json`)).features).filter(f => Array.isArray(f.g?.[0])).map(f => f.g);
   const lot = edgeGrid(shapes), lots = createLots(JSON.parse(read("data/osm/streets.json")).features, {inLot: (x, y) => lot.within(x * 10, y * 10) >= 0});
   manifest.stall_trees = canopyRows(JSON.parse(read("data/walk/canopy.json"))).filter(t => lots.near(t.x, t.y, 14).some(s => inStall(s, t.x, t.y))).map(t => [t.x, t.y]);
+  // A point in the middle of each of the City's neighborhoods, for the search box: the middle one of its lots, east to west and south to north.
+  const {parcels} = JSON.parse(read("data/walk/parcel-facts.json")), lotsOf = new Map();
+  for (const f of readdirSync(resolve(root, "data/walk/tiles")))
+    for (const t of Object.values(JSON.parse(read("data/walk/tiles/" + f))))
+      for (const [id, , , shapes] of t.p) {
+        const name = parcels[id]?.hood;
+        if (name) lotsOf.set(name, [...lotsOf.get(name) || [], shapes[0][0]]);
+      }
+  const middle = list => list.sort((a, b) => a - b)[list.length >> 1];
+  manifest.neighborhoods = [...lotsOf].map(([name, l]) => [name, ...[0, 1].map(k => Math.round(middle(l.map(r => r[k])) / 10))]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   writeFileSync(resolve(walk, "data/walk/manifest.json"), JSON.stringify(manifest));
 }
 // The building outlines of the city map (citymap.mjs), from the walk tiles: whole feet, each point as a step from the last.

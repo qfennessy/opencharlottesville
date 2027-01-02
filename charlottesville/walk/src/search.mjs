@@ -109,6 +109,8 @@ export function createSearch(ctx) {
   let streets = null, streetsFor = null, addresses = null, loading = null, shops = null, asking = null;
   const places = () => ctx.data.manifest.places.map(p => ({kind: "Place", name: p.name, key: bare(norm(p.name)),
     x: p.point[0] / 10, y: p.point[1] / 10, place: p.key}));
+  // The City's own neighborhoods (bundle.mjs puts a point in the middle of each in the manifest).
+  const hoods = () => (ctx.data.manifest.neighborhoods || []).map(([name, x, y]) => ({kind: "Neighborhood", name, key: norm(name), x, y}));
   function loadAddresses() {
     if (!loading) loading = getJSON("data/walk/addresses.json").then(d => {
       addresses = d.addresses.map(a => ({kind: "Address", name: a[0], key: norm(a[0]), x: a[1] / 10, y: a[2] / 10, loc: a[3]}));
@@ -135,7 +137,7 @@ export function createSearch(ctx) {
     }
     const numbered = /^\d+[a-z]?( |$)/.test(q); // "215 E Main", not "5th Street Station"
     await Promise.all([(numbered || q.length > 2) && loadAddresses(), q.length > 1 && loadShops()]);
-    const named = numbered ? [] : [...rank(places(), bare(q), 3), ...rank(streets, q, 5)];
+    const named = numbered ? [] : [...rank(places(), bare(q), 3), ...rank(hoods(), q.replace(/ and /g, " "), 3), ...rank(streets, q, 5)];
     // A business whose name begins with what was typed goes before a street that only holds the word.
     const sold = rankShops(shops || [], q, limit, ctx.get("movement").position()).map(s => ({...s, detail: [s.what, streetBy(paths, s.x, s.y)].filter(Boolean).join(", ")}));
     const first = sold.filter(s => s.score > 2), begins = it => it.key.startsWith(it.place ? bare(q) : q);

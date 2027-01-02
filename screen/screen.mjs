@@ -207,7 +207,8 @@ export function createScreen(ctx, {menu, words, key}) {
     if (!at && now - cornerAt < 120) return;
     cornerAt = now;
     const moving = mv().walking(), covered = open || document.querySelector("dialog[open]");
-    const list = (moving || stood) && !covered ? mv().corner(Math.max(CORNER, moving ? AHEAD * mv().rate() : 0)) : [];
+    const list = ((moving || stood) && !covered ? mv().corner(Math.max(CORNER, moving ? AHEAD * mv().rate() : 0)) : [])
+      .map(o => (!o.name && ctx.data.footway?.(o.pos.i) ? {...o, name: "Path"} : o));
     options = list;
     const names = cornerNames(list, o => ctx.data.nav?.junctions(o.pos, {maxAhead: 1500, limit: 1})[0] || []);
     const now2 = list.map((o, k) => [o.pos.i, o.pos.dir, names[k].name, names[k].side].join()).join(";");

@@ -41,3 +41,14 @@ test("a place comes first when its name is typed, with or without The", async ()
     globalThis.fetch = was;
   }
 });
+test("a neighborhood is found by its name, and a street that is not in one still is", async () => {
+  const was = globalThis.fetch;
+  globalThis.fetch = async () => ({ok: true, json: async () => ({signs: [], addresses: []})});
+  try {
+    const paths = [["Fifeville Lane", [0, 0, 100, 0], 0, 1, 2], ["Page Street", [0, 0, 0, 100], 0, 1, 3]], neighborhoods = [["Fifeville", 1, 2], ["10th & Page", 3, 4]];
+    const search = createSearch({data: {manifest: {places: [], neighborhoods}, streets: {paths}}, get: () => ({position: () => mall})}), first = async text => (await search.find(text))[0]?.name;
+    assert.deepEqual([await first("fifeville"), await first("10th and Page"), await first("10th & page"), await first("page")], ["Fifeville", "10th & Page", "10th & Page", "Page Street"]);
+  } finally {
+    globalThis.fetch = was;
+  }
+});

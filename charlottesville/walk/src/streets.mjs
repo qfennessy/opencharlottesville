@@ -229,8 +229,23 @@ export function kerbLines(walkPolys, streets, reach = 9, skip = null, owners = n
  * Returns [[name, flat line, major 0 or 1, fromNode, toNode], ...].
  */
 export function streetGraph(features) {
+  return graphOf(streetsToWalk(features));
+}
+// Footways that Walk follows as it does a street, though no map of streets shows them: the walks under the colonnades of the
+// Lawn and across it, and the steps from them to the alleys. Without them, Walk left the Lawn through a wall.
+const LAWN_WALKS = new Set([267801594, 267801599, 267801639, 267801642, 267801636, 339366940, 339366933, 339366939].map(id => "way/" + id));
+/** What Walk follows: the paths of streetGraph, in the same order, and after them the walks of the Lawn (`footways`: osm:paths), joined where they meet. */
+export function walkGraph(paths, footways) {
+  const walks = footways.filter(f => LAWN_WALKS.has(f.id)), nodes = new Map();
+  for (const [, l, , a, b] of paths) nodes.set(l[0] + "," + l[1], a).set(l[l.length - 2] + "," + l[l.length - 1], b);
+  const node = (id, x, y) => nodes.get(x + "," + y) ?? "walk " + id;
+  return [...paths, ...graphOf(walks.flatMap(f => lines(f.g).map(line => ({f, line})))).map(([name, l, major, a, b]) => [name, l, major, node(a, l[0], l[1]), node(b, l[l.length - 2], l[l.length - 1])])];
+}
+function streetsToWalk(features) {
   // Named pedestrian streets (the Downtown Mall) are walked like any street, though no car drives them.
-  const ways = features.filter(f => DRIVEN(f) || (f.kind === "line" && f.tags.highway === "pedestrian" && f.tags.name)).flatMap(f => lines(f.g).map(line => ({f, line})));
+  return features.filter(f => DRIVEN(f) || (f.kind === "line" && f.tags.highway === "pedestrian" && f.tags.name)).flatMap(f => lines(f.g).map(line => ({f, line})));
+}
+function graphOf(ways) {
   const uses = new Map();
   for (const {line} of ways)
     for (let k = 0; k < line.length; k += 2) {
