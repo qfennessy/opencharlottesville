@@ -357,6 +357,7 @@ export function createThen(ctx) {
       build();
     } finally {
       busy = false;
+      ctx.emit("say", on ? `You see the city as in ${on}.` : "You see the city of today.");
       if (/^Drawing the city/.test($("#notice").textContent)) $("#notice").hidden = true;
       // What was asked for while this loaded: another year, or the years of today's buildings.
       const then = on && ctx.get("time").on() ? 0 : next ?? on;
