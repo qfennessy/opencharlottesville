@@ -231,6 +231,12 @@ function compileSafe() {
     check();
   });
 }
+// three.js throws a compiled program away with the last thing that used it, so a jump to another place threw away most of them, and the next
+// place compiled the same ones again, with a jerk. So each stays: one more user is counted for it than there is. There are about a hundred kinds.
+const keptPrograms = new WeakSet();
+function keepPrograms() {
+  for (const p of renderer.info.programs || []) if (!keptPrograms.has(p)) keptPrograms.add(p), p.usedTimes++;
+}
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   if (W.ready) W.frameTimes.push(now - last);
@@ -241,6 +247,7 @@ function frame(now) {
     if (W.ready && W.opening) loadRest(); // a link with a list of homes opens the map before the street: it needs the streets of the whole city
     return void requestAnimationFrame(frame);
   }
+  keepPrograms();
   for (const m of Object.values(modules)) m.frame && m.frame(dt, now);
   pump();
   // [gauntlet feel r3] Under the cover (and the held frame of a mode switch) nothing drawn is seen: compile
