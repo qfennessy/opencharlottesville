@@ -13,6 +13,7 @@
 //   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts, w: the City's walkways, r: its streets}
 //   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
 //   data.radius(mode)             loading radius in feet
+import {again, body} from "./again.mjs";
 import {shapeOf, sizeOf} from "./drains.mjs";
 import {POSTS} from "./scanned.mjs";
 import {heightsTable} from "./meshes.mjs";
@@ -45,20 +46,18 @@ const breathe = () => new Promise(r => {
 const asked = new Map();
 function ask(path) {
   if (asked.has(path)) return;
-  const p = fetch(ROOT + path);
+  const p = body(ROOT + path);
   p.catch(() => {}); // getJSON meets the error
   asked.set(path, p);
 }
-/** The answer for a file, asked for now if it was not before. */
+/** The text of a file, asked for now if it was not before. */
 function take(path) {
   const early = asked.get(path);
   asked.delete(path);
-  return early || fetch(ROOT + path);
+  return early || body(ROOT + path);
 }
 async function getJSON(path) {
-  const res = await take(path);
-  if (!res.ok) throw new Error(path + " " + res.status);
-  const doc = await res.json();
+  const doc = await again(async () => JSON.parse(await take(path)));
   await breathe();
   return fromSteps(doc);
 }
@@ -109,7 +108,7 @@ function under(decks, g) {
 }
 
 export function createData(ctx) {
-  const packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
+  const come = new WeakSet(), packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
     layers: {}, items: new Map(), heights: null, levels: null, skywalks: null, decks: null, trees: [], drains: [], stations: [], transit: {}, boundary: null,
@@ -309,10 +308,22 @@ export function createData(ctx) {
         b: [...opened(t.b.filter(b => !over?.has(b[0]) && !then.hidesRow(b[0])), data.skywalks), ...then.rows(key)]};
     }) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
     data.tiles.set(key, p);
+    // A square that is lost to a weak signal is asked for again the next time it is wanted.
+    p.then(() => come.add(p), e => e.gone || data.tiles.get(key) !== p || (data.tiles.delete(key), packs.delete(entry.file)));
     return p;
   };
 
-  data.take = take;
+  /** A file that the walk can do without for a while. It is asked for until it comes, and lost() is told each time that it did not. */
+  data.later = (path, lost) => again(async () => {
+    try {
+      return JSON.parse(await take(path));
+    } catch (err) {
+      lost(err);
+      throw err;
+    }
+  }, true);
+  /** Whether the file of a square has come, so that it can be built at once. */
+  data.here = key => come.has(data.tiles.get(key));
   // Whether path i of data.nav is a footway rather than a street (walkGraph).
   data.footway = i => i >= (data.streets?.paths.length ?? Infinity);
   // How far the street section is drawn round the walker (ground.mjs), and what the first view waits for (app.mjs).

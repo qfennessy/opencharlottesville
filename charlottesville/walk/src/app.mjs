@@ -169,15 +169,18 @@ async function pump() {
   const x = camera.position.x, y = -camera.position.z;
   const {wanted, drop} = data.plan(x, y, ctx.state.mode, W.tiles.keys());
   for (const key of drop) dropTile(key);
-  const next = wanted.find(w => data.covers(w.i, w.j) && (!W.tiles.has(w.key) || W.tiles.get(w.key).level !== w.level && (w.level > W.tiles.get(w.key).level || w.d > 500)));
-  // [gauntlet feel r3] Ask for the next few tiles' data at once, so their fetches overlap the builds.
-  for (const w of wanted.slice(0, 8)) if (!W.tiles.has(w.key)) data.walkTile(w.key);
+  // Ask for the next few squares at once, so their fetches overlap the builds. Build the nearest whose file has come: one that is stuck on
+  // the way must not hold up the others.
+  for (const w of wanted.filter(w => !W.tiles.has(w.key)).slice(0, 8)) data.walkTile(w.key);
+  const next = wanted.find(w => data.covers(w.i, w.j) && data.here(w.key) && (!W.tiles.has(w.key) || W.tiles.get(w.key).level !== w.level && (w.level > W.tiles.get(w.key).level || w.d > 500)));
   W.loading = wanted.filter(w => !W.tiles.has(w.key)).length;
   W.nearby = wanted.filter(w => w.d <= data.block() && !W.tiles.has(w.key)).length;
   if (!next) return catchUp();
   building = true;
   try {
     await buildTile(next);
+  } catch (e) {
+    console.warn("A square of the map did not load", e); // asked for again (data.walkTile)
   } finally {
     building = false;
   }
