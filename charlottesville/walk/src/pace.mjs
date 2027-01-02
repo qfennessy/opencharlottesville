@@ -7,6 +7,7 @@
 // still on screen, so the swap itself costs no upload. Every step longer than the slice is counted.
 //
 // Interface: createPace(ctx) -> {frame(), budget(), run(it), upload(group), stats()}
+//                 run(it, least) spends at least that many ms, for work the visitor waits for
 //   budget()      ms this frame's background building may spend
 //   run(it)       advance a step generator within what is left of this frame's slice; returns {done, value}.
 //                 [integration r1] The slice is shared: ground, buildings relief and trees all draw on it,
@@ -44,8 +45,8 @@ export function createPace(ctx) {
   // frames spend less of the cover on each frame's fixed work. The held frame of a mode switch counts too.
   const budget = () => (W.covered ? 100 : slow > SLOW ? Math.min(100, slow / 8) : Math.min(5, Math.max(1.5, target() - spent)));
 
-  function run(it) {
-    const t0 = performance.now(), until = (deadline = t0 + Math.max(0, left));
+  function run(it, least = 0) {
+    const t0 = performance.now(), until = (deadline = t0 + Math.max(least, left));
     let r;
     for (;;) {
       const s = performance.now();

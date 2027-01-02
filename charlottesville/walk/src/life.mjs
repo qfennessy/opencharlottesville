@@ -23,8 +23,9 @@ import {lengthFt, loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {sideAt} from "./roads.mjs";
 import {edgeGrid} from "./streets.mjs";
-import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
-  lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
+import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furnitureSteps, hash, kerbsidePlan, measure,
+  lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalSteps, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
+import {finish} from "./slices.mjs";
 import {EATS, mallEdges, mallPlan} from "./mall.mjs";
 import {pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "./shopstreets.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
@@ -157,6 +158,7 @@ export function createLife(ctx) {
   function wantCars() {
     // Only in a browser page, and only when they will be drawn: the models are fetched beside the page.
     if (fleet || loading || typeof document === "undefined" || carDetail === "simple" || (carDetail === "auto" && autoOff)) return;
+    if (ctx.W.opening) return void ctx.on("shown", wantCars); // 3 MB that the first view can do without
     loading = true;
     loadCars(THREE).then(f => {
       fleet = f;
@@ -212,13 +214,15 @@ export function createLife(ctx) {
     return [...set];
   }
 
-  function makePlan() {
+  // In steps, because the whole city takes half a second on a computer and seconds on a phone. It starts once the street is
+  // on screen, and the lamps, signals, cars and people come when it is done.
+  function* planSteps() {
     const layers = data.layers;
     const g = driveGraph(layers["osm:streets"] || [], data.sides);
     // Furniture keeps clear of the line Walk follows (data.nav), so the walker never passes through a post.
     // [integration r4] Nor does a signal post, lamp or fitting stand in a painted crossing (ground's full-width
     // crosswalks, out to a foot past each kerb end and a foot and a half either side of the paint).
-    const xings = (data.streets && data.streets.crossings) || [], xcell = new Map();
+    const xings = data.streets ? yield* data.streets.crossingSteps() : [], xcell = new Map();
     for (const r of xings) {
       const reach = r.half + 10;
       for (let i = Math.floor((r.x - reach) / 1000); i <= Math.floor((r.x + reach) / 1000); i++)
@@ -234,7 +238,8 @@ export function createLife(ctx) {
     });
     const clear = (x, y) => (!data.nav || !data.nav.nearest(x, y, {maxDist: 4})) && !inCrossing(x, y);
     const walks = layers["city:sidewalks"] ? polygonIndex(layers["city:sidewalks"]) : null;
-    const signals = signalPlan(g, (layers["osm:signals"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
+    yield;
+    const signals = yield* signalSteps(g, (layers["osm:signals"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
     const drives = layers["city:driveways"] ? drivewayIndex(layers["city:driveways"]) : null;
     const lots = polygonIndex([...layers["city:parking"] || [], ...layers["osm:parking"] || []]); // no pole stands on a parking lot
     const stops = features("mbta:stops").map(f => f.stop);
@@ -242,13 +247,15 @@ export function createLife(ctx) {
       ...(layers["osm:crossings"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10, 14]),
       ...stops.map(s => [s.point[0], s.point[1], 40]),
     ];
-    const f = furniturePlan(g, {avoid, drives, lots, signals, walks, clear, lamps: false});
+    yield;
+    const f = yield* furnitureSteps(g, {avoid, drives, lots, signals, walks, clear, lamps: false});
     // Lamps are planned a tile at a time, when the tile is built.
     // A lamp may stand beside a bus stop pole, just not on it.
     const lamper = lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives, lots, walks, clear, posts: e => shopStreet(e) === "corner"});
     const key = (x, y) => tileKey(...tileOf(x, y));
     // Signal centres near each node, so a car can find the intersection it is approaching.
     const signalOf = new Map();
+    yield;
     for (const s of signals)
       g.nodes.forEach((n, i) => {
         if (Math.hypot(n.x - s.x, n.y - s.y) < 75) signalOf.set(i, s);
@@ -258,15 +265,17 @@ export function createLife(ctx) {
     for (const f of layers["city:asphalt-paint"] || [])
       if (f.p && f.p.Type === "ROAD") for (const l of f.g) if (l.length === 4) ticks.push([l[0] / 10, l[1] / 10, l[2] / 10, l[3] / 10]);
     const stalls = stallPlan(g, ticks);
+    yield;
     const stallAt = clearance(stalls.map(p => [p.x, p.y, 14]));
     const busLines = features("mbta:bus").map(b => ({route: b.route, toward: b.toward, ...measure(Float64Array.from(b.g, v => v / 10))})).filter(m => m.len > 200);
     // No car parks in a bus's lane: the drawn buses, illustrated and live, run 5.5 ft right of the
     // route line, and a live one cannot wait (BUS_LANE_CAR_FT: a parked car's half-width, with room).
     const inLane = busLane(busLines, 5.5, 4.25);
-    let busLaneCleared = 0;
+    let busLaneCleared = 0, seen = 0;
     const parked = [];
     const cells = new Map();
     for (const p of [...stalls, ...f.parked.filter(p => !stallAt(p.x, p.y))]) {
+      if (++seen % 200 === 0) yield;
       if (inLane(p.x, p.y, BUS_LANE_CAR_FT)) {
         busLaneCleared++;
         continue;
@@ -279,6 +288,7 @@ export function createLife(ctx) {
     }
     const railLines = features("mbta:rail").map(r => ({route: r.route, name: r.name, ...measure(Float64Array.from(r.g, v => v / 10))})).filter(m => m.len > 400);
     for (const l of busLines) l.stops = stops.filter(s => s.routes.includes(l.route)).map(s => projectOn(l, s.point)).filter(p => p && p.d < 60).map(p => p.s).sort((a, b) => a - b);
+    yield;
     // One track bed for each line: a shape that runs along another already kept (the same line the other
     // way) is the same track.
     const tracks = [];
@@ -311,6 +321,7 @@ export function createLife(ctx) {
       Object.assign(l, measure(pts));
     }
     for (const l of railLines) l.stops = data.stations.filter(s => s.routes.includes(l.route)).map(s => projectOn(l, s.point)).filter(p => p && p.d < 300).map(p => p.s).sort((a, b) => a - b);
+    yield;
     // Bus stop poles at the kerb nearest each MBTA stop point, and a bench beside those on main streets.
     const placed = stops.map(st => {
       const k = kerbAt(g, st.point[0], st.point[1], walks);
@@ -328,8 +339,10 @@ export function createLife(ctx) {
       }
       return {...st, ...k};
     });
+    yield;
     const fittings = [...f.fittings];
     for (const st of placed) {
+      yield;
       if (!(st.rank >= 2)) continue;
       // Beside the pole, on the City sidewalk: both ends of the seat off every carriageway (a corner pole
       // has a cross street close by), off driveways and clear of crossings. No good spot, no bench.
@@ -380,7 +393,10 @@ export function createLife(ctx) {
     return best;
   }
 
-  const ensure = () => plan || (ctx.ready() || data.layers["osm:streets"] ? (plan = makePlan()) : null);
+  let planning = null;
+  const made = p => ((planning = null), (plan = p));
+  const ensure = () => plan || (ctx.ready() || data.layers["osm:streets"] ? made(finish(planning || planSteps())) : null);
+  const PLAN_MS = 12; // a frame, until the street life is in
   const illustrated = () => ctx.state && ctx.state.mode === "illustrated";
 
   // ---------- per tile furniture ----------
@@ -390,7 +406,7 @@ export function createLife(ctx) {
   const empty = () => !!ctx.get("then")?.on();
   let wasEmpty = false;
   function tile(t) {
-    if (!illustrated() || empty() || !ensure()) return null;
+    if (!illustrated() || empty() || !plan) return null; // the tile gets its furniture when the plan is made (waiting)
     const t0 = performance.now();
     try {
       return tileGroup(t);
@@ -2201,7 +2217,13 @@ export function createLife(ctx) {
       wasEmpty = empty();
       near.visible = liveGroup.visible = illustrated() && !wasEmpty && !ctx.get("time")?.on();
     }
-    if (!illustrated() || empty() || !ctx.ready() || !ensure()) return;
+    if (!illustrated() || empty() || !ctx.ready()) return;
+    if (!plan) {
+      if (ctx.W.opening) return;
+      const r = ctx.get("pace").run((planning ??= planSteps()), PLAN_MS);
+      if (r.done) made(r.value);
+      return;
+    }
     clock += dt;
     // The Light menu's dusk look lights the lamps and vehicle lights (asked of the light module).
     const light = ctx.get("light");
@@ -2287,7 +2309,7 @@ export function createLife(ctx) {
     if (stations) ctx.world.remove(stations);
     stations = null;
     clearFronts();
-    plan = mallTiles = null;
+    plan = planning = mallTiles = null;
     signalSets.clear();
     signalChecks.length = 0;
     clearDynamic();
@@ -2300,6 +2322,8 @@ export function createLife(ctx) {
   return {
     tile,
     frame,
+    /** True while the tiles are without their lamps, signals and signs, because the plan is not made yet. */
+    waiting: () => illustrated() && !empty() && !plan,
     setCarDetail,
     carState,
     parkedAround,

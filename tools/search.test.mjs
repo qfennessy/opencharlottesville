@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
-import {norm, rankShops, shopIndex, streetBy, trade} from "../charlottesville/walk/src/search.mjs";
+import {createSearch, norm, rankShops, shopIndex, streetBy, trade} from "../charlottesville/walk/src/search.mjs";
+import {streetGraph} from "../charlottesville/walk/src/streets.mjs";
 
 const shops = shopIndex(JSON.parse(readFileSync(new URL("../data/walk/signs.json", import.meta.url))).signs), mall = {x: 2000, y: -2000};
 const find = (text, limit = 8) => rankShops(shops, norm(text), limit, mall);
@@ -27,4 +28,16 @@ test("every kind of business has a plain word", () => {
 });
 test("the street beside a shop is the nearest one with a name", () => {
   assert.equal(streetBy([["", [0, 0, 100, 0]], ["Far Street", [0, 900, 100, 900]], ["Near Street", [0, 100, 100, 100]]], 5, 2), "Near Street");
+});
+test("a place comes first when its name is typed, with or without The", async () => {
+  const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url))), was = globalThis.fetch;
+  globalThis.fetch = async path => ({ok: true, json: async () => (path.endsWith("signs.json") ? read(path) : {addresses: []})});
+  try {
+    const {places} = read("data/walk/manifest.json"), paths = streetGraph(read("data/osm/streets.json").features);
+    const search = createSearch({data: {manifest: {places}, streets: {paths}}, get: () => ({position: () => mall})});
+    for (const {name} of places) for (const typed of [name, name.replace(/^The /, "")]) assert.equal((await search.find(typed))[0].name, name, typed);
+    assert.match((await search.find("rotunda drive"))[0].name, /^Rotunda Dr/);
+  } finally {
+    globalThis.fetch = was;
+  }
 });

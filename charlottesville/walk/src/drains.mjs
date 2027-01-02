@@ -137,7 +137,7 @@ export function createDrains(ctx) {
 
   /** Where one drain is drawn: on the nearest curb, beside the street, or flat at its recorded point. */
   function place(d, curbs) {
-    const s = data.streets, size = d.size || DEFAULT, slot = d.shape === "slot", reach = TO_CURB[d.shape];
+    const s = data.section(d.x, d.y), size = d.size || DEFAULT, slot = d.shape === "slot", reach = TO_CURB[d.shape];
     const long = slot ? Math.max(2.5, Math.min(20, d.size ? d.size[1] - 1 : 4)) : Math.max(1.5, Math.min(4, size[1])), wide = Math.max(1, Math.min(4, size[0]));
     let on = null;
     for (const line of curbs) {
@@ -159,7 +159,7 @@ export function createDrains(ctx) {
   }
 
   function* build(block, x, y) {
-    const r = ctx.phone() ? 260 : 380, s = data.streets, curbs = [];
+    const r = ctx.phone() ? 260 : 380, s = data.section(x, y), curbs = [];
     for (const line of s.curbs) {
       let hit = false;
       for (let k = 0; k < line.length && !hit; k += 2) hit = Math.abs(line[k] / 10 - x) < r + 60 && Math.abs(line[k + 1] / 10 - y) < r + 60;

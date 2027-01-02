@@ -77,12 +77,12 @@ export function createBuildings(ctx) {
     return res.json();
   };
   const frontsReady = Promise.all([
-    fetch(FRONTS).then(gunzip).then(doc => {
+    data.take(FRONTS).then(gunzip).then(doc => {
       const table = frontsTable(fromSteps(doc));
       fronts = {...table, get: row => ctx.get("then")?.info(row) ?? table.get(row)}; // a building on an old map (then.mjs)
     })
       .catch(err => console.warn("Fronts not loaded; drawing plain structures.", err)),
-    fetch(ROOFS).then(gunzip).then(doc => (roofs = roofsTable(fromSteps(doc))))
+    data.take(ROOFS).then(gunzip).then(doc => (roofs = roofsTable(fromSteps(doc))))
       .catch(err => console.warn("Roof colours and shapes not loaded; drawing guesses.", err)),
     fetch(STEEPLES).then(gunzip).then(doc => (steeples = steeplesTable(doc)))
       .catch(err => console.warn("Steeples not loaded; churches stay without them.", err)),
@@ -275,7 +275,7 @@ export function createBuildings(ctx) {
           p.storeName = (inside.find(s => /^shop=/.test(s[3])) || inside[0] || [])[2] || "";
           // A name on a City building can be an old one or a person's, so buildingName decides about that below.
           if (!p.storeName && !/^City/.test(b[1])) p.storeName = facts?.name || "";
-          const lots = data.streets?.parking?.length && data.streets.lotGrid;
+          const lots = data.streets && data.section(p.walls[0].x0, p.walls[0].y0).lotGrid;
           const at = lots ? lotWall(p, (x, y) => lots.within(x * 10, y * 10) >= 0) : -1;
           if (at >= 0) p.front = at, p.lot = true;
           // The middle of a store can be 300 ft from its door, so its front says when it is near enough for its details.

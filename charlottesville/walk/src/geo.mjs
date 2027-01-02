@@ -1,6 +1,7 @@
 // Pure helpers for the Medford Walk: terrain, tiles, the address bar and point lookups.
 // No DOM and no three.js, so Node tests can load them directly.
 
+import {finish} from "./slices.mjs";
 import {project, unproject} from "./vehicles.mjs";
 
 export const TILE_FT = 1000;
@@ -90,7 +91,8 @@ export function terrain(json, fine = null, lower = []) {
  * full ground is drawn over it, so it may stand nowhere above that, or a hill between two posts would cover a road in a cut. Each square
  * is split the way that keeps it lower, and then its posts give way, by as little as they can, until it is `under` ft below the full ground.
  */
-export function farGround(t, step, under = 0.5) {
+export const farGround = (...all) => finish(farGroundSteps(...all));
+export function* farGroundSteps(t, step, under = 0.5) {
   const m = step / t.step, cols = Math.floor((t.bounds.east - t.west) / step) + 1, rows = Math.floor((t.north - t.bounds.south) / step) + 1;
   const z = new Float32Array(cols * rows), falls = new Uint8Array(cols * rows);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) z[r * cols + c] = t.post(c * m, r * m) - under;
@@ -116,6 +118,7 @@ export function farGround(t, step, under = 0.5) {
   };
   const steep = [];
   for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
+    if (!c) yield;
     const a = r * cols + c;
     look(r, c);
     const up = most(rise, a), down = up && most(fall, a);
@@ -123,7 +126,9 @@ export function farGround(t, step, under = 0.5) {
     if (up && down) steep.push(a);
   }
   // The posts are shared with the squares beside, and only ever go down, so a square that is low enough stays so.
+  let n2 = 0;
   for (const a of steep) {
+    if (++n2 % 50 === 0) yield;
     look(Math.floor(a / cols), a % cols);
     const part = falls[a] ? fall : rise;
     for (let turn = 0; turn < 3; turn++) for (let k = 0, q = 0; k < n; k++, q += 4) {
@@ -350,6 +355,22 @@ export function bucket(features, into, layer) {
       }
   }
   return into;
+}
+
+/** Marks each record with its place in its layer, so that nearLayers can keep the order. */
+export const numbered = layers => Object.values(layers).forEach(list => list.forEach((f, n) => (f.n = n)));
+
+/** The records of every layer in the tiles round a point in feet (from bucket), up to `side` tiles away: {layer: [record]}. */
+export function nearLayers(items, x, y, side = 2) {
+  const [i, j] = tileOf(x, y), found = new Map();
+  for (let a = i - side; a <= i + side; a++)
+    for (let b = j - side; b <= j + side; b++)
+      for (const {layer, f} of items.get(tileKey(a, b)) || []) {
+        const name = layer.replace(/-line$/, "");
+        if (!found.has(name)) found.set(name, new Set());
+        found.get(name).add(f);
+      }
+  return Object.fromEntries([...found].map(([name, set]) => [name, [...set].sort((a, b) => a.n - b.n)]));
 }
 
 /** Index of the building a triangle belongs to, from the first triangle of each building. */

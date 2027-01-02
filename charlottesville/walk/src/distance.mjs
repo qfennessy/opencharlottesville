@@ -14,7 +14,7 @@
 // Interface: createDistance(ctx) -> {mode(), frame(), streets(), stats()}
 import {orientedBox, outlines} from "./fronts.mjs";
 import {eraMaterial} from "./time.mjs";
-import {farGround} from "./geo.mjs";
+import {farGroundSteps} from "./geo.mjs";
 import {fromSteps} from "./steps.mjs";
 
 const SKYLINE = "data/walk/skyline.json";
@@ -48,14 +48,15 @@ export function createDistance(ctx) {
   const near = {value: 1e9};
   let land = null, skyline = null, boxes = null, loading = null, dirty = true, shown = 0;
 
-  function buildLand() {
+  function* buildLand() {
     // Phones take half the posts. Inside the walk range the mesh is discarded, so the coarser
     // triangles only ever show past the ground tiles.
     const t = data.terrain, step = ctx.phone() ? 200 : 100;
-    const {cols, rows, z: level, falls} = farGround(t, step);
+    const {cols, rows, z: level, falls} = yield* farGroundSteps(t, step);
     const pos = new Float32Array(cols * rows * 3), col = new Float32Array(cols * rows * 3);
     const low = new THREE.Color(0x8c9278), high = new THREE.Color(0x6f805c), c = new THREE.Color(), over = new THREE.Color();
-    for (let r = 0; r < rows; r++)
+    for (let r = 0; r < rows; r++) {
+      yield;
       for (let k = 0; k < cols; k++) {
         const x = t.west + k * step, y = t.north - r * step, i = r * cols + k, z = level[i] - 1;
         pos.set([x, z, -y], 3 * i);
@@ -69,6 +70,8 @@ export function createDistance(ctx) {
         }
         col.set([c.r, c.g, c.b], 3 * i);
       }
+    }
+    yield;
     const index = [];
     for (let r = 0; r < rows - 1; r++)
       for (let k = 0; k < cols - 1; k++) {
@@ -154,7 +157,7 @@ export function createDistance(ctx) {
       skyline.setColorAt(0, tones[0]);
       group.add(skyline);
       dirty = true;
-    }).catch(err => console.warn("The distant skyline could not load: " + err.message));
+    }).catch(err => (failed = true, console.warn("The distant skyline could not load: " + err.message)));
     return loading;
   }
 
@@ -162,10 +165,17 @@ export function createDistance(ctx) {
     const on = ctx.style().name === "illustrated";
     group.visible = on;
     if (!on) return;
-    if (!land) group.add((land = buildLand()));
-    load();
+    if (!ctx.W.opening) start();
     dirty = true;
   }
+
+  // The far ground and the skyline come after the street is on screen.
+  let building = null, failed = false;
+  function start() {
+    if (!land) building ??= buildLand();
+    load();
+  }
+  ctx.on("shown", () => group.visible && start());
 
   // The tiles in range change as the walker moves; refill on the next frame after any change.
   ctx.on("tile", () => (dirty = true));
@@ -174,6 +184,13 @@ export function createDistance(ctx) {
 
   function frame() {
     if (!group.visible) return;
+    if (building && !ctx.W.opening) {
+      const r = ctx.get("pace").run(building, 8);
+      if (r.done) {
+        group.add((land = r.value));
+        building = null;
+      }
+    }
     // The loaded range, less a margin for the tile squares and the fog's own fade.
     near.value = Math.max(300, data.radius(ctx.state.mode) - 150);
     if (dirty && ctx.ready()) fill();
@@ -183,6 +200,7 @@ export function createDistance(ctx) {
     mode,
     frame,
     streets: () => (dirty = true),
+    settled: () => !group.visible || (!!land && (!!boxes || failed)),
     stats: () => ({skyline: shown, ground: !!land}),
   };
 }

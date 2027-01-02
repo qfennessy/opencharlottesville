@@ -191,35 +191,42 @@ export function createDecks(ctx) {
   // ---------- what the ground leaves to the decks ----------
 
   const boxOf = q => [Math.min(q[0], q[2], q[4], q[6]), Math.min(q[1], q[3], q[5], q[7]), Math.max(q[0], q[2], q[4], q[6]), Math.max(q[1], q[3], q[5], q[7])];
-  let pieces = null;
-  /** Each deck as quads in tenths of a foot: {q, touch, street} where `touch` lies on the ground and `street` has a street passing below. */
-  function quads() {
-    if (pieces) return pieces;
-    pieces = {decks: [], under: []};
-    const lines = (data.layers["osm:streets"] || []).filter(f => f.kind === "line" && !f.deck).flatMap(f => (typeof f.g[0] === "number" ? [f.g] : f.g).map(g => ({g, w: roadWidth(f.tags)}))).filter(o => o.w);
-    for (const d of data.decks.list) if (d.kind !== "rail") {
-      const own = [], below = [];
-      for (const {g, w} of lines)
-        for (let i = 2; i < g.length; i += 2) {
-          const ax = g[i - 2] / 10, ay = g[i - 1] / 10, bx = g[i] / 10, by = g[i + 1] / 10;
-          if (Math.max(ax, bx) < d.box[0] || Math.min(ax, bx) > d.box[2] || Math.max(ay, by) < d.box[1] || Math.min(ay, by) > d.box[3]) continue;
-          const l = Math.hypot(bx - ax, by - ay) || 1, steps = Math.ceil(l / 10), nx = -(by - ay) / l * w / 2, ny = (bx - ax) / l * w / 2;
-          for (let s = 0; s < steps; s++) {
-            const x0 = ax + (bx - ax) * s / steps, y0 = ay + (by - ay) * s / steps, x1 = ax + (bx - ax) * (s + 1) / steps, y1 = ay + (by - ay) * (s + 1) / steps;
-            const hit = data.decks.at((x0 + x1) / 2, (y0 + y1) / 2).find(h => h.d === d);
-            if (!hit || !hit.open || Math.abs(hit.ux * (bx - ax) + hit.uy * (by - ay)) / l > ALONG) continue;
-            below.push([hit.k, w / 2 + 14]);
-            own.push([x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny].map(v => Math.round(v * 10)));
-          }
-        }
-      pieces.under.push(...own.map(q => ({d, q, box: boxOf(q)})));
-      for (let k = 0; k < d.n - 1; k++) {
-        const [a, b, c, e] = [d.point(k, d.left), d.point(k, -d.right), d.point(k + 1, -d.right), d.point(k + 1, d.left)];
-        const q = [a, b, c, e].flatMap(v => [Math.round(v[0] * 10), Math.round(v[1] * 10)]);
-        pieces.decks.push({d, k, q, box: boxOf(q), touch: Math.min(d.air[k], d.air[k + 1]) < TOUCH, street: below.some(([at, r]) => Math.abs(at - k - 0.5) * 10 < r + 5)});
-      }
+  let pieces = new Map(), lines = null;
+  /** The decks that come near a box in feet, as quads in tenths of a foot: {q, touch, street} where `touch` lies on the ground and `street` has a street passing below. */
+  function quads(west, south, east, north) {
+    const all = {decks: [], under: []};
+    lines ??= (data.layers["osm:streets"] || []).filter(f => f.kind === "line" && !f.deck).flatMap(f => (typeof f.g[0] === "number" ? [f.g] : f.g).map(g => ({g, w: roadWidth(f.tags)}))).filter(o => o.w);
+    for (const d of data.decks.list) {
+      if (d.kind === "rail" || d.box[0] > east || d.box[2] < west || d.box[1] > north || d.box[3] < south) continue;
+      if (!pieces.has(d)) pieces.set(d, quadsOf(d));
+      all.decks.push(...pieces.get(d).decks);
+      all.under.push(...pieces.get(d).under);
     }
-    return pieces;
+    return all;
+  }
+  function quadsOf(d) {
+    const made = {decks: [], under: []};
+    const own = [], below = [];
+    for (const {g, w} of lines)
+      for (let i = 2; i < g.length; i += 2) {
+        const ax = g[i - 2] / 10, ay = g[i - 1] / 10, bx = g[i] / 10, by = g[i + 1] / 10;
+        if (Math.max(ax, bx) < d.box[0] || Math.min(ax, bx) > d.box[2] || Math.max(ay, by) < d.box[1] || Math.min(ay, by) > d.box[3]) continue;
+        const l = Math.hypot(bx - ax, by - ay) || 1, steps = Math.ceil(l / 10), nx = -(by - ay) / l * w / 2, ny = (bx - ax) / l * w / 2;
+        for (let s = 0; s < steps; s++) {
+          const x0 = ax + (bx - ax) * s / steps, y0 = ay + (by - ay) * s / steps, x1 = ax + (bx - ax) * (s + 1) / steps, y1 = ay + (by - ay) * (s + 1) / steps;
+          const hit = data.decks.at((x0 + x1) / 2, (y0 + y1) / 2).find(h => h.d === d);
+          if (!hit || !hit.open || Math.abs(hit.ux * (bx - ax) + hit.uy * (by - ay)) / l > ALONG) continue;
+          below.push([hit.k, w / 2 + 14]);
+          own.push([x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny].map(v => Math.round(v * 10)));
+        }
+      }
+    made.under.push(...own.map(q => ({d, q, box: boxOf(q)})));
+    for (let k = 0; k < d.n - 1; k++) {
+      const [a, b, c, e] = [d.point(k, d.left), d.point(k, -d.right), d.point(k + 1, -d.right), d.point(k + 1, d.left)];
+      const q = [a, b, c, e].flatMap(v => [Math.round(v[0] * 10), Math.round(v[1] * 10)]);
+      made.decks.push({d, k, q, box: boxOf(q), touch: Math.min(d.air[k], d.air[k + 1]) < TOUCH, street: below.some(([at, r]) => Math.abs(at - k - 0.5) * 10 < r + 5)});
+    }
+    return made;
   }
   /**
    * What to cut out of the street block round (x, y), as convex rings in tenths of a foot, or null with no deck near:
@@ -228,7 +235,7 @@ export function createDecks(ctx) {
   function cuts(x, y, r) {
     const near = p => p.box[0] < (x + r) * 10 && p.box[2] > (x - r) * 10 && p.box[1] < (y + r) * 10 && p.box[3] > (y - r) * 10;
     if (!data.decks || ctx.state.mode === "geometry") return null;
-    const all = quads(), d = all.decks.filter(near);
+    const all = quads(x - r - 200, y - r - 200, x + r + 200, y + r + 200), d = all.decks.filter(near);
     if (!d.length) return null;
     const under = all.under.filter(near);
     return {touch: d.filter(p => p.touch).map(p => [p.q]), walks: [...d.filter(p => p.touch || !p.street).map(p => [p.q]), ...under.map(p => [p.q])], paint: d.map(p => [p.q])};
@@ -495,6 +502,6 @@ export function createDecks(ctx) {
     return group.children.length ? group : null;
   }
 
-  ctx.on("layers", () => (pieces = null));
+  ctx.on("layers", () => (pieces = new Map(), lines = null));
   return {tile, at, level, stand, rail, underBank, keep, may, cuts};
 }

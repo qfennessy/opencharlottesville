@@ -87,6 +87,9 @@ export function streetBy(paths, x, y) {
   return name;
 }
 
+/** "The Rotunda" is found by "rotunda" as by its full name, and so goes before Rotunda Drive. */
+export const bare = key => key.replace(/^the (?=.)/, "");
+
 export function rank(items, q, limit) {
   const words = q.split(" ");
   const out = [];
@@ -104,7 +107,7 @@ export function rank(items, q, limit) {
 
 export function createSearch(ctx) {
   let streets = null, streetsFor = null, addresses = null, loading = null, shops = null, asking = null;
-  const places = () => ctx.data.manifest.places.map(p => ({kind: "Place", name: p.name, key: norm(p.name),
+  const places = () => ctx.data.manifest.places.map(p => ({kind: "Place", name: p.name, key: bare(norm(p.name)),
     x: p.point[0] / 10, y: p.point[1] / 10, place: p.key}));
   function loadAddresses() {
     if (!loading) loading = getJSON("data/walk/addresses.json").then(d => {
@@ -130,12 +133,12 @@ export function createSearch(ctx) {
       streets = streetIndex(paths);
       streetsFor = paths;
     }
-    const numbered = /^\d/.test(q);
+    const numbered = /^\d+[a-z]?( |$)/.test(q); // "215 E Main", not "5th Street Station"
     await Promise.all([(numbered || q.length > 2) && loadAddresses(), q.length > 1 && loadShops()]);
-    const named = numbered ? [] : [...rank(places(), q, 3), ...rank(streets, q, 5)];
+    const named = numbered ? [] : [...rank(places(), bare(q), 3), ...rank(streets, q, 5)];
     // A business whose name begins with what was typed goes before a street that only holds the word.
     const sold = rankShops(shops || [], q, limit, ctx.get("movement").position()).map(s => ({...s, detail: [s.what, streetBy(paths, s.x, s.y)].filter(Boolean).join(", ")}));
-    const first = sold.filter(s => s.score > 2), begins = it => it.key.startsWith(q);
+    const first = sold.filter(s => s.score > 2), begins = it => it.key.startsWith(it.place ? bare(q) : q);
     const head = [...named.filter(begins), ...first, ...named.filter(it => !begins(it)), ...sold.filter(s => s.score <= 2)];
     return [...head, ...rank(addresses || [], q, limit - head.length)].slice(0, limit);
   }
