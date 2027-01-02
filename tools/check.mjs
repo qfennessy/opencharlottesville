@@ -6,7 +6,7 @@
 // The place `screens` goes through the first screen (screen/screen.mjs) at six sizes, by touch on a phone: what is in view at rest, that no
 // panel or card lies over another, the size of each button, and the eight things most visitors come to do. It picks its own sizes.
 // `screens-390x844` does one of them. GitHub does three, and leaves out the old links, which take it minutes. The place `keyboard` goes
-// through the walk without a mouse, at 1280x800.
+// through the walk without a mouse, at 1280x800. The place `homes` goes through Find homes.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
@@ -157,7 +157,7 @@ async function findHomes(page, problems) {
     await wait(() => /homes match/.test(document.querySelector("#findSaid").textContent));
   };
   page.on("request", r => asked.push(new URL(r.url()).pathname));
-  await page.reload();
+  await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#belmont`);
   await ready();
   if (asked.some(p => /find\.json|schools\.json/.test(p))) problems.push("Find homes loaded before its panel was opened");
   await openPanel();
@@ -343,6 +343,22 @@ async function screenChecks(only) {
         if (!got.in || !got.name || got.role !== "dialog") problems.push(`the panel ${panel} has no name or does not take the keyboard: ${JSON.stringify(got)}`);
         await page.keyboard.press("Escape");
         if (await page.locator("#" + panel).isVisible() || await is(() => document.activeElement.id) !== opener) problems.push(`Escape does not close ${panel} and give the keyboard back to ${opener}`);
+      }
+      // At the end of a street Turn around makes the row of Walk wider. On a small phone held sideways it must not reach under a panel.
+      if (touch && w > h) {
+        for (const [W, H] of [[667, 375], [568, 320]]) {
+          await page.setViewportSize({width: W, height: H});
+          for (const opener of ["whereButton", "menuButton"]) {
+            await is(() => cvilleWalk.ctx.emit("end"));
+            await wait(() => !document.querySelector("#turnBack").hidden);
+            await press("#" + opener);
+            await page.waitForTimeout(300);
+            await clear(`${opener} at the end of a street, ${W}x${H}`);
+            await page.keyboard.press("Escape");
+          }
+        }
+        await page.setViewportSize({width: w, height: h});
+        await visit("#downtown-mall");
       }
       await line("real");
       await press('#real [data-panel="sources-panel"]');
@@ -576,9 +592,15 @@ if (places.includes("keyboard")) {
   await keyboardChecks(page, problems, visit).catch(e => problems.push(said(e)));
   await report("the walk without a mouse", page, problems);
 }
+if (places.includes("homes")) {
+  const {page, problems} = await open();
+  await sparing(page);
+  await findHomes(page, problems).catch(e => problems.push(said(e)));
+  await report("Find homes", page, problems);
+}
 const isScreens = p => /^screens(-|$)/.test(p);
 for (const p of places.filter(isScreens)) await screenChecks(p.split("-")[1]);
-for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
+for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "homes")) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));
@@ -1072,6 +1094,19 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
       if (/City of Charlottesville records|Parcel GPIN|assessor/i.test(card)) problems.push("the county building card names a City record");
     }
     if (place === "pantops") {
+      // When the models of the cars change, as they do once the detailed ones are in, the cars that stand stay until the new ones do.
+      if (options.mode !== "geometry") {
+        const parked = await page.evaluate(() => {
+          const {ctx, modules} = cvilleWalk, was = modules.life.stats().carDetail.mode;
+          const count = () => { let n = 0; ctx.world.traverse(o => { if (o.name === "parked cars") n += o.count; }); return n; };
+          const got = [count()];
+          modules.life.setCarDetail(was === "simple" ? "auto" : "simple");
+          got.push(count());
+          modules.life.setCarDetail(was);
+          return got;
+        });
+        if (!(parked[0] > 0 && parked[1] > 0)) problems.push("the parked cars vanish when their models change: " + parked.join(" before, ") + " after");
+      }
       // Free Bridge joins the city and Pantops: the walker is up on it, not down at the river.
       const [off, air] = await page.evaluate(async () => {
         const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.name === "US 250;VA 20" && !d.join), k = Math.round((d.over[0] + d.over[1]) / 2), [x, y, z] = d.point(k, 0);
@@ -1221,6 +1256,13 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
       if (says[0] && /W A S D|key/i.test(says[1])) problems.push("a message on a touch screen names a key: " + says[1]);
       await click("#turnBack");
       await until(() => Math.hypot(cvilleWalk.ctx.state.x - 3869, cvilleWalk.ctx.state.y - 5851) > 100, "Turn around does not lead out of a closed yard");
+      // A walker who stands 1 ft from a wall, closer than Walk keeps to one, gets away from it. Three spots where they once stood still.
+      for (const [x, y, h] of [[2879, -2540, -69], [-3033, -725, 125], [-3707, -543, -155]]) {
+        await put("goTo", x, y, h);
+        await click("#walk");
+        await page.waitForFunction(([x, y]) => Math.hypot(cvilleWalk.ctx.state.x - x, cvilleWalk.ctx.state.y - y) > 8, [x, y], {timeout: 60000}).catch(() => problems.push(`Walk does not leave the wall at ${x}, ${y}`));
+        await page.evaluate(() => cvilleWalk.modules.movement.setWalking(false));
+      }
       // Each of the City's neighborhoods, typed in the search box and opened with Enter, puts the walker on a street with a name.
       const unnamed = await page.evaluate(async () => {
         const box = document.querySelector("#search"), {movement} = cvilleWalk.modules, bad = [], list = cvilleWalk.ctx.data.manifest.neighborhoods;
@@ -1453,7 +1495,6 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
       if (back.off > 12 || back.turned > 1) problems.push(`the link in a report lands ${Math.round(back.off)} ft off and turned ${Math.round(back.turned)} degrees`);
       if (back.body && !/\nCard: .*(Structure: |GPIN: |parcel: )/.test(back.body)) problems.push("a report with a building's card open does not name its record: " + back.body);
     }
-    if (place === "belmont") await findHomes(page, problems); // last: it leaves the city map open. Not at the Mall, whose check is the longest
     if (/^(downtown-mall|the-corner)$/.test(place)) await busStop(page, problems, asked); // last: it moves the walker
     if (place === "the-corner" && options.mode !== "geometry") await atNight(page, problems, place); // loads the page anew
   } catch (e) {

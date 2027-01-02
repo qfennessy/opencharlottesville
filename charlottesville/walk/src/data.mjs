@@ -34,7 +34,12 @@ const ROOT = "";
 const FIRST = ["data/walk/manifest.json", FOLDER + "common.json"];
 const GROUND = ["data/layers/terrain.json", "data/layers/terrain-fine.json"];
 /** Lets the page draw a frame between two pieces of work. */
-const breathe = () => new Promise(r => setTimeout(r));
+// A pause in which the page can answer. Once the walk is on screen it also draws a picture, or several pieces of work run on as one.
+let onScreen = false;
+const breathe = () => new Promise(r => {
+  if (onScreen) requestAnimationFrame(() => setTimeout(r));
+  setTimeout(r, onScreen ? 200 : 0); // a page in the background draws nothing
+});
 // Files asked for before they are needed, so that they come together and not one after the other.
 const asked = new Map();
 function ask(path) {
@@ -140,6 +145,7 @@ export function createData(ctx) {
 
   /** Everything else, once the first street is on screen. What was built near the walker stays as it is, because its records are the same. */
   data.rest = async (city, swapped) => {
+    onScreen = typeof requestAnimationFrame === "function";
     const ground = wholeGround();
     for (const ref of [...data.manifest.osm.layers, ...data.manifest.city.layers]) if (ref.key !== "walkways" && !WHOLE.includes(ref.path)) ask(ref.path);
     data.terrain.fill((await ground).v);
@@ -240,11 +246,14 @@ export function createData(ctx) {
     numbered(raw);
     const all = streetSection(raw, trees, data.manifest.stall_trees);
     all.surface = surface;
+    await breathe();
     // What is asked at one spot is asked of the section there.
     all.onMall = (x, y) => data.section(x, y).onMall(x, y);
     all.onWalk = (x, y) => data.section(x, y).onWalk(x, y);
     all.lots = createLots(raw["osm:streets"] || [], {inLot: (x, y) => data.section(x, y).lotGrid.within(x * 10, y * 10) >= 0, onWalk: all.onWalk,
       trunks: [...data.manifest.stall_trees || [], ...trees.map(t => [t.x, t.y])]});
+    await breathe();
+    void all.paths; // worked out when first asked for
     await breathe();
     const graph = all.paths.length ? walkGraph(all.paths, raw["osm:paths"] || []) : null;
     await breathe();

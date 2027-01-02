@@ -149,8 +149,10 @@ export function createLife(ctx) {
   let timedMs = 0, lastNow = 0;
   const fineOn = () => !!fleet && (carDetail === "detailed" || (carDetail === "auto" && !autoOff));
   const closeFt = () => lighter ? 0 : DETAIL.ft[ctx.phone() ? 1 : 0]; // within this a car is one of the detailed models
+  let leaving = []; // the parked cars of before, on show until the new ones stand (buildParked)
+  const clearLeaving = () => leaving.splice(0).forEach(m => near.remove(m));
   function resetParked() {
-    if (parkedMeshes) for (const s of parkedMeshes) for (const m of s.meshes) near.remove(m);
+    if (parkedMeshes) for (const s of parkedMeshes) leaving.push(...s.meshes);
     parkedMeshes = null;
     parkedAt = null;
   }
@@ -817,6 +819,7 @@ export function createLife(ctx) {
           set.set(n, m.compose(p.set(c.x, ground(c.x, c.y) + (c.lot ? LOT_Z : ROAD_Z) + lift, -c.y), q, one), pick(c.seed).paint);
         }
     for (const set of parkedMeshes) set.count(counts.get(set) || 0);
+    clearLeaving();
     parkedAt = [x, y];
     parkedTime = parkedWaits ? clock - 1.6 : clock;
   }
@@ -2201,7 +2204,8 @@ export function createLife(ctx) {
     return out;
   }
 
-  let spawnTimer = 0, liners = 0, frontsTimer = 0;
+  let spawnTimer = 0, liners = 0, frontsTimer = 0, mallNext = false;
+  const filling = []; // the first cars and people, still to come
   const riders = () => cars.reduce((n, c) => n + (c.bike ? 1 : 0), 0);
   function frame(dt, now = performance.now()) {
     timeFrame(now);
@@ -2229,6 +2233,8 @@ export function createLife(ctx) {
       if (ctx.W.opening || !data.whole) return;
       const r = ctx.get("pace").run((planning ??= planSteps()), PLAN_MS);
       if (r.done) made(r.value);
+      frontsTimer = 0.05; // the parked cars come first, in a frame of their own
+      spawnTimer = 0.2;
       return;
     }
     clock += dt;
@@ -2246,33 +2252,39 @@ export function createLife(ctx) {
     if (!parkedAt || Math.hypot(x - parkedAt[0], y - parkedAt[1]) > 70 || clock - parkedTime > 2 || parkedTooClose(x, y)) buildParked(x, y);
     frontsTimer -= dt;
     if (frontsTimer <= 0) {
-      frontsTimer = 0.25;
+      frontsTimer = 0.125;
       const f0 = performance.now();
-      buildFronts(x, y);
-      buildMall(x, y);
+      // In turn: both in one frame stop a phone.
+      if ((mallNext = !mallNext)) buildFronts(x, y);
+      else buildMall(x, y);
       worstBuild = Math.max(worstBuild, performance.now() - f0);
     }
     const phone = ctx.phone();
+    // The first cars and people take a few frames, or they stop a phone for a third of a second.
+    for (const until = performance.now() + 3; filling.length;) {
+      filling.shift()();
+      if (performance.now() > until) break;
+    }
     spawnTimer -= dt;
-    if (spawnTimer <= 0) {
+    if (spawnTimer <= 0 && !filling.length) {
       spawnTimer = 0.25;
-      const first = cars.length === 0 && people.length === 0;
+      const first = cars.length === 0 && people.length === 0, add = make => (first ? filling.push(make) : make());
       // At the start fill the street at once; later, new arrivals appear out of the near view.
       const want = phone ? [10, 16] : [22, 34];
-      for (let k = 0; k < (first ? want[0] : 1) && cars.length < want[0]; k++) addCar(x, y, first ? 80 : 260, riders() < (phone ? 1 : 3));
+      for (let k = 0; k < (first ? want[0] : 1) && cars.length < want[0]; k++) add(() => addCar(x, y, first ? 80 : 260, riders() < (phone ? 1 : 3)));
       // The street in view keeps its own traffic: a few cars always within reach of the walker.
       const close = cars.reduce((n, c) => n + (c.at && Math.hypot(c.at.x - x, c.at.y - y) < NEAR_TRAFFIC.within ? 1 : 0), 0);
-      for (let k = 0; k < (first ? 8 : 3) && close + k < NEAR_TRAFFIC.cars[phone ? 1 : 0] && cars.length < want[0] + NEAR_TRAFFIC.cars[0]; k++) addCar(x, y, first ? 60 : NEAR_TRAFFIC.min, false, true);
-      for (let k = 0; k < (first ? want[1] : 2) && people.length < want[1]; k++) addPerson(x, y, first ? 15 : 120, first);
+      for (let k = 0; k < (first ? 8 : 3) && close + k < NEAR_TRAFFIC.cars[phone ? 1 : 0] && cars.length < want[0] + NEAR_TRAFFIC.cars[0]; k++) add(() => addCar(x, y, first ? 60 : NEAR_TRAFFIC.min, false, true));
+      for (let k = 0; k < (first ? want[1] : 2) && people.length < want[1]; k++) add(() => addPerson(x, y, first ? 15 : 120, first));
       // The sidewalks in view keep their people too: arrivals just out of the near view, on the shop
       // frontage first.
       const around = people.reduce((n, a) => n + (a.at && Math.hypot(a.at.x - x, a.at.y - y) < NEAR_PEOPLE.within ? 1 : 0), 0);
-      if (around < NEAR_PEOPLE.people[phone ? 1 : 0] && people.length < want[1] + NEAR_PEOPLE.people[0]) addPerson(x, y, NEAR_PEOPLE.min, false, NEAR_PEOPLE.within);
+      if (around < NEAR_PEOPLE.people[phone ? 1 : 0] && people.length < want[1] + NEAR_PEOPLE.people[0]) add(() => addPerson(x, y, NEAR_PEOPLE.min, false, NEAR_PEOPLE.within));
       liners -= 0.25;
       // With Live vehicles on, no illustrated bus or train is spawned: a vehicle in view is never a mix.
       if (liners <= 0 && !liveOn) {
         liners = 4 + Math.random() * 6;
-        if (buses.length < (phone ? 1 : 3)) addLiner(buses, plan.busLines, x, y, 700, makeBus, 26);
+        if (buses.length < (phone ? 1 : 3)) add(() => plan && !liveOn && addLiner(buses, plan.busLines, x, y, 700, makeBus, 26));
         if (false) { // Amtrak and freight trains are few and their times are not in the data: no train is drawn
           const made = addLiner(trains, plan.railLines, x, y, 2000, makeTrain, 44);
           if (made) {
@@ -2303,10 +2315,12 @@ export function createLife(ctx) {
   }
 
   function clearDynamic() {
+    filling.length = 0;
     while (cars.length) drop(cars, 0);
     while (people.length) drop(people, 0);
     while (buses.length) drop(buses, 0);
     while (trains.length) drop(trains, 0);
+    clearLeaving();
     if (parkedMeshes) for (const set of parkedMeshes) set.count(0);
     parkedAt = null;
     if (blobs) blobs.count = 0;
