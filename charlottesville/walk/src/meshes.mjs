@@ -50,6 +50,9 @@ export function boxOf(b, heights, ground) {
       sx += r[k];
       sy += r[k + 1];
       n++;
+      // The ground can dip between two corners, and no wall may end in the air over the dip.
+      const j = (k + 2) % r.length, dx = r[j] - r[k], dy = r[j + 1] - r[k + 1], parts = Math.ceil(Math.hypot(dx, dy) / 40);
+      for (let i = 1; i < parts; i++) lo = Math.min(lo, ground((r[k] + dx * i / parts) / 10, (r[k + 1] + dy * i / parts) / 10));
     }
   }
   const h = heights ? heights.get(b[0]) : undefined;
@@ -189,7 +192,7 @@ export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
 }
 
 /** The ground of a tile: the terrain posts inside it, with the tile's painted texture. */
-export function groundMesh(THREE, i, j, ground, {step, west, north, falls}, texture, style) {
+export function groundMesh(THREE, i, j, ground, {step, west, north, falls, parts}, texture, style) {
   const n = Math.round(TILE_FT / step);
   const pos = [], uv = [], idx = [];
   for (let r = 0; r <= n; r++)
@@ -202,8 +205,19 @@ export function groundMesh(THREE, i, j, ground, {step, west, north, falls}, text
     for (let q = 0; q < n; q++) {
       const a = r * (n + 1) + q, b = a + 1, c = a + n + 1, d = c + 1;
       // Split as the walker's ground is (terrain() in geo.mjs). Row r counts north, and falls() counts south.
-      if (falls(Math.round((i * TILE_FT - west) / step) + q, Math.round((north - j * TILE_FT) / step) - r - 1)) idx.push(a, b, c, b, d, c);
-      else idx.push(a, b, d, a, d, c);
+      const east = Math.round((i * TILE_FT - west) / step) + q, south = Math.round((north - j * TILE_FT) / step) - r - 1, m = parts(east, south);
+      const two = falls(east, south) ? (a, b, c, d) => idx.push(a, b, c, b, d, c) : (a, b, c, d) => idx.push(a, b, d, a, d, c);
+      if (m === 1) { two(a, b, c, d); continue; }
+      // The finer ground at a sidewalk.
+      const first = pos.length / 3;
+      for (let s = 0; s <= m; s++)
+        for (let e = 0; e <= m; e++) {
+          const x = i * TILE_FT + (q + e / m) * step, y = j * TILE_FT + (r + s / m) * step;
+          pos.push(x, ground(x, y), -y);
+          uv.push((q + e / m) / n, (r + s / m) / n);
+        }
+      for (let s = 0; s < m; s++)
+        for (let e = 0, k = first + s * (m + 1); e < m; e++, k++) two(k, k + 1, k + m + 1, k + m + 2);
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));

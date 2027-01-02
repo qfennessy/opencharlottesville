@@ -463,14 +463,23 @@ export function lanternMaterial(THREE) {
  * The pools of light under the lamps, as one mesh that lies on the ground: heads are [x, y, height, radius (30 ft if none)].
  * A flat disc would cut into a slope on one side and stand out of it on the other, with a sharp edge where it does.
  * The last argument: the finest posts of the drawn ground, a corner and the feet between two of them (every post of ours is at a multiple of 25). With its points on those posts and
- * each square split as the ground splits it, the light lies in the same planes as the ground, on the steepest bank too.
+ * each square split as the ground splits it, the light lies in the same planes as the ground, on the steepest bank too. A square with finer posts of its
+ * own (`parts` of terrainOf's surface) is cut into the same small squares.
  */
 export function lightPools(THREE, heads, ground, {west = 0, north = 0, step = 25} = {}) {
   const pos = [], uv = [], index = [], LIFT = 0.5; // feet over the ground, as a sidewalk stands a little over it
   for (const [x, y, , R = 30] of heads) {
     const at = new Map(), px = i => west + i * step, py = j => north + j * step;
+    const piece = (i, j, s) => { // a square, or a small one with s of the side
+      const near = Math.hypot(Math.max(px(i) - x, 0, x - px(i + s)), Math.max(py(j) - y, 0, y - py(j + s)));
+      if (near >= R) return; // past the rim, where the light has gone
+      const a = point(i, j), b = point(i + s, j), c = point(i + s, j + s), d = point(i, j + s), h = k => pos[3 * k + 1];
+      const middle = ground(px(i + s / 2), py(j + s / 2)) + LIFT;
+      if (Math.abs((h(a) + h(c)) / 2 - middle) <= Math.abs((h(b) + h(d)) / 2 - middle) + 1e-6) index.push(a, b, c, a, c, d);
+      else index.push(a, b, d, b, c, d);
+    };
     const point = (i, j) => {
-      const k = i + "," + j;
+      const k = Math.round(i * 100) + "," + Math.round(j * 100);
       if (!at.has(k)) {
         at.set(k, pos.length / 3);
         pos.push(px(i), ground(px(i), py(j)) + LIFT, -py(j));
@@ -479,12 +488,8 @@ export function lightPools(THREE, heads, ground, {west = 0, north = 0, step = 25
       return at.get(k);
     };
     for (let i = Math.floor((x - R - west) / step); px(i) < x + R; i++) for (let j = Math.floor((y - R - north) / step); py(j) < y + R; j++) {
-      const near = Math.hypot(Math.max(px(i) - x, 0, x - px(i + 1)), Math.max(py(j) - y, 0, y - py(j + 1)));
-      if (near >= R) continue; // past the rim, where the light has gone
-      const a = point(i, j), b = point(i + 1, j), c = point(i + 1, j + 1), d = point(i, j + 1), h = k => pos[3 * k + 1];
-      const middle = ground(px(i) + step / 2, py(j) + step / 2) + LIFT;
-      if (Math.abs((h(a) + h(c)) / 2 - middle) <= Math.abs((h(b) + h(d)) / 2 - middle) + 1e-6) index.push(a, b, c, a, c, d);
-      else index.push(a, b, d, b, c, d);
+      const n = ground.parts?.(px(i + 0.5), py(j + 0.5)) || 1;
+      for (let q = 0; q < n; q++) for (let p = 0; p < n; p++) piece(i + p / n, j + q / n, 1 / n);
     }
   }
   const g = new THREE.BufferGeometry();

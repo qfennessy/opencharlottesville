@@ -780,10 +780,17 @@ export function segBays(sg) {
 /**
  * Storeys of front porch on the front wall of a wood house or three-decker, or 0. Medford's two-families
  * and three-deckers often carry stacked porches; this is illustration, and only drawn with room to the
- * street (the wall is at least 30 ft from the centreline).
+ * street (the wall is at least 30 ft from the centreline), and where the ground does not climb over its floor.
  */
-export function porchLevels(p) {
+export function porchLevels(p, ground) {
   const k = porchAsked(p);
+  if (k) {
+    const w = p.walls[p.front], {cu, wide} = porchSpan(p, w), D = porchDepth(p), ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
+    for (const side of [-1, 0, 1]) for (const out of [0.5, D]) {
+      const u = cu + side * wide / 2;
+      if (ground(w.x0 + ex * u + w.nx * out, w.y0 + ey * u + w.ny * out) > p.floor + PORCH_SILL) return 0;
+    }
+  }
   return k > 1 && roomAt(p) < k * p.storey + PORCH_ROOF - PORCH_CUT ? k - 1 : k; // one storey less, where the roof of the house comes down too low
 }
 function porchAsked(p) {
@@ -811,6 +818,7 @@ export function doorBay(p, w) {
 
 // The roof of a porch stays under the edge of the roof of its house (from Open Belmont). Feet: how far it stands over the top storey of
 // the porch, how much of that can be given up, and the least and the usual fall of it.
+const PORCH_SILL = 0.25; // feet that the ground may stand over the floor of a porch
 const PORCH_ROOF = 0.9, PORCH_CUT = 1.2, FALL = [0.35, 1.2];
 /** The porch on the two bays at the front door: its middle along the wall and its width. */
 export function porchSpan(p, w) {

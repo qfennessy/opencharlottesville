@@ -53,8 +53,13 @@ export function squaresOf({read, layers, homeOf, posts}) {
       ground.push(v - last);
       last = v;
     }
-    squares.set(I + "_" + J, {ground, lists: {}});
+    squares.set(I + "_" + J, {ground, walks: [], lists: {}});
   }
+  // The finer ground at sidewalks: for each square of the grid its place in this one, then its 25 posts.
+  posts.walks?.squares.forEach((at, k) => {
+    const x = at % posts.cols + (west - w * SQUARE_FT) / step, y = Math.floor(at / posts.cols) + ((top + 1) * SQUARE_FT - north) / step, I = Math.floor(x / per), J = Math.floor(y / per);
+    squares.get((w + I) + "_" + (top - J)).walks.push((y - J * per) * per + x - I * per, ...posts.walks.off.subarray(k * 25, k * 25 + 25));
+  });
   const put = (keys, path, list, n, record) => {
     for (const key of keys) {
       const into = squares.get(key)?.lists;
@@ -133,9 +138,11 @@ export function joined(common, squares, grid) {
   // The ground of all the squares as one piece of the grid. Past its edge the last post counts on (terrainOf).
   const at = [...squares.keys()].map(k => k.split("_").map(Number)), I = at.map(k => k[0]), J = at.map(k => k[1]), per = SQUARE_FT / grid.step;
   const i0 = Math.min(...I), j1 = Math.max(...J), wide = (Math.max(...I) - i0 + 1) * per, high = (j1 - Math.min(...J) + 1) * per, v = new Float32Array(wide * high);
-  for (const [key, {ground}] of squares) {
+  const fine = [], col = (i0 * SQUARE_FT - grid.west) / grid.step, row = (grid.north - (j1 + 1) * SQUARE_FT) / grid.step;
+  for (const [key, {ground, walks}] of squares) {
     const [a, b] = key.split("_").map(Number), c = (a - i0) * per, r = (j1 - b) * per;
     for (let k = 0, sum = 0; k < ground.length; k++) v[(r + Math.floor(k / per)) * wide + c + k % per] = (sum += ground[k]) / UNIT;
+    for (let k = 0; k < walks.length; k += 26) fine.push([(row + r + Math.floor(walks[k] / per)) * grid.cols + col + c + walks[k] % per, walks.slice(k + 1, k + 26)]);
   }
-  return {get, holds, ground: {v, wide, high, col: (i0 * SQUARE_FT - grid.west) / grid.step, row: (grid.north - (j1 + 1) * SQUARE_FT) / grid.step}};
+  return {get, holds, ground: {v, wide, high, col, row, walks: {squares: fine.map(f => f[0]), off: fine.flatMap(f => f[1])}}};
 }

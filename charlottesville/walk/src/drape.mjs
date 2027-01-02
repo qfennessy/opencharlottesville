@@ -1,5 +1,5 @@
 // Vector ground near the camera: every mapped line, point and area of a tile as triangles lying on
-// the drawn terrain. Each shape is cut to the two triangles of each 125 ft terrain cell it crosses,
+// the drawn terrain. Each shape is cut to the two triangles of each terrain cell it crosses,
 // so every vertex lies in the plane of the ground triangle under it and edges stay sharp at eye height.
 // Pure: `triangulate(contour, holes)` (THREE.ShapeUtils.triangulateShape) and `toRGBA` are passed in.
 import {TILE_FT} from "./geo.mjs";
@@ -148,9 +148,14 @@ export function drapeTile(i, j, items, parcels, style, ground, triangulate, toRG
         const r0 = Math.max(0, Math.floor((by0 - y0) / step)), r1 = Math.min(n - 1, Math.floor((by1 - y0) / step));
         for (let c = c0; c <= c1; c++)
           for (let r = r0; r <= r1; r++) {
-            const ax = x0 + c * step, ay = y0 + r * step, bx = ax + step, by = ay + step;
-            const falls = ground.falls(Math.round((ax - ground.west) / step), Math.round((ground.north - by) / step));
-            for (const tri of falls ? [[[ax, ay], [bx, ay], [ax, by]], [[bx, ay], [bx, by], [ax, by]]] : [[[ax, ay], [bx, ay], [bx, by]], [[ax, ay], [bx, by], [ax, by]]]) {
+            const sx = x0 + c * step, sy = y0 + r * step, east = Math.round((sx - ground.west) / step), south = Math.round((ground.north - sy) / step) - 1;
+            const falls = ground.falls(east, south), m = ground.parts(east, south), facets = [];
+            for (let e = 0; e < m; e++) for (let s = 0; s < m; s++) {
+              const ax = sx + e * step / m, ay = sy + s * step / m, bx = ax + step / m, by = ay + step / m;
+              if (m > 1 && (bx < bx0 || ax > bx1 || by < by0 || ay > by1)) continue;
+              facets.push(...falls ? [[[ax, ay], [bx, ay], [ax, by]], [[bx, ay], [bx, by], [ax, by]]] : [[[ax, ay], [bx, ay], [bx, by]], [[ax, ay], [bx, by], [ax, by]]]);
+            }
+            for (const tri of facets) {
               const outer = clipRing(poly[0], tri);
               if (!outer.length || Math.abs(ringArea(outer)) < 1e-4) continue;
               const holes = poly.slice(1).map(h => clipRing(h, tri)).filter(h => h.length && Math.abs(ringArea(h)) > 1e-4);

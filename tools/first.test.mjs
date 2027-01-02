@@ -14,7 +14,7 @@ for (const f of readdirSync(new URL("../data/walk/tiles", import.meta.url))) for
   inTile.set(key, t.b.map(b => b[0]));
   for (const b of t.b) homeOf.set(b[0], key.split("_").map(Number));
 }
-const posts = groundPosts(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), POSTS), whole = terrainOf(posts);
+const posts = groundPosts(read("data/layers/terrain.json"), read("data/layers/terrain-fine.json"), read("data/layers/terrain-walks.json"), POSTS), whole = terrainOf(posts);
 const sent = JSON.parse(JSON.stringify((({squares, common}) => ({squares: [...squares], common}))(squaresOf({read, layers, homeOf, posts})))), squares = new Map(sent.squares);
 const open = (x, y) => joined(sent.common, new Map(squaresAt(x, y, posts).map(k => [k, squares.get(k)])), posts);
 const itemsOf = get => {

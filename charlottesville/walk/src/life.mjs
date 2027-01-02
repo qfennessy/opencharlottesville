@@ -111,7 +111,7 @@ let lit = false, fgTries = 0, fgMade = 0, hiddenNow = 0, laneSeen = 0;
 
 export function createLife(ctx) {
   const {THREE, data} = ctx;
-  const ground = (x, y) => data.terrain.surface(x, y);
+  const ground = Object.assign((x, y) => data.terrain.surface(x, y), {parts: (x, y) => data.terrain.surface.parts(x, y)});
   // Bridges (decks.mjs): what moves is on a deck when it goes the deck's way, and what stands belongs to the nearest street.
   const tread = (x, y, h, foot = false) => ctx.get("decks").level(x, y, Math.sin(h), Math.cos(h), foot) ?? ground(x, y);
   const stand = (x, y) => ctx.get("decks").stand(x, y), kept = (o, tall) => ctx.get("decks").keep(o.x, o.y, tall);

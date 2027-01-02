@@ -41,9 +41,65 @@ def between(fine):
         yield run, 2, run[0], run[1] + np.arange(len(run) - 2) * (1 if run[0] & 1 else 2)
 
 
+class Walks:
+    """The squares of the ground with a post every 5 ft, where a sidewalk runs below a bank (terrain-walks.json, build/level_walks.py). `z` has the
+    heights of each square's 6 by 6 posts, from the north-west. `v` is the grid of 25 ft, and its posts inside the finer ground are moved with it.
+    Each small square is split the way that the large one was."""
+    PARTS = 5
+
+    def __init__(self, v, squares, off):
+        """squares: row * columns + column of each, in order. off: for each its 5 by 5 posts from the north-west, in feet over the ground of 25 ft."""
+        n, C = self.PARTS, v.shape[1]
+        self.squares, self.C = squares, C
+        r, c = np.divmod(squares, C)
+        nw, ne, sw, se = v[r, c], v[r, c + 1], v[r + 1, c], v[r + 1, c + 1]
+        self.down = np.abs(sw - ne) - np.abs(nw - se) > STEEP
+        i, j = np.meshgrid(np.arange(n + 1) / n, np.arange(n + 1) / n)  # east, and south
+        rise = lambda q: q[:, None, None]  # noqa: E731
+        nw, ne, sw, se = map(rise, (nw, ne, sw, se))
+        one = np.where(i + j <= 1, nw + i * (ne - nw) + j * (sw - nw), se + (1 - i) * (sw - se) + (1 - j) * (ne - se))
+        two = np.where(i >= j, nw + i * (ne - nw) + j * (se - ne), nw + j * (sw - nw) + i * (se - sw))
+        self.z = np.where(rise(self.down), two, one)
+        more = np.zeros((len(squares), n + 1, n + 1))
+        more[:, :n, :n] = off
+        for beside, here, there in ((1, np.s_[:n, n], np.s_[:n, 0]), (C, np.s_[n, :n], np.s_[0, :n]), (C + 1, np.s_[n, n], np.s_[0, 0])):
+            k = self.find(squares + beside)
+            more[(k >= 0, *here)] = off[(k[k >= 0], *there)]
+        self.z += more
+        v[r, c] += more[:, 0, 0]
+
+    def find(self, square):
+        k = np.minimum(np.searchsorted(self.squares, square), len(self.squares) - 1)
+        return np.where(self.squares[k] == square, k, -1)
+
+    def __call__(self, k, u, w):
+        """The height in square k at shares u and w of its sides, east and north of its south-west post."""
+        n, z = self.PARTS, self.z
+        u, w = u * n, w * n
+        i, j = np.clip(u.astype(int), 0, n - 1), np.clip(w.astype(int), 0, n - 1)
+        u, w = u - i, w - j
+        sw, se, nw, ne = z[k, n - j, i], z[k, n - j, i + 1], z[k, n - j - 1, i], z[k, n - j - 1, i + 1]
+        rises = np.where(u >= w, sw + u * (se - sw) + w * (ne - se), sw + w * (nw - sw) + u * (ne - nw))
+        falls = np.where(u + w <= 1, sw + u * (se - sw) + w * (nw - sw), ne + (1 - u) * (nw - ne) + (1 - w) * (se - ne))
+        return np.where(self.down[k], falls, rises)
+
+
+def read_walks(data, v):
+    path = Path(data) / "layers" / "terrain-walks.json"
+    if not path.exists():
+        return None
+    squares, off = [], []
+    for r, c, *z in json.loads(path.read_text())["squares"]:  # squares side by side in a row
+        squares += [r * v.shape[1] + c + k for k in range(len(z) // 25)]
+        off += z
+    return Walks(v, np.array(squares), np.reshape(off, (-1, 5, 5)) / 10)
+
+
 # On the same triangles as geo.mjs.
 class Ground:
-    def __init__(self, data):
+    """With walks=True also the finer ground at sidewalks, which is made from the rest, after everything that changes that."""
+
+    def __init__(self, data, walks=False):
         doc, fine = (json.loads((Path(data) / "layers" / f).read_text()) for f in ("terrain.json", "terrain-fine.json"))
         g, z = doc["grid"], np.array(doc["values"], float)
         z = (z.cumsum(1) if doc.get("differences") else z) / 10
@@ -51,10 +107,17 @@ class Ground:
         for row, start, r, at in between(fine):
             v[r, at] += np.array(row[start:]) / 10
         self.v, self.step, self.west, self.north, self.docs = v, fine["step"], g["west"], g["north"], (doc, fine)
+        self.walks = read_walks(data, v) if walks else None
 
     def __call__(self, x, y):
         at, share = corners(self.v, self.west, self.north, self.step, x, y)
-        return (self.v.ravel()[at] * share).sum(0)
+        z = (self.v.ravel()[at] * share).sum(0)
+        if self.walks:
+            fc, fr = (np.asarray(x, float) - self.west) / self.step, (self.north - np.asarray(y, float)) / self.step
+            c, r = np.floor(fc).astype(int), (np.ceil(fr) - 1).astype(int)
+            k = self.walks.find(r * self.v.shape[1] + c)
+            z = np.where(k >= 0, self.walks(k, fc - c, r + 1 - fr), z)
+        return z
 
     def posts(self, x, y, reach):
         """Rows, columns and places of the posts within `reach` ft of a point, counting only those that the fine grid holds."""
