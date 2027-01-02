@@ -137,6 +137,11 @@ export function createUI(ctx) {
     });
     q.addEventListener("input", async () => {
       const mine = ++ask;
+      if (!ctx.data.whole && q.value.trim().length > 1) {
+        const p = document.createElement("p");
+        p.textContent = "Loading the streets of the city…";
+        list.replaceChildren(p);
+      }
       const found = await search.find(q.value);
       if (mine !== ask) return;
       items = found;
@@ -331,6 +336,13 @@ export function createUI(ctx) {
     $("#records").addEventListener("click", () => switchMode(state.mode === "geometry" ? "illustrated" : "geometry"));
     $("#info").addEventListener("click", e => {
       if (e.target.closest(".close")) hideInfo();
+    });
+    // The arrows in a card do not walk, which would close it: they scroll it. Keyup goes on, so a held key is let go.
+    $("#info").addEventListener("keydown", e => {
+      if (!/^(Arrow|Page)/.test(e.code)) return;
+      e.stopPropagation();
+      const body = $("#info .cardBody"), by = {ArrowDown: 40, ArrowUp: -40, PageDown: 300, PageUp: -300}[e.code];
+      if (by && body && e.target === $("#info")) body.scrollBy(0, by); // on a part of the card the browser does it
     });
     ctx.on("pick", ({x, y, key}) => (key ? pickAhead() : pick(x, y)));
     ctx.on("moved", () => {

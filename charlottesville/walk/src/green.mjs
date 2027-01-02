@@ -718,6 +718,12 @@ export function createGreen(ctx) {
     if (!block || block.stale || !block.tiles || block.tiles.has(key)) return;
     if (tilesNear(block.x, block.y, budget().shrubReach + 60).some(w => w.key === key)) block.stale = true;
   });
+  // The rest of the city's trees: the ones here are chosen again from all, and the old ones stand until then.
+  ctx.on("whole", () => {
+    job = null;
+    index();
+    if (block) block.stale = true;
+  });
   ctx.on("layers", () => {
     drop();
     dropMarks();

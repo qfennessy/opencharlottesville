@@ -67,12 +67,16 @@ export function createDrains(ctx) {
   ctx.on("layers", () => {
     job = built = null;
     clear();
+    sort();
+  });
+  ctx.on("whole", sort);
+  function sort() {
     cells.clear();
     for (const d of data.drains || []) {
       const k = keyOf(Math.floor(d.x / CELL), Math.floor(d.y / CELL));
       (cells.get(k) || cells.set(k, []).get(k)).push(d);
     }
-  });
+  }
   function near(x, y, r) {
     const out = [];
     for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)

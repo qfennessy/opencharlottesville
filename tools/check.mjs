@@ -405,15 +405,16 @@ async function screenChecks(only) {
       await press("#walk");
       await need("no Turn around at a corner", wait(() => !document.querySelector("#turnBack").hidden).then(() => true));
       await clear("standing at a corner");
+      // It turns the walker round, here and not after the turn: there the button goes with the next few frames, which take seconds on a slow machine.
+      const way = await is(() => cvilleWalk.modules.movement.position().yaw);
+      await press("#turnBack");
+      await need("Turn around does not turn", wait(y => Math.cos(cvilleWalk.modules.movement.position().yaw - y) < -0.9, way).then(() => true));
+      await is(() => cvilleWalk.modules.movement.reverse());
+      await wait(() => document.querySelectorAll("#corner button").length > 1);
       const side = page.locator("#corner .right button, #corner .side:first-child button").first(), name = (await side.getAttribute("aria-label")).replace(/^\w+: |, toward.*/g, "");
       await (touch ? side.tap() : side.click());
       await need(`a tap on ${name} at the corner does not turn into it`, wait(n => cvilleWalk.modules.movement.street() === n, name).then(() => is(() => !cvilleWalk.modules.movement.walking())));
       await page.waitForTimeout(500);
-      const way = await is(() => cvilleWalk.modules.movement.position().yaw);
-      if (await page.locator("#turnBack").isVisible()) {
-        await press("#turnBack");
-        await need("Turn around does not turn", wait(y => Math.cos(cvilleWalk.modules.movement.position().yaw - y) < -0.9, way).then(() => true));
-      }
       // 5: see it from above, and come back.
       await line("above");
       await need("See it from above does not show the way back", wait(() => cvilleWalk.ctx.state.view === "roof" && [...document.querySelectorAll(".banner")].some(b => !b.hidden && b.textContent === "Back to the street")).then(() => true));
@@ -524,7 +525,12 @@ async function keyboardChecks(page, problems, visit) {
   await press(view);
   await back("Enter on the view", "info");
   await named("a building's card");
-  await page.keyboard.press("ArrowDown");
+  // A key counts only when a frame is drawn while it is down, and a machine without a graphics card may draw one a second.
+  const frames = n => page.evaluate(n => new Promise(done => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), n);
+  await page.keyboard.down("ArrowDown");
+  await frames(5);
+  await page.keyboard.up("ArrowDown");
+  await frames(2);
   if (!await page.locator("#info").isVisible()) problems.push("an arrow key in the card walked and closed it");
   await press("#info .close");
   await back("closing the card", scene);
@@ -535,8 +541,6 @@ async function keyboardChecks(page, problems, visit) {
   await page.keyboard.press("Escape");
   await page.evaluate(() => cvilleWalk.modules.movement.goPlace(-3339, -487, 0));
   await page.waitForFunction(() => /The Corner/.test(document.querySelector("#announce").textContent), null, {timeout: 30000 * SLOW}).catch(() => problems.push("a move to the Corner is not announced"));
-  // A key counts only when a frame is drawn while it is down, and a machine without a graphics card may draw one a second.
-  const frames = n => page.evaluate(n => new Promise(done => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), n);
   // Letter keys off: M opens no map and W walks nowhere.
   await page.evaluate(() => document.querySelector("#letters").click());
   await page.locator(view).focus();
@@ -604,7 +608,12 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
       }, null, {timeout: 90000 * SLOW, polling: "raf"}).then(h => h.jsonValue());
       if (forced[0] !== "fine") problems.push("right after the cover lifts: " + forced);
     }
-    await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
+    // The street that opens has kerbs wherever the one of the whole walk has them. At Boar's Head it once had none.
+    const kerbs = () => page.evaluate(() => !!cvilleWalk.ctx.data.section(cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y).illustration.curbs);
+    await page.waitForFunction(() => window.cvilleWalk?.ready && !cvilleWalk.opening, null, {timeout: 90000 * SLOW, polling: "raf"});
+    const first = await page.evaluate(() => !cvilleWalk.ctx.data.whole) ? await kerbs() : null; // null: the whole walk was in already, so this shows nothing
+    await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.ctx.data.whole && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
+    if (first !== null && first !== await kerbs()) problems.push("the first street and the one of the whole walk do not both have kerbs: " + first);
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     // A place that is gone opens in the year of its map, and the next place turns back to today. The checks below are about today's city.

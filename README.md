@@ -35,7 +35,7 @@ npm ci --prefix tools
 node tools/check.mjs downtown-mall the-lawn
 ```
 
-This opens the built site in Google Chrome, checks the landing page and the places you name, and saves pictures in `shots/`. After a change to how the walk looks, `node tools/pictures.mjs` retakes the landing page's pictures. `node tools/speed.mjs` times how long a first visit waits for the street on a phone (`--on computer` for a computer). Times depend on how busy the machine is, so run it before and after a change, one right after the other.
+This opens the built site in Google Chrome, checks the landing page and the places you name, and saves pictures in `shots/`. After a change to how the walk looks, `node tools/pictures.mjs` retakes the landing page's pictures. `node tools/speed.mjs` times how long a first visit waits for the street on a phone (`--on computer` for a computer). Times depend on how busy the machine is, so run it before and after a change, one right after the other. With `--check` it fails when a first visit needs over a fifth more megabytes than the figures in the script, and with `--times` too, more seconds. GitHub checks the megabytes.
 
 GitHub runs these checks by itself on every pull request and after every merge. Open the Checks tab of a pull request to see them. A failed check keeps its pictures for a week.
 

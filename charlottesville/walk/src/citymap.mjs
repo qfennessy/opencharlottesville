@@ -730,7 +730,7 @@ export function createCityMap(ctx, {find, go, goHome}) {
     measure();
     redraw();
   });
-  ctx.on("layers", () => box.open && (measure(), redraw()));
+  for (const event of ["layers", "whole"]) ctx.on(event, () => box.open && (measure(), redraw()));
 
   function open() {
     if (box.open) return;

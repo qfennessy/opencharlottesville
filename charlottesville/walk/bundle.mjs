@@ -12,14 +12,16 @@ import {canopyRows, crownSquares} from "./src/green-plan.mjs";
 import {createLots, inStall} from "./src/lots.mjs";
 import {edgeGrid, streetGraph} from "./src/streets.mjs";
 import {neighborhoodSpots} from "./src/search.mjs";
-import {bucket} from "./src/geo.mjs";
+import {bucket, groundPosts} from "./src/geo.mjs";
+import {POSTS} from "./src/scanned.mjs";
+import {squaresOf} from "./src/first.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, "../.."), dist = resolve(root, "dist"), walk = resolve(dist, "walk");
 const viewer = resolve(root, "viewer");
 const esbuild = createRequire(resolve(viewer, "package.json"))("esbuild");
 const read = f => readFileSync(resolve(root, f), "utf8");
 const result = await esbuild.build({
-  absWorkingDir: root, entryPoints: ["charlottesville/walk/src/app.mjs"], bundle: true, write: false, minify: !process.env.PLAIN, format: "iife",
+  absWorkingDir: root, outdir: walk, entryPoints: {app: "charlottesville/walk/src/app.mjs", groundwork: "charlottesville/walk/src/groundwork.mjs"}, bundle: true, write: false, minify: !process.env.PLAIN, format: "iife",
   platform: "browser", target: "es2022", nodePaths: [resolve(viewer, "node_modules")], legalComments: "none", metafile: true,
   // Open Cambridge and Open Medford modules are MIT; keep the licences of all the code they carry.
   banner: {js: "/*! Charlottesville Walk. " + [["Open Cambridge and Open Medford", "LICENSE"], ["three.js", "viewer/THREE-LICENSE"], ["earcut", "viewer/EARCUT-LICENSE"],
@@ -28,7 +30,7 @@ const result = await esbuild.build({
 });
 rmSync(dist, {recursive: true, force: true});
 mkdirSync(walk, {recursive: true});
-writeFileSync(resolve(walk, "app.js"), result.outputFiles[0].text);
+for (const f of result.outputFiles) writeFileSync(f.path, f.text);
 // The first screen's own styles come after the town's.
 writeFileSync(resolve(walk, "walk.css"), read("charlottesville/walk/walk.css") + read("screen/screen.css"));
 for (const [from, to] of [["data", "data"], ["LICENSE", "LICENSE.txt"]])
@@ -79,6 +81,17 @@ for (const f of new Set(TABLES.map(t => t[0]))) {
 mkdirSync(resolve(walk, "data/walk/crowns"));
 for (const [name, doc] of crownSquares(JSON.parse(read("data/walk/canopy.json")), readdirSync(resolve(root, "data/walk/tiles")).map(f => f.replace(".json", ""))))
   writeFileSync(resolve(walk, `data/walk/crowns/${name}.json`), JSON.stringify(doc));
+// The records round each spot, with which the walk opens (first.mjs).
+{
+  const held = new Map(), doc = f => held.get(f) || held.set(f, JSON.parse(read(f))).get(f), homeOf = new Map();
+  for (const f of readdirSync(resolve(root, "data/walk/tiles"))) for (const [key, t] of Object.entries(doc("data/walk/tiles/" + f))) for (const b of t.b) homeOf.set(b[0], key.split("_").map(Number));
+  const posts = groundPosts(doc("data/layers/terrain.json"), doc("data/layers/terrain-fine.json"), POSTS), {v, at, ...grid} = posts;
+  const {squares, common} = squaresOf({read: doc, layers: [...manifest.osm.layers, ...manifest.city.layers].filter(l => l.key !== "walkways").map(l => l.path), homeOf, posts});
+  mkdirSync(resolve(walk, "data/walk/first"));
+  for (const [key, sq] of squares) writeFileSync(resolve(walk, `data/walk/first/${key}.json`), JSON.stringify(sq));
+  writeFileSync(resolve(walk, "data/walk/first/common.json"), JSON.stringify(common));
+  manifest.ground = grid;
+}
 // The trunks that a drawn parking stall would hit. The crowns load later than the ground, so the stalls get these with the manifest.
 {
   const shapes = ["city", "osm"].flatMap(d => JSON.parse(read(`data/${d}/parking.json`)).features).filter(f => Array.isArray(f.g?.[0])).map(f => f.g);

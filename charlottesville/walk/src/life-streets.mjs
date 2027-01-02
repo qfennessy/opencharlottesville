@@ -194,7 +194,8 @@ function inRing(x, y, r) {
  * The driven street graph from OpenStreetMap street features, split where streets share a vertex.
  * Edges {id, name, cls, rank, width, oneway (1 along, -1 against, 0 both), a, b, ...measure}; nodes {x, y, edges}.
  */
-export function driveGraph(streets, sides = null) {
+export const driveGraph = (...all) => finish(driveGraphSteps(...all));
+export function* driveGraphSteps(streets, sides = null) {
   const ways = [];
   for (const f of streets) {
     if (f.kind !== "line" || !f.tags) continue;
@@ -205,12 +206,16 @@ export function driveGraph(streets, sides = null) {
     const oneway = t.oneway === "yes" || t.oneway === "1" || t.junction === "roundabout" ? 1 : t.oneway === "-1" ? -1 : 0;
     lines(f.g).forEach((line, k) => line.length >= 4 && ways.push({t, c, width, oneway, line, beyond: !!f.c, sides: f.c ? undefined : sides?.get(f.id)?.[k]}));
   }
+  yield;
   const uses = new Map();
-  for (const {line} of ways)
+  let n = 0;
+  for (const {line} of ways) {
+    if (++n % 400 === 0) yield;
     for (let k = 0; k < line.length; k += 2) {
       const key = line[k] + "," + line[k + 1];
       uses.set(key, (uses.get(key) || 0) + (k === 0 || k === line.length - 2 ? 2 : 1));
     }
+  }
   const nodes = [], ids = new Map(), edges = [];
   const node = (x, y) => {
     const key = x + "," + y;
@@ -221,6 +226,7 @@ export function driveGraph(streets, sides = null) {
     return ids.get(key);
   };
   for (const w of ways) {
+    if (++n % 200 === 0) yield;
     let start = 0, gone = 0; // ft of the way before this piece
     for (let k = 2; k < w.line.length; k += 2) {
       const last = k === w.line.length - 2;
@@ -241,6 +247,7 @@ export function driveGraph(streets, sides = null) {
   }
   const index = grid(250);
   for (const e of edges) {
+    if (++n % 1000 === 0) yield;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let k = 0; k < e.pts.length; k += 2) {
       x0 = Math.min(x0, e.pts[k]); x1 = Math.max(x1, e.pts[k]);
