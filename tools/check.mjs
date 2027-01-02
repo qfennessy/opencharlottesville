@@ -57,6 +57,22 @@ async function open(touch = width < 600) {
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
   return {page, problems};
 }
+// For the checks of buttons, panels and cards. A machine without a graphics card needs seconds to draw the city once, and each press waits for a few
+// frames. So once the first view is there, the city itself is drawn only for a picture. All the rest of the walk runs as it always does.
+const sparing = page => page.addInitScript(() => {
+  let draw = true, asked = 0;
+  window.drawCity = () => new Promise(done => { asked = 2; requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); });
+  const frame = () => {
+    draw = asked-- > 0 || !window.cvilleWalk?.ready || !document.querySelector("#cover").hidden;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  const gl = WebGL2RenderingContext.prototype;
+  for (const name of ["clear", "drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) {
+    const was = gl[name];
+    gl[name] = function (...all) { if (draw) was.apply(this, all); };
+  }
+});
 // A line of the Menu, by its id or the panel it opens.
 async function menu(page, line) {
   await page.evaluate(() => document.querySelector(".panel:not([hidden]) [data-close]")?.click());
@@ -285,6 +301,7 @@ const said = e => e.message.split("\n").slice(0, 3).join(" ") + (/check\.mjs:\d+
 async function screenChecks(only) {
   for (const [w, h, touch] of [[1440, 900], [1280, 800], [390, 844, true], [844, 390, true], [360, 740, true], [667, 375, true]].filter(([w, h]) => !only || only === `${w}x${h}`)) {
     const size = `${w}x${h}`, {page, problems} = await open(touch);
+    await sparing(page);
     const press = selector => { const e = page.locator(selector).first(); return touch ? e.tap() : e.click(); };
     const visit = async link => {
       await page.goto("about:blank");
@@ -297,7 +314,7 @@ async function screenChecks(only) {
     const wait = (fn, arg) => page.waitForFunction(fn, arg, {timeout: 30000 * SLOW, polling: 100});
     const need = async (what, test) => { if (!await test.catch(() => false)) problems.push(what); };
     const is = (fn, arg) => page.evaluate(fn, arg);
-    const shot = name => page.screenshot({path: join(options.out, `screen-${name}-${size}.jpg`), type: "jpeg", quality: 80});
+    const shot = async name => await is(() => drawCity()) || page.screenshot({path: join(options.out, `screen-${name}-${size}.jpg`), type: "jpeg", quality: 80});
     await page.setViewportSize({width: w, height: h});
     try {
       // At rest: five controls and the credits. The hint shows on a first visit, goes at the first touch and stays away.
@@ -467,6 +484,7 @@ async function keyboardChecks(page, problems, visit) {
   await page.keyboard.press("Tab");
   const ring = await page.evaluate(() => { const s = getComputedStyle(document.body, "::after"); return [document.activeElement.id, s.content, s.borderTopWidth, s.position].join(); });
   if (ring !== 'scene,"",4px,fixed') problems.push("the first Tab shows no focus on the view: " + ring);
+  await page.evaluate(() => drawCity());
   await page.screenshot({path: join(options.out, "keyboard-first.jpg"), type: "jpeg", quality: 80});
   // Each thing that can be pressed has a name for a screen reader.
   const named = async what => {
@@ -512,20 +530,21 @@ async function keyboardChecks(page, problems, visit) {
   await page.keyboard.press("Escape");
   await page.evaluate(() => cvilleWalk.modules.movement.goPlace(-3339, -487, 0));
   await page.waitForFunction(() => /The Corner/.test(document.querySelector("#announce").textContent), null, {timeout: 30000 * SLOW}).catch(() => problems.push("a move to the Corner is not announced"));
+  // A key counts only when a frame is drawn while it is down, and a machine without a graphics card may draw one a second.
+  const frames = n => page.evaluate(n => new Promise(done => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), n);
   // Letter keys off: M opens no map and W walks nowhere.
   await page.evaluate(() => document.querySelector("#letters").click());
   await page.locator(view).focus();
   const at = () => page.evaluate(() => JSON.stringify(cvilleWalk.modules.movement.position())), from = await at();
   await page.keyboard.press("m");
   await page.keyboard.down("w");
-  await page.waitForTimeout(700);
+  await frames(5);
   await page.keyboard.up("w");
   if (await page.locator("#cityMap").isVisible() || await at() !== from) problems.push("letter keys still act when turned off");
   await page.evaluate(() => document.querySelector("#letters").click());
   await page.keyboard.down("w");
-  await page.waitForTimeout(700);
+  await page.waitForFunction(from => JSON.stringify(cvilleWalk.modules.movement.position()) !== from, from, {timeout: 15000 * SLOW}).catch(() => problems.push("W does not walk"));
   await page.keyboard.up("w");
-  if (await at() === from) problems.push("W does not walk");
   // The extra walking buttons, and the end of a street: its note goes with a jump.
   await page.evaluate(() => document.querySelector("#extrasSwitch").click());
   const over = await overlaps(page);
@@ -539,6 +558,7 @@ async function keyboardChecks(page, problems, visit) {
 
 if (places.includes("keyboard")) {
   const {page, problems} = await open();
+  await sparing(page);
   await page.setViewportSize({width: 1280, height: 800});
   const visit = async link => {
     await page.goto(`${origin}/walk/${link}`);
