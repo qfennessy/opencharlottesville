@@ -56,6 +56,8 @@ python3 -m unittest discover -s build      # the choices the build makes
 
 Five controls are always there: **Where to?**, **Menu**, the round map, **Walk** and **Bike**. Everything else is one tap inside one of them, or shows only when it is of use, such as the streets at a corner. `screen/` holds this first screen: `screen.html`, `screen.css`, `screen.mjs`, and `access.mjs` for screen readers. The files there are made to be the same in Open Charlottesville and Open Belmont, so make a change in both. Each town has its own lines of the Menu and its own words, here in `charlottesville/walk/src/menu.mjs`.
 
+The walk works without a mouse, and with a screen reader. **Menu → Settings → Keys** lists the keys, and a switch there turns the letter keys off. What changes is said in one hidden line (`screen/access.mjs`): where you are, Walk and Stop, the streets at a corner, a card, the view from above and the year. `node tools/check.mjs keyboard` goes through it with keys only.
+
 A new feature gets a line in the Menu, a switch in Settings or a place on a card, not a button of its own. `node tools/check.mjs screens` goes through the screen at six sizes, by touch on a phone.
 
 ## Fly a drone
