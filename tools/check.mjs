@@ -6,7 +6,7 @@
 // The place `screens` goes through the first screen (screen/screen.mjs) at six sizes, by touch on a phone: what is in view at rest, that no
 // panel or card lies over another, the size of each button, and the eight things most visitors come to do. It picks its own sizes.
 // `screens-390x844` does one of them. GitHub does three, and leaves out the old links, which take it minutes. The place `keyboard` goes
-// through the walk without a mouse, at 1280x800.
+// through the walk without a mouse, at 1280x800. The place `homes` goes through Find homes.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
@@ -157,7 +157,7 @@ async function findHomes(page, problems) {
     await wait(() => /homes match/.test(document.querySelector("#findSaid").textContent));
   };
   page.on("request", r => asked.push(new URL(r.url()).pathname));
-  await page.reload();
+  await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#belmont`);
   await ready();
   if (asked.some(p => /find\.json|schools\.json/.test(p))) problems.push("Find homes loaded before its panel was opened");
   await openPanel();
@@ -592,9 +592,15 @@ if (places.includes("keyboard")) {
   await keyboardChecks(page, problems, visit).catch(e => problems.push(said(e)));
   await report("the walk without a mouse", page, problems);
 }
+if (places.includes("homes")) {
+  const {page, problems} = await open();
+  await sparing(page);
+  await findHomes(page, problems).catch(e => problems.push(said(e)));
+  await report("Find homes", page, problems);
+}
 const isScreens = p => /^screens(-|$)/.test(p);
 for (const p of places.filter(isScreens)) await screenChecks(p.split("-")[1]);
-for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
+for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "homes")) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));
@@ -1489,7 +1495,6 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
       if (back.off > 12 || back.turned > 1) problems.push(`the link in a report lands ${Math.round(back.off)} ft off and turned ${Math.round(back.turned)} degrees`);
       if (back.body && !/\nCard: .*(Structure: |GPIN: |parcel: )/.test(back.body)) problems.push("a report with a building's card open does not name its record: " + back.body);
     }
-    if (place === "belmont") await findHomes(page, problems); // last: it leaves the city map open. Not at the Mall, whose check is the longest
     if (/^(downtown-mall|the-corner)$/.test(place)) await busStop(page, problems, asked); // last: it moves the walker
     if (place === "the-corner" && options.mode !== "geometry") await atNight(page, problems, place); // loads the page anew
   } catch (e) {
