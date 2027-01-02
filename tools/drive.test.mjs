@@ -169,3 +169,11 @@ test("people walk round a car that stands in their way, and out from under it", 
     }
   }
 });
+
+test("a car that moves stops on the spot for somebody who would be under it in a moment", () => {
+  const me = {x: 0, y: 0, h: 0, half: 9, wide: 3.3};
+  assert.ok(yields(me, [person(0, -10, 0, 0)], -1, -7, 0, 10).under); // backing toward somebody close behind
+  assert.ok(!yields(me, [person(0, -10, 0, 0)], 1, 7, 0, 10)?.under); // and driving away from them
+  assert.ok(yields(me, [person(4.4, 0, -4.3, 0)], 1, 7, 0, 10).under); // somebody steps against its side
+  assert.ok(!yields(me, [person(4.4, 0, -4.3, 0)], 1, 0, 0, 10)?.under); // a car that stands may still creep off
+});

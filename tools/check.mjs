@@ -10,7 +10,7 @@
 // `address` through Back, Forward, a reload, and links and jumps with no good heading. The place `drone` flies from the Rotunda over the Lawn to
 // Scott Stadium and back, and makes 210 random flights that may go through nothing. `drone-390x844` does that at the size of a phone, whatever --size says.
 // The place `drive` drives from the Mall to the Rotunda, makes random drives with the three cars, and drives in the traffic (also `drive-390x844`). The place `starts` gets into a car at
-// every named place.
+// every named place, and the place `walkers` tries to run somebody over, hundreds of times with each car (tools/walkers.mjs).
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
@@ -19,6 +19,7 @@ import {chromium} from "playwright-core";
 import {drives, route as driven} from "./drives.mjs";
 import {flights} from "./flights.mjs";
 import {serve} from "./serve.mjs";
+import {runOver} from "./walkers.mjs";
 import {VIEWS} from "../charlottesville/walk/src/views.mjs";
 
 const args = process.argv.slice(2), options = {size: "1280x720", mode: "illustrated", out: "shots"}, places = [];
@@ -1280,6 +1281,20 @@ async function carChecks(page, problems, size) {
       }
     }
   }
+  // A truck stands right behind the car: the camera stays out of it, in front of it or over it.
+  const inTruck = await page.evaluate(async () => {
+    const d = cvilleWalk.modules.flight.car(), life = cvilleWalk.modules.life, real = life.inStreet, bad = [];
+    for (const ft of [16, 22, 28, 34]) {
+      const s = d.state(), truck = {x: s.x - Math.sin(s.h) * (ft + 6), y: s.y - Math.cos(s.h) * (ft + 6), h: s.h, half: 13, wide: 3.2, v: 0};
+      life.inStreet = (...all) => { const r = real(...all); return {...r, cars: [...r.cars, truck]}; };
+      for (let k = 0; k < 4; k++) await new Promise(requestAnimationFrame);
+      const c = cvilleWalk.ctx.camera.position, x = c.x - truck.x, y = -c.z - truck.y, sin = Math.sin(truck.h), cos = Math.cos(truck.h);
+      if (Math.abs(x * sin + y * cos) < 14 && Math.abs(x * cos - y * sin) < 4.2 && c.y < s.z + 13) bad.push(ft);
+    }
+    life.inStreet = real;
+    return bad;
+  });
+  if (inTruck.length) problems.push("the camera stands in a truck behind the car at " + inTruck.join(" and ") + " ft");
   // In the traffic, with the pedals: nobody is under the car, and no other car in it.
   if (!records) {
     await page.evaluate(() => { const d = cvilleWalk.modules.flight.car(); d.put({x: 2591, y: -2218, z: cvilleWalk.ctx.data.terrain.surface(2591, -2218)}); });
@@ -1353,6 +1368,27 @@ if (places.includes("starts")) {
   if (poor.length) problems.push("too little street ahead at " + poor.join("; "));
   await report("a car at every place", page, problems);
 }
+if (places.includes("walkers")) {
+  // On Wertland Street, where people once jumped from one side to the other and under a car. Each car in a page of its own.
+  for (const [k, name] of ["Hatchback", "Pickup", "Van"].entries()) {
+    const {page, problems} = await open(false, {width: 480, height: 320});
+    await sparing(page);
+    await page.goto(`${origin}/walk/#-2249.2,-775,65.4`);
+    await settled(page);
+    await page.evaluate(() => cvilleWalk.modules.flight.start("drive"));
+    await page.waitForFunction(() => { const s = cvilleWalk.modules.flight.car?.()?.state(); return s && !s.waiting; }, null, {timeout: 60000 * SLOW});
+    for (let n = 0; n < k; n++) {
+      const was = await page.locator("#driveName").innerText();
+      await page.evaluate(() => document.querySelector("#driveKind").click());
+      await page.waitForFunction(was => document.querySelector("#driveName").innerText !== was, was, {timeout: 30000 * SLOW}).catch(() => problems.push("the car does not change"));
+    }
+    const r = await page.evaluate(runOver, {tries: Number(process.env.TRIES || 250), ms: 90000, seed: 11 + k});
+    console.log(`  ${name}: ${r.tries} tries, ${r.steps} steps, the car stood still for somebody in ${r.met}, began over somebody in ${r.over}`);
+    if (r.moved || r.entered) problems.push(`the car moved over somebody in ${r.moved} steps, and somebody came under it in ${r.entered}: ${JSON.stringify(r.first)}`);
+    if (r.tries < 60 || r.met < r.tries / 10) problems.push(`too few tries to know: ${JSON.stringify(r)}`);
+    await report(`walkers and the ${name.toLowerCase()}`, page, problems);
+  }
+}
 if (places.includes("keyboard")) {
   const {page, problems} = await open();
   await sparing(page);
@@ -1378,7 +1414,7 @@ if (places.includes("address")) {
 }
 const isScreens = p => /^screens(-|$)/.test(p);
 for (const p of places.filter(isScreens)) await screenChecks(p.split("-")[1]);
-for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "starts" && p !== "homes" && p !== "address" && !isDrone(p))) {
+for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "starts" && p !== "walkers" && p !== "homes" && p !== "address" && !isDrone(p))) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));

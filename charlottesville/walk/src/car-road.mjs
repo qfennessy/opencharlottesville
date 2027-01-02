@@ -19,10 +19,11 @@ export const gapTo = (b, x, y) => bodyGap(b, x, y, [b.half, b.wide]);
 /**
  * How far a car can go the way its wheels point before it comes to a person: {ft, what: "person", under}, or null when it is free for `need` ft.
  * me: {x, y, h, half, wide}, people: [{x, y, vx, vy, road}], way: 1 ahead, -1 back, v: its speed, turn: radians for each foot.
- * `under`: somebody touches the car. Then it stays where it is, whichever way it would go.
+ * `under`: somebody touches the car, or will in the next tenth of a second while it moves. Then it stops on the spot, whichever way it would go.
  */
 export function yields(me, people, way, v, turn, need) {
-  if (people.some(w => gapTo(me, w.x, w.y) < TOUCH)) return {ft: -PERSON, what: "person", under: true};
+  const soon = Math.abs(v) > 1.5 ? 0.1 : 0, sx = Math.sin(me.h) * v * soon, sy = Math.cos(me.h) * v * soon;
+  if (people.some(w => gapTo(me, w.x, w.y) < TOUCH || soon && gapTo(me, w.x + (w.vx || 0) * soon - sx, w.y + (w.vy || 0) * soon - sy) < TOUCH)) return {ft: -PERSON, what: "person", under: true};
   let {x, y, h} = me;
   for (let d = 0; d <= need + PERSON; d += 1.5) {
     const p = {x, y, h, half: me.half + 0.5, wide: me.wide}, t = Math.min(4, d / Math.max(6, Math.abs(v)));

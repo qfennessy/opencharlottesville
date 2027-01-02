@@ -14,7 +14,7 @@ import {START, createRoad} from "./car-road.mjs";
 import {CARS as MODELS} from "./cars.mjs";
 import {createCockpit, keysElsewhere, savePicture, stick} from "./cockpit.mjs";
 import {panelOpen, somethingOpen} from "./keys.mjs";
-import {along, clash, driveGraphSteps} from "./life-streets.mjs";
+import {along, bodyGap, clash, driveGraphSteps} from "./life-streets.mjs";
 
 const KEYS = {KeyW: "go", ArrowUp: "go", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "hand"};
 const RAD = Math.PI / 180, MPH = 15 / 22, FT_PER_M = 3.28084, LOADING = 44, JAM = 20; // JAM: s that the car stands while somebody presses Go. LOADING: ft/s, 30 mph, the most while streets near the car load
@@ -300,7 +300,7 @@ export function createDrive(ctx) {
     if (W.nearby && car.v > LOADING) by = {...by, go: 0, brake: Math.max(by.brake, car.v > LOADING + 8 ? 0.5 : 0)}; // the streets ahead come first
     road.update(car, now);
     car = drive(car, kind, by, Math.min(dt, 0.25), rules);
-    Object.assign(guest, {at: {x: car.x, y: car.y, heading: car.h}, shown: car.h, v: Math.abs(car.v), stall: Math.abs(car.v) < 0.5 ? (guest.stall || 0) + dt : 0});
+    Object.assign(guest, {at: {x: car.x, y: car.y, heading: car.h}, shown: car.h, v: Math.abs(car.v), back: car.v < 0, stall: Math.abs(car.v) < 0.5 ? (guest.stall || 0) + dt : 0});
     if (car.held && now - toldAt > 9000 && (car.held === "load" || car.held === "edge" || !warned)) {
       toldAt = now;
       say({person: "Your car waits for people by itself.", car: "Your car keeps its distance by itself.", load: "Loading the street ahead…", edge: "That is the edge of the map."}[car.held], 3500);
@@ -368,16 +368,19 @@ export function createDrive(ctx) {
     }
     view.yaw += wrap(car.h - view.yaw) * (1 - Math.exp(-4.5 * dt));
     const a = view.yaw - view.orbit, want = (k.long / 2 + (narrow ? 20 : 13)) * view.zoom, top = (k.tall > 7 ? 11 : 8.5) * (narrow ? 1.45 : 1), high = top + view.up * want;
-    // Behind a corner or with its back to a wall the camera comes nearer.
+    // Behind a corner or with its back to a wall the camera comes nearer, and before a truck or a bus that it would stand in.
+    const tall = road.things().bodies.filter(b => Math.hypot(b.x - car.x, b.y - car.y) < want + 24).map(b => ({...b, tall: b.half > 10 ? 13 : b.half > 8.7 ? 9 : 6.5}));
+    const hides = (x, y) => tall.some(b => bodyGap(b, x, y, [b.half, b.wide]) < 1.5 && Math.max(car.z + high, road.level(x, y, car.z) + 4.5) < road.level(b.x, b.y, car.z) + b.tall + 1);
     let far = want;
     for (let d = k.long / 2; d <= want; d += 1.5) {
       const x = car.x - Math.sin(a) * (d + 2), y = car.y - Math.cos(a) * (d + 2);
-      if (road.walls(x, y).inside(x, y)) { far = Math.max(k.long / 2 + 1, d - 1.5); break; }
+      if (road.walls(x, y).inside(x, y) || hides(x, y)) { far = Math.max(k.long / 2 + 1, d - 1.5); break; }
     }
     view.far = far < view.far ? far : near(view.far, far, 2, dt);
     const x = car.x - Math.sin(a) * view.far, y = car.y - Math.cos(a) * view.far;
     let z = Math.max(car.z + high, road.level(x, y, car.z) + 4.5, data.terrain.surface(x, y) < car.z + 20 ? data.terrain.surface(x, y) + 4.5 : -Infinity);
     for (const h of ctx.get("decks").at(x, y)) if (h.z > car.z + 7) z = Math.min(z, Math.max(car.z + 5, h.z - 5.5)); // under a bridge
+    if (hides(x, y)) z = Math.max(z, road.level(x, y, car.z) + 14); // right behind the car: over it
     camera.position.set(x, z, -y);
     camera.up.set(0, 1, 0);
     camera.lookAt(car.x + Math.sin(a) * 9, car.z + 4.5, -car.y - Math.cos(a) * 9);

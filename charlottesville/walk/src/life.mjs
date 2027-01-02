@@ -1319,7 +1319,13 @@ export function createLife(ctx) {
     // And when all have stood for long, they pass closer by.
     return clash({x: p.x + Math.sin(h) * on / 2, y: p.y + Math.cos(h) * on / 2, h, half: (c.len + on) / 2, wide}, {...guest.at, h: guest.at.heading, half: guest.len / 2, wide: guest.wide}, guest.stall > 5 ? 0.15 : 0.5);
   }
-  const guestGap = (x, y) => bodyGap({x: guest.at.x, y: guest.at.y, h: guest.at.heading}, x, y, [guest.len / 2, 3.4]), CLEAR = 1.2; // ft that people keep from it
+  /** Whether a place lies where the visitor's car will be in the next second and a half, or while it brakes. */
+  const inItsWay = (x, y) => {
+    if (!guest.driven || guest.v < 0.5) return false;
+    const h = guest.at.heading + (guest.back ? Math.PI : 0), dx = x - guest.at.x, dy = y - guest.at.y, fwd = dx * Math.sin(h) + dy * Math.cos(h);
+    return fwd > 0 && fwd < guest.len / 2 + guest.v * 1.5 + guest.v * guest.v / 30 + 4 && Math.abs(dx * Math.cos(h) - dy * Math.sin(h)) < guest.wide + CLEAR;
+  };
+  const guestGap = (x, y) => bodyGap({x: guest.at.x, y: guest.at.y, h: guest.at.heading}, x, y, [guest.len / 2, guest.wide]), CLEAR = 1.5; // ft that people keep from it
   function driveCars(dt) {
     const cam = ctx.camera.position, [x, y] = guest?.driven ? [guest.at.x, guest.at.y] : [cam.x, -cam.z], all = guest?.driven ? traffic() : cars, parked = left(); // a car left standing is passed like a parked one
     // Where each car is drawn: on its lane, plus what is left of the swing through the last junction.
@@ -1503,6 +1509,15 @@ export function createLife(ctx) {
     for (let i = cars.length - 1; i >= 0; i--) if (Math.hypot(cars[i].at.x - x, cars[i].at.y - y) > (ctx.phone() ? 560 : 780)) drop(cars, i);
   }
 
+  // Somebody turns round on the spot: what was on their right is on their left now. They find their line again as they walk.
+  function turnBack(a) {
+    a.dir = -a.dir;
+    a.side = -a.side;
+    a.s = a.e.len - a.s;
+    a.off = -a.off;
+    a.dodge = -(a.dodge || 0);
+  }
+
   function walkPeople(dt) {
     const cam = ctx.camera.position, x = cam.x, y = -cam.z;
     const movement = ctx.get("movement");
@@ -1517,7 +1532,7 @@ export function createLife(ctx) {
           if (c === guest && guest.stall > 1) return false; // it stands: they go round it (below)
           const far = c === guest ? 30 + c.v * 3.5 : 80; // a visitor may drive faster than the others
           if (!c.at || Math.abs(c.at.x - ax) > Math.max(80, far) || Math.abs(c.at.y - ay) > Math.max(80, far)) return false;
-          const h = c.shown ?? c.at.heading, w = c.bike ? 1.2 : c.len > 20 ? 4.2 : 3.6;
+          const h = (c.shown ?? c.at.heading) + (c.back ? Math.PI : 0), w = c.bike ? 1.2 : c.len > 20 ? 4.2 : 3.6;
           if (bodyGap({x: c.at.x, y: c.at.y, h}, ax, ay, [c.len / 2, w]) < (a.inRoad ? 1.5 : 3)) return true;
           if (a.inRoad) return false;
           const dx = ax - c.at.x, dy = ay - c.at.y;
@@ -1526,7 +1541,7 @@ export function createLife(ctx) {
         });
       }
       a.waiting = hold;
-      const was = guest && a.at && guestGap(a.at.x, a.at.y) < 12 ? {...a, blend: a.blend && [...a.blend]} : null;
+      const was = guest && a.at ? {...a, blend: a.blend && [...a.blend]} : null;
       if (!hold) advance(a, a.v * dt, a.accept);
       // Follow the City sidewalk where it swings toward or away from the kerb, at an easy walking angle.
       // Kept off a shop front: `pull` ft in from the sidewalk line where a wall stands too close.
@@ -1549,11 +1564,21 @@ export function createLife(ctx) {
         p.y += a.blend[1];
         if (m * k < 0.05) a.blend = null;
       }
-      // Nobody steps into the visitor's car. While it stands they walk round it, and while it drives they wait.
+      // Where the line of a street bends, or the sidewalk changes, somebody far off that line would be elsewhere all at once. They walk there.
+      if (a.at && Math.hypot(p.x - a.at.x, p.y - a.at.y) > (a.v * 2.5 + 6) * dt + 0.25) {
+        const q = place(a, {});
+        a.blend = [a.at.x - q.x, a.at.y - q.y];
+        (p.x = a.at.x), (p.y = a.at.y);
+      }
+      // Nobody steps into the visitor's car, nor into its way while it moves. While it stands they walk round it, and while it drives they wait.
+      if (guest && !was && guestGap(p.x, p.y) < CLEAR + 3) { // somebody new would appear there
+        drop(people, i);
+        continue;
+      }
       if (was) {
         const now = guestGap(a.at.x, a.at.y), then = guestGap(p.x, p.y);
-        if (now < CLEAR - 0.3 && then < now + 0.001 || then < CLEAR && then < now - 0.001) {
-          const way = guest.v < 0.5 || now < 0.5 ? goRound({x: guest.at.x, y: guest.at.y, h: guest.at.heading}, [guest.len / 2, 3.4], a.at, p, a.v * dt, a.round, CLEAR) : {...a.at, turn: a.round};
+        if (now < CLEAR - 0.3 && then <= now || then < CLEAR && then < now - 0.001 || inItsWay(p.x, p.y) && !inItsWay(a.at.x, a.at.y)) {
+          const way = guest.v < 0.5 || now < 0.5 ? goRound({x: guest.at.x, y: guest.at.y, h: guest.at.heading}, [guest.len / 2, guest.wide], a.at, p, a.v * dt, a.round, CLEAR) : {...a.at, turn: a.round};
           const shut = movement?.inside?.(way.x, way.y), {x: px, y: py} = a.at;
           Object.assign(a, was, {round: shut ? -(way.turn || 1) : way.turn});
           p = place(a, {});
@@ -1581,13 +1606,10 @@ export function createLife(ctx) {
         const fx = p.x + Math.sin(p.heading) * 3, fy = p.y + Math.cos(p.heading) * 3;
         const lane = (x, y) => onRoad(plan.g, x, y, 0.8) && !(plan.walks && plan.walks.hit(x, y, 1));
         const inLane = !a.blend && lane(p.x, p.y);
-        const near = (x, y) => bodyGap({x: guest.at.x, y: guest.at.y, h: guest.at.heading}, x, y, [guest.len / 2, 3.4]), car = guest && !a.blend && near(fx, fy) < 1.2 && near(fx, fy) < near(p.x, p.y);
+        const car = guest && !a.blend && guestGap(fx, fy) < CLEAR && guestGap(fx, fy) < guestGap(p.x, p.y);
         if (car || (movement && movement.inside && movement.inside(p.x + Math.sin(p.heading) * 2, p.y + Math.cos(p.heading) * 2)) ||
             (!a.blend && !inLane && lane(fx, fy))) {
-          a.dir = -a.dir;
-          a.side = -a.side;
-          a.s = a.e.len - a.s;
-          a.off = a.lane(a.e);
+          turnBack(a);
         }
         // Standing in the traffic lane and not crossing: out of the walker's sight, this person goes. In
         // sight (popping out of view is worse), they head back the way they came, off the street.
@@ -1599,9 +1621,7 @@ export function createLife(ctx) {
           }
           if (!a.backed) {
             a.backed = true;
-            a.dir = -a.dir;
-            a.side = -a.side;
-            a.s = a.e.len - a.s;
+            turnBack(a);
           }
         } else a.backed = false;
       }
@@ -1625,6 +1645,12 @@ export function createLife(ctx) {
       }
       a.dodge = (a.dodge || 0) + (want - (a.dodge || 0)) * Math.min(1, dt * 2.5);
       if (slow < Infinity) a.s -= Math.max(0, a.v - slow) * dt;
+      // The last word, whatever moved them above: nobody comes under the car. They stay where they are and walk on from there.
+      if (was && guestGap(p.x, p.y) < 1 && guestGap(p.x, p.y) < guestGap(a.at.x, a.at.y)) {
+        const q = place(a, {});
+        a.blend = [a.at.x - q.x, a.at.y - q.y];
+        (p.x = a.at.x), (p.y = a.at.y);
+      }
       if (a.at) {
         const mx = p.x - a.at.x, my = p.y - a.at.y, ml = Math.hypot(mx, my);
         if (ml > 0.01) a.move = [mx / ml, my / ml];
