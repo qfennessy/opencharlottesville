@@ -13,6 +13,7 @@ export const MENU = [
   {label: "Visit another city", id: "openTravel"}, // travel.mjs
   {heading: "Ways to get around"},
   {label: "Fly a drone", id: "fly", go: ctx => ctx.get("flight").start()}, // flight.mjs
+  {label: "Put on a jet pack", id: "jetpack", go: ctx => ctx.get("flight").start("jetpack")},
   {heading: "About"},
   {label: "What is real?", panel: "real"},
   {label: "Share this spot", panel: "share"},

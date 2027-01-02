@@ -649,7 +649,7 @@ export function createMovement(ctx) {
     if (was) setWalking(true);
   }
 
-  /** In the air over this point (drone.mjs): the map, the name of the street and the address follow. */
+  /** In the air over this point (drone.mjs, jetpack.mjs): the map, the name of the street and the address follow. */
   function over(x, y, h) {
     foot = [x, y];
     line = pendingTurn = null;

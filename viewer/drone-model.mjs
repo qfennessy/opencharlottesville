@@ -176,6 +176,15 @@ export function roofMap(renderer, { size = 256, span = 640 } = {}) {
       const i = Math.floor(((x - map.x) / span + 0.5) * size), j = Math.floor(((y - map.y) / span + 0.5) * size);
       return i < 0 || j < 0 || i >= size || j >= size ? -Infinity : heightAt(map.pixels, 4 * (j * size + i));
     },
+    /** The height between the squares of the picture, for feet on a slope. At an edge it is that of the square itself. */
+    slope(x, y) {
+      if (!map) return -Infinity;
+      const u = ((x - map.x) / span + 0.5) * size - 0.5, v = ((y - map.y) / span + 0.5) * size - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
+      if (i < 0 || j < 0 || i >= size - 1 || j >= size - 1) return -Infinity;
+      const q = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].map(([m, n]) => heightAt(map.pixels, 4 * (n * size + m)));
+      if (!(Math.max(...q) - Math.min(...q) < 2 * span / size)) return this.top(x, y);
+      return (q[0] * (1 - a) + q[1] * a) * (1 - b) + (q[2] * (1 - a) + q[3] * a) * b;
+    },
     /** Whether the heights round a point are known. */
     covers(x, y, room = 20) { return !!map && Math.max(Math.abs(x - map.x), Math.abs(y - map.y)) < span / 2 - room; },
     get ready() { return !!map; },

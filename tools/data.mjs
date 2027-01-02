@@ -75,7 +75,7 @@ const SOURCES = [
   ["UVA Library", /University of Virginia Library/, "data"], ["Open City Travel", /Open City Travel/, "data"], ["Meta canopy heights", /World Resources Institute/, "data"],
   ["Historic American Buildings Survey", /Historic American Buildings Survey/, "data"], ["Thomas Jefferson Foundation", /Thomas Jefferson Foundation/], ["Memorial to Enslaved Laborers", /Memorial to Enslaved Laborers/],
   ["Heat Watch", /Heat Watch/, "data"], ["Charlottesville Area Transit", /Charlottesville Area Transit/, "data"], ["Wikimedia Commons", /Wikimedia Commons/, "data"],
-  ["Open Cambridge", /Open ?Cambridge/], ["OpenMedford", /Open ?Medford/], ["blender-vehicles", /Fletcher/], ["Stable Audio", /Stable Audio/],
+  ["Open Cambridge", /Open ?Cambridge/], ["OpenMedford", /Open ?Medford/], ["Open Brookline", /Open ?Brookline/], ["blender-vehicles", /Fletcher/], ["Stable Audio", /Stable Audio/],
 ];
 const fromLayers = layers.map(l => l.source).join("\n"), home = read("charlottesville/landing/index.html");
 const credits = /function credits\(\) \{[\s\S]*?\$\("#city"\)\.checked/.exec(read("charlottesville/walk/src/ui.mjs"))?.[0];

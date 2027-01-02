@@ -1,40 +1,57 @@
-// Starts what flies over the city, and loads it only then: drone.js holds all of it (drone.mjs). Until a visitor chooses it, this is all there is.
+// Starts what flies over the city, and loads it only then: drone.js holds the drone (drone.mjs), jetpack.js the jet pack (jetpack.mjs).
+// Until a visitor chooses one, this is all there is. J puts the jet pack on.
 //
-// Interface: createFlight(ctx) -> {start(), stop(), flying(), frame(dt, now), drone()}
+// Interface: createFlight(ctx) -> {start(kind), stop(), flying(), frame(dt, now), drone(), jetpack()}
+import {createNPC} from "../../../viewer/street-people.mjs";
+
+const KINDS = {drone: {wait: "Getting the drone ready…", fail: "The drone could not load. Please try again."},
+  jetpack: {wait: "Getting the jet pack ready…", fail: "The jet pack could not load. Please try again."}};
+
 export function createFlight(ctx) {
-  let drone = null, loading = null, wanted = false;
+  const ready = {}, loading = {}; // by kind
+  let wanted = null;
   const say = (text, ms) => ctx.get("ui").notice(text, ms);
-  const load = () => (loading ??= new Promise((done, fail) => {
+  ctx.W.createNPC = createNPC; // the person who wears the pack is one of the people of the street
+  const load = kind => (loading[kind] ??= new Promise((done, fail) => {
     const s = document.createElement("script");
-    s.src = "drone.js";
-    s.onload = () => done(ctx.W.createDrone(ctx));
+    s.src = kind + ".js";
+    s.onload = () => done(ctx.W.flyers[kind](ctx));
     s.onerror = () => {
       s.remove();
-      loading = null;
-      fail(new Error("drone.js"));
+      delete loading[kind];
+      fail(new Error(s.src));
     };
     document.head.append(s);
   }));
-  async function start() {
-    if (wanted || drone?.flying()) return;
-    wanted = true;
+  const now = () => Object.values(ready).find(f => f.flying());
+  async function start(kind = "drone") {
+    if (wanted || ready[kind]?.flying()) return;
+    wanted = kind;
     try {
-      if (!ctx.data.whole || !drone) say("Getting the drone ready…", 8000);
-      const [d] = await Promise.all([load(), ctx.data.wholeReady]);
-      drone = d;
-      if (wanted) drone.start();
+      if (!ctx.data.whole || !ready[kind]) say(KINDS[kind].wait, 8000);
+      const [f] = await Promise.all([load(kind), ctx.data.wholeReady]);
+      ready[kind] = f;
+      if (!wanted) return;
+      now()?.stop();
+      f.start();
     } catch {
-      say("The drone could not load. Please try again.", 6000);
+      say(KINDS[kind].fail, 6000);
     } finally {
-      wanted = false;
+      wanted = null;
     }
   }
-  ctx.on("jump", () => (wanted = false)); // the visitor went elsewhere while it loaded
+  ctx.on("jump", () => (wanted = null)); // the visitor went elsewhere while it loaded
+  addEventListener("keydown", e => {
+    if (e.code !== "KeyJ" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.getElementById("letters")?.checked === false) return;
+    if (document.body.dataset.panel || e.target.closest?.("input, select, textarea, [contenteditable]") || document.querySelector("dialog[open]")) return;
+    ready.jetpack?.flying() ? ready.jetpack.leave() : start("jetpack");
+  });
   return {
     start,
-    stop: () => drone?.stop(),
-    flying: () => !!drone?.flying(),
-    drone: () => drone, // for the checks
-    frame: (dt, now) => drone?.frame(dt, now),
+    stop: () => now()?.stop(),
+    flying: () => !!now(),
+    drone: () => ready.drone, // for the checks
+    jetpack: () => ready.jetpack,
+    frame: (dt, t) => now()?.frame(dt, t),
   };
 }

@@ -39,6 +39,37 @@ export function layers(land, decks, top, z, posts = [], halls = []) {
   return z >= top + LOW_FT - 0.5 ? {floor: top, ceiling, solid: false} : {floor, ceiling, solid: true};
 }
 
+const TALL_FT = 6.2, STEP_FT = 2, ROOM_FT = 1.2; // a person: with a helmet, the highest step, and from the middle to the side
+
+/**
+ * The same for a person whose feet are at z. `rim` is the highest roof or wall within ROOM_FT of them, `top` the roof right under them.
+ * `over` is how far the rim stands above a step: more than nothing is a wall, or a roof too steep to walk up.
+ */
+export function footing(land, decks, top, rim, z, posts = [], halls = []) {
+  let floor = land, ceiling = Infinity, solid = false;
+  for (const [under, roof] of halls) {
+    if (z >= roof - STEP_FT) floor = Math.max(floor, roof);
+    else if (z + TALL_FT < under) ceiling = Math.min(ceiling, under - TALL_FT);
+    else solid = true;
+  }
+  for (const [foot, head] of posts) {
+    if (z >= head - 0.5) floor = Math.max(floor, head === Infinity ? -Infinity : head);
+    else if (z + TALL_FT > foot) solid = true;
+    else ceiling = Math.min(ceiling, foot - TALL_FT);
+  }
+  for (const d of [...decks].sort((a, b) => a - b)) {
+    if (z >= d - STEP_FT) floor = Math.max(floor, d);
+    else {
+      ceiling = Math.min(ceiling, d - UNDER_FT + 1 - TALL_FT);
+      break;
+    }
+  }
+  if (ceiling < floor) solid = true; // too low to stand under
+  if (top > z + STEP_FT) solid = true;
+  else if (top > floor) floor = top;
+  return {floor, ceiling, over: rim - z - STEP_FT, solid};
+}
+
 /** What stands under a deck near a place on it (as draw in decks.mjs has it): [[foot, head]] of a pier's beam or of one of its posts. */
 export function piersAt({d, z, k, off}) {
   const out = [], wide = d.left + d.right - 3, n = Math.max(1, Math.round(wide / 16)), deep = 4;
@@ -49,6 +80,40 @@ export function piersAt({d, z, k, off}) {
     for (let c = 0; c < n; c++) if (Math.abs(off - (d.left - 1.5 - wide * (c + 0.5) / n)) < 1.4 + SIDE_FT) out.push([-Infinity, z - deep]);
   }
   return out;
+}
+
+/** The rail or barrier along the edge of a deck, and the side of the deck under it, for a person near it: [[foot, head]] or nothing. */
+export function railAt({d, z, off, open}) {
+  const inset = d.kind === "rail" ? 0 : 0.5, left = Math.abs(d.left - inset - off), right = Math.abs(d.right - inset + off), walk = d.walks?.[left < right ? 0 : 1];
+  if (Math.min(left, right) > 0.8) return [];
+  return [[open ? z - UNDER_FT + 1 : -Infinity, z + (d.kind === "rail" ? (open ? 1.1 : 0.05) : walk ? 4 : d.kind === "path" ? 3.6 : 2.7)]]; // as decks.mjs draws them
+}
+
+/**
+ * The top edges of all upright faces of a group, as lines. Seen from right above, a thin wall, a rail or a parapet has no width at all
+ * and is missing in the picture of the roofs. A line is always drawn. With `ground`, of a bridge, only the walls and piers that stand on it count:
+ * what hangs over a street is not in the way of somebody below.
+ */
+function ridges(THREE, group, ground) {
+  const out = [], v = [0, 1, 2].map(() => new THREE.Vector3()), a = new THREE.Vector3(), b = new THREE.Vector3();
+  group.updateWorldMatrix(true, true);
+  group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.geometry.attributes.position?.array) return;
+    const {position} = o.geometry.attributes, {index, drawRange} = o.geometry, count = Math.min(index ? index.count : position.count, drawRange.count);
+    for (let i = 0; i + 2 < count; i += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
+      a.subVectors(v[1], v[0]).cross(b.subVectors(v[2], v[0]));
+      if (a.y * a.y > 0.04 * a.lengthSq()) continue;
+      const low = v[0].y <= v[1].y && v[0].y <= v[2].y ? 0 : v[1].y <= v[2].y ? 1 : 2, p = v[(low + 1) % 3], q = v[(low + 2) % 3];
+      if (ground && v[low].y > ground(v[low].x, -v[low].z) + 1) continue;
+      out.push(p.x, p.y, p.z, q.x, q.y, q.z);
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(out), 3));
+  const lines = new THREE.LineSegments(geometry);
+  lines.frustumCulled = false;
+  return lines;
 }
 
 /** Whether a point is inside a ring of points, or within `more` ft of it. */
@@ -63,15 +128,16 @@ export function near(ring, x, y, more = 0) {
   return odd;
 }
 
-export function createAir(ctx, roofMap) {
-  const {data, W} = ctx, roofs = roofMap(ctx.renderer, {size: 512}); // squares of 1.25 ft, so that a light mast is found too
+export function createAir(ctx, roofMap, {person = false} = {}) {
+  const {data, W} = ctx, roofs = roofMap(ctx.renderer, {size: person ? 1024 : 512}); // squares of 1.25 ft, so that a light mast is found too, and of 0.6 ft for feet at the edge of a roof
   const known = new Set(data.manifest.tiles.map(t => tileKey(...t.tile)));
-  let key = 0;
+  const lines = new Map(); // by group: what ridges() made of it
+  let key = 0, porch = 0, more = false;
   const since = new Map(); // by tile: the picture of the roofs that is the first to have it
   ctx.on("tile", t => since.set(t, ++key));
   ctx.on("untile", t => (since.delete(t), key++));
-  ctx.on("block", b => b?.relief && key++); // porches and steps, which are drawn only near the camera
-  const around = [-SIDE_FT, -SIDE_FT / 2, 0, SIDE_FT / 2, SIDE_FT];
+  ctx.on("block", b => b?.relief && (porch = ++key)); // porches and steps, which are drawn only near the camera
+  const around = [-SIDE_FT, -SIDE_FT / 2, 0, SIDE_FT / 2, SIDE_FT], square = around.flatMap(dx => around.map(dy => [dx, dy]));
 
   const land = (x, y) => data.terrain.surface(x, y);
   // Bridges between buildings (skywalks.mjs): people and cars pass under them, and so does a flyer.
@@ -85,18 +151,23 @@ export function createAir(ctx, roofMap) {
   // Things too thin for the picture of the roofs. The ones in the buildings are the goal posts of the stadium; lamps, wires and trees do not stop a flyer.
   const sticks = goals().map(([ax, ay, bx, by, head]) => ({head, ring: [[ax, ay], [bx, by]], x: (ax + bx) / 2, y: (ay + by) / 2}));
 
-  function at(x, y) {
+  const beside = Array.from({length: 8}, (_, k) => [ROOM_FT * Math.sin(k * Math.PI / 4), ROOM_FT * Math.cos(k * Math.PI / 4)]);
+
+  const edge = [[0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]];
+
+  function at(x, y, person = false) {
     const low = land(x, y), bridges = ctx.get("decks"), decks = [], posts = [], over = new Map();
     let under = low + bridges.underBank(x, y), top = -Infinity; // a bank is ground
-    for (const h of bridges.at(x, y, SIDE_FT)) {
-      if (!h.open) under = Math.max(under, h.z);
+    for (const h of bridges.at(x, y, person ? ROOM_FT : SIDE_FT)) {
+      if (!h.open) under = !person || (h.off < h.d.left && h.off > -h.d.right) ? Math.max(under, h.z) : under;
       else {
-        decks.push(h.z);
+        if (!person || (h.off < h.d.left && h.off > -h.d.right)) decks.push(h.z);
         if (ctx.state.mode !== "geometry") posts.push(...piersAt(h));
       }
+      if (person && ctx.state.mode !== "geometry" && bridges.railed(h)) posts.push(...railAt(h));
     }
     // The highest roof within SIDE_FT, so that nothing comes nearer to a wall than that.
-    for (const dx of around) for (const dy of around) {
+    for (const [dx, dy] of person ? beside : square) {
       const high = roofs.top(x + dx, y + dy), hall = high > -Infinity && halls.length ? hallAt(x + dx, y + dy) : null;
       if (hall && high < hall.roof + 3) over.set(hall, [hall.under, hall.roof]);
       else top = Math.max(top, high);
@@ -112,28 +183,53 @@ export function createAir(ctx, roofMap) {
         return {...c, floor: c.floor + LOW_FT - 0.4}; // 0.4: from the middle of a drone to its feet (GEAR in viewer/drone.mjs)
       }};
     },
+    /** The same for a person on their feet (the jet pack): see footing. */
+    body(x, y) {
+      const s = at(x, y, true);
+      let top = roofs.slope(x, y);
+      for (const [dx, dy] of edge) { // at the very edge of a roof there is still a foot on it
+        const high = roofs.top(x + dx, y + dy);
+        if (high > top + 1) top = high;
+      }
+      if (s.halls.length) top = s.top;
+      return {land: s.low, column: z => footing(s.under, s.decks, top, Math.max(s.top, top), z, s.posts, s.halls)};
+    },
     floor(x, y, z) {
       const s = at(x, y);
       return layers(s.under, s.decks, s.halls.length ? s.top : roofs.top(x, y), z, [], s.halls).floor;
     },
     /** Measures the roofs round a point again when it has moved on, or when a building has come. */
     update(x, y) {
-      const [i, j] = tileOf(x, y), groups = [];
+      const [i, j] = tileOf(x, y), groups = [], bridges = [];
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-        const part = W.tiles.get(tileKey(i + a, j + b))?.parts.buildings;
-        if (part) groups.push(part);
+        const {buildings, decks} = W.tiles.get(tileKey(i + a, j + b))?.parts || {};
+        if (buildings) groups.push(buildings);
+        if (decks) bridges.push(decks);
       }
       const porches = ctx.get("buildings").near3d();
       if (porches) groups.push(porches);
+      if (person) {
+        // The lines of one more tile in each frame, those of the porches whenever they change.
+        for (const [g] of lines) if (!groups.includes(g) && !bridges.includes(g)) (lines.get(g).geometry.dispose(), lines.delete(g));
+        const next = [...groups, ...bridges].find(g => !lines.has(g) || (g === porches && lines.get(g).porch !== porch));
+        more = !!next;
+        if (next) {
+          lines.get(next)?.geometry.dispose();
+          lines.set(next, Object.assign(ridges(ctx.THREE, next, bridges.includes(next) ? land : null), {porch, since: ++key}));
+        }
+        groups.push(...lines.values());
+      }
       roofs.update(groups, x, y, key);
     },
     /** Whether what stands at a point is known: its tile is drawn and its roofs are measured. */
     covers(x, y) {
-      const k = tileKey(...tileOf(x, y));
-      return roofs.covers(x, y) && (W.tiles.has(k) ? (since.get(k) || 0) <= roofs.key : !known.has(k));
+      const k = tileKey(...tileOf(x, y)), {buildings} = W.tiles.get(k)?.parts || {};
+      if (!roofs.covers(x, y)) return false;
+      if (!W.tiles.has(k)) return !known.has(k);
+      return Math.max(since.get(k) || 0, person && buildings ? lines.get(buildings)?.since ?? Infinity : 0) <= roofs.key;
     },
     /** Whether the picture of the roofs has everything that is drawn now, for the checks. */
-    fresh: () => roofs.key === key,
+    fresh: () => !more && roofs.key === key,
     roofs: (x, y) => roofs.top(x, y), // for the checks
     /** Whether the map goes on here. */
     inside(x, y) {
