@@ -55,3 +55,14 @@ test("the edge at a place along a street", () => {
   assert.equal(sideAt([20, 30, 0, 32], 900, 1), 16);
   assert.equal(sideAt(undefined, 10, 1), 0);
 });
+
+test("a spot in the middle of a large outline is in it, and one in a hole or beyond the edge is not", () => {
+  // A lot of 400 by 300 ft with a building in the middle: whole squares of the grid have no edge in them.
+  const lot = [[0, 0, 4000, 0, 4000, 3000, 0, 3000], [1400, 1000, 2600, 1000, 2600, 2000, 1400, 2000]], small = [[9100, 100, 9200, 100, 9200, 200, 9100, 200]];
+  const grid = edgeGrid([small, lot]);
+  for (const [x, y, p] of [[750, 750, 1], [3450, 2450, 1], [20, 20, 1], [1950, 1550, -1], [1420, 1020, -1], [4100, 1500, -1], [-900, 1500, -1], [9150, 150, 0], [9250, 150, -1], [90000, 90000, -1]])
+    assert.equal(grid.within(x, y), p, `${x}, ${y}`);
+  // Every spot, asked twice, gives what the outline itself gives.
+  const inLot = (x, y) => x > 0 && x < 4000 && y > 0 && y < 3000 && !(x > 1400 && x < 2600 && y > 1000 && y < 2000);
+  for (let round = 0; round < 2; round++) for (let x = -395; x < 4500; x += 90) for (let y = -395; y < 3500; y += 90) assert.equal(grid.within(x, y) >= 0, inLot(x, y), `${x}, ${y}`);
+});
