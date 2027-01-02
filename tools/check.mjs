@@ -823,14 +823,17 @@ function cockpitChecks(page, problems, size, kind, id) {
     if (r.steps < 15000 || r.bumps < 50 || r.triangles < (options.mode === "geometry" ? 250 : 500)) problems.push(`the random flights at ${what} show nothing: ${JSON.stringify(r)}`);
     problems.push(...r.faults.slice(0, 3).map(f => `${what}: ${f}`));
   };
-  // Along a way, a second of flight for each frame, which is faster than anybody flies. The city below must be there all the way.
+  // Along a way, a second of flight for each frame, which is faster than anybody flies. The city below must be there all the way. Only frames in which one
+  // flies count towards the 400: a slow machine draws many more while the flyer waits for the city below.
   const route = async (what, points) => {
     const way = await page.evaluate(async ([kind, points]) => {
       const W = cvilleWalk, d = W.modules.flight[kind](), ground = W.ctx.data.terrain.surface, known = new Set(W.manifest.tiles.map(t => t.tile.join("_"))), out = {frames: 0, bare: 0, reached: 0};
       d.put({x: points[0][0], y: points[0][1], z: ground(...points[0]) + 200});
-      for (const [x, y] of points.slice(1)) for (let n = 0; n < 400; n++) {
+      for (const [x, y] of points.slice(1)) for (let n = 0, since = performance.now(); n < 400 && performance.now() - since < 120000;) {
         await new Promise(requestAnimationFrame);
         let s = d.state();
+        if (d.air.covers(s.x, s.y)) n++;
+        else out.waits = (out.waits || 0) + 1;
         if (Math.hypot(x - s.x, y - s.y) < 60) { out.reached++; break; }
         out.frames++;
         const key = Math.floor(s.x / 1000) + "_" + Math.floor(s.y / 1000);
