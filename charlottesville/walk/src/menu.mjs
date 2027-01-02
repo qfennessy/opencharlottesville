@@ -11,6 +11,8 @@ export const MENU = [
   {label: "Sound", id: "sfx", stay: true}, // sound.mjs turns it on and off
   {label: "Find homes", id: "homes", go: ctx => ctx.get("ui").findHomes()},
   {label: "Visit another city", id: "openTravel"}, // travel.mjs
+  {heading: "Ways to get around"},
+  {label: "Fly a drone", id: "fly", go: ctx => ctx.get("flight").start()}, // flight.mjs
   {heading: "About"},
   {label: "What is real?", panel: "real"},
   {label: "Share this spot", panel: "share"},
