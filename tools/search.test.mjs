@@ -1,8 +1,8 @@
 // The shop search (charlottesville/walk/src/search.mjs) on the published names.
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync, readdirSync} from "node:fs";
 import {test} from "node:test";
-import {createSearch, norm, rankShops, shopIndex, streetBy, trade} from "../charlottesville/walk/src/search.mjs";
+import {createSearch, neighborhoodSpots, norm, rankShops, shopIndex, streetBy, trade} from "../charlottesville/walk/src/search.mjs";
 import {streetGraph} from "../charlottesville/walk/src/streets.mjs";
 
 const shops = shopIndex(JSON.parse(readFileSync(new URL("../data/walk/signs.json", import.meta.url))).signs), mall = {x: 2000, y: -2000};
@@ -50,5 +50,25 @@ test("a neighborhood is found by its name, and a street that is not in one still
     assert.deepEqual([await first("fifeville"), await first("10th and Page"), await first("10th & page"), await first("page")], ["Fifeville", "10th & Page", "10th & Page", "Page Street"]);
   } finally {
     globalThis.fetch = was;
+  }
+});
+
+test("every neighborhood opens on a street with a name, with no driveway beside it, near the middle of its lots", () => {
+  const read = f => JSON.parse(readFileSync(new URL("../data/" + f, import.meta.url))), {parcels} = read("walk/parcel-facts.json"), lots = [], middle = l => l.sort((a, b) => a - b)[l.length >> 1];
+  for (const f of readdirSync(new URL("../data/walk/tiles", import.meta.url))) for (const t of Object.values(read("walk/tiles/" + f))) for (const [id, , , shapes] of t.p) if (parcels[id]?.hood) lots.push([parcels[id].hood, shapes[0][0][0], shapes[0][0][1]]);
+  const paths = streetGraph(read("osm/streets.json").features), spots = neighborhoodSpots(lots, paths);
+  assert.equal(spots.length, new Set(lots.map(l => l[0])).size);
+  for (const [name, x, y] of spots) {
+    const near = paths.map(([street, l]) => {
+      let d = Infinity;
+      for (let k = 2; k < l.length; k += 2) {
+        const [ax, ay, bx, by] = l.slice(k - 2, k + 2).map(v => v / 10), t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (Math.hypot(bx - ax, by - ay) ** 2 || 1)));
+        d = Math.min(d, Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y));
+      }
+      return [d, street];
+    }).sort((a, b) => a[0] - b[0]);
+    assert.ok(near[0][1] && near[0][0] < 1.5 && near[1][0] > 25, name + ": " + JSON.stringify(near.slice(0, 2)));
+    const own = lots.filter(l => l[0] === name);
+    assert.ok(Math.hypot(...[1, 2].map(k => middle(own.map(l => l[k])) / 10 - [x, y][k - 1])) < 400, name + " opens far from its middle");
   }
 });

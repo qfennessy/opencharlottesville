@@ -105,11 +105,37 @@ export function rank(items, q, limit) {
   return out.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length).slice(0, limit).map(a => a[1]);
 }
 
+/**
+ * Where each of the City's neighborhoods opens: [name, x, y] in feet, by name. `lots` is [[neighborhood, x, y], ...] and `paths` those of
+ * streetGraph, in tenths. It is the named street nearest to the middle one of its lots (east to west and south to north), at a spot with no
+ * other street or driveway beside it, or the walker could stand in that one.
+ */
+export function neighborhoodSpots(lots, paths) {
+  const of = new Map(), middle = list => list.sort((a, b) => a - b)[list.length >> 1];
+  for (const [name, x, y] of lots) of.set(name, [...of.get(name) || [], [x, y]]);
+  const pieces = paths.flatMap(([name, l], path) => Array.from({length: l.length / 2 - 1}, (_, k) => ({name, path, a: [l[2 * k], l[2 * k + 1]], b: [l[2 * k + 2], l[2 * k + 3]]})));
+  const off = ({a, b}, x, y) => {
+    const u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v || 1)));
+    return Math.hypot(a[0] + u * t - x, a[1] + v * t - y);
+  };
+  return [...of].map(([name, l]) => {
+    const [x, y] = [0, 1].map(k => middle(l.map(r => r[k])));
+    const spots = [];
+    for (const p of pieces) if (p.name && off(p, x, y) < 15000) {
+      const n = Math.max(1, Math.ceil(Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) / 200));
+      for (let k = 0; k <= n; k++) spots.push({path: p.path, x: p.a[0] + (p.b[0] - p.a[0]) * k / n, y: p.a[1] + (p.b[1] - p.a[1]) * k / n});
+    }
+    spots.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    const at = spots.find(s => !pieces.some(p => p.path !== s.path && off(p, s.x, s.y) < 300)) || spots[0] || {x, y};
+    return [name, Math.round(at.x / 10), Math.round(at.y / 10)];
+  }).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
+
 export function createSearch(ctx) {
   let streets = null, streetsFor = null, addresses = null, loading = null, shops = null, asking = null;
   const places = () => ctx.data.manifest.places.map(p => ({kind: "Place", name: p.name, key: bare(norm(p.name)),
     x: p.point[0] / 10, y: p.point[1] / 10, place: p.key}));
-  // The City's own neighborhoods (bundle.mjs puts a point in the middle of each in the manifest).
+  // The City's own neighborhoods (neighborhoodSpots, which bundle.mjs puts in the manifest).
   const hoods = () => (ctx.data.manifest.neighborhoods || []).map(([name, x, y]) => ({kind: "Neighborhood", name, key: norm(name), x, y}));
   function loadAddresses() {
     if (!loading) loading = getJSON("data/walk/addresses.json").then(d => {
