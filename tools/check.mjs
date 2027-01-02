@@ -274,6 +274,32 @@ async function atNight(page, problems, place) {
   }, null, {timeout: 30000 * SLOW, polling: 250}).catch(() => {});
   const day = await see();
   if (day.light.look !== "springAfterRain" || day.lamps) problems.push("Usual light does not bring back the day: " + JSON.stringify(day.light));
+  await page.waitForFunction(() => !/light=|date=|time=/.test(location.search), null, {timeout: 5000 * SLOW}).catch(() => problems.push("the usual light stays in the page's address"));
+  // Go to a second spot in the same page and choose a light, the proposal and an old map: Back brings all of it back with the first spot,
+  // Forward the choices, and a reload keeps them.
+  const from = await page.evaluate(() => (location.hash = "#1900,-1500,90", location.hash)), to = "#1500,-1800,90", chosen = [1500, -1800, "golden", 1907, "1"], plain = [1900, -1500, "springAfterRain", 0, ""];
+  const shows = (want, what) => page.waitForFunction(w => {
+    const {ctx, modules, ready, stats} = window.cvilleWalk || {};
+    return ready && !modules.then.busy() && Math.hypot(ctx.state.x - w[0], ctx.state.y - w[1]) < 2 && ctx.state.light === w[2] && modules.then.on() === w[3] && (ctx.state.proposal || "") === w[4] && stats().settled;
+  }, want, {timeout: 60000 * SLOW, polling: 250}).catch(async () => problems.push(what + ": " + await page.evaluate(() => JSON.stringify([location.search + location.hash, cvilleWalk.ctx.state]))));
+  await shows(plain, `the address ${from} does not open its spot`);
+  await page.evaluate(h => (location.hash = h), to);
+  await shows([1500, -1800, ...plain.slice(2)], `the address ${to} does not open its spot`);
+  await page.evaluate(() => {
+    const light = [...document.querySelectorAll("select")].find(s => [...s.options].some(o => o.value === "golden"));
+    light.value = "golden";
+    light.dispatchEvent(new Event("change", {bubbles: true}));
+    document.querySelector("#proposalPlan").click();
+    document.querySelector('#then [data-year="1907"]').click();
+  });
+  await shows(chosen, "the light, the proposal and the old map do not show together");
+  await page.waitForFunction(() => ["light=golden", "proposal=1", "then=1907"].every(s => location.search.includes(s)), null, {timeout: 5000 * SLOW}).catch(async () => problems.push("the page's address misses a choice: " + page.url()));
+  await page.goBack();
+  await shows(plain, "Back does not bring back the spot and what it showed");
+  await page.goForward();
+  await shows(chosen, "Forward does not bring back the choices");
+  await page.reload();
+  await shows(chosen, "a reload loses a choice");
 }
 
 // ---------- the first screen (screen/screen.mjs), with a mouse and by touch ----------
@@ -638,6 +664,14 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !=
     if (first !== null && first !== await kerbs()) problems.push("the first street and the one of the whole walk do not both have kerbs: " + first);
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+    // A storm drain with asphalt all round it is a flat grate, not a raised curb opening. No drawn parked car stands on a crossing or an island.
+    if (options.mode !== "geometry") await page.waitForFunction(() => cvilleWalk.modules.life.near(0, 0, 1), null, {timeout: 60000 * SLOW}).catch(() => problems.push("the street life did not come"));
+    const flat = await page.evaluate(() => {
+      const {modules, ctx} = cvilleWalk, {x, y} = ctx.state;
+      return [modules.drains.raised().slice(0, 3).map(d => Math.round(d.x) + "," + Math.round(d.y)), (modules.life.near(x, y, 500)?.inTheWay || []).slice(0, 3)];
+    });
+    if (flat[0].length) problems.push("storm drains stand up in the middle of the road at " + flat[0].join(" "));
+    if (flat[1].length) problems.push("cars are parked on a crossing or a traffic island at " + flat[1].join(" "));
     // A place that is gone opens in the year of its map, and the next place turns back to today. The checks below are about today's city.
     if (place === "vinegar-hill") {
       const year = () => page.evaluate(() => cvilleWalk.modules.then.on()), turned = want => page.waitForFunction(y => cvilleWalk.modules.then.on() === y && cvilleWalk.stats().settled, want, {timeout: 60000 * SLOW, polling: 500}).catch(() => {});

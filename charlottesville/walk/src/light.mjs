@@ -23,7 +23,8 @@ import {sky} from "../../../viewer/finishes.js";
 import {art, shadeArchitecture} from "../../../viewer/architecture.js";
 import {reflectSky} from "../../../viewer/window-sky.js";
 import {streetContact} from "../../../viewer/street-contact.mjs";
-import {instant, parseDate, parseTime, wallTime} from "./sun.mjs";
+import {readdress} from "./geo.mjs";
+import {instant, parseDate, parseTime, timeText, wallTime} from "./sun.mjs";
 import {groundTint, lightNow, signGlow, skyMaterial} from "./night.mjs";
 import {clockPanel} from "./clock.mjs";
 
@@ -133,8 +134,11 @@ export function createLight(ctx) {
   addFilm(canvas);
   const query = new URLSearchParams(location.search);
   // ?date=2026-06-21&time=20:15 asks for the real sun at that time (clock.mjs). Without both, it is now.
-  let date = parseDate(query.get("date")), minutes = parseTime(query.get("time"));
-  let look = lightName(query.get("light") ?? (date || minutes !== null ? "time" : null)), tune = null;
+  const asked = q => {
+    const date = parseDate(q.get("date")), minutes = parseTime(q.get("time"));
+    return {date, minutes, look: lightName(q.get("light") ?? (date || minutes !== null ? "time" : null))};
+  };
+  let {date, minutes, look} = asked(query), tune = null;
   const computed = skyMaterial(THREE, lighting);
   let real = null, readAt = 0; // the light of the real sun while it is chosen, and when it was last worked out
   const shown = () => {
@@ -163,7 +167,7 @@ export function createLight(ctx) {
     lighting.tintTrees(group);
     if (tune) for (const mesh of group.children) {
       if (!mesh.material.userData?.crownSun) continue;
-      mesh.material.userData.crownSun.fromArray(tune.offset).normalize();
+      mesh.material.userData.crownSun.fromArray(tune.offset).normalize().multiplyScalar(tune.cast ?? 1);
       mesh.material.color.multiplyScalar(tune.leaf);
     }
   }
@@ -177,12 +181,29 @@ export function createLight(ctx) {
     for (const m of leaves) inScene(m) ? g.children.push(m) : leaves.delete(m);
     tint(g);
   }
-  const menu = lightMenu(() => look, choose);
-  const setClock = (day, at, name = "time") => {
+  // The choice goes in the page's own address, as the years do (time.mjs), so that a reload opens in the same light. It waits
+  // for the slider to rest: a browser allows only so many changes of an address.
+  let waiting = 0;
+  const address = () => {
+    clearTimeout(waiting);
+    waiting = setTimeout(() => readdress({light: look === "springAfterRain" ? "" : look, date: look === "time" && date || "", time: look === "time" && minutes !== null ? timeText(minutes) : ""}, ctx.state), 300);
+  };
+  const menu = lightMenu(() => look, name => (choose(name), address()));
+  const turnTo = (day, at, name) => {
     date = day;
     minutes = at;
     if (menu) menu.value = name;
     choose(name);
+  };
+  const setClock = (day, at, name = "time") => {
+    turnTo(day, at, name);
+    address();
+  };
+  /** The light that the page's address asks for, after Back or Forward (app.mjs). */
+  const follow = search => {
+    clearTimeout(waiting); // a choice not yet in the address belonged to the address just left
+    const want = asked(new URLSearchParams(search));
+    if (want.look !== look || look === "time" && (want.date !== date || want.minutes !== minutes)) turnTo(want.date, want.minutes, want.look);
   };
   const panel = clockPanel({
     set: (day, at) => setClock(day, at),
@@ -238,7 +259,7 @@ export function createLight(ctx) {
         fill.intensity = tune.fill;
         fog.color.setHex(tune.haze);
         lighting.windowSky.towardSun.value.fromArray(tune.offset).normalize();
-        art.sun.value.copy(lighting.windowSky.towardSun.value);
+        art.sun.value.copy(lighting.windowSky.towardSun.value).multiplyScalar(Math.max(0.001, tune.cast ?? 1)); // shorter while the light changes sides (night.mjs)
         art.cool.value.setRGB(...tune.cool);
         art.warm.value.setRGB(...tune.warm);
         art.depth.value = tune.depth;
@@ -321,6 +342,7 @@ export function createLight(ctx) {
   return {
     mode,
     frame,
+    follow,
     render() {
       // Count the scene and the contact pass together, so the shell's draw-call report stays whole.
       renderer.info.autoReset = false;

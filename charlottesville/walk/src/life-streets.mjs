@@ -502,6 +502,88 @@ export function onPavement(g, x, y, margin = -1) {
   return hit;
 }
 
+/**
+ * How far to the right of a line the traffic must keep to pass a traffic island that the line runs over, in feet: to the far edge
+ * of the island, and before and after it less and less, so that a car comes over gently. 0 where there is none.
+ * islands: a polygonIndex of them. line: {pts, cum, len}. dir: 1 along the line, -1 against it. Kept with the line.
+ */
+const ISLAND_STEP = 5, ISLAND_EASE = 5, ISLAND_BODY = 10, ISLAND_MOST = 30; // ft along the line; ft along for each foot sideways; ft that a car reaches ahead; ft, the widest that is looked across
+export function islandReach(islands, line, s, dir) {
+  if (!islands) return 0;
+  if (!line.islands) {
+    const n = Math.ceil(line.len / ISLAND_STEP) + 1, p = {x: 0, y: 0, dx: 1, dy: 0}, far = [new Float32Array(n), new Float32Array(n)];
+    let any = false;
+    for (let k = 0; k < n; k++) {
+      along(line, Math.min(line.len, k * ISLAND_STEP), p);
+      for (const [j, sign] of [1, -1].entries()) {
+        // On a street for both ways the line may also run just beside the island, with this side's lane beyond it.
+        let off = [0, 1.5, 3, 4.5].find(o => (!o || !line.oneway) && islands.hit(p.x + p.dy * sign * o, p.y - p.dx * sign * o));
+        if (off === undefined) continue;
+        any = true;
+        while (off < ISLAND_MOST && islands.hit(p.x + p.dy * sign * off, p.y - p.dx * sign * off)) off += 0.5;
+        far[j][k] = off;
+      }
+    }
+    line.islands = any ? far.map(a => a.map((_, k) => {
+      let most = 0;
+      for (let d = -24; d <= 24; d++) most = Math.max(most, (a[k + d] || 0) - Math.max(0, Math.abs(d) * ISLAND_STEP - ISLAND_BODY) / ISLAND_EASE);
+      return most;
+    })) : "none";
+  }
+  if (line.islands === "none") return 0;
+  const a = line.islands[dir > 0 ? 0 : 1], t = Math.max(0, Math.min(a.length - 1.001, s / ISLAND_STEP)), k = Math.floor(t);
+  return a[k] + (a[k + 1] - a[k]) * (t - k);
+}
+
+/** How far right of the middle line a car keeps that would drive `off` ft right of it, where there is an island: past it, and short of the far edge. */
+export function roundIsland(islands, e, param, dir, off, keep, right) {
+  const past = islandReach(islands, e, param, dir);
+  if (!past || past >= ISLAND_MOST) return off; // no road was found beyond it
+  const edge = sideAt(e.sides, (e.from || 0) + param, dir) || right; // of the road beyond the island
+  // An edge nearer than the far side of the island is the island's own, so it says nothing about the road beyond.
+  return Math.max(off, edge > past ? Math.min(past + keep, Math.max(edge - keep, (past + edge) / 2)) : past + keep);
+}
+
+/** Whether any part of a parked body, `half` ft to each end, stands on a painted crossing or a traffic island. on(x, y) says whether a point does. */
+export function overlaps(on, p, half) {
+  const u = Math.sin(p.h), v = Math.cos(p.h);
+  for (let d = -half; d <= half + 0.01; d += half / 8) for (const w of [-BODY_HALF[1], 0, BODY_HALF[1]]) if (on(p.x + u * d + v * w, p.y + v * d - u * w)) return true;
+  return false;
+}
+
+/** The painted crossings as a lookup in feet: a foot past each end and half a foot past each side of the paint. rects: crossingSteps in streets.mjs. */
+export function crossingIndex(rects) {
+  const cells = new Map();
+  for (const r of rects) {
+    const reach = r.half + 10;
+    for (let i = Math.floor((r.x - reach) / 1000); i <= Math.floor((r.x + reach) / 1000); i++)
+      for (let j = Math.floor((r.y - reach) / 1000); j <= Math.floor((r.y + reach) / 1000); j++) {
+        const k = i + "," + j;
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k).push(r);
+      }
+  }
+  return (x, y) => (cells.get(Math.floor(x / 100) + "," + Math.floor(y / 100)) || []).some(r => {
+    const dx = x * 10 - r.x, dy = y * 10 - r.y;
+    return Math.abs(dx * r.ux + dy * r.uy) < r.half + 10 && Math.abs(-dx * r.uy + dy * r.ux) < r.wide;
+  });
+}
+
+const TRUCK_HALF = [13, 4]; // ft, a parked box truck from its middle to an end and to the outside of a tire
+/** Where a box truck stands in the place of a parked car, or null without room for it: its four corners and both sides on the road, and none on
+ * a sidewalk. It is wider than a car, so it stands a little farther from the kerb, which is on its right. */
+export function truckPlace(g, walks, c) {
+  const p = {...c, x: c.x - Math.cos(c.h), y: c.y + Math.sin(c.h)};
+  return truckFits(g, walks, p) ? p : null;
+}
+function truckFits(g, walks, p) {
+  const u = Math.sin(p.h), v = Math.cos(p.h);
+  return [-1, -0.5, 0, 0.5, 1].every(a => [-1, 1].every(b => {
+    const x = p.x + u * a * TRUCK_HALF[0] + v * b * TRUCK_HALF[1], y = p.y + v * a * TRUCK_HALF[0] - u * b * TRUCK_HALF[1];
+    return onPavement(g, x, y, 0) && !(walks && walks.hit(x, y));
+  }));
+}
+
 /** A lookup of City polygons (driveways, sidewalks; flat tenths rings) by point. */
 export const polygonIndex = features => drivewayIndex(features);
 

@@ -406,7 +406,7 @@ export function createMovement(ctx) {
     if (on && foot && !auto) pos = open() || pos;
     if (on && !pos) pos = rail(...(foot || [state.x, state.y]));
     if (on && !pos) return;
-    if (on) gliding = stuck = false, shoves = 0;
+    if (on) gliding = stuck = again = false, shoves = 0;
     if (on === auto) return;
     auto = on;
     if (!on && riding) setRiding(false);
@@ -450,7 +450,7 @@ export function createMovement(ctx) {
   }
 
   // Off the street, with something between the walker and the nearest one.
-  let stuck = false, shoves = 0;
+  let stuck = false, shoves = 0, again = false;
   function halt(why) {
     setWalking(false);
     stuck = true;
@@ -505,6 +505,16 @@ export function createMovement(ctx) {
       // Closer to a wall than a person stands, a small first step goes away from the wall, and a long one not at all.
       if (stayed(r)) r = rejoin(wallsAt(...foot), foot, was, Math.sign(feet) * 0.1);
       if (stayed(r) || (r.blocked && ++shoves > 5)) {
+        // The way was chosen when Walk began. Houses that came in since may stand in it, so look for another one before giving up.
+        if (!again && auto) {
+          again = true;
+          shoves = 0;
+          const other = open();
+          if (other) {
+            pos = other;
+            return;
+          }
+        }
         halt("A building is in the way.");
         return;
       }

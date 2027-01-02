@@ -1,4 +1,5 @@
 """Trees from the laser surveys, after county.py: python3 build/lidar_trees.py <raw> <data> [work folder]
+Only the step that takes trunks out of mapped water, on the trees as they are: python3 build/lidar_trees.py --water <data>
 
 data/walk/canopy.json holds crowns found in satellite canopy heights of about 2016 (build_data.py and county.py). Where a
 laser survey was read, this replaces them with crowns found in the survey's own points:
@@ -29,6 +30,7 @@ ORIGIN, FT = np.array([11486000, 3901000]), 3937 / 1200
 EPT = "https://usgs-lidar-public.s3.amazonaws.com/VA_ChesapeakeBaySouth_2015/"
 DEPTH = 15             # levels of the 2015 tree of points that are read: about 7 points for each square metre
 CELL = 3.0             # feet: the grid of canopy heights
+BANK = 15               # feet: the most that a trunk in the water is moved to the bank
 LOW, HIGH = 7, 150     # feet above the ground: a point outside this is not in a crown
 LEAST = 13             # feet: the lowest crown top kept, as before
 BLOCK, MARGIN = 1000, 40   # cells: crowns are found block by block, with this much of the next block in sight
@@ -302,6 +304,86 @@ def ground_shapes(data):
     return indexed(built + []), indexed(hard), indexed(decked)
 
 
+def water(data):
+    """The water that the walk draws (the City's and OpenStreetMap's), an island left out."""
+    out = []
+    for name in ("city/ponds", "osm/water"):
+        for f in json.loads((data / f"{name}.json").read_text())["features"]:
+            if f.get("kind") not in ("line", "point"):
+                whole = Polygon()
+                rings = [shapely.make_valid(Polygon(np.reshape(r, (-1, 2)) / 10)) for r in f["g"]]
+                for r in sorted(rings, key=lambda r: -r.area):     # a ring inside another is an island
+                    whole = whole.difference(r) if whole.contains(r.representative_point()) else whole.union(r)
+                out.append(whole)
+    return unary_union(out)
+
+
+def ashore(rows, data, built, hard):
+    """A crown whose middle is over mapped water leans out from the bank, or stands on a bar that the map leaves out. The trunk goes
+    to the nearest open ground within BANK feet, as beside a street, and where there is none the crown is left out. A crown
+    that goes with a tree mapped in OpenStreetMap stays as it is."""
+    wet = water(data)
+    shapely.prepare(wet)
+    at = np.array([r[:2] for r in rows]) / 10
+    inside = shapely.dwithin(shapely.points(at), wet, 0.05)     # also right on the edge
+    (walls, wall_shapes), (paved, paved_shapes) = built, hard
+    trunks = {tuple(r[:2]) for r in rows}
+    steps = [(r, a) for r in np.arange(1, BANK + 0.1, 1) for a in np.linspace(0, 2 * math.pi, int(6 * r), endpoint=False)]
+    steps = np.array([(r * math.cos(a), r * math.sin(a)) for r, a in steps])
+    out, moved, left = [], 0, 0
+    for r, p, w in zip(rows, at, inside):
+        if not w or r[4]:
+            out.append(r)
+            continue
+        q = np.round(p + steps, 1)
+        ok = shapely.distance(shapely.points(q), wet) > 0.8     # room for the trunk itself
+        for i in np.flatnonzero(ok):
+            spot = shapely.Point(q[i])
+            if len(walls.query(spot, "intersects")) or len(paved.query(spot, "intersects")) or (round(q[i][0] * 10), round(q[i][1] * 10)) in trunks:
+                continue
+            r = [round(q[i][0] * 10), round(q[i][1] * 10), *r[2:]]
+            trunks.add(tuple(r[:2]))
+            out.append(r)
+            moved += 1
+            break
+        else:
+            left += 1
+    print(f"{int(inside.sum())} trunks stood in mapped water: {moved} moved to the bank, {left} left out", flush=True)
+    return out
+
+
+def write(canopy, rows, town, data, M):
+    """The rows in the order the walk wants: the city's first, each half from west to east."""
+    city = shapely.contains_xy(town, *(np.array([[r[0], r[1]] for r in rows]) / 10).T)
+    rows = sorted(r for r, c in zip(rows, city) if c) + sorted(r for r, c in zip(rows, city) if not c)
+    e, n, *rest = zip(*rows)
+    (data / "walk/canopy.json").write_text(json.dumps(
+        dict(columns=[np.diff(e, prepend=0).tolist(), np.diff(n, prepend=0).tolist(), *rest], **canopy), separators=(",", ":")))
+    M["city_rows"]["trees"] = int(city.sum())
+    count = np.bincount([r[6] for r in rows], minlength=3).tolist()
+    M["counts"].update(trees=len(rows), trees_laser=count[1] + count[2])
+    (data / "walk/manifest.json").write_text(json.dumps(M, indent=1, ensure_ascii=False))
+    print("tree crowns", len(rows), "in the city", int(city.sum()), "by survey", dict(zip(SURVEYS, count)))
+
+
+def city_area(data):
+    """The city with the University grounds, where the survey of 2015 was read."""
+    cx, cy = pyproj.Transformer.from_crs(4326, 2284, always_xy=True).transform([-78.522, -78.4985, -78.4985, -78.522], [38.0265, 38.0265, 38.0525, 38.0525])
+    return unary_union([Polygon(np.reshape(r, (-1, 2)) / 10).buffer(0) for f in json.loads((data / "osm/boundary.json").read_text())["features"] for r in f["g"]]
+                       + [Polygon(np.column_stack([cx, cy]) - ORIGIN)]).buffer(150)
+
+
+def unpack(canopy):
+    e, n, *rest = canopy.pop("columns")
+    return [list(r) for r in zip(np.cumsum(e).tolist(), np.cumsum(n).tolist(), *rest)]
+
+
+def only_water(data):
+    M, canopy = (json.loads((data / f"walk/{n}.json").read_text()) for n in ("manifest", "canopy"))
+    built, hard, _ = ground_shapes(data)
+    write(canopy, ashore(unpack(canopy), data, built, hard), city_area(data), data, M)
+
+
 def standing(rows, raw):
     """Leave out crowns with no tree canopy within 12 ft in the City's land cover of 2025, as build_data.py does."""
     import rasterio
@@ -326,9 +408,7 @@ def main(raw, data, work):
     load = lambda rel: json.loads((data / rel).read_text())  # noqa: E731
     M, canopy = load("walk/manifest.json"), load("walk/canopy.json")
     # The two areas that trees are drawn in: the city with the University grounds, and the county areas.
-    cx, cy = pyproj.Transformer.from_crs(4326, 2284, always_xy=True).transform([-78.522, -78.4985, -78.4985, -78.522], [38.0265, 38.0265, 38.0525, 38.0525])
-    town = unary_union([Polygon(np.reshape(r, (-1, 2)) / 10).buffer(0) for f in load("osm/boundary.json")["features"] for r in f["g"]]
-                       + [Polygon(np.column_stack([cx, cy]) - ORIGIN)]).buffer(150)
+    town = city_area(data)
     county = unary_union([Polygon(np.reshape(a["outline"][0], (-1, 2)) / 10) for a in M["areas"]]).buffer(150)
     domain = town.union(county)
     shapely.prepare(town); shapely.prepare(domain)
@@ -395,15 +475,10 @@ def main(raw, data, work):
     found = standing(found, raw)
 
     # The satellite crowns stay where no survey was read.
-    e, n, *rest = canopy.pop("columns")
-    rows = [list(r) for r in zip(np.cumsum(e).tolist(), np.cumsum(n).tolist(), *rest)]
-    for r in rows:
-        del r[6:]
+    rows = [r[:6] for r in unpack(canopy)]
     x, y = (np.array([[r[0], r[1]] for r in rows]) / 10).T
     satellite = [r + [0] for r, k in zip(rows, survey(x, y)) if not k]
     rows = satellite + found
-    city = shapely.contains_xy(town, *(np.array([[r[0], r[1]] for r in rows]) / 10).T)
-    rows = sorted(r for r, c in zip(rows, city) if c) + sorted(r for r, c in zip(rows, city) if not c)
 
     # Trees mapped one by one in OpenStreetMap, linked as build_data.py links them.
     for r in rows:
@@ -424,16 +499,12 @@ def main(raw, data, work):
     canopy["source"] = ("Crown heights and widths: USGS 3DEP lidar of 2015 and 2025 (public domain), else Meta and World Resources Institute, "
                         "Canopy Height Maps v2 (CC BY 4.0); crowns gone by 2025 left out using City of Charlottesville Land Cover "
                         "Classification 2025 (CC BY 4.0)")
-    e, n, *rest = zip(*rows)
-    text = json.dumps(dict(columns=[np.diff(e, prepend=0).tolist(), np.diff(n, prepend=0).tolist(), *rest], **canopy), separators=(",", ":"))
-    (data / "walk/canopy.json").write_text(text)
-    M["city_rows"]["trees"] = int(city.sum())
-    count = np.bincount([r[6] for r in rows], minlength=3).tolist()
-    M["counts"].update(trees=len(rows), trees_laser=count[1] + count[2])
-    (data / "walk/manifest.json").write_text(json.dumps(M, indent=1, ensure_ascii=False))
-    print("tree crowns", len(rows), "in the city", int(city.sum()), "by survey", dict(zip(SURVEYS, count)), "mapped trees with a crown", len(used_t))
+    print("mapped trees with a crown", len(used_t))
+    write(canopy, ashore(rows, data, built, hard), town, data, M)
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--water":
+        sys.exit(only_water(Path(sys.argv[2])))
     RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
     main(RAW, DATA, Path(sys.argv[3]) if len(sys.argv) > 3 else RAW / "trees")

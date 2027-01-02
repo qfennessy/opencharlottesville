@@ -7,9 +7,10 @@
 // Every building mesh carries `era` (its year, and the height of its foot), and one shared uniform holds the
 // chosen year, so moving the slider redraws no geometry. A building rises only in play, after its year.
 //
-// Interface: createTime(ctx) -> {wire(), enter(), leave(old), sign(), stop(), isOpen(), frame(dt, now), on(), past(), ages(), moving(), gone(row), colour(row),
+// Interface: createTime(ctx) -> {wire(), enter(), leave(old), sign(), stop(), follow(search), isOpen(), frame(dt, now), on(), past(), ages(), moving(), gone(row), colour(row),
 //   built(row), year(), last, version(), dress(group), mapNote()}; eraMaterial(material). Emits "year" when the year or the
 //   colours change, and "shade" when the shadows are due.
+import {readState, readdress} from "./geo.mjs";
 const FIRST = 1800, OPENS_AT = 1950, RISE = 3; // years a building takes to rise in play
 // Oldest to newest, dark to light in one warm run, 25 years each. The grey for no year is outside the run.
 export const AGES = [["#4b1235", "Before 1900"], ["#9c2f22", "1900 to 1924"], ["#d2601f", "1925 to 1949"], ["#ec9a3c", "1950 to 1974"],
@@ -144,6 +145,8 @@ export function createTime(ctx) {
     show();
     ctx.emit("year");
   }
+  // The page's own address follows what the visitor chose, or a reload brings today back.
+  const address = () => readdress({year: ctx.state.year, ages: ctx.state.ages ? "1" : ""}, ctx.state);
   /** What the city map says about the years, as HTML, or "" for today's plain map. */
   const mapNote = () => !active() ? "" : `<p>${past() ? `Buildings here by ${year} that still stand` : "Buildings by age"}</p>` + (ages ? `<ul class="ageKey">${KEY}</ul>` : "");
   function setYear(y, at = performance.now()) {
@@ -158,7 +161,7 @@ export function createTime(ctx) {
       if (year >= last) setYear(FIRST);
       shown = year;
       held = 0;
-    }
+    } else address();
     show();
   }
   async function open(value, first = OPENS_AT) {
@@ -186,13 +189,30 @@ export function createTime(ctx) {
   function enter() {
     bar(true);
     if (ctx.get("then").on()) show();
-    else open(true);
+    else open(true).then(address);
     $("#yearRange").focus({preventScroll: true});
   }
   function leave(old = true) { // old: put away the city of an old map too
     bar(false);
-    open(false);
+    stop();
     if (old) ctx.get("then").set(0);
+  }
+  function stop() {
+    if (!on) return;
+    open(false);
+    address();
+  }
+  /** The year that the page's address asks for, after Back or Forward (app.mjs). */
+  function follow(search) {
+    const {year: y, ages: a} = readState(search, "", ctx.data.manifest.places), want = y ? Math.max(FIRST, Math.min(last, y)) : last;
+    if (want === (on ? year : last) && a === (on && ages)) return;
+    if (want === last && !a) return open(false);
+    ages = a;
+    bar(true);
+    if (!on) return open(true, want);
+    playing = false;
+    year = want;
+    apply(performance.now());
   }
   /** What the button at the top says while another year is on and this panel is not in sight, or "". */
   function sign() {
@@ -215,6 +235,7 @@ export function createTime(ctx) {
       if (!on) open(true, Number(range.value));
       else setYear(Number(range.value));
     });
+    range.addEventListener("change", address); // once the line is let go: a browser allows only so many changes of an address
     $("#yearPlay").addEventListener("click", () => {
       if (!on) open(true, last);
       play(!playing);
@@ -223,6 +244,7 @@ export function createTime(ctx) {
       ages = e.target.checked;
       if (!on) open(true, last);
       apply(performance.now());
+      address();
     });
     $("#yearLink").addEventListener("click", async () => {
       const link = location.origin + location.pathname + ctx.link();
@@ -260,6 +282,6 @@ export function createTime(ctx) {
     }
   }
 
-  return {wire, enter, leave, sign, stop: () => open(false), isOpen: () => !$("#years").hidden, frame, mapNote, past, gone, colour, built, dress, year: () => year, last, on: () => active(), ages: () => on && ages,
+  return {wire, enter, leave, sign, stop, follow, isOpen: () => !$("#years").hidden, frame, mapNote, past, gone, colour, built, dress, year: () => year, last, on: () => active(), ages: () => on && ages,
     moving: () => active() && (playing || performance.now() - changedAt < 350), version: () => version};
 }

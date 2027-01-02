@@ -22,6 +22,7 @@ import {deckIndex} from "./decks.mjs";
 import {coverGrid} from "./cover.mjs";
 import {createLots} from "./lots.mjs";
 import {streetSection, walkGraph} from "./streets.mjs";
+import {polygonIndex} from "./life-streets.mjs";
 import {fromSteps, placed} from "./steps.mjs";
 import {trailIndex} from "./trail.mjs";
 import {opened, skywalksTable} from "./skywalks.mjs";
@@ -216,7 +217,10 @@ export function createData(ctx) {
       tasks.push(getJSON(m.city.heights.path).then(d => (heights = heightsTable(d, ([row, ft, src, was, wasSrc]) =>
         [row, {ft, source: d.sources[src], was: was || 0, wasSource: d.sources[wasSrc] || ""}]))));
       tasks.push(getJSON(m.city.heights.levels).then(d => (levels = new Map(d.rows.map(([row, survey, parts]) => [row, {source: d.sources[survey], parts}])))));
-      tasks.push(getJSON("data/walk/road-sides.json").then(d => (data.sides = new Map(Object.entries(d.sides).map(([id, s]) => ["way/" + id, s]))))
+      tasks.push(getJSON("data/walk/road-sides.json").then(d => {
+        data.sides = new Map(Object.entries(d.sides).map(([id, s]) => ["way/" + id, s]));
+        data.islands = polygonIndex([{g: d.islands}]);
+      })
         .catch(err => console.warn("The edges of the streets are not loaded; their width is used.", err)));
       tasks.push(getJSON("data/walk/skywalks.json").then(d => (skywalks = skywalksTable(d)))
         .catch(err => console.warn("Bridges between buildings not loaded; they are drawn down to the ground.", err)));
@@ -244,7 +248,7 @@ export function createData(ctx) {
     const surface = data.streets?.surface; // what the tiles that stand brought (ground.mjs)
     // The sections near the walker (data.section) keep the order of the records, which decides what goes first where two meet.
     numbered(raw);
-    const all = streetSection(raw, trees, data.manifest.stall_trees);
+    const all = streetSection(raw, trees, data.manifest.stall_trees, undefined, data.islands);
     all.surface = surface;
     await breathe();
     // What is asked at one spot is asked of the section there.
@@ -275,7 +279,7 @@ export function createData(ctx) {
     if (!s) {
       // Far outside the city the first squares hold no sidewalk outline, but the kerbs are drawn as with the whole walk.
       const near = nearLayers(data.items, x, y), walks = data.layers["city:sidewalks"];
-      s = streetSection(near, (near["city:trees"] || []).map(f => f.tree), [], !!walks && (!data.whole || walks.length > 0));
+      s = streetSection(near, (near["city:trees"] || []).map(f => f.tree), [], !!walks && (!data.whole || walks.length > 0), data.islands);
       s.lots = data.streets.lots;
       Object.defineProperty(s, "surface", {get: () => data.streets.surface});
       for (const old of [...sections.keys()].slice(0, Math.max(0, sections.size - 8))) sections.delete(old);

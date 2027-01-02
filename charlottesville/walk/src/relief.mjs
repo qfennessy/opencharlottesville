@@ -12,7 +12,7 @@ import {detailBay, belt} from "../../../viewer/details.js";
 import {storefront} from "../../../viewer/shop.js";
 import {deepBay, depthLimits} from "../../../viewer/depth.js";
 import {HOME, SHOP, OFFICE, instanceRooms} from "../../../viewer/rooms.js";
-import {wallRows, coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, groundAlong, signRoom, boardText, deckWall, shopBays, shopH, signH, SEG_INSET} from "./fronts.mjs";
+import {wallRows, coveredBays, bays, doorBay, porchLevels, porchDepth, porchRoof, porchSpan, levelZ, storeyH, frontSegments, segBays, groundAlong, signRoom, boardText, deckWall, shopBays, shopH, signH, SEG_INSET} from "./fronts.mjs";
 import {letteringMesh} from "./lettering.mjs";
 
 const RAIL = "#2f3134";
@@ -165,9 +165,9 @@ export function* reliefSteps(THREE, plans, opts) {
         if (level < p.levels - 1 || p.roof.form === "flat")
           belt({...style, width: w.len, height: sh, story: level, seed: L.seed + level}, box);
         if (porch && k === doorRow) {
-          const db = doorBay(p, w), other = db === 0 ? 1 : db - 1;
-          cu = inset + slot * ((Math.min(db, other) + Math.max(db, other)) / 2 + 0.5);
-          porchFront(Math.min(2 * slot - 0.4, 17), porch, db < other ? -1 : 1, near);
+          const span = porchSpan(p, w);
+          cu = span.cu;
+          porchFront(span.wide, porch, span.side, near);
           cu = w.len / 2;
         }
         for (let i = 0; i < n; i++) {
@@ -381,12 +381,15 @@ export function* reliefSteps(THREE, plans, opts) {
         const drop = Math.max(0.6, p.floor - ground(gx, gy));
         box(0, -drop / 2 - 0.4, D / 2, pw - 0.3, drop - 0.8, D - 0.3, "#6f685f");
         const stepsAt = doorSide * (pw / 4);
+        // Where the house's own roof comes down lower, the porch roof meets the wall under its edge, and has no gable that would stand over it.
+        const roof = porchRoof(p, levels), fall = roof.fall, top = roof.top - 0.15, ceiling = Math.min(levels * s - 0.1, top - fall - 0.1), 
+          rise = Math.min(3.2, pw * 0.2, p.levels > levels ? 2.1 : Infinity); // a gable keeps under the windows of the storey over it
         for (let l = 0; l < levels; l++) {
-          const y = l * s;
+          const y = l * s, tall = l < levels - 1 ? s : Math.min(s, ceiling - y + 0.1);
           box(0, y - 0.35, D / 2, pw, 0.7, D, l ? trim : deck);
           box(0, y - 0.35, D - 0.05, pw + 0.1, 0.75, 0.12, trim);
           for (const x of pw > 13 ? [-pw / 2 + 0.35, 0, pw / 2 - 0.35] : [-pw / 2 + 0.35, pw / 2 - 0.35])
-            box(x, y + s / 2, D - 0.35, 0.5, s - 0.7, 0.5, trim);
+            box(x, y + tall / 2, D - 0.35, 0.5, tall - 0.7, 0.5, trim);
           // Railings: front (with a gap for the steps on the lowest deck) and both ends.
           const runs = l ? [[-pw / 2 + 0.6, pw / 2 - 0.6]] :
             [[-pw / 2 + 0.6, stepsAt - 2.2], [stepsAt + 2.2, pw / 2 - 0.6]];
@@ -406,12 +409,11 @@ export function* reliefSteps(THREE, plans, opts) {
         // Porch roof: a shed roof in the house's roof colour, sloping 1.2 ft down from the wall to a
         // fascia, over a soffit; a pediment over a one-storey porch.
         const roofHex = L.cover || "#" + color("#000000").clone().setRGB(...L.roofTint).getHexString();
-        const fall = 1.2, top = levels * s + 0.75;
         slope(0, -fall / (D + 0.6), 0, top - fall / 2, (D + 0.6) / 2, pw + 0.8, 0.3, D + 0.6, roofHex);
-        box(0, levels * s - 0.1, D / 2, pw + 0.4, 0.14, D - 0.1, trim);
+        box(0, ceiling, D / 2, pw + 0.4, 0.14, D - 0.1, trim);
         box(0, top - fall - 0.35, D + 0.55, pw + 0.9, 0.7, 0.16, trim);
         for (const sx of [-1, 1]) slope(0, -fall / (D + 0.6), sx * (pw / 2 + 0.42), top - fall / 2 - 0.3, (D + 0.6) / 2, 0.14, 0.6, D + 0.6, trim);
-        if (levels === 1 && near !== null) pediment(0, top - fall - 0.05, D + 0.45, pw + 0.7, Math.min(3.2, pw * 0.2), trim);
+        if (levels === 1 && near !== null && top - fall + rise + 0.3 <= roof.room) pediment(0, top - fall - 0.05, D + 0.45, pw + 0.7, rise, trim);
         // Steps from the lowest deck to the ground.
         const steps = Math.min(8, Math.max(1, Math.round(drop / 0.62))), riser = drop / steps;
         for (let j = 1; j < steps; j++)

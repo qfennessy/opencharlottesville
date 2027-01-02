@@ -348,7 +348,19 @@ async function start() {
     if (onGround(data.terrain.bounds, target.x, target.y)) modules.movement.goAddress(target.x, target.y);
     target = null;
   };
-  addEventListener("hashchange", () => {
+  // Back, Forward and a link within the page: the light, the year, the proposal and the spot follow the address. A browser says
+  // "popstate" for each of them. "hashchange" comes only when nothing before the # differs, and after a choice of light or year it does.
+  let arrived = null;
+  const arrive = e => {
+    if (e.type === "hashchange" && arrived === location.href) return;
+    arrived = location.href;
+    modules.light.follow(location.search);
+    modules.time.follow(location.search);
+    modules.proposal.follow(location.search);
+    goThere();
+    modules.then.follow(location.search, m.places.find(p => "#" + p.key === location.hash)); // after the spot, because a named place turns to its own year
+  };
+  const goThere = () => {
     if (layersIn && modules.ui.cityMap().homes(location.hash)) return;
     if ((target = readTarget(location.hash))) return faceTarget();
     if ((spot = readAt(location.hash))) {
@@ -360,7 +372,9 @@ async function start() {
     if (place) return modules.movement.goPlace(place.point[0] / 10, place.point[1] / 10, place.key === m.start.place ? m.start.heading_deg || 0 : 0);
     const s = readState(location.search, location.hash, m.places, m.start, data.terrain.bounds);
     if (Math.hypot(s.x - ctx.state.x, s.y - ctx.state.y) > 1 || Math.abs(s.heading - ctx.state.heading) > 1) modules.movement.goTo(s.x, s.y, s.heading);
-  });
+  };
+  addEventListener("popstate", arrive);
+  addEventListener("hashchange", arrive);
   modules.movement.goTo(ctx.state.x, ctx.state.y, ctx.state.heading);
   for (const mod of Object.values(modules)) mod.mode && mod.mode();
   modules.ui.credits();

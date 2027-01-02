@@ -149,7 +149,14 @@ export function createProposal(ctx) {
     setTimeout(address, 300);
   }
 
+  /** What the page's address asks for, when the walk opens and after Back or Forward (app.mjs). */
+  function follow(search) {
+    const asked = new URLSearchParams(search).get("proposal"), on = asked === "today" || asked === "1";
+    if (on !== open || on && (asked === "1") !== proposed) set(on, asked === "1");
+  }
+
   return {
+    follow,
     wire() {
       ctx.get("ui").addSwitch({id: "proposalSwitch", label: "Proposal for 5th Street SW, 2025", checked: false, onChange: on => choose(on, on),
         title: "Compare one block today with the City's 2025 bikeway proposal. Not a record of what is there."});
@@ -159,8 +166,7 @@ export function createProposal(ctx) {
       $("#proposalGo").addEventListener("click", go);
       $("#proposalSouth").addEventListener("click", () => ride(1));
       $("#proposalNorth").addEventListener("click", () => ride(-1));
-      const asked = new URLSearchParams(location.search).get("proposal");
-      if (asked === "today" || asked === "1") set(true, asked === "1");
+      follow(location.search);
     },
     mode() {
       if (!$("#proposalSwitch")) return;

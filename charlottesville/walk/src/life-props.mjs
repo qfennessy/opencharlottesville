@@ -148,7 +148,7 @@ export function vertexLambert(THREE) {
  * neighbouring tiles too, so wires run on across tile edges. A wooden pole with no neighbour to wire to
  * is drawn as a steel lamp standard: a pole with a crossarm and no wires looks unfinished.
  */
-export function lampMeshes(THREE, lamps, ground, phone = false, around = null) {
+export function lampMeshes(THREE, lamps, ground, phone = false, around = null, land = ground) {
   if (!lamps.length) return null;
   const group = new THREE.Group();
   group.name = "street lamps";
@@ -234,14 +234,9 @@ export function lampMeshes(THREE, lamps, ground, phone = false, around = null) {
   glow.name = "lamp glow";
   glow.frustumCulled = false;
   group.add(glow);
-  const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const pools = new THREE.InstancedMesh(disc, poolMaterial(THREE), heads.length);
-  const scale = new THREE.Vector3(), flat = new THREE.Quaternion();
-  heads.forEach(([x, y, , R], i) => pools.setMatrixAt(i, m.compose(p.set(x, ground(x, y) + 0.5, -y), flat, scale.set(2 * R, 1, 2 * R))));
-  pools.name = "lamp light pools";
-  pools.computeBoundingSphere();
-  pools.renderOrder = 2;
-  group.add(pools);
+  // On a bridge the light lies level on the deck, and elsewhere on the ground (`land`).
+  const raised = heads.filter(([x, y]) => ground(x, y) > land(x, y) + 0.5);
+  group.add(lightPools(THREE, heads.filter(h => !raised.includes(h)), land), ...raised.map(h => lightPools(THREE, [h], () => ground(h[0], h[1]))));
   return label(group, LIFE_ILLUSTRATIONS.lamps);
 }
 
@@ -462,6 +457,44 @@ export function lanternMaterial(THREE) {
   lanternMat = new THREE.MeshBasicMaterial({color: 0xffd48a});
   lanternMat.userData.shared = true;
   return nightMaterial(lanternMat);
+}
+
+/**
+ * The pools of light under the lamps, as one mesh that lies on the ground: heads are [x, y, height, radius (30 ft if none)].
+ * A flat disc would cut into a slope on one side and stand out of it on the other, with a sharp edge where it does.
+ * The last argument: the finest posts of the drawn ground, a corner and the feet between two of them (every post of ours is at a multiple of 25). With its points on those posts and
+ * each square split as the ground splits it, the light lies in the same planes as the ground, on the steepest bank too.
+ */
+export function lightPools(THREE, heads, ground, {west = 0, north = 0, step = 25} = {}) {
+  const pos = [], uv = [], index = [], LIFT = 0.5; // feet over the ground, as a sidewalk stands a little over it
+  for (const [x, y, , R = 30] of heads) {
+    const at = new Map(), px = i => west + i * step, py = j => north + j * step;
+    const point = (i, j) => {
+      const k = i + "," + j;
+      if (!at.has(k)) {
+        at.set(k, pos.length / 3);
+        pos.push(px(i), ground(px(i), py(j)) + LIFT, -py(j));
+        uv.push(0.5 + (px(i) - x) / (2 * R), 0.5 + (py(j) - y) / (2 * R));
+      }
+      return at.get(k);
+    };
+    for (let i = Math.floor((x - R - west) / step); px(i) < x + R; i++) for (let j = Math.floor((y - R - north) / step); py(j) < y + R; j++) {
+      const near = Math.hypot(Math.max(px(i) - x, 0, x - px(i + 1)), Math.max(py(j) - y, 0, y - py(j + 1)));
+      if (near >= R) continue; // past the rim, where the light has gone
+      const a = point(i, j), b = point(i + 1, j), c = point(i + 1, j + 1), d = point(i, j + 1), h = k => pos[3 * k + 1];
+      const middle = ground(px(i) + step / 2, py(j) + step / 2) + LIFT;
+      if (Math.abs((h(a) + h(c)) / 2 - middle) <= Math.abs((h(b) + h(d)) / 2 - middle) + 1e-6) index.push(a, b, c, a, c, d);
+      else index.push(a, b, d, b, c, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  const pools = new THREE.Mesh(g, poolMaterial(THREE));
+  pools.name = "lamp light pools";
+  pools.renderOrder = 2;
+  return pools;
 }
 
 let poolMat = null;

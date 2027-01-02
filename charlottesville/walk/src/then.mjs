@@ -371,6 +371,12 @@ export function createThen(ctx) {
     set(place.then || 0);
   }
 
+  /** The year that the page's address asks for, after Back or Forward (app.mjs). A place that is gone opens in its own. */
+  function follow(search, place) {
+    const q = new URLSearchParams(search), year = Number(q.get("then")), want = YEARS.includes(year) ? year : !q.get("year") && place?.then || 0;
+    if (busy || want !== on) set(want);
+  }
+
   function wire() {
     for (const b of buttons()) b.addEventListener("click", () => {
       if (b.dataset.year === "0") ctx.get("time").stop();
@@ -395,7 +401,7 @@ export function createThen(ctx) {
   }
 
   return {
-    wire, frame, set, arrive, hides, trim, heights, info, card,
+    wire, frame, set, arrive, follow, hides, trim, heights, info, card,
     mode: () => on && ctx.ready() && build(),
     /** Before the layers load: whether a link asks for an old year. A link with a year opens the years panel instead. */
     async ready() {
@@ -404,6 +410,7 @@ export function createThen(ctx) {
       show();
     },
     on: () => on,
+    busy: () => busy,
     /** The parts of a flat line, in tenths of a foot, outside the area. */
     keep: line => { const rim = active.length ? edges([line], "rim") : []; return rim.length ? cutLine(line, rim, (x, y) => !at(x, y)) : [line]; },
     hidesRow: row => active.some(s => s.hidden.has(row)),
