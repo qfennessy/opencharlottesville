@@ -31,6 +31,7 @@ import {bodyGap} from "./life-streets.mjs";
 import {ownDeck} from "./trail.mjs";
 
 const RAD = Math.PI / 180;
+const OPEN_FT = 400; // how far off a street Walk looks for one that no building hides
 const TILT = 5 * RAD;            // Cambridge looks 5 degrees up along a street
 const FARTHEST = 700;            // ft a walker may roam from any mapped street
 const STEP = 28;                 // ft for the − and + buttons, as in Cambridge
@@ -375,9 +376,10 @@ export function createMovement(ctx) {
 
   function setWalking(on) {
     if (on && !nav()) return;
+    if (on && foot && !auto) pos = open() || pos;
     if (on && !pos) pos = rail(...(foot || [state.x, state.y]));
     if (on && !pos) return;
-    if (on) gliding = false;
+    if (on) gliding = stuck = false;
     if (on === auto) return;
     auto = on;
     if (!on && riding) setRiding(false);
@@ -420,6 +422,36 @@ export function createMovement(ctx) {
     ctx.emit("notice", text);
   }
 
+  // Off the street, with something between the walker and the nearest one.
+  let stuck = false;
+  function halt(why) {
+    setWalking(false);
+    stuck = true;
+    notice(why + " Press Turn around, " + (matchMedia("(pointer: coarse)").matches ? "" : "walk round it with W A S D, ") + "or tap the map to go to a street.");
+    ctx.emit("end");
+  }
+  // Whether the walker can go straight to a point of the street: through no building, and on one level.
+  function clear(to) {
+    const steps = Math.ceil(Math.hypot(to.x - foot[0], to.y - foot[1]) / 3);
+    for (let k = 1; k <= steps; k++) {
+      const p = [foot[0] + ((to.x - foot[0]) * k) / steps, foot[1] + ((to.y - foot[1]) * k) / steps];
+      if (wallsAt(...p).inside(...p)) return false;
+    }
+    return reaches(to);
+  }
+  /** The nearest street that the walker can go straight to, or null: the nearest one of all may be behind a house. */
+  function open() {
+    const n = nav(), first = rail(...foot);
+    if (!first || clear(n.sample(first))) return first;
+    const found = [];
+    for (let r = 40; r <= OPEN_FT; r += 40)
+      for (let k = 0; k < 24; k++) {
+        const a = k * Math.PI / 12, p = n.nearest(foot[0] + r * Math.sin(a), foot[1] + r * Math.cos(a), heading());
+        if (p) found.push([p, Math.hypot(n.sample(p).x - foot[0], n.sample(p).y - foot[1])]);
+      }
+    return found.filter(f => f[1] <= OPEN_FT).sort((a, b) => a[1] - b[1]).find(([p]) => clear(n.sample(p)))?.[0] ?? null;
+  }
+
   // Along the street by feet (negative goes back). Walks back to the street first after roaming.
   // smooth: the walked point follows the centreline a little behind (trailing in geo.mjs) (Walk, held − and +);
   // otherwise it lands on it (a step of the buttons).
@@ -429,18 +461,18 @@ export function createMovement(ctx) {
     if (!pos) pos = rail(...(foot || [state.x, state.y]));
     if (!pos) return;
     const prev = at(), was = n.sample(pos);
+    let rejoined = false;
     if (foot) {
       if (!reaches(was)) {
-        setWalking(false);
-        notice("The nearest street is on another level, at a bridge. Walk on with W A S D, or tap the map to go to a street.");
+        halt("The nearest street is on another level, at a bridge.");
         return;
       }
       const r = rejoin(wallsAt(...foot), foot, n.sample(pos), feet);
       if (r.blocked) {
-        setWalking(false);
-        notice("A building is in the way. Walk round it with W A S D, or tap the map to go back to a street.");
+        halt("A building is in the way.");
         return;
       }
+      rejoined = !r.foot;
       foot = r.foot;
       feet = r.feet;
     }
@@ -475,6 +507,7 @@ export function createMovement(ctx) {
         if (Math.abs(d) > 0.002) ease = Math.max(ease, 0.2);
       }
       lineHeading = h;
+      if (rejoined && auto) turnToPath(); // or the walk goes on sideways, as the view stood beside the street
     }
     place();
     ctx.emit("moved");
@@ -605,6 +638,16 @@ export function createMovement(ctx) {
     },
     reverse() {
       clearTurn();
+      if (foot && stuck) { // turn to a street that can be reached, or stand on the nearest one
+        const way = open();
+        if (!way) return goStreet(...foot);
+        pos = way;
+        const to = nav().sample(way);
+        yaw = ang(to.x - foot[0], to.y - foot[1]);
+        tilt = TILT;
+        ease = 0.45;
+        return;
+      }
       if (!pos) pos = rail(...(foot || [state.x, state.y]));
       if (!pos) return;
       pos = {...pos, dir: -pos.dir};

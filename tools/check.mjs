@@ -1196,6 +1196,39 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
         return {tops: ["Hotel A", "Hotel C (Jefferson Hall)", "Hotel D", "Hotel E"].map(top), records: modules.buildings.near(-4200, -650, 620).filter(r => /^(Hotel [ACDE]|(West|East) Range)/.test(r.name) && r.measured).length};
       });
       if (ranges.records !== 8 || ranges.tops.some((t, k) => Math.abs(t - [591.8, 593.7, 577.2, 599.75][k]) > 1.2)) problems.push("the Ranges are not drawn once: " + JSON.stringify(ranges));
+      // Walk follows the paths here and does not stop at a wall. In a closed yard it has to stop, and says how to go on.
+      // Nothing is drawn meanwhile (covered), because with no graphics card a frame takes over a second.
+      const until = (fn, says) => page.waitForFunction(fn, null, {timeout: 60000}).catch(() => problems.push(says));
+      const put = (...at) => page.evaluate(([go, x, y, h]) => (cvilleWalk.modules.movement[go](x, y, h), cvilleWalk.covered = 1), at).then(() => page.waitForFunction(() => cvilleWalk.street() && !cvilleWalk.loading, null, {timeout: 90000}));
+      const click = id => page.evaluate(q => document.querySelector(q).click(), id);
+      await put("goPlace", -4275.8, -853, 0);
+      await click("#walk");
+      await until(() => cvilleWalk.modules.movement.walking() && Math.hypot(cvilleWalk.ctx.state.x + 4205, cvilleWalk.ctx.state.y + 700) > 110, "Walk does not lead along the Lawn");
+      await click("#walk");
+      await put("goTo", 3869, 5851, 90);
+      await click("#walk");
+      await until(() => /in the way/.test(document.querySelector("#notice").textContent) && !document.querySelector("#turnBack").hidden, "a wall stops Walk without a way on");
+      const says = await page.evaluate(() => [matchMedia("(pointer: coarse)").matches, document.querySelector("#notice").innerText]);
+      if (says[0] && /W A S D|key/i.test(says[1])) problems.push("a message on a touch screen names a key: " + says[1]);
+      await click("#turnBack");
+      await until(() => Math.hypot(cvilleWalk.ctx.state.x - 3869, cvilleWalk.ctx.state.y - 5851) > 100, "Turn around does not lead out of a closed yard");
+      // Each of the City's neighborhoods, typed in the search box and opened with Enter, puts the walker on a street with a name.
+      const unnamed = await page.evaluate(async () => {
+        const box = document.querySelector("#search"), {movement} = cvilleWalk.modules, bad = [], list = cvilleWalk.ctx.data.manifest.neighborhoods;
+        for (const [name] of list) {
+          const was = movement.position();
+          box.value = name;
+          box.dispatchEvent(new Event("input", {bubbles: true}));
+          const first = () => document.querySelector("#results [role=option]"), until = async ok => { for (let k = 0; k < 100 && !ok(); k++) await new Promise(done => setTimeout(done, 50)); };
+          await until(() => first()?.textContent.includes(name));
+          box.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+          await until(() => movement.position().x !== was.x);
+          if (!movement.street() || movement.away() > 3 || movement.position().x === was.x) bad.push(name);
+        }
+        return list.length < 15 ? ["only " + list.length + " in the list"] : bad;
+      });
+      if (unnamed.length) problems.push("these neighborhoods do not open on a street with a name: " + unnamed.join(", "));
+      await page.evaluate(() => (cvilleWalk.covered = 0));
     }
     if (place === "ting-pavilion") {
       // Walk has somewhere to go from the opening view: it once stopped after 13 ft.

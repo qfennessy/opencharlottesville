@@ -10,7 +10,8 @@ import {STEPS_OVER, TABLES, inColumns, inSteps, tileInSteps} from "./src/steps.m
 import {steepRows} from "./src/geo.mjs";
 import {canopyRows, crownSquares} from "./src/green-plan.mjs";
 import {createLots, inStall} from "./src/lots.mjs";
-import {edgeGrid} from "./src/streets.mjs";
+import {edgeGrid, streetGraph} from "./src/streets.mjs";
+import {neighborhoodSpots} from "./src/search.mjs";
 import {bucket} from "./src/geo.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, "../.."), dist = resolve(root, "dist"), walk = resolve(dist, "walk");
@@ -83,6 +84,15 @@ for (const [name, doc] of crownSquares(JSON.parse(read("data/walk/canopy.json"))
   const shapes = ["city", "osm"].flatMap(d => JSON.parse(read(`data/${d}/parking.json`)).features).filter(f => Array.isArray(f.g?.[0])).map(f => f.g);
   const lot = edgeGrid(shapes), lots = createLots(JSON.parse(read("data/osm/streets.json")).features, {inLot: (x, y) => lot.within(x * 10, y * 10) >= 0});
   manifest.stall_trees = canopyRows(JSON.parse(read("data/walk/canopy.json"))).filter(t => lots.near(t.x, t.y, 14).some(s => inStall(s, t.x, t.y))).map(t => [t.x, t.y]);
+  // Where each of the City's neighborhoods opens, for the search box.
+  const {parcels} = JSON.parse(read("data/walk/parcel-facts.json")), lotsOf = [];
+  for (const f of readdirSync(resolve(root, "data/walk/tiles")))
+    for (const t of Object.values(JSON.parse(read("data/walk/tiles/" + f))))
+      for (const [id, , , shapes] of t.p) {
+        const name = parcels[id]?.hood;
+        if (name) lotsOf.push([name, shapes[0][0][0], shapes[0][0][1]]);
+      }
+  manifest.neighborhoods = neighborhoodSpots(lotsOf, streetGraph(JSON.parse(read("data/osm/streets.json")).features));
   writeFileSync(resolve(walk, "data/walk/manifest.json"), JSON.stringify(manifest));
 }
 // The building outlines of the city map (citymap.mjs), from the walk tiles: whole feet, each point as a step from the last.

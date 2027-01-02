@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {bucket, nearLayers, numbered} from "../charlottesville/walk/src/geo.mjs";
-import {streetSection} from "../charlottesville/walk/src/streets.mjs";
+import {streetGraph, streetSection, walkGraph} from "../charlottesville/walk/src/streets.mjs";
 
 const read = f => JSON.parse(readFileSync(new URL("../" + f, import.meta.url), "utf8")), m = read("data/walk/manifest.json");
 const raw = {}, items = new Map();
@@ -25,3 +25,13 @@ for (const key of ["downtown-mall", "the-corner", "belmont", "scott-stadium", "s
     assert.deepEqual(here.fitRoads(X / 10, Y / 10, 640).filter(near), all.fitRoads(X / 10, Y / 10, 640).filter(near), "fitRoads");
   });
 }
+
+test("Walk can go round the Lawn on its mapped walks, and to an alley and back", () => {
+  const streets = streetGraph(raw["osm:streets"]), paths = walkGraph(streets, raw["osm:paths"]), meets = new Map();
+  assert.deepEqual(paths.slice(0, streets.length), streets, "the streets keep their places");
+  for (const [, , , a, b] of paths) for (const [from, to] of [[a, b], [b, a]]) meets.set(from, [...meets.get(from) || [], to]);
+  const start = paths.slice(streets.length)[0][3], seen = new Set([start]), list = [start];
+  for (const n of list) for (const to of meets.get(n)) if (!seen.has(to)) seen.add(to), list.push(to);
+  assert.ok(paths.slice(streets.length).every(p => seen.has(p[3]) && seen.has(p[4])), "one net");
+  assert.ok(streets.filter(p => seen.has(p[3]) && p[0]).length > 1, "joined to the alleys");
+});
