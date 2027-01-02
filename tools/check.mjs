@@ -6,7 +6,8 @@
 // The place `screens` goes through the first screen (screen/screen.mjs) at six sizes, by touch on a phone: what is in view at rest, that no
 // panel or card lies over another, the size of each button, and the eight things most visitors come to do. It picks its own sizes.
 // `screens-390x844` does one of them. GitHub does three, and leaves out the old links, which take it minutes. The place `keyboard` goes
-// through the walk without a mouse, at 1280x800. The place `homes` goes through Find homes.
+// through the walk without a mouse, at 1280x800. The place `homes` goes through Find homes, and the place
+// `address` through Back, Forward, a reload, and links and jumps with no good heading.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
@@ -297,14 +298,20 @@ async function atNight(page, problems, place) {
   const day = await see();
   if (day.light.look !== "springAfterRain" || day.lamps) problems.push("Usual light does not bring back the day: " + JSON.stringify(day.light));
   await page.waitForFunction(() => !/light=|date=|time=/.test(location.search), null, {timeout: 5000 * SLOW}).catch(() => problems.push("the usual light stays in the page's address"));
-  // Go to a second spot in the same page and choose a light, the proposal and an old map: Back brings all of it back with the first spot,
+}
+
+// ---------- the page's address: Back, Forward, a reload, and links and jumps with no good heading ----------
+
+async function addressChecks(page, problems) {
+  // Open a spot, go to a second one in the same page and choose a light, the proposal and an old map: Back brings all of it back with the first spot,
   // Forward the choices, and a reload keeps them.
-  const from = await page.evaluate(() => (location.hash = "#1900,-1500,90", location.hash)), to = "#1500,-1800,297", chosen = [1500, -1800, 297, "golden", 1907, "1"], plain = [1900, -1500, 90, "springAfterRain", 0, ""];
+  const from = "#1900,-1500,90", to = "#1500,-1800,297", chosen = [1500, -1800, 297, "golden", 1907, "1"], plain = [1900, -1500, 90, "springAfterRain", 0, ""];
   // The address must say what is on the screen, the way the walker faces too, or the next reload turns them.
   const shows = (want, what) => page.waitForFunction(w => {
     const {ctx, modules, ready, stats} = window.cvilleWalk || {}, near = ([x, y, h = 0]) => Math.hypot(x - w[0], y - w[1]) < 2 && Math.abs(h - w[2]) < 1;
     return ready && !modules.then.busy() && near([ctx.state.x, ctx.state.y, ctx.state.heading]) && near(location.hash.slice(1).split(",").map(Number)) && ctx.state.light === w[3] && modules.then.on() === w[4] && (ctx.state.proposal || "") === w[5] && stats().settled;
   }, want, {timeout: 60000 * SLOW, polling: 250}).catch(async () => problems.push(what + ": " + await page.evaluate(() => JSON.stringify([location.search + location.hash, cvilleWalk.ctx.state]))));
+  await page.goto(`${origin}/walk/${from}`);
   await shows(plain, `the address ${from} does not open its spot`);
   await page.evaluate(h => (location.hash = h), to);
   await shows([1500, -1800, 297, ...plain.slice(3)], `the address ${to} does not open its spot`);
@@ -663,9 +670,15 @@ if (places.includes("homes")) {
   await findHomes(page, problems).catch(e => problems.push(said(e)));
   await report("Find homes", page, problems);
 }
+if (places.includes("address")) {
+  const {page, problems} = await open();
+  await sparing(page);
+  await addressChecks(page, problems).catch(e => problems.push(said(e)));
+  await report("the page's address", page, problems);
+}
 const isScreens = p => /^screens(-|$)/.test(p);
 for (const p of places.filter(isScreens)) await screenChecks(p.split("-")[1]);
-for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "homes")) {
+for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "homes" && p !== "address")) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));
