@@ -1,7 +1,7 @@
 // Where a car may stand or drive, in charlottesville/walk/src/life-streets.mjs: off painted crossings and traffic islands, and with every tire on the road.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {crossingIndex, driveGraph, overlaps, polygonIndex, roundIsland, truckPlace} from "../charlottesville/walk/src/life-streets.mjs";
+import {crossingIndex, driveGraph, overlaps, polygonIndex, roundIsland, truckPlace, wheelsDown} from "../charlottesville/walk/src/life-streets.mjs";
 import {lanesOf} from "../charlottesville/walk/src/decks.mjs";
 import {inAsphalt, pavedAt} from "../charlottesville/walk/src/drains.mjs";
 
@@ -40,4 +40,11 @@ test("a storm drain in the middle of the pavement lies flat", () => {
 
 test("a bridge has lane lines only where its street has a number of lanes on record, as the street itself", () => {
   assert.deepEqual([{}, {lanes: "2"}, {lanes: "two"}, {lanes: "1"}].map(lanesOf), [1, 2, 1, 1]);
+});
+
+test("a parked car stands only where all four of its wheels reach the ground", () => {
+  assert.ok(wheelsDown(() => 10, 0, 0, 0.3));
+  assert.ok(wheelsDown((x, y) => x / 12 + y / 5, 0, 0, 1.1), "a hill is no reason to leave a car out");
+  // The ground falls away by 2 ft under its right front wheel, beside the edge of a street over a bank.
+  assert.ok(!wheelsDown((x, y) => (x > 2 && y > 3 ? -2 : 0), 0, 0, 0));
 });
