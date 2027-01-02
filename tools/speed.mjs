@@ -13,8 +13,8 @@ import {brotliCompressSync, constants} from "node:zlib";
 import {chromium} from "playwright-core";
 
 // What each place needed on 2027-01-01: [megabytes before the street, megabytes in all, seconds to the street].
-// A slow machine may fetch up to 0.3 MB more before the street, while it still draws, which is in the figures. It fetches fewer of the detailed cars, so it needs less in all. Lower them when the walk gets lighter. Raise one only with a reason in the pull request.
-const LIMITS = {phone: {"#downtown-mall": [1.5, 9.8, 6], "#pantops": [1.5, 17.2, 5.4]}, computer: {"#downtown-mall": [1.7, 10.7, 2], "#pantops": [1.5, 19, 1.6]}};
+// A slow machine fetches fewer of the detailed cars, so it needs less in all. Lower them when the walk gets lighter. Raise one only with a reason in the pull request.
+const LIMITS = {phone: {"#downtown-mall": [1.5, 9.8, 6], "#pantops": [1.2, 17.2, 5.4]}, computer: {"#downtown-mall": [1.7, 10.7, 2], "#pantops": [1.2, 19, 1.6]}};
 const flags = new Set(["--check", "--times", "--again"].filter(f => process.argv.includes(f)));
 const args = process.argv.slice(2).filter(a => !flags.has(a)), places = [], options = {on: "phone", runs: "3", dist: "../dist/"};
 for (let i = 0; i < args.length; i++) args[i].startsWith("--") ? (options[args[i].slice(2)] = args[++i]) : places.push(args[i]);
@@ -72,11 +72,21 @@ async function run(place) {
   await page.addInitScript(() => {
     window.speed = {freeze: 0};
     new PerformanceObserver(list => list.getEntries().forEach(e => speed.street && e.startTime > speed.street && (speed.freeze = Math.max(speed.freeze, e.duration)))).observe({type: "longtask"});
+    // The walk ends its opening two frames before the cover goes, and asks for the rest at once. Without a graphics card two frames take seconds,
+    // so what comes in them is not counted as needed for the street.
+    let walk;
+    Object.defineProperty(window, "cvilleWalk", {configurable: true, get: () => walk, set(W) {
+      let opening = (walk = W).opening;
+      Object.defineProperty(W, "opening", {get: () => opening, set(on) {
+        if (opening && !on) speed.shown = performance.now();
+        opening = on;
+      }});
+    }});
     const look = () => {
       const cover = document.querySelector("#cover");
       if (!speed.street && window.cvilleWalk?.ready && cover && (cover.hidden || cover.classList.contains("gone"))) {
         speed.street = performance.now();
-        speed.before = performance.getEntriesByType("navigation").concat(performance.getEntriesByType("resource")).reduce((sum, e) => sum + (e.responseEnd && e.responseEnd <= speed.street && e.transferSize > 1000 ? e.encodedBodySize : 0), 0);
+        speed.before = performance.getEntriesByType("navigation").concat(performance.getEntriesByType("resource")).reduce((sum, e) => sum + (e.responseEnd && e.responseEnd <= (speed.shown ?? speed.street) && e.transferSize > 1000 ? e.encodedBodySize : 0), 0);
       }
       if (!speed.settled && speed.street && cvilleWalk.stats().settled) return void (speed.settled = performance.now());
       requestAnimationFrame(look);
