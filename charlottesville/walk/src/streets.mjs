@@ -293,6 +293,38 @@ export function edgeGrid(polys, cell = 300) {
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) add(i, j, [ax, ay, bx, by, p]);
       }
   });
+  const holds = (p, x, y) => {
+    let c = false; // even-odd over the outline and its holes
+    for (const r of polys[p]) if (inside(x, y, r)) c = !c;
+    return c;
+  };
+  // What `within` asks of a square of the grid: the polygons with an edge in it, and those that cover all of it, which have none there.
+  // Worked out once for each square that is asked about. The polygons to try come from a coarse grid of their boxes.
+  const squares = new Map(), WIDE = 8;
+  let coarse = null;
+  function boxes() {
+    coarse = new Map();
+    polys.forEach((poly, p) => {
+      const r = poly[0] || [];
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let k = 0; k < r.length; k += 2) [x0, y0, x1, y1] = [Math.min(x0, r[k]), Math.min(y0, r[k + 1]), Math.max(x1, r[k]), Math.max(y1, r[k + 1])];
+      const at = v => Math.floor(Math.floor(v / cell) / WIDE);
+      for (let i = at(x0); i <= at(x1); i++) for (let j = at(y0); j <= at(y1); j++) {
+        const key = cellKey(i, j), list = coarse.get(key);
+        list ? list.push(p) : coarse.set(key, [p]);
+      }
+    });
+  }
+  function square(i, j) {
+    const key = cellKey(i, j);
+    let s = squares.get(key);
+    if (s) return s;
+    if (!coarse) boxes();
+    const some = [...new Set((grid.get(key) || []).map(e => e[4]))], x = (i + 0.5) * cell, y = (j + 0.5) * cell;
+    const all = (coarse.get(cellKey(Math.floor(i / WIDE), Math.floor(j / WIDE))) || []).find(p => !some.includes(p) && holds(p, x, y)) ?? -1;
+    squares.set(key, (s = {some, all}));
+    return s;
+  }
   return {
     /** Distance (tenths) along the unit ray (dx, dy) from (x, y) to the first edge within `max`, else Infinity. */
     ray(x, y, dx, dy, max) {
@@ -312,16 +344,9 @@ export function edgeGrid(polys, cell = 300) {
     },
     /** Index of a polygon containing (x, y), or -1. */
     within(x, y) {
-      const list = grid.get(cellKey(Math.floor(x / cell), Math.floor(y / cell)));
-      if (!list) return -1;
-      // Even-odd count along +x over every edge of the candidate polygons.
-      const seen = new Set(list.map(e => e[4]));
-      for (const p of seen) {
-        let c = false;
-        for (const r of polys[p]) if (inside(x, y, r)) c = !c;
-        if (c) return p;
-      }
-      return -1;
+      const {some, all} = square(Math.floor(x / cell), Math.floor(y / cell));
+      for (const p of some) if (holds(p, x, y)) return p;
+      return all;
     },
   };
 }
