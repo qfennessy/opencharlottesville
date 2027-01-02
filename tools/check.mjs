@@ -673,8 +673,35 @@ async function droneChecks(page, problems, size) {
   };
   await fly();
   if (!asked.some(a => /drone\.js$/.test(a))) problems.push("drone.js is not asked for");
-  const over = await overlaps(page), bar = await page.evaluate(() => [...document.querySelectorAll("#flight button, #flightPads div")].filter(b => b.offsetWidth).map(b => [b.id || b.dataset.stick, b.getBoundingClientRect()]).filter(([, r]) => r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || Math.min(r.width, r.height) < 44).map(([id]) => id));
-  if (over.length || bar.length) problems.push("the drone's buttons: " + [...over, ...bar.map(b => b + " is too small or off the screen")].join(", "));
+  // Whatever words the buttons show, none leaves the card or the screen, is cut, or lies under a pad or anything else, at four sizes.
+  const fits = () => page.evaluate(([parts, touch]) => {
+    const all = [...document.querySelectorAll(parts + ",#flight :is(button,p,output),#flightPads div,#notice")].filter(e => e.checkVisibility() && e.offsetWidth), R = e => e.getBoundingClientRect(), name = e => e.id || e.dataset.stick || e.className || e.tagName, bad = [], card = R(document.querySelector("#flight"));
+    all.forEach((e, k) => {
+      const a = R(e), inside = e.closest("#flight");
+      if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1 || (inside && (a.right > card.right || a.bottom > card.bottom))) bad.push(name(e) + " leaves the card or the screen");
+      if (inside && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)) bad.push(name(e) + " is cut");
+      if (e.matches("#flight button,#flightPads div") && Math.min(a.width, a.height) < 43.5) bad.push(name(e) + " is too small");
+      for (const f of all.slice(k + 1)) if (!e.contains(f) && !f.contains(e)) {
+        const b = R(f);
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) bad.push(`${name(e)} and ${name(f)} lie on each other`);
+      }
+    });
+    return bad;
+  }, [PARTS, touch]);
+  const sizes = touch ? [[390, 844], [844, 390], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
+  for (const [w, h] of sizes) {
+    await page.setViewportSize({width: w, height: h});
+    for (const [land, eye] of [["Land", "Camera"], ["Stop landing", "See the drone"], ["Take off", "Camera"]]) {
+      await page.waitForTimeout(100);
+      await page.evaluate(([land, eye]) => {
+        for (const [id, text] of [["flightLand", land], ["flightEye", eye], ["flightHigh", "400"], ["flightFast", "42"]]) document.getElementById(id).textContent = text;
+      }, [land, eye]);
+      const bad = await fits();
+      if (bad.length) problems.push(`the drone's buttons at ${w}x${h} (${land}): ${bad.join(", ")}`);
+    }
+  }
+  await page.setViewportSize(size);
+  await page.evaluate(() => cvilleWalk.modules.flight.drone().eye(false)); // its own word again
   // Up with the left stick and ahead with the right one, by keys or by touch.
   const stick = async (side, key, down) => touch ? page.evaluate(([side, down]) => {
     const pad = document.querySelector(`#flightPads [data-stick=${side}]`), b = pad.getBoundingClientRect();
@@ -693,11 +720,37 @@ async function droneChecks(page, problems, size) {
   await wait("the drone does not hold its place", () => { const s = cvilleWalk.modules.flight.drone().state(); return Math.hypot(s.vx, s.vy, s.vz) < 0.1; });
   await page.evaluate(() => window.drawCity?.());
   await page.screenshot({path: join(options.out, `drone-${size.width}x${size.height}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+  // With the Menu or the search open the keys are theirs, and the drone waits in the air.
+  for (const button of ["#menuButton", "#whereButton"]) {
+    await page.locator(button).click();
+    const was = await page.evaluate(() => cvilleWalk.modules.flight.drone().state());
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowRight"]) await page.keyboard.down(key);
+    await page.waitForTimeout(1200);
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowRight"]) await page.keyboard.up(key);
+    const far = await page.evaluate(s => { const d = cvilleWalk.modules.flight.drone().state(); return Math.hypot(d.x - s.x, d.y - s.y, d.z - s.z) + Math.abs(d.yaw - s.yaw); }, was);
+    if (far > 0.5) problems.push(`the keys move the drone while ${button} is open: ${far}`);
+    await page.keyboard.press("Escape");
+  }
+  // The pads work with a mouse too. At the edge they are fast.
+  if (!touch) {
+    const pad = await page.locator("#flightPads [data-stick=left]").boundingBox(), [cx, cy] = [pad.x + pad.width / 2, pad.y + pad.height / 2], high = () => page.evaluate(() => cvilleWalk.modules.flight.drone().state().z), was = await high();
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx, pad.y + 3);
+    await wait("the left pad does not climb with a mouse", z => cvilleWalk.modules.flight.drone().state().z > z + 20, was);
+    if (!await page.evaluate(() => cvilleWalk.modules.flight.drone().pads.left?.fast)) problems.push("the edge of a pad is not fast");
+    await page.mouse.up();
+  } else {
+    // The words about the pads: gone once each was used, and back with a tap.
+    const shown = () => page.evaluate(() => !document.querySelector("#flightHelp").hidden), gone = !await shown();
+    await page.evaluate(() => document.querySelector("#flightHow").click());
+    if (!gone || !await shown()) problems.push("the words about the pads do not go and come back");
+  }
   // Random flights where the way goes: by the Rotunda, at the railway bridge over University Avenue, and at Scott Stadium.
   const tried = async (what, x, y, seed) => {
     await page.evaluate(([x, y]) => cvilleWalk.modules.flight.drone().put({x, y, z: cvilleWalk.ctx.data.terrain.surface(x, y) + 200}), [x, y]);
     await page.waitForTimeout(500);
-    await wait("the city below does not load at " + what, () => { const d = cvilleWalk.modules.flight.drone(), s = d.state(); return cvilleWalk.street() && d.air.covers(s.x, s.y); });
+    await wait("the city below does not load at " + what, () => { const d = cvilleWalk.modules.flight.drone(), s = d.state(); return cvilleWalk.street() && d.air.covers(s.x, s.y) && d.air.fresh(); });
     await page.waitForTimeout(500);
     const r = await page.evaluate(flights, {n: 70, seed});
     if (r.steps < 15000 || r.bumps < 50 || r.triangles < 500) problems.push(`the random flights at ${what} show nothing: ${JSON.stringify(r)}`);
@@ -734,6 +787,14 @@ async function droneChecks(page, problems, size) {
   await page.locator("#flightHome").click();
   const home = await page.evaluate(() => [cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, cvilleWalk.ctx.camera.near, cvilleWalk.ctx.camera.far]);
   if (home.some((v, k) => Math.abs(v - before[k]) > 2) || await page.locator("#flight").isVisible() || !await page.locator("#walk").isVisible()) problems.push(`Home does not bring the walker back: ${home}, not ${before}`);
+  await settled(page);
+  // Stop flying, in the air: the visitor walks on from the street below.
+  await fly();
+  await page.evaluate(() => { const d = cvilleWalk.modules.flight.drone(), {x, y, z} = d.state(); d.put({x: x + 150, y, z: z + 150}); });
+  await page.locator("#flightStop").click();
+  await page.waitForTimeout(300 * SLOW);
+  const out = await page.evaluate(() => [cvilleWalk.modules.flight.flying(), cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, cvilleWalk.ctx.camera.position.y - cvilleWalk.ctx.data.terrain.surface(cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y)]);
+  if (out[0] || Math.hypot(out[1] - before[0] - 150, out[2] - before[1]) > 200 || out[3] > 8 || await page.locator("#flight").isVisible() || !await page.locator("#walk").isVisible()) problems.push("Stop flying does not lead back to the street: " + out);
   await settled(page);
   // A jump ends a flight, and the visitor is where they jumped to.
   await fly();

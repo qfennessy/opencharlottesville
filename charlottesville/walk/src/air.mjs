@@ -67,7 +67,9 @@ export function createAir(ctx, roofMap) {
   const {data, W} = ctx, roofs = roofMap(ctx.renderer, {size: 512}); // squares of 1.25 ft, so that a light mast is found too
   const known = new Set(data.manifest.tiles.map(t => tileKey(...t.tile)));
   let key = 0;
-  for (const e of ["tile", "untile"]) ctx.on(e, () => key++);
+  const since = new Map(); // by tile: the picture of the roofs that is the first to have it
+  ctx.on("tile", t => since.set(t, ++key));
+  ctx.on("untile", t => (since.delete(t), key++));
   ctx.on("block", b => b?.relief && key++); // porches and steps, which are drawn only near the camera
   const around = [-SIDE_FT, -SIDE_FT / 2, 0, SIDE_FT / 2, SIDE_FT];
 
@@ -128,8 +130,10 @@ export function createAir(ctx, roofMap) {
     /** Whether what stands at a point is known: its tile is drawn and its roofs are measured. */
     covers(x, y) {
       const k = tileKey(...tileOf(x, y));
-      return roofs.covers(x, y) && (W.tiles.has(k) || !known.has(k));
+      return roofs.covers(x, y) && (W.tiles.has(k) ? (since.get(k) || 0) <= roofs.key : !known.has(k));
     },
+    /** Whether the picture of the roofs has everything that is drawn now, for the checks. */
+    fresh: () => roofs.key === key,
     roofs: (x, y) => roofs.top(x, y), // for the checks
     /** Whether the map goes on here. */
     inside(x, y) {

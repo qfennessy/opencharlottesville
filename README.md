@@ -59,7 +59,7 @@ A new feature gets a line in the Menu, a switch in Settings or a place on a card
 
 ## Fly a drone
 
-**Menu → Fly a drone** sends up a small camera drone from where you stand. The left stick goes up, down and round, the right stick flies. On a computer these are W, S, A, D and the arrow keys, with Shift for more speed. On a phone two sticks show on the screen, and a game controller works too. Let go and it holds its place. **Land** brings it down, and then you can walk on from there. **Home** brings you back to where you began, and **Picture** saves what you see.
+**Menu → Fly a drone** sends up a small camera drone from where you stand. The left stick goes up, down and round, the right stick flies. On a computer these are W, S, A, D and the arrow keys, with Shift for more speed. Two round pads on the screen do the same by touch or with a mouse, fast at their edge, and a game controller works too. Let go and it holds its place. **Stop flying** brings you back to the street below at any time. **Land** brings the drone down, **Home** takes you back to where it took off, and **Picture** saves what you see.
 
 It flies up to 400 ft over the ground. It stays as high as a person's eyes over the ground and over roofs, and a step away from walls. While it flies, every window has its blind down. It passes through leaves, wires and lamp posts. The flying and the drone's shape are from Open Cambridge. Its code loads only when you choose it.
 

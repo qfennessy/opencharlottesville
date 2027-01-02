@@ -18,30 +18,45 @@ const IDLE = {climb: 0, turn: 0, ahead: 0, side: 0, sport: false}, UP_FT = 13, R
 
 const CSS = `
 body.flying :is(#low,#corner,#map){display:none}
-#flight{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:max(26px,calc(var(--foot,18px) + 8px));display:grid;justify-items:center;gap:8px;padding:10px 12px;border-radius:14px;max-width:calc(100vw - 20px)}
-#flight[hidden]{display:none}
-#flight output{display:flex;gap:18px;font-size:15px;font-weight:600;white-space:nowrap}
+body.flying{--stick:132px;--padsUp:max(30px,calc(var(--foot,18px) + 10px));--up:calc(max(var(--stick),var(--bar,120px)) + var(--padsUp) + 12px)}
+#flight{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:max(26px,calc(var(--foot,18px) + 8px));display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:14px;width:min(520px,calc(100vw - 340px))}
+#flight[hidden],#flightPads[hidden]{display:none}
+#flight .top{display:flex;gap:8px;align-items:center}
+#flight output{display:flex;flex:1;gap:16px;font-size:15px;font-weight:600;white-space:nowrap}
 #flight output b{font-size:20px;font-variant-numeric:tabular-nums}
-#flight .acts{display:flex;gap:6px;justify-content:center}
-#flight button{min-height:48px;padding:0 16px;border-radius:10px;font-size:17px;font-weight:700;background:#d6e6e3;color:var(--ink);white-space:nowrap}
-#flight #flightLand{background:#f6d08a;min-width:150px}
-#flight .keys{margin:0;font-size:14px;color:#3d4b64}
-#flightPads{display:none}
-@media (pointer:coarse),(max-width:640px){
-body.flying{--stick:min(132px,34vw);--padsUp:max(30px,calc(var(--foot,18px) + 10px))}
-#flight .keys{display:none}
-#flight{bottom:calc(var(--padsUp) + var(--stick) + 12px);padding:8px 10px}
-#flight{width:calc(100vw - 20px)}#flight .acts{width:100%}#flight button{flex:1 1 auto;padding:0 6px;font-size:16px}#flight #flightLand{min-width:0;flex:2 1 auto}
-body.flying #flightPads{display:flex;justify-content:space-between;position:fixed;z-index:5;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:var(--padsUp);pointer-events:none}
-#flightPads div{position:relative;width:var(--stick);height:var(--stick);border-radius:50%;background:#fcf4e5b0;border:2px solid #fcf4e5;box-shadow:var(--shade);display:grid;place-items:center;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#flight .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#flight button{min-height:48px;padding:0 4px;border-radius:10px;font-size:17px;font-weight:700;line-height:1.1;background:#d6e6e3;color:var(--ink);white-space:normal}
+#flight #flightLand{background:#f6d08a}
+#flight #flightStop{background:var(--pine);color:#fff;padding:0 18px;white-space:nowrap}
+#flight #flightHow{width:48px;flex:none}
+#flight p{margin:0;font-size:15px;line-height:1.35;color:#3d4b64}#flight p[hidden]{display:none}
+#flight .keys{text-align:center;font-size:14px}
+#flightPads{display:flex;justify-content:space-between;position:fixed;z-index:5;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:var(--padsUp);pointer-events:none}
+#flightPads div{position:relative;width:var(--stick);height:var(--stick);border-radius:50%;background:#fcf4e5b0;border:2px solid #fcf4e5;box-shadow:var(--shade);display:grid;place-items:center;pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#flightPads .fast{border-color:#f0b429;box-shadow:0 0 0 4px #f0b429}
 #flightPads i{width:42%;height:42%;border-radius:50%;background:var(--pine)}
 #flightPads small{position:absolute;bottom:6%;font-size:12px;font-weight:600;color:var(--ink);pointer-events:none}
+@media (pointer:fine){#flight :is(#flightHow,#flightHelp){display:none}}
+@media (pointer:coarse){#flight .keys{display:none}}
+@media (max-width:899px) and (min-height:521px){
+body.flying{--stick:min(132px,34vw);--up:calc(var(--padsUp) + var(--stick) + 20px + var(--bar,120px))}
+#flight{bottom:calc(var(--padsUp) + var(--stick) + 12px);width:min(520px,calc(100vw - 20px));padding:8px 10px}
 }
-@media (pointer:coarse) and (max-height:520px){#flight{bottom:var(--padsUp);width:min(420px,calc(100vw - 300px))}body.flying{--stick:120px}#flight button{font-size:15px;padding:0 4px}}
+@media (max-width:372px){#flight .more{display:none}#flight output{gap:8px;font-size:14px}#flight output b{font-size:17px}#flight button{font-size:15px}#flight #flightHow{width:44px}#flight #flightStop{padding:0 9px}}
+@media (max-height:520px){
+body.flying{--stick:min(120px,35vh)}
+#flight{bottom:var(--padsUp);width:min(440px,calc(100vw - 2*(var(--stick) + 24px)));padding:8px 10px;gap:6px}
+#flight button{font-size:15px;padding:0 2px;min-height:44px}#flight #flightStop{padding:0 12px}#flight #flightHow{width:44px}
+#flight output{gap:10px;font-size:14px}#flight output b{font-size:17px}#flight .more{display:none}
+#flight p{font-size:14px;line-height:1.25}
+body.flying:is([data-panel],:has(:is(#info,#proposal,#survey):not([hidden]))) :is(#flight,#flightPads){display:none}
+}
 `;
-const HTML = `<output><span><b id="flightHigh">0</b> ft up</span><span><b id="flightFast">0</b> mph</span><span id="flightSport" hidden>Fast</span></output>
+const HTML = `<div class="top"><output><span><b id="flightHigh">0</b> ft<span class="more"> up</span></span><span><b id="flightFast">0</b> mph</span></output>
+<button type="button" id="flightHow" aria-label="How to fly" aria-expanded="true" aria-controls="flightHelp">?</button><button type="button" id="flightStop" title="Walk on from the street below">Stop flying</button></div>
+<p id="flightHelp">Left pad: up, down and turn. Right pad: fly. Push a pad to its edge to go fast.<span class="more"> Drag the view to look around.</span></p>
 <div class="acts"><button type="button" id="flightLand" title="Come down here">Land</button><button type="button" id="flightHome" title="Back to where you took off">Home</button><button type="button" id="flightEye" title="Look through the drone's camera (V)" aria-pressed="false">Camera</button><button type="button" id="flightPicture" title="Save a picture">Picture</button></div>
-<p class="keys">W S up and down · A D turn · arrow keys fly · Shift fast</p>`;
+<p class="keys">W S up and down · A D turn · arrow keys fly · Shift fast<br>With a mouse, drag the two round pads. At the edge they are fast.</p>`;
 
 export function createDrone(ctx) {
   const {THREE, camera, scene, data, W} = ctx, $ = id => document.getElementById(id);
@@ -54,13 +69,14 @@ export function createDrone(ctx) {
   bar.className = "card";
   bar.setAttribute("role", "group");
   bar.setAttribute("aria-label", "Fly the drone");
-  bar.hidden = true;
   bar.innerHTML = HTML;
   padBox.id = "flightPads";
   padBox.innerHTML = `<div data-stick="left"><i></i><small>up · turn</small></div><div data-stick="right"><i></i><small>fly</small></div>`;
+  bar.hidden = padBox.hidden = true;
   document.body.append(bar, padBox);
+  new ResizeObserver(() => document.body.style.setProperty("--bar", bar.offsetHeight + "px")).observe(bar); // a card stands over it on a phone
 
-  const held = new Set(), pads = {}, normal = new THREE.Vector3();
+  const held = new Set(), pads = {}, used = new Set(), normal = new THREE.Vector3();
   let model = null, picture = null, craft = null, view = null, from = null, lens = null;
   let down = 0, landing = false, edge = false, toldAt = 0, lookedAt = 0, trackAt = 0, still = 0;
 
@@ -100,12 +116,13 @@ export function createDrone(ctx) {
     ctx.get("light").blinds(true);
     ctx.emit("view", "street"); // the haze thins (light.mjs)
     document.body.classList.add("flying");
-    bar.hidden = false;
+    bar.hidden = padBox.hidden = false;
+    used.clear();
+    help(true);
     eye(false);
     ctx.renderer.domElement.focus({preventScroll: true});
-    const touch = padBox.offsetWidth > 0;
-    say(touch ? "Left stick: up, down and turn. Right stick: fly. Drag to look around." : "Your drone is up. Let go of the keys and it waits in the air.", 7000);
-    ctx.emit("say", "Flying a drone. W and S go up and down, A and D turn, the arrow keys fly, Shift is faster. The buttons Land, Home, Camera and Picture follow.");
+    say("Your drone is up. Let go and it waits in the air.", 5000);
+    ctx.emit("say", "Flying a drone. W and S go up and down, A and D turn, the arrow keys fly, Shift is faster. The button Stop flying brings you back to the street. The buttons Land, Home, Camera and Picture follow.");
   }
   /** Ends the flight. `go` puts the visitor somewhere; without it they stay where a jump just put them. */
   function stop(go = null) {
@@ -122,7 +139,7 @@ export function createDrone(ctx) {
     camera.updateProjectionMatrix();
     camera.rotation.z = 0;
     document.body.classList.remove("flying");
-    bar.hidden = true;
+    bar.hidden = padBox.hidden = true;
     go?.();
     ctx.emit("view", "street");
     ctx.renderer.domElement.focus({preventScroll: true});
@@ -132,14 +149,28 @@ export function createDrone(ctx) {
   ctx.on("view", v => v === "roof" && stop());
 
   const onRoof = () => air.floor(craft.x, craft.y, craft.z) > Math.max(data.terrain.surface(craft.x, craft.y), ...ctx.get("decks").at(craft.x, craft.y).map(h => h.z)) + 1;
+  /** The way out: the visitor walks on from the street below, or from right here where the drone has landed on the ground. */
+  function leave() {
+    if (!craft) return;
+    const {x, y, yaw, landed, waiting} = craft, here = !waiting && landed && !onRoof();
+    if (waiting) return home();
+    stop(() => (here ? move().goTo(x, y, yaw / RAD) : move().goStreet(x, y)));
+    say("You are back on the street.", 3000);
+  }
+  /** What the pads do, in words, by touch. It stays until each pad was used once, and the button with the question mark brings it back. */
+  function help(on = $("flightHelp").hidden) {
+    $("flightHelp").hidden = !on;
+    $("flightHow").setAttribute("aria-expanded", String(on));
+  }
+  function takeOff() {
+    const {x, y, z} = craft;
+    Object.assign(craft, {landed: false, rise: Math.min(air.floor(x, y, z) + UP_FT, air.spot(x, y).column(z + 1).ceiling - 1)});
+  }
   function land() {
     if (!craft || craft.waiting) return;
-    if (craft.landed) {
-      const {x, y, yaw} = craft, roof = onRoof();
-      return stop(() => (roof ? move().goStreet(x, y) : move().goTo(x, y, yaw / RAD)));
-    }
+    if (craft.landed) return takeOff();
     landing = !landing;
-    if (landing) say("Landing. Press any flying key to stop it.", 3000);
+    if (landing) say("Landing. Fly on to stop it.", 3000);
   }
   function eye(on = !view.seat) {
     view.seat = on;
@@ -174,9 +205,11 @@ export function createDrone(ctx) {
 
   // ---------- keys, sticks and buttons ----------
 
-  const typing = e => e.target.closest?.("input, select, textarea, [contenteditable]");
+  // With the Menu, a panel or the search open the keys are theirs, and so they are in a card. The drone waits in the air meanwhile.
+  const panel = () => !!document.body.dataset.panel || !!document.querySelector("dialog[open]");
+  const typing = e => panel() || e.target.closest?.("input, select, textarea, [contenteditable], .panel, .card:not(#flight)");
   addEventListener("keydown", e => {
-    if (!craft || e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector("dialog[open]")) return;
+    if (!craft || e.metaKey || e.ctrlKey || e.altKey || typing(e)) return;
     if (/^Key/.test(e.code) && $("letters")?.checked === false) return; // Settings: letter keys off. Page Up and Page Down climb and sink.
     if (e.code === "KeyV" && !e.repeat) return eye();
     const k = KEYS[e.code];
@@ -186,7 +219,7 @@ export function createDrone(ctx) {
   });
   addEventListener("keyup", e => held.delete(KEYS[e.code]));
   addEventListener("blur", () => held.clear());
-  for (const [id, go] of [["flightLand", land], ["flightHome", home], ["flightEye", () => eye()], ["flightPicture", save]])
+  for (const [id, go] of [["flightStop", leave], ["flightHow", () => help()], ["flightLand", land], ["flightHome", home], ["flightEye", () => eye()], ["flightPicture", save]])
     $(id).addEventListener("click", () => {
       go();
       if (craft && matchMedia("(pointer:fine)").matches) ctx.renderer.domElement.focus({preventScroll: true});
@@ -196,13 +229,19 @@ export function createDrone(ctx) {
     const to = e => {
       const b = box.getBoundingClientRect(), r = b.width / 2;
       let x = (e.clientX - b.left - r) / (r * 0.72), y = (e.clientY - b.top - r) / (r * 0.72);
+      const fast = Math.hypot(x, y) * 0.72 > 0.88; // the thumb is at the edge
       const n = Math.max(1, Math.hypot(x, y));
       [x, y] = [x / n, y / n];
       pads[side] = [x, y].map(v => (Math.abs(v) < 0.14 ? 0 : v)); // a straight climb does not drift into a turn
-      knob.style.transform = `translate(${(x * r * 0.55).toFixed(1)}px,${(y * r * 0.55).toFixed(1)}px)`;
+      pads[side].fast = fast;
+      box.classList.toggle("fast", fast);
+      knob.style.transform = `translate(${(x * r * (fast ? 0.62 : 0.5)).toFixed(1)}px,${(y * r * (fast ? 0.62 : 0.5)).toFixed(1)}px)`;
     };
     const off = () => {
+      if (pads[side]) used.add(side);
+      if (used.size === 2) (help(false), used.clear());
       delete pads[side];
+      box.classList.remove("fast");
       knob.style.transform = "";
     };
     box.addEventListener("pointerdown", e => {
@@ -235,9 +274,15 @@ export function createDrone(ctx) {
     }
     const pad4 = navigator.getGamepads?.().find?.(g => g?.connected && g.axes.length >= 4) ?? null;
     let stick = sticks(held, pads, pad4);
+    stick.sport ||= !!(pads.left?.fast || pads.right?.fast);
+    const waits = panel();
+    if (waits) {
+      held.clear();
+      stick = {...IDLE};
+    }
     const active = !!(stick.climb || stick.turn || stick.ahead || stick.side);
     if (active) landing = false;
-    if (landing) stick = {...IDLE, climb: -1};
+    if (landing && !waits) stick = {...IDLE, climb: -1};
     if (W.nearby) stick.sport = false; // the city below comes first
     const before = craft;
     if (air.covers(before.x, before.y)) {
@@ -278,8 +323,7 @@ export function createDrone(ctx) {
       const floor = air.floor(craft.x, craft.y, craft.z), low = data.terrain.surface(craft.x, craft.y);
       put("flightHigh", String(craft.landed ? Math.round(floor - low) : Math.round(craft.z - low)));
       put("flightFast", String(Math.round(mph(craft))));
-      put("flightLand", craft.landed ? (onRoof() ? "To the street" : "Walk here") : landing ? "Stop landing" : "Land");
-      $("flightSport").hidden = !stick.sport;
+      put("flightLand", craft.landed ? "Take off" : landing ? "Stop landing" : "Land");
     }
   }
   function pose() {
@@ -297,11 +341,12 @@ export function createDrone(ctx) {
     const lift = Math.max(0, air.floor(e[0], e[1], craft.z) + LOW_FT - e[2]); // the camera, too, stays as high as a person's eyes
     e[2] += lift;
     if (view.seat) target[2] += lift;
+    else if (innerHeight > innerWidth || innerHeight < 521) target[2] -= 0.13 * Math.hypot(e[0] - target[0], e[1] - target[1]); // on a phone the card takes the lower half
     camera.position.set(e[0], e[2], -e[1]);
     camera.lookAt(target[0], target[2], -target[1]);
   }
 
-  return {start, stop: home, flying, frame, land, save, eye, air, held, pads,
+  return {start, stop: home, leave, flying, frame, land, save, eye, air, held, pads,
     state: () => craft && {...craft, view: {...view}, home: from, down},
     /** One step of a flight that nobody sees, for the checks. */
     fly: (c, stick, dt) => flyDrone(c, {...IDLE, ...stick}, dt, air.spot),

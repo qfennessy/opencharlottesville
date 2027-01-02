@@ -179,6 +179,8 @@ export function roofMap(renderer, { size = 256, span = 640 } = {}) {
     /** Whether the heights round a point are known. */
     covers(x, y, room = 20) { return !!map && Math.max(Math.abs(x - map.x), Math.abs(y - map.y)) < span / 2 - room; },
     get ready() { return !!map; },
+    /** What was asked for with the picture in use: see update. */
+    get key() { return map?.key; },
     dispose() {
       gone = true;
       target.dispose();
