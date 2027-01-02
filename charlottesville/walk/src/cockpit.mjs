@@ -1,9 +1,9 @@
-// What the drone and the jet pack (drone.mjs, jetpack.mjs) have in common: the bar with its buttons, the sticks for a thumb, a saved
-// picture, and what changes in the walk while somebody is in the air.
+// What the drone, the jet pack and the car (drone.mjs, jetpack.mjs, drive.mjs) have in common: the bar with its buttons, the sticks for a thumb, a saved
+// picture, and what changes in the walk while somebody is in the air or in the car.
 //
-// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads}) -> {bar, pads, used(name, of), enter({look, zoom}), leave(go), frame(x, y)}
+// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, car}) -> {bar, pads, used(name, of), enter({look, zoom}), leave(go), frame(x, y)}
 //            stick(element, set): set([x, y]) from -1 to 1 while it is held, set(null) after
-//            savePicture(ctx)
+//            savePicture(ctx, name)
 import {farPicture} from "./air.mjs";
 import {panelOpen} from "./keys.mjs";
 
@@ -49,7 +49,7 @@ body.flying:is([data-panel],:has(:is(#info,#proposal,#survey):not([hidden]))) :i
 /** Whether a key belongs to a panel, a card or a box to type in, and not to the flight. */
 export const keysElsewhere = e => panelOpen() || !!e.target.closest?.("input, select, textarea, [contenteditable], .panel, .card:not(.flight)");
 
-export function createCockpit(ctx, {id, label, help, keys, acts, pads}) {
+export function createCockpit(ctx, {id, label, help, keys, acts, pads, car = false}) {
   const {camera, W} = ctx, bar = document.createElement("div"), box = document.createElement("div");
   if (!document.getElementById("flightStyle")) {
     const style = document.createElement("style");
@@ -61,8 +61,8 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads}) {
   bar.className = "flight card";
   bar.setAttribute("role", "group");
   bar.setAttribute("aria-label", label);
-  bar.innerHTML = `<div class="top"><output><span><b id="${id}High">0</b> ft<span class="more"> up</span></span><span><b id="${id}Fast">0</b> mph</span></output>
-<button type="button" class="how" id="${id}How" aria-label="How to fly" aria-controls="${id}Help">?</button><button type="button" class="stop" id="${id}Stop" title="Walk on from the street below">Stop flying</button></div>
+  bar.innerHTML = `<div class="top"><output>${car ? "" : `<span><b id="${id}High">0</b> ft<span class="more"> up</span></span>`}<span><b id="${id}Fast">0</b> mph</span>${car ? `<span class="more" id="${id}Name">Hatchback</span>` : ""}</output>
+<button type="button" class="how" id="${id}How" aria-label="How to ${car ? "drive" : "fly"}" aria-controls="${id}Help">?</button><button type="button" class="stop" id="${id}Stop" title="${car ? "Get out onto the sidewalk. The car stays here" : "Walk on from the street below"}">Stop ${car ? "driving" : "flying"}</button></div>
 <p class="help" id="${id}Help">${help}</p>
 <div class="acts">${acts.map(([name, text, title], k) => `<button type="button" id="${id + name}" title="${title}"${k ? "" : ' class="gold"'}>${text}</button>`).join("")}</div>
 <p class="keys">${keys}</p>`;
@@ -95,15 +95,17 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads}) {
       used.clear();
       tell(false);
     },
-    /** The walk stands aside: the camera is the flyer's, everything loads by it, the haze thins and every window has its blind down. */
+    /** The walk stands aside: the camera is the flyer's, everything loads by it, and in the air the haze thins and every window has its blind down. */
     enter(ride) {
       lens = [camera.near, camera.far];
-      camera.near = 1;
-      camera.far = 9000;
-      camera.updateProjectionMatrix();
-      picture = farPicture(ctx);
-      W.ride = {on: true, air: true, ...ride};
-      ctx.get("light").blinds(true);
+      if (!car) {
+        camera.near = 1;
+        camera.far = 9000;
+        camera.updateProjectionMatrix();
+        picture = farPicture(ctx);
+        ctx.get("light").blinds(true);
+      }
+      W.ride = {on: true, air: !car, ...ride};
       ctx.emit("view", "street"); // the haze thins (light.mjs)
       document.body.classList.add("flying");
       bar.hidden = box.hidden = false;
@@ -115,9 +117,9 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads}) {
     leave(go) {
       W.ride = null;
       ctx.get("green").clear(0);
-      picture.dispose();
+      picture?.dispose();
       picture = null;
-      ctx.get("light").blinds(false);
+      if (!car) ctx.get("light").blinds(false);
       [camera.near, camera.far] = lens;
       camera.clearViewOffset();
       shift = "";
@@ -130,13 +132,13 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads}) {
     },
     frame(x, y) {
       free();
-      picture.frame(x, y);
+      picture?.frame(x, y);
     },
   };
 }
 
 /** Saves what is on the screen, with the sources under it. */
-export function savePicture(ctx) {
+export function savePicture(ctx, name = "charlottesville-from-the-air.jpg") {
   const src = ctx.renderer.domElement, out = document.createElement("canvas"), pen = out.getContext("2d");
   [out.width, out.height] = [src.width, src.height];
   ctx.get("light").render(); // the browser clears the picture after each frame, so it is copied right after this one
@@ -153,7 +155,7 @@ export function savePicture(ctx) {
     if (!blob) return ctx.get("ui").notice("The picture could not be saved.", 4000);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "charlottesville-from-the-air.jpg";
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     ctx.get("ui").notice("Picture saved.", 2500);

@@ -83,6 +83,7 @@ function lists(c, n) {
       "Tree shapes, people, cars, buses and the stalls of parking lots",
       "Lamps, benches, café tables, signals, poles and wires",
       "The drone and the jet pack that you can fly with, and the blinds in every window while you do",
+      "The car that you can drive. How it drives is a game, not how a real car behaves",
       "A bikeway that the City proposed in 2025 for a block of 5th Street SW, shown only when you choose it. It is a proposal, not a record of what is there",
       "Sky, weather, stars, light and sounds, and which windows, lamps and signs are lit at night",
     ],

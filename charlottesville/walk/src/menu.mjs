@@ -14,6 +14,7 @@ export const MENU = [
   {heading: "Ways to get around"},
   {label: "Fly a drone", id: "fly", go: ctx => ctx.get("flight").start()}, // flight.mjs
   {label: "Put on a jet pack", id: "jetpack", go: ctx => ctx.get("flight").start("jetpack")},
+  {label: "Drive a car", id: "driveCar", go: ctx => ctx.get("flight").start("drive")}, // drive.mjs
   {heading: "About"},
   {label: "What is real?", panel: "real"},
   {label: "Share this spot", panel: "share"},

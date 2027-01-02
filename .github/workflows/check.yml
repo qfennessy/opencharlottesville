@@ -59,6 +59,7 @@ jobs:
           - {name: "records only, Vinegar Hill and homes", args: "--mode geometry vinegar-hill homes"}
           - {name: "both sizes, drone", args: "drone drone-390x844"}
           - {name: "both sizes, jet pack", args: "jetpack jetpack-390x844"}
+          - {name: "both sizes, car", args: "drive drive-390x844"}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:

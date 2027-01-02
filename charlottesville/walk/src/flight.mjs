@@ -1,12 +1,14 @@
-// Starts what flies over the city, and loads it only then: drone.js holds the drone (drone.mjs), jetpack.js the jet pack (jetpack.mjs).
+// Starts what flies over the city or drives in it, and loads it only then: drone.js holds the drone (drone.mjs), jetpack.js the jet pack
+// (jetpack.mjs), drive.js the car (drive.mjs).
 // Until a visitor chooses one, this is all there is. J puts the jet pack on.
 //
-// Interface: createFlight(ctx) -> {start(kind), stop(), flying(), frame(dt, now), drone(), jetpack()}
+// Interface: createFlight(ctx) -> {start(kind), stop(), flying(), frame(dt, now), drone(), jetpack(), car()}
 import {createNPC} from "../../../viewer/street-people.mjs";
 import {somethingOpen} from "./keys.mjs";
 
 const KINDS = {drone: {wait: "Getting the drone ready…", fail: "The drone could not load. Please try again."},
-  jetpack: {wait: "Getting the jet pack ready…", fail: "The jet pack could not load. Please try again."}};
+  jetpack: {wait: "Getting the jet pack ready…", fail: "The jet pack could not load. Please try again."},
+  drive: {wait: "Getting your car ready…", fail: "The car could not load. Please try again."}};
 
 export function createFlight(ctx) {
   const ready = {}, loading = {}; // by kind
@@ -53,6 +55,7 @@ export function createFlight(ctx) {
     flying: () => !!now(),
     drone: () => ready.drone, // for the checks
     jetpack: () => ready.jetpack,
+    car: () => ready.drive,
     frame: (dt, t) => now()?.frame(dt, t),
   };
 }
