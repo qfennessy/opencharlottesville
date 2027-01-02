@@ -135,7 +135,7 @@ export function createJetpack(ctx) {
   const air = createAir(ctx, roofMap, {person: true}), move = () => ctx.get("movement"), say = (t, ms) => ctx.get("ui").notice(t, ms);
   const seat = createCockpit(ctx, {id: "jet", label: "Fly with a jet pack", turn: by => craft && (craft.heading += by),
     pads: `<div data-stick="move"><i></i><small>fly · turn</small></div><p><button type="button" data-lift="up">Up</button><button type="button" data-lift="down">Down</button></p>`,
-    help: `Hold Up to fly. Let go and you hover. Round pad: fly and turn, and at its edge fast.<span class="more"> Land on a roof and walk about.</span>`,
+    help: `Hold Up to fly, let go to hover. Round pad: fly and turn, at its edge fast.<span class="more"> Land on a roof and walk about.</span>`,
     keys: "Space up · Q down · W A S D fly · arrows turn · Shift fast · J stop<br>With a mouse, hold Up and drag the round pad. At its edge it is fast.",
     acts: [["Land", "Land", "Come down here"], ["Home", "Home", "Back to where you put the pack on"], ["Eye", "Look ahead", "See what you see from up there (V)"], ["Picture", "Picture", "Save a picture"]]});
   const held = new Set(), pads = {}, normal = new THREE.Vector3(0, 1, 0);
@@ -332,7 +332,7 @@ export function createJetpack(ctx) {
       camera.lookAt(x + s * h, head.z + Math.sin(tilt), -y - c * h);
       return;
     }
-    const behind = ([orbit, more]) => droneCamera(head, {yaw: craft.heading, orbit, elevation: Math.min(1.3, view.elevation + more), zoom: view.zoom}, (a, b, z) => {
+    const behind = ([orbit, more]) => droneCamera(head, {yaw: craft.heading, orbit, elevation: Math.min(1.3, view.elevation + more), zoom: view.zoom * Math.max(1, 0.76 * seat.crowd())}, (a, b, z) => {
       if (Math.hypot(a - x, b - y) < 4.5) return air.roofs(a, b) > z - 0.5; // the steeple that one leans on is beside the camera, too
       const c = air.body(a, b).column(z - 3);
       return c.solid || c.over > 0 || c.floor > z - 1 || c.ceiling < z - 3;

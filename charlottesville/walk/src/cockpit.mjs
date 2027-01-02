@@ -1,13 +1,15 @@
 // What the drone, the jet pack and the car (drone.mjs, jetpack.mjs, drive.mjs) have in common: the bar with its buttons, the sticks for a thumb, a saved
 // picture, and what changes in the walk while somebody is in the air or in the car.
 //
-// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn, car}) -> {bar, pads, used(name, of), enter({look, zoom}), leave(go), frame(x, y), seen(dt)}
+// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn, car}) -> {bar, pads, crowd(), used(name, of), enter({look, zoom}), leave(go), frame(x, y), seen(dt)}
 //            turn(by): turns the flyer by so many radians. With it there is a compass (compass.mjs), and seen(dt) is called once the camera stands
 //            stick(element, set): set([x, y]) from -1 to 1 while it is held, set(null) after
 //            savePicture(ctx, name)
 import {farPicture} from "./air.mjs";
 import {COMPASS_CSS, createCompass} from "./compass.mjs";
 import {panelOpen} from "./keys.mjs";
+
+const READ_MS = 8000;
 
 const CSS = `
 body.flying :is(#low,#corner,#map){display:none}
@@ -22,7 +24,7 @@ body.flying{--stick:132px;--padsUp:max(30px,calc(var(--foot,18px) + 10px));--up:
 .flight .gold{background:#f6d08a}
 .flight .stop{background:var(--pine);color:#fff;padding:0 18px;white-space:nowrap}
 .flight .how{width:48px;flex:none}
-.flight p{margin:0;font-size:15px;line-height:1.35;color:#3d4b64}.flight p[hidden]{display:none}
+.flight p{margin:0;font-size:15px;line-height:1.35;color:#3d4b64}.flight p[hidden]{display:none!important}
 .flight .keys{text-align:center;font-size:14px}
 .flightPads{display:flex;justify-content:space-between;position:fixed;z-index:5;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:var(--padsUp);pointer-events:none}
 .flightPads div{position:relative;width:var(--stick);height:var(--stick);border-radius:50%;background:#fcf4e5b0;border:2px solid #fcf4e5;box-shadow:var(--shade);display:grid;place-items:center;pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -38,13 +40,15 @@ body.flying{--stick:min(132px,34vw);--up:calc(var(--padsUp) + var(--stick) + 20p
 .flight{bottom:calc(var(--padsUp) + var(--stick) + 12px);width:min(520px,calc(100vw - 20px));padding:8px 10px}
 }
 @media (max-width:899px) and (min-height:521px) and (max-height:700px){.flight{padding:6px 8px;gap:6px;bottom:calc(var(--padsUp) + var(--stick) + 8px)}.flight button{min-height:44px;font-size:15px}.flight .how{width:44px}}
+/* On a small phone the words about the pads take the place of the buttons, so the card stays as low as it is without them. */
+@media (max-width:899px) and (max-height:720px),(max-height:520px){.flight:has(.help:not([hidden])) .acts{display:none}.flight .help{display:flex;align-items:center;min-height:44px;font-size:14px;line-height:1.25}.flight .more{display:none}}
+@media (pointer:fine){.flight .acts{display:grid!important}.flight .help{display:none!important}}
 @media (max-width:372px){.flight .more{display:none}.flight output{gap:8px;font-size:14px}.flight output b{font-size:17px}.flight button{font-size:15px}.flight .how{width:44px}.flight .stop{padding:0 9px}}
 @media (max-height:520px){
 body.flying{--stick:min(120px,35vh)}
 .flight{bottom:var(--padsUp);width:min(440px,calc(100vw - 2*(var(--stick) + 24px)));padding:8px 10px;gap:6px}
 .flight button{font-size:15px;padding:0 2px;min-height:44px}.flight .stop{padding:0 12px}.flight .how{width:44px}
 .flight output{gap:10px;font-size:14px}.flight output b{font-size:17px}.flight .more{display:none}
-.flight p{font-size:14px;line-height:1.25}
 body.flying:is([data-panel],:has(:is(#info,#proposal,#survey):not([hidden]))) :is(.flight,.flightPads){display:none}
 }
 `;
@@ -82,24 +86,32 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car
   new ResizeObserver(() => bar.offsetHeight && document.body.style.setProperty("--bar", bar.offsetHeight + "px")).observe(bar); // on a phone a card stands over it
   // What the pads do, in words, by touch. It stays until each was used once, and the button with the question mark brings it back.
   const how = bar.querySelector(".how"), words = bar.querySelector(".help"), used = new Set();
+  let done = 0;
   const tell = on => {
+    clearTimeout(done);
     words.hidden = !on;
     how.setAttribute("aria-expanded", String(on));
   };
   how.addEventListener("click", () => tell(words.hidden));
-  let lens = null, picture = null, shift = "";
+  let lens = null, picture = null, shift = "", crowd = 1;
   /** The middle of the picture lies in the middle of what the card leaves free, or the card would hide the flyer. */
   function free() {
     const [w, h] = [innerWidth, innerHeight], up = bar.offsetHeight ? Math.round((h - bar.getBoundingClientRect().top) / 2) : 0, now = [w, h, up].join();
     if (now === shift) return;
     shift = now;
+    crowd = h / (h - 2 * up);
     camera.setViewOffset(w, h, 0, up, w, h);
   }
   return {
     bar, pads: box,
+    /** How many times higher the screen is than what the card leaves free. */
+    crowd: () => crowd,
     /** One of `of` pads was used. */
     used(name, of) {
-      if (used.add(name).size < of) return;
+      if (used.add(name).size < of) {
+        if (!words.hidden) done = setTimeout(tell, READ_MS, false); // somebody who needs only one pad is not left without the buttons
+        return;
+      }
       used.clear();
       tell(false);
     },
@@ -119,7 +131,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car
       bar.hidden = box.hidden = false;
       compass?.show(true);
       used.clear();
-      tell(innerHeight > 700); // on a small screen the words would cover what one flies over. The pads have names, and ? brings the words
+      tell(true);
       ctx.renderer.domElement.focus({preventScroll: true});
     },
     /** Gives the walk back. go() puts the visitor somewhere; without it they stay where a jump just put them. */

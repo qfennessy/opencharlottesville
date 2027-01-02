@@ -754,17 +754,24 @@ function cockpitChecks(page, problems, size, kind, id) {
   };
   // `parts` are the buttons and numbers by the end of their id, and the longest thing each says. The first two come with `words`.
   const fits = async (words, [one, two] = ["Land", "Eye"], numbers = [["High", "400"], ["Fast", "42"]]) => {
-    const sizes = touch ? [[390, 844], [844, 390], [667, 375], [375, 667], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
+    const sizes = touch ? [[390, 844], [844, 390], [667, 375], [375, 667], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800], [1000, 500]];
     for (const [w, h] of sizes) {
       await page.setViewportSize({width: w, height: h});
       await settle(w);
-      for (const [land, eye] of words) {
+      // On a small phone the words about the pads stand in the place of the buttons, so the card is looked at with them and without.
+      for (const told of touch ? [true, false] : [false]) for (const [land, eye] of words) {
+        if (touch) await page.evaluate(([id, told]) => document.getElementById(id + "Help").hidden === told && document.getElementById(id + "How").click(), [id, told]);
         await page.waitForTimeout(100);
         await page.evaluate(([id, all]) => {
           for (const [name, text] of all) document.getElementById(id + name).textContent = text;
         }, [id, [[one, land], [two, eye], ...numbers]]);
         const bad = await bare();
-        if (bad.length) problems.push(`the buttons of the ${kind} at ${w}x${h} (${land}): ${bad.join(", ")}`);
+        if (bad.length) problems.push(`the buttons of the ${kind} at ${w}x${h} (${told ? "with the words about the pads" : land}): ${bad.join(", ")}`);
+        const card = await page.evaluate(id => { const e = document.getElementById(id); return [e.offsetHeight, e.querySelector(".acts").checkVisibility(), e.querySelector(".help").checkVisibility()]; }, id);
+        const small = touch && (w < 390 || h < 390);
+        if (small && told === card[1]) problems.push(`the words of the ${kind} at ${w}x${h} do not take the place of the buttons`);
+        if (small && card[0] > 125) problems.push(`the card of the ${kind} at ${w}x${h} is ${card[0]} px high`);
+        if (!touch && (card[2] || !card[1])) problems.push(`with a mouse the card of the ${kind} at ${w}x${h} shows the words about the pads, or no buttons`);
       }
       // With larger letters, as on some phones, the credits take more lines. All of it moves up, and the link in the credits still works.
       // What a notice says for a few seconds may lie on the card then.
@@ -775,7 +782,18 @@ function cockpitChecks(page, problems, size, kind, id) {
       if (bad.length) problems.push(`the buttons of the ${kind} at ${w}x${h} with large credits: ${bad.join(", ")}`);
       await page.evaluate(() => { document.querySelector(".foot").style.fontSize = ""; });
     }
+    if (touch) {
+      // Somebody who uses only one pad gets the buttons too, some seconds later.
+      await page.evaluate(id => document.getElementById(id + "Help").hidden && document.getElementById(id + "How").click(), id);
+      const b = await page.locator(`#${id}Pads > div`).first().boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await page.mouse.down();
+      await pass(page);
+      await page.mouse.up();
+      await wait(`one pad of the ${kind} was used, and the buttons stay away`, id => document.querySelector(`#${id} .acts`).checkVisibility(), id);
+    }
     await page.setViewportSize(size);
+    if (touch) await page.evaluate(id => document.getElementById(id + "Help").hidden && document.getElementById(id + "How").click(), id); // as at the start
   };
   // The compass: it says and shows the way the picture looks, and a press turns to north. `key`: what the flyer calls its heading.
   const compass = async key => {
