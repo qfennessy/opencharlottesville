@@ -1,9 +1,10 @@
 // What the drone, the jet pack and the car (drone.mjs, jetpack.mjs, drive.mjs) have in common: the bar with its buttons, the sticks for a thumb, a saved
 // picture, and what changes in the walk while somebody is in the air or in the car.
 //
-// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn, car}) -> {bar, pads, crowd(), used(name, of), enter({look, zoom, where}), leave(go), frame(x, y), seen(dt)}
+// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn, car, more}) -> {bar, pads, crowd(), used(name, of), enter({look, zoom, where}), leave(go), frame(x, y), seen(dt)}
 //            turn(by): turns the flyer by so many radians. With it there is a compass (compass.mjs), and seen(dt) is called once the camera stands
 //            where(): [x, y, ft over the ground], for the round map
+//            more: more buttons for the first row of the card
 //            stick(element, set): set([x, y]) from -1 to 1 while it is held, set(null) after
 //            savePicture(ctx, name)
 import {farPicture} from "./air.mjs";
@@ -13,8 +14,8 @@ import {panelOpen} from "./keys.mjs";
 const READ_MS = 8000;
 
 const CSS = `
-body.flying :is(#low,#corner),body.flying:not(.aloft) #map{display:none}
-/* The round map in the air: in its corner with the pad beside it, over the pad where there is no room for both, and on a phone at the top. */
+body.flying :is(#low,#corner){display:none}
+/* The round map in the air and in the car: in its corner with the pad beside it, over the pad where there is no room for both, and on a phone at the top. */
 body.aloft #map{z-index:5;bottom:max(26px,calc(var(--foot,18px) + 8px))}
 body.aloft #vicinity b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 @media (min-width:1240px) and (min-height:521px){body.aloft .flightPads{left:214px}body.aloft #vicinity{max-width:182px}}
@@ -33,7 +34,11 @@ body.flying{--stick:132px;--padsUp:max(30px,calc(var(--foot,18px) + 10px));--up:
 .flight button{min-height:48px;padding:0 4px;border-radius:10px;font-size:17px;font-weight:700;line-height:1.1;background:#d6e6e3;color:var(--ink);white-space:normal}
 .flight .gold{background:#f6d08a}
 .flight .stop{background:var(--pine);color:#fff;padding:0 18px;white-space:nowrap}
-.flight .how{width:48px;flex:none}
+.flight .how{width:48px;flex:none}.flight .ear{flex:none;display:flex;align-items:center;gap:6px;padding:0 12px}.flight .ear svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.flight .ear[aria-pressed=true] .off,.flight .ear[aria-pressed=false] .on{display:none}
+.flightPads .horn{align-self:end;pointer-events:auto;min-height:44px;padding:0 16px;border-radius:14px;border:2px solid #fcf4e5;background:#fcf4e5d9;color:var(--ink);font-size:15px;font-weight:700;box-shadow:var(--shade);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media (min-width:900px),(max-height:520px){.flightPads .horn{display:none}}
+@media (max-width:520px),(max-height:520px){.flight .ear{padding:0 10px}.flight .ear span{display:none}}
+@media (max-width:520px){.flight:has(.ear) .more{display:none}}
 .flight p{margin:0;font-size:15px;line-height:1.35;color:#3d4b64}.flight p[hidden]{display:none!important}
 .flight .keys{text-align:center;font-size:14px}
 .flightPads{display:flex;justify-content:space-between;position:fixed;z-index:5;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:var(--padsUp);pointer-events:none}
@@ -64,7 +69,7 @@ body.flying:is([data-panel],:has(:is(#info,#proposal,#survey):not([hidden]))) :i
 `;
 
 /** Whether a key belongs to a panel, a card or a box to type in, and not to the flight. */
-export const keysElsewhere = e => panelOpen() || !!e.target.closest?.("input, select, textarea, [contenteditable], .panel, .card:not(.flight)");
+export const keysElsewhere = e => panelOpen() || !!e.target.closest?.("input, select, textarea, [contenteditable], .panel, .card:not(.flight, .first)"); // .first: the buttons of the first screen
 
 // The buttons that somebody went to with Tab since the last press of a mouse or finger. Space presses those. On any other button that kept the keyboard,
 // such as the round map after its map was closed, Space flies, as it does on the view.
@@ -77,7 +82,7 @@ if (typeof addEventListener === "function") {
 }
 export const reachedByTab = button => reached.has(button);
 
-export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car = false}) {
+export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car = false, more = ""}) {
   const {camera, W} = ctx, bar = document.createElement("div"), box = document.createElement("div");
   if (!document.getElementById("flightStyle")) {
     const style = document.createElement("style");
@@ -90,7 +95,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car
   bar.setAttribute("role", "group");
   bar.setAttribute("aria-label", label);
   bar.innerHTML = `<div class="top"><output>${car ? "" : `<span><b id="${id}High">0</b> ft<span class="more"> up</span></span>`}<span><b id="${id}Fast">0</b> mph</span>${car ? `<span class="more" id="${id}Name">Hatchback</span>` : ""}</output>
-<button type="button" class="how" id="${id}How" aria-label="How to ${car ? "drive" : "fly"}" aria-controls="${id}Help">?</button><button type="button" class="stop" id="${id}Stop" title="${car ? "Get out. The car stays here" : "Walk on from the street below"}">Stop ${car ? "driving" : "flying"}</button></div>
+<button type="button" class="how" id="${id}How" aria-label="How to ${car ? "drive" : "fly"}" aria-controls="${id}Help">?</button>${more}<button type="button" class="stop" id="${id}Stop" title="${car ? "Get out. The car stays here" : "Walk on from the street below"}">Stop ${car ? "driving" : "flying"}</button></div>
 <p class="help" id="${id}Help">${help}</p>
 <div class="acts">${acts.map(([name, text, title], k) => `<button type="button" id="${id + name}" title="${title}"${k ? "" : ' class="gold"'}>${text}</button>`).join("")}</div>
 <p class="keys">${keys}</p>`;
@@ -105,6 +110,13 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car
   bar.hidden = box.hidden = true;
   document.body.append(bar, box);
   new ResizeObserver(() => bar.offsetHeight && document.body.style.setProperty("--bar", bar.offsetHeight + "px")).observe(bar); // on a phone a card stands over it
+  // A panel or map that closes gives the keyboard to the button that opened it. Here it goes to the view, or the next Space would open it again.
+  const handBack = () => {
+    const at = document.activeElement;
+    if (!bar.hidden && at?.matches("button, a, summary") && !reachedByTab(at)) ctx.renderer.domElement.focus({preventScroll: true});
+  };
+  addEventListener("close", handBack, true);
+  ctx.on("panel", name => name || handBack());
   // What the pads do, in words, by touch. It stays until each was used once, and the button with the question mark brings it back.
   const how = bar.querySelector(".how"), words = bar.querySelector(".help"), used = new Set();
   let done = 0;
@@ -149,7 +161,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car
       W.ride = {on: true, air: !car, ...ride};
       ctx.emit("view", "street"); // the haze thins (light.mjs)
       document.body.classList.add("flying");
-      document.body.classList.toggle("aloft", !car);
+      document.body.classList.add("aloft");
       bar.hidden = box.hidden = false;
       compass?.show(true);
       used.clear();

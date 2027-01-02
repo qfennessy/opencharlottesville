@@ -27,11 +27,6 @@ export function createHands(ctx, seat, {on, eye, acts}) {
   let ahead = 0;
   const busy = e => keysElsewhere(e) || (e.code === "Space" && reachedByTab(e.target.closest?.("button, a, summary")));
   const view = () => ctx.renderer.domElement.focus({preventScroll: true});
-  // A panel or map that closes gives the keyboard to the button that opened it. In the air it goes to the view, or the next Space would open it again.
-  addEventListener("close", () => {
-    const at = document.activeElement;
-    if (on() && at?.matches("button, a, summary") && !reachedByTab(at)) view();
-  }, true);
   addEventListener("keydown", e => {
     if (!on() || e.metaKey || e.ctrlKey || e.altKey || busy(e)) return;
     if (/^Key/.test(e.code) && $("letters")?.checked === false) return; // Settings: letter keys off. Space, Page Down and the arrow keys are left.

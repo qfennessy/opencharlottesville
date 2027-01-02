@@ -177,7 +177,7 @@ export function createSound(ctx, opts = {}) {
   const allowed = () => illustrated() && !reduced.matches;
   const hearing = () => {
     const mv = ctx.get("movement"), ride = ctx.W && ctx.W.ride;
-    return allowed() && (!mv || !mv.view || mv.view() === "street") && !(ride && ride.on);
+    return allowed() && (!mv || !mv.view || mv.view() === "street") && !(ride && ride.on && (ride.air || !ride.where)); // in the car the street is heard
   };
   const on = () => (engine ? engine.on : readSfx(storage).on);
   const make = () => (engine ??= createStreetSound({mobile: ctx.phone(), base: CLIP_BASE, storage, doc,
@@ -195,9 +195,9 @@ export function createSound(ctx, opts = {}) {
   }
 
   function sync() {
-    const b = button();
+    const b = button(), yes = on();
+    ctx.emit?.("sound", yes);
     if (!b) return;
-    const yes = on();
     b.setAttribute("aria-pressed", String(yes));
     b.classList.toggle("on", yes);
     b.title = !yes ? "Sound effects off" : reduced.matches ? "Sound effects on, but silent while your system asks for reduced motion"
@@ -219,18 +219,7 @@ export function createSound(ctx, opts = {}) {
     for (const type of ["click", "pointerup", "keydown"]) win.addEventListener(type, gesture);
     const b = button();
     if (b)
-      b.addEventListener("click", () => {
-        const next = !on();
-        // Off always reaches the engine. On starts it only where sound may play; elsewhere the
-        // choice is kept and the next gesture in the street view starts it.
-        if (engine || (next && allowed())) make().setOn(next);
-        else
-          try {
-            storage.setItem(SFX_KEY, JSON.stringify({on: next}));
-          } catch {}
-        if (!next) phase.clear();
-        sync();
-      });
+      b.addEventListener("click", toggle);
     win.addEventListener("storage", e => {
       if (e.key !== SFX_KEY) return;
       if (engine && engine.on !== readSfx(storage).on) engine.setOn(readSfx(storage).on);
@@ -238,6 +227,20 @@ export function createSound(ctx, opts = {}) {
     });
     if (reduced.addEventListener) reduced.addEventListener("change", () => (reduced.matches && quiet(), sync()));
     sync();
+  }
+  /** Sound on or off, as the line of the Menu does. Returns whether it is on. */
+  function toggle() {
+    const next = !on();
+    // Off always reaches the engine. On starts it only where sound may play; elsewhere the
+    // choice is kept and the next gesture in the street view starts it.
+    if (engine || (next && allowed())) make().setOn(next);
+    else
+      try {
+        storage.setItem(SFX_KEY, JSON.stringify({on: next}));
+      } catch {}
+    if (!next) phase.clear();
+    sync();
+    return next;
   }
 
   function quiet() {
@@ -313,7 +316,7 @@ export function createSound(ctx, opts = {}) {
     return {...s, voices: s.vehicleVoices + s.trainVoices.length, birds: setting ? setting.kind : null, wild: !!(setting && setting.wild), wet, hearing: hearing()};
   }
 
-  return {frame, wire, stats, mode: () => (illustrated() ? null : quiet()), get engine() {
+  return {frame, wire, stats, toggle, isOn: on, silent: () => !allowed(), out: () => (hearing() && engine?.out?.()) || null, mode: () => (illustrated() ? null : quiet()), get engine() {
     return engine;
   }};
 }

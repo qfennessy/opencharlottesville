@@ -6,7 +6,8 @@
 //
 //   CARS                                         the cars by the name of their model (cars.mjs)
 //   carAt(x, y, h)                               a car that stands
-//   drive(car, kind, stick, dt, road) -> car     one frame. stick: {go, brake, steer, hand}, road: {ok(car), inward(car): {x, y, ahead, side}, slope(car), room(car, way)}
+//   drive(car, kind, stick, dt, road) -> car     one frame. stick: {go, brake, steer, hand}, road: {ok(car), inward(car): {x, y, ahead, side}, slope(car), room(car, way), soft(car)}
+//                                                soft: from 0 on pavement to 1 with all wheels on grass
 //   carStick(held, pads, pad) -> stick          from the keys, the pad and the pedals, and a game controller
 //   stopping(kind, v), circle(kind), pickup(kind, v)   ft to stop, ft from curb to curb, seconds to a speed: for the tests and the pull request
 const G = 32.2;
@@ -21,7 +22,7 @@ export const CARS = {
   pickup94: {name: "Pickup", said: "older pickup", seed: 76, long: 16.9, wide: 6.1, tall: 6, front: 5.3, rear: 4.5, pull: 11, top: 73, brake: 22, lock: 0.53, grip: 0.78, tail: 0.9, lean: 0.065, dip: 0.05, nimble: 2.6},
   van19: {name: "Van", said: "tall delivery van", seed: 29, long: 18.3, wide: 6.7, tall: 8.7, front: 5.8, rear: 5.5, pull: 7.5, top: 66, brake: 17, lock: 0.5, grip: 0.68, tail: 1.02, lean: 0.085, dip: 0.055, nimble: 2},
 };
-const BACK = 15, CREEP = 1.2, HAND = 0.55, EASY = 7, FULL = 15; // ft/s in reverse; ft/s that counts as standing; grip of the back wheels under the handbrake; ft/s from which the tires slip, and at which they slip fully
+const BACK = 15, CREEP = 1.2, HAND = 0.55, EASY = 7, FULL = 15, SLOW = 12; // ft/s in reverse; ft/s that counts as standing; grip of the back wheels under the handbrake; ft/s from which the tires slip, at which they slip fully, and up to which a hill is climbed in first gear
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sign = v => (v < 0 ? -1 : 1);
 
 export const carAt = (x, y, h) => ({x, y, h, v: 0, u: 0, r: 0, steer: 0, gone: 0, lean: 0, dip: 0, wait: 0, hit: 0, slide: false, held: null});
@@ -35,7 +36,7 @@ export function most(kind, v) {
   return Math.min(k.lock, hold + 0.05);
 }
 
-function step(c, k, kind, stick, dt, slope) {
+function step(c, k, kind, stick, dt, slope, soft = 0) {
   const q = {...c}, L = k.front + k.rear, speed = Math.abs(c.v), way = sign(c.v);
   // The wheel turns as fast as hands turn it, and back to the middle faster.
   const want = stick.steer * most(kind, speed), rate = (Math.abs(want) < Math.abs(c.steer) ? 1.7 : 1) * k.nimble * k.lock;
@@ -49,7 +50,11 @@ function step(c, k, kind, stick, dt, slope) {
   else a = -way * (3 + 0.0016 * speed * speed); // it rolls out
   q.wait = stick.brake > 0 && !stick.go && speed < CREEP ? c.wait + dt : c.v < -CREEP && stick.brake > 0 && !stick.go ? c.wait : 0;
   if (stick.hand) (braking = true, a = -way * Math.max(Math.abs(braking ? a : 0), k.grip * G * HAND));
-  const held = k.grip * G;
+  const grip = k.grip * (1 - 0.3 * soft), held = grip * G;
+  if (soft && !braking) a = a * (1 - 0.2 * soft) - (speed > 0.3 ? way : 0) * soft * k.pull * (0.1 + speed / 60); // grass is slow: about 25 mph at most
+  // In first gear it gets up any hill that the tires hold on, slowly.
+  const going = back ? -1 : stick.go > 0 && !braking ? 1 : 0;
+  if (going && slope * going > 0 && speed < SLOW) a += going * slope * going * G * 1.1 * (1 - speed / SLOW);
   a = clamp(a, -held, held);
   const idle = !stick.go && !back;
   if (!(idle && speed < CREEP)) a -= slope * G; // a car at rest keeps its place on a hill
@@ -64,7 +69,7 @@ function step(c, k, kind, stick, dt, slope) {
   if (slip > 0) {
     const used = Math.min(0.95, Math.abs(a) / held), left = Math.sqrt(1 - used * used * 0.8);
     const af = Math.atan2(c.u + k.front * c.r, speed) - q.steer * way, ar = Math.atan2(c.u - k.rear * c.r, speed);
-    const ff = tire(af, k.grip) * left * G * k.rear / L, fr = tire(ar, k.grip * k.tail * (stick.hand ? HAND : 1)) * left * G * k.front / L;
+    const ff = tire(af, grip) * left * G * k.rear / L, fr = tire(ar, grip * k.tail * (stick.hand ? HAND : 1)) * left * G * k.front / L;
     const su = c.u + (ff + fr - v * c.r) * dt, sr = (c.r + (k.front * ff - k.rear * fr) / (k.front * k.rear * 1.15) * dt) * Math.exp(-0.35 * dt);
     u += (su - u) * slip;
     r += (sr - r) * slip;
@@ -97,6 +102,7 @@ export function drive(c, kind, stick, dt, road) {
   const k = CARS[kind], n = Math.max(1, Math.ceil(dt * 120)), t = dt / n;
   let s = {go: 0, brake: 0, steer: 0, hand: false, ...stick};
   c = {...c, hit: 0, held: null};
+  const soft = road.soft?.(c) ?? 0;
   for (let i = 0; i < n; i++) {
     // Somebody or another car in the way: the car brakes by itself, in time, and stands until they have gone.
     const way = Math.abs(c.v) > 0.05 ? sign(c.v) : s.brake && !s.go ? -1 : 1, free = road.room?.(c, way) ?? null;
@@ -110,16 +116,19 @@ export function drive(c, kind, stick, dt, road) {
         if (free.ft <= 0 && Math.abs(c.v) < CREEP) by = {...s, go: 0, brake: 0}, c = {...c, v: 0, u: 0, r: 0};
       }
     }
-    const q = step(c, k, kind, by, t, road.slope?.(c) ?? 0);
+    const q = step(c, k, kind, by, t, road.slope?.(c) ?? 0, soft);
     if (q.held = c.held, way > 0 && by.brake && q.v < 0 && free) q.v = 0;
-    c = road.ok(q) ? q : along(c, q, k, road);
+    c = road.ok(q) ? q : along(c, q, k, road, i === n - 1);
   }
   return c;
 }
 
-/** Against a curb or a wall: off it a little, turned along it, and slower. Straight on, the car stands. */
-function along(c, q, k, road) {
-  const s = Math.sin(q.h), o = Math.cos(q.h), push = road.inward(q);
+/** Against a wall or another thing: off it a little, turned along it, and slower. Straight on, the car stands. `last`: the last step of a frame, in which it looks for any way out. */
+function along(c, q, k, road, last) {
+  const s = Math.sin(q.h), o = Math.cos(q.h), push = road.inward(q), way = sign(q.v);
+  // Away from it: where the turn of the wheel would swing a corner into something, the car goes straight.
+  const on = (q.x - c.x) * Math.sin(c.h) + (q.y - c.y) * Math.cos(c.h), straight = {...q, x: c.x + Math.sin(c.h) * on, y: c.y + Math.cos(c.h) * on, h: c.h, u: 0, r: 0, hit: c.hit};
+  if (Math.abs(on) > 1e-5 && (!push || push.ahead * way <= 0) && road.ok(straight)) return straight;
   if (push) {
     const {x, y, ahead} = push, wx = s * q.v + o * q.u, wy = o * q.v - s * q.u, into = Math.min(0, wx * x + wy * y), all = Math.hypot(wx, wy) || 1;
     if (into / all > -0.8) for (const off of [0.05, 0.15, 0.4]) {
@@ -135,7 +144,15 @@ function along(c, q, k, road) {
       if (road.ok(t)) return {...t, v: clamp(q.v, -5, 5), u: 0, r: 0, hit: Math.max(c.hit, -into)};
     }
   }
-  return {...c, v: 0, u: 0, r: 0, steer: q.steer, wait: q.wait, hit: Math.max(c.hit, Math.abs(c.v)), lean: q.lean, dip: q.dip};
+  const stands = {...c, v: 0, u: 0, r: 0, steer: q.steer, wait: q.wait, hit: Math.max(c.hit, Math.abs(c.v)), lean: q.lean, dip: q.dip};
+  if (!last || Math.abs(c.v) > 2) return stands;
+  // Between two things: a little to whichever side, or round, leads on the way it wants to go.
+  let best = null;
+  for (const far of [0.07, 0.25]) for (const [f, r] of [[1, 0], [0.8, 0.6], [0.8, -0.6], [0.3, 0.95], [0.3, -0.95]]) for (const turn of [0, 0.012, -0.012, 0.04, -0.04]) {
+    const a = f * way * far, b = r * far, t = {...stands, x: c.x + Math.sin(c.h) * a + Math.cos(c.h) * b, y: c.y + Math.cos(c.h) * a - Math.sin(c.h) * b, h: c.h + turn}, good = f - Math.abs(turn) * 5 - far;
+    if (!(best?.good >= good) && road.ok(t)) best = {t, good};
+  }
+  return best ? {...best.t, v: way * 1.5} : stands;
 }
 
 // ---------- what the three cars do, measured ----------

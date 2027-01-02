@@ -31,11 +31,12 @@ export function createFlight(ctx) {
     if (wanted || ready[kind]?.flying()) return;
     wanted = kind;
     try {
-      if (!ctx.data.whole || !ready[kind]) say(KINDS[kind].wait, 8000);
+      if (!ctx.data.whole || !ready[kind]) say(KINDS[kind].wait, 120000); // on a slow line it takes long, and what comes next takes its place
       const [f] = await Promise.all([load(kind), ctx.data.wholeReady]);
       ready[kind] = f;
       if (!wanted) return;
       now()?.stop();
+      say(KINDS[kind].wait, 300);
       f.start();
     } catch {
       say(KINDS[kind].fail, 6000);

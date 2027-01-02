@@ -80,7 +80,7 @@ export function createScreen(ctx, {menu, words, key}) {
     const first = panel.querySelector("[data-first]");
     (first && !(first.matches("input") && matchMedia("(pointer:coarse)").matches) ? first : panel).focus({preventScroll: true});
   }
-  /** Close the open panel. back: give the keyboard to the button that opened it. False when none was open. */
+  /** Close the open panel. back: give the keyboard to the button that opened it, or else to the view, where the next Space does not open it again. False when none was open. */
   function close(back = true) {
     if (!open) return false;
     const had = open.contains(document.activeElement);
@@ -290,7 +290,7 @@ export function createScreen(ctx, {menu, words, key}) {
     addEventListener("click", e => {
       const to = e.target.closest?.("[data-panel]:not(body)"), shut = e.target.closest?.("[data-close]");
       if (to) show(to.dataset.panel);
-      else if (shut && open?.contains(shut)) close();
+      else if (shut && open?.contains(shut)) close(!(e.detail && matchMedia("(pointer:fine)").matches)); // closed with a mouse
     });
     // A tap on the view puts a panel away. The keys in a panel do not walk; keyup goes on, so a held key is let go.
     addEventListener("pointerdown", e => e.target === view() && close(false));

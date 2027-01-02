@@ -901,12 +901,31 @@ export function parkingDecks(info, area, height) {
 }
 
 /** One wall of parking decks, for the shell and for the sign near the walker: {decks, way}. Each deck is {z, h}, and
- * `way` is [u0, u1], the way in for cars on a long front wall, or null. */
+ * `way` is [u0, u1], the way in for cars where a mapped street leads to it (garageWay), or null. */
 export function deckWall(p, w, wi) {
   const {rows} = wallRows(p, w), decks = [...rows];
   for (let k = 1; k < p.levels; k++) decks.push({z: p.floor + levelZ(p, k), h: storeyH(p, k)});
-  const mid = w.len * (p.look.seed % 2 ? 0.3 : 0.7);
-  return {decks, way: wi === p.front && w.len > 60 ? [mid - 11, mid + 11] : null};
+  return {decks, way: p.way?.wall === wi ? [p.way.u - 11, p.way.u + 11] : null};
+}
+/** Where cars drive into a parking garage: {wall, u}, where a mapped street crosses a wall or ends at it, or null where none does.
+ * `lines`: [[x, y, x, y…]] in ft. The front wall goes first, then the one whose street comes nearest. */
+export function garageWay(p, lines, near = 14) {
+  let best = null;
+  p.walls.forEach((w, wall) => {
+    if (w.inner || w.facet || w.len < 30) return;
+    const ux = (w.x1 - w.x0) / w.len, uy = (w.y1 - w.y0) / w.len;
+    const at = (x, y) => [(x - w.x0) * ux + (y - w.y0) * uy, (x - w.x0) * w.nx + (y - w.y0) * w.ny]; // along the wall, and out from it
+    for (const g of lines) for (let i = 2; i < g.length; i += 2) {
+      let a = at(g[i - 2], g[i - 1]), b = at(g[i], g[i + 1]);
+      if (a[1] < b[1]) [a, b] = [b, a];
+      const end = i === 2 || i === g.length - 2;
+      if (a[1] < 6 || b[1] > (end ? near : 0) || a[1] - b[1] < Math.abs(a[0] - b[0]) * 0.5) continue; // it comes from outside, and straight enough
+      const t = b[1] > 0 ? 1 : a[1] / (a[1] - b[1]), u = a[0] + (b[0] - a[0]) * t, far = Math.max(0, b[1]) + (wall === p.front ? 0 : 20);
+      if (u < 2 || u > w.len - 2 || best?.far <= far) continue;
+      best = {wall, u: Math.max(12, Math.min(w.len - 12, u)), far};
+    }
+  });
+  return best && {wall: best.wall, u: best.u};
 }
 
 /** The height of the sign board over a shopfront H ft tall, and the height of that shopfront. */
