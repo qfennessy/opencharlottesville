@@ -344,6 +344,22 @@ async function screenChecks(only) {
         await page.keyboard.press("Escape");
         if (await page.locator("#" + panel).isVisible() || await is(() => document.activeElement.id) !== opener) problems.push(`Escape does not close ${panel} and give the keyboard back to ${opener}`);
       }
+      // At the end of a street Turn around makes the row of Walk wider. On a small phone held sideways it must not reach under a panel.
+      if (touch && w > h) {
+        for (const [W, H] of [[667, 375], [568, 320]]) {
+          await page.setViewportSize({width: W, height: H});
+          for (const opener of ["whereButton", "menuButton"]) {
+            await is(() => cvilleWalk.ctx.emit("end"));
+            await wait(() => !document.querySelector("#turnBack").hidden);
+            await press("#" + opener);
+            await page.waitForTimeout(300);
+            await clear(`${opener} at the end of a street, ${W}x${H}`);
+            await page.keyboard.press("Escape");
+          }
+        }
+        await page.setViewportSize({width: w, height: h});
+        await visit("#downtown-mall");
+      }
       await line("real");
       await press('#real [data-panel="sources-panel"]');
       if (!await page.locator("#sources-panel").isVisible()) problems.push("the sources are not one tap inside What is real?");
@@ -1217,6 +1233,13 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
       if (says[0] && /W A S D|key/i.test(says[1])) problems.push("a message on a touch screen names a key: " + says[1]);
       await click("#turnBack");
       await until(() => Math.hypot(cvilleWalk.ctx.state.x - 3869, cvilleWalk.ctx.state.y - 5851) > 100, "Turn around does not lead out of a closed yard");
+      // A walker who stands 1 ft from a wall, closer than Walk keeps to one, gets away from it. Three spots where they once stood still.
+      for (const [x, y, h] of [[2879, -2540, -69], [-3033, -725, 125], [-3707, -543, -155]]) {
+        await put("goTo", x, y, h);
+        await click("#walk");
+        await page.waitForFunction(([x, y]) => Math.hypot(cvilleWalk.ctx.state.x - x, cvilleWalk.ctx.state.y - y) > 8, [x, y], {timeout: 60000}).catch(() => problems.push(`Walk does not leave the wall at ${x}, ${y}`));
+        await page.evaluate(() => cvilleWalk.modules.movement.setWalking(false));
+      }
       // Each of the City's neighborhoods, typed in the search box and opened with Enter, puts the walker on a street with a name.
       const unnamed = await page.evaluate(async () => {
         const box = document.querySelector("#search"), {movement} = cvilleWalk.modules, bad = [], list = cvilleWalk.ctx.data.manifest.neighborhoods;

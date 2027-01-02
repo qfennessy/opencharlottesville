@@ -406,7 +406,7 @@ export function createMovement(ctx) {
     if (on && foot && !auto) pos = open() || pos;
     if (on && !pos) pos = rail(...(foot || [state.x, state.y]));
     if (on && !pos) return;
-    if (on) gliding = stuck = false;
+    if (on) gliding = stuck = false, shoves = 0;
     if (on === auto) return;
     auto = on;
     if (!on && riding) setRiding(false);
@@ -450,19 +450,25 @@ export function createMovement(ctx) {
   }
 
   // Off the street, with something between the walker and the nearest one.
-  let stuck = false;
+  let stuck = false, shoves = 0;
   function halt(why) {
     setWalking(false);
     stuck = true;
     notice(why + " Press Turn around, " + (matchMedia("(pointer: coarse)").matches ? "" : "walk round it with W A S D, ") + "or tap the map to go to a street.");
     ctx.emit("end");
   }
-  // Whether the walker can go straight to a point of the street: through no building, and on one level.
+  // Whether Walk can bring the walker to a point of the street. It goes as Walk does, 3 ft at a time: round a corner of a
+  // house if it need not stop, never through a gap too narrow for a person, and on one level.
   function clear(to) {
-    const steps = Math.ceil(Math.hypot(to.x - foot[0], to.y - foot[1]) / 3);
-    for (let k = 1; k <= steps; k++) {
-      const p = [foot[0] + ((to.x - foot[0]) * k) / steps, foot[1] + ((to.y - foot[1]) * k) / steps];
-      if (wallsAt(...p).inside(...p)) return false;
+    let [x, y] = foot, left = Math.hypot(to.x - x, to.y - y);
+    if (left > 1) [x, y] = wallsAt(x, y).move(x, y, ((to.x - x) * 0.1) / left, ((to.y - y) * 0.1) / left); // off the wall first
+    left = Math.hypot(to.x - x, to.y - y);
+    while (left > 0.01) {
+      const part = Math.min(1, 3 / left);
+      [x, y] = wallsAt(x, y).move(x, y, (to.x - x) * part, (to.y - y) * part);
+      const now = Math.hypot(to.x - x, to.y - y);
+      if (now > left - Math.min(0.3, left / 2)) return false;
+      left = now;
     }
     return reaches(to);
   }
@@ -494,8 +500,11 @@ export function createMovement(ctx) {
         halt("The nearest street is on another level, at a bridge.");
         return;
       }
-      const r = rejoin(wallsAt(...foot), foot, n.sample(pos), feet);
-      if (r.blocked) {
+      const stayed = r => r.blocked && Math.hypot(r.foot[0] - foot[0], r.foot[1] - foot[1]) < 0.01;
+      let r = rejoin(wallsAt(...foot), foot, was, feet);
+      // Closer to a wall than a person stands, a small first step goes away from the wall, and a long one not at all.
+      if (stayed(r)) r = rejoin(wallsAt(...foot), foot, was, Math.sign(feet) * 0.1);
+      if (stayed(r) || (r.blocked && ++shoves > 5)) {
         halt("A building is in the way.");
         return;
       }
