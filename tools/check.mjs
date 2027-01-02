@@ -216,8 +216,13 @@ async function busStop(page, problems, asked) {
   // Stand 22 ft out in the street from the nearest pole, facing it. Records only marks the City's point instead.
   const pole = await page.evaluate(() => {
     const {ctx, modules} = cvilleWalk, me = modules.movement.position();
-    const p = modules.life.stopPoles().sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
-    const [tx, ty] = ctx.state.mode === "geometry" ? p.point : [p.x, p.y], x = tx + p.u * 22 + p.v * 8, y = ty + p.v * 22 - p.u * 8;
+    // Records only plans and draws no poles, so there the street is where the line that Walk follows is nearest.
+    const marks = () => ctx.data.transit.bus.stops.map(s => {
+      const [x, y] = s.point, road = ctx.data.nav.sample(ctx.data.nav.nearest(x, y)), far = Math.hypot(road.x - x, road.y - y) || 1;
+      return {id: s.id, name: s.name, x, y, u: (road.x - x) / far, v: (road.y - y) / far};
+    });
+    const p = (ctx.state.mode === "geometry" ? marks() : modules.life.stopPoles()).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+    const [tx, ty] = [p.x, p.y], x = tx + p.u * 22 + p.v * 8, y = ty + p.v * 22 - p.u * 8;
     modules.movement.goTo(x, y, Math.atan2(tx - x, ty - y) * 180 / Math.PI);
     return {...p, x: tx, y: ty, up: ctx.state.mode === "geometry" ? [0.4] : [8.5, 5, 2]};
   });
