@@ -15,7 +15,7 @@ const shots = [
   {name: "share", at: "#downtown-mall", size: [1200, 630], css: BARE},
   {name: "card", at: "#downtown-mall", size: [960, 600], pick: [[0.7, 0.42], [0.95, 0.42], [0.8, 0.3], [0.05, 0.55], [0.6, 0.4]],
     // The card is let grow, so that its historic district and zoning show.
-    css: "body>:not(#scene):not(#info){visibility:hidden!important}#info{max-height:540px!important}"},
+    css: "body>:not(#scene):not(#info){visibility:hidden!important}#info{top:20px!important;max-height:560px!important}"},
   {name: "above", at: "?view=roof#downtown-mall", size: [960, 600], css: BARE},
   {name: "geometry", at: "?mode=geometry#downtown-mall", size: [960, 600], css: BARE},
   ...places.map(p => ({name: p.key, at: "#" + p.key, size: [640, 400], css: BARE})),

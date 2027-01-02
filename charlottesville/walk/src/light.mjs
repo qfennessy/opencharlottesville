@@ -68,13 +68,13 @@ function aerial(THREE) {
   return true;
 }
 
-// The Cambridge light menu's static looks (viewer/walk.html #lightMenu), offered in the Display menu.
+// The Cambridge light menu's static looks (viewer/walk.html #lightMenu), offered under Time and weather in the Menu.
 // Live Cambridge and Time Machine need Cambridge's weather and date feeds, so they are left out.
 export const LOOKS = [["springAfterRain", "Spring mist"], ["morning", "Morning"], ["day", "Daylight"], ["autumn", "Autumn sun"],
   ["golden", "Golden hour"], ["blueHourEmber", "Blue hour"], ["rain", "After rain"], ["time", "Real sun"]];
 
 function lightMenu(current, choose) {
-  const holder = typeof document !== "undefined" && document.getElementById("displaySwitches");
+  const holder = typeof document !== "undefined" && document.getElementById("lightBar");
   if (!holder) return null;
   const label = document.createElement("label");
   label.title = "Illustrated light only. Shadows are approximate.";
@@ -82,7 +82,7 @@ function lightMenu(current, choose) {
   select.id = "lightLook";
   for (const [value, text] of LOOKS) select.append(new Option(text, value, false, value === current()));
   select.addEventListener("change", () => choose(select.value));
-  label.append("Light ", select);
+  label.append("Light", select);
   holder.append(label);
   return select;
 }

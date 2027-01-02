@@ -1,4 +1,4 @@
-// "Date and time" in the Display menu: the walk's light follows the real sun at that instant (night.mjs). Times are
+// "Date and time" under Time and weather in the Menu: the walk's light follows the real sun at that instant (night.mjs). Times are
 // Charlottesville's, whatever zone the visitor is in. light.mjs keeps the choice and puts it in the link.
 import {clockText, parseDate, sunTimes, wallTime} from "./sun.mjs";
 

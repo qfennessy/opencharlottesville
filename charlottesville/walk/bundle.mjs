@@ -28,7 +28,9 @@ const result = await esbuild.build({
 rmSync(dist, {recursive: true, force: true});
 mkdirSync(walk, {recursive: true});
 writeFileSync(resolve(walk, "app.js"), result.outputFiles[0].text);
-for (const [from, to] of [["charlottesville/walk/walk.css", "walk.css"], ["data", "data"], ["LICENSE", "LICENSE.txt"]])
+// The first screen's own styles come after the town's.
+writeFileSync(resolve(walk, "walk.css"), read("charlottesville/walk/walk.css") + read("screen/screen.css"));
+for (const [from, to] of [["data", "data"], ["LICENSE", "LICENSE.txt"]])
   cpSync(resolve(root, from), resolve(walk, to), {recursive: true});
 cpSync(resolve(root, "charlottesville/cars"), resolve(walk, "cars"), {recursive: true, filter: f => !f.endsWith(".md")});
 cpSync(resolve(root, "audio/sfx"), resolve(walk, "audio/sfx"), {recursive: true, filter: f => !f.endsWith(".py")});

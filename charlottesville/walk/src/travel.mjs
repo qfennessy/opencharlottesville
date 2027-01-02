@@ -116,10 +116,7 @@ export function createTravel(ctx) {
 
   function wire() {
     fill();
-    $("#openTravel").addEventListener("click", () => {
-      $("#views").open = false;
-      open();
-    });
+    $("#openTravel").addEventListener("click", open);
     $("#travelClose").addEventListener("click", () => box.close());
     box.addEventListener("click", e => e.target === box && box.close()); // a tap outside the panel
     box.addEventListener("keydown", e => e.stopPropagation()); // the keys here do not walk; keyup goes on, so a held key is let go

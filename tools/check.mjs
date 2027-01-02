@@ -3,8 +3,10 @@
 // Checks the place pages and the files for search engines and agents.
 // Then opens each place in the walk, waits for the scene to settle, taps a building or a surveyed curb ramp, saves a screenshot and
 // fails on a page error, a missing file, a request to another site, or a card without its City facts.
-// The place `screens` checks that nothing lies over a close button, a street name, the Walk button or a search answer on a phone held
-// sideways (844x390 and other sizes), and taps a search answer on an upright phone too. It picks its own sizes.
+// The place `screens` goes through the first screen (screen/screen.mjs) at six sizes, by touch on a phone: what is in view at rest, that no
+// panel or card lies over another, the size of each button, and the eight things most visitors come to do. It picks its own sizes.
+// `screens-390x844` does one of them. GitHub does three, and leaves out the old links, which take it minutes. The place `keyboard` goes
+// through the walk without a mouse, at 1280x800.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
@@ -55,6 +57,29 @@ async function open(touch = width < 600) {
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
   return {page, problems};
 }
+// For the checks of buttons, panels and cards. A machine without a graphics card needs seconds to draw the city once, and each press waits for a few
+// frames. So once the first view is there, the city itself is drawn only for a picture. All the rest of the walk runs as it always does.
+const sparing = page => page.addInitScript(() => {
+  let draw = true, asked = 0;
+  window.drawCity = () => new Promise(done => { asked = 2; requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); });
+  const frame = () => {
+    draw = asked-- > 0 || !window.cvilleWalk?.ready || !document.querySelector("#cover").hidden;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  const gl = WebGL2RenderingContext.prototype;
+  for (const name of ["clear", "drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) {
+    const was = gl[name];
+    gl[name] = function (...all) { if (draw) was.apply(this, all); };
+  }
+});
+// A line of the Menu, by its id or the panel it opens.
+async function menu(page, line) {
+  await page.evaluate(() => document.querySelector(".panel:not([hidden]) [data-close]")?.click());
+  await page.locator("#menuButton").click();
+  await page.locator(`#menuList [data-panel="${line}"], #menuList #${line}`).click();
+}
+const shut = page => page.evaluate(() => document.querySelector(".panel:not([hidden]) [data-close]")?.click());
 async function report(name, page, problems) {
   failed += problems.length;
   console.log(problems.length ? "FAIL" : "ok  ", name, [...new Set(problems)].join("; "));
@@ -217,7 +242,7 @@ async function busStop(page, problems, asked) {
 }
 
 // The real sun after dark (light.mjs, night.mjs): a link with a date and a time brings night, with the street lamps lit,
-// and the clock in Display goes back to the usual light.
+// and the clock in Time and weather goes back to the usual light.
 async function atNight(page, problems, place) {
   await page.goto("about:blank");
   await page.goto(`${origin}/walk/?date=2026-12-21&time=21:30#${place}`);
@@ -233,8 +258,9 @@ async function atNight(page, problems, place) {
   if (night.light.look !== "time" || !(night.light.altitude < -10) || night.light.shadows || !night.lamps) problems.push("there is no night: " + JSON.stringify(night.light) + ", " + night.lamps + " lit lamps");
   if (!night.link.startsWith("?light=time&date=2026-12-21&time=21:30#")) problems.push("the link loses the date and time: " + night.link);
   if (!/Sunrise 7:2\d am, sunset 4:5\d pm\./.test(night.said) || !/weather, stars and lights are drawn/.test(night.said)) problems.push("the clock says: " + night.said);
-  await page.locator("#display>summary").click();
+  await menu(page, "weather");
   await page.locator("#clockUsual").click();
+  await shut(page);
   // The lamps go out on the next frame, which is slow where Chrome draws in software.
   await page.waitForFunction(() => {
     let lit = 0;
@@ -245,116 +271,305 @@ async function atNight(page, problems, place) {
   if (day.light.look !== "springAfterRain" || day.lamps) problems.push("Usual light does not bring back the day: " + JSON.stringify(day.light));
 }
 
-// ---------- a phone, upright and held sideways (from Open Belmont) ----------
+// ---------- the first screen (screen/screen.mjs), with a mouse and by touch ----------
 
-/** What lies over each of these, or is cut off by the screen: {"#yearsClose": "toolbar"}; "not there" when it is not drawn. */
-const hidden = (page, list) => page.evaluate(list => Object.fromEntries(list.flatMap(q => {
-  const e = document.querySelector(q), r = e?.getBoundingClientRect(), by = new Set();
-  if (!r?.width || getComputedStyle(e).visibility === "hidden") return [[q, "not there"]];
-  // Round corners show what is behind, so the points keep to a diamond. What an element stands on does not cover it.
-  for (let u = 0.1; u < 1; u += 0.1) for (let v = 0.1; v < 1; v += 0.1) if (Math.abs(u - 0.5) + Math.abs(v - 0.5) < 0.46) {
-    const t = document.elementFromPoint(r.left + r.width * u, r.top + r.height * v);
-    if (!t) by.add("the edge of the screen");
-    else if (!e.contains(t) && (!t.contains(e) || t.matches("body,html"))) by.add(t.closest("[id]")?.id || t.className);
+const PARTS = "#whereButton,#menuButton,.panel,#map,#go,#extras,#hint,#years,#trail,#info,#proposal,#survey,.banner,#backTo,#corner button,.foot";
+/** Parts of the screen that lie on one another or go past its edge, and on a phone the buttons under 44 px. */
+const overlaps = (page, touch) => page.evaluate(([parts, touch]) => {
+  const drawn = e => e.checkVisibility({visibilityProperty: true}) && e.getBoundingClientRect().width > 0, name = e => e.id || e.className || e.textContent.slice(0, 20);
+  const all = [...document.querySelectorAll(parts)].filter(drawn).map(e => [name(e), e.getBoundingClientRect()]), bad = [];
+  all.forEach(([n, a], k) => {
+    if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) bad.push(n + " goes past the edge");
+    for (const [m, b] of all.slice(k + 1)) if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) bad.push(`${n} and ${m} lie on each other`);
+  });
+  if (touch) for (const e of document.querySelectorAll("button,summary,select,input:not([type=checkbox])")) {
+    const r = e.getBoundingClientRect();
+    if (drawn(e) && Math.min(r.width, r.height) < 43.5) bad.push(`${name(e)} is ${Math.round(r.width)} by ${Math.round(r.height)} px`);
   }
-  return by.size ? [[q, [...by].join(" and ")]] : [];
-})), list);
-async function screenChecks() {
-  const {page, problems} = await open(true);
-  const visit = async (link, [w, h]) => {
-    await page.goto("about:blank");
-    await page.setViewportSize({width: w, height: h});
-    await page.goto(`${origin}/walk/${link}`);
-    await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
-    await page.waitForTimeout(500);
-  };
-  const clear = async (what, ...list) => {
-    const got = await hidden(page, list);
-    if (Object.keys(got).length) problems.push(`${what}, covered: ${JSON.stringify(got)}`);
-  };
-  const shot = name => page.screenshot({path: join(options.out, `phone-${name}.jpg`), type: "jpeg", quality: 80});
-  const UPRIGHT = [390, 844], SIDEWAYS = [844, 390], OTHERS = [[932, 430], [740, 360], [667, 375]];
-  const BAR = ["#vicinity", "#nextPlace"], WALK = ["#nav .card", "#map"], THEN = ["#then [data-year='0']", "#then [data-year='1920']", "#thenAbout"];
-  const onSizes = async test => {
-    for (const size of [SIDEWAYS, ...OTHERS]) {
-      await page.setViewportSize({width: size[0], height: size[1]});
+  for (const e of document.querySelectorAll(".panel,.cardBody,#years")) if (drawn(e) && e.scrollWidth > e.clientWidth + 1) bad.push(name(e) + " scrolls sideways");
+  return bad;
+}, [PARTS, touch]);
+
+const settled = page => page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 300});
+const aCard = page => page.evaluate(() => {
+  const {modules, card} = cvilleWalk, at = modules.movement.position();
+  card(modules.buildings.near(at.x, at.y, 300)[0]);
+});
+
+// What went wrong, and at which line of this file.
+const said = e => e.message.split("\n").slice(0, 3).join(" ") + (/check\.mjs:\d+/.exec(e.stack || "") ? ` (${/check\.mjs:\d+/.exec(e.stack)[0]})` : "");
+async function screenChecks(only) {
+  for (const [w, h, touch] of [[1440, 900], [1280, 800], [390, 844, true], [844, 390, true], [360, 740, true], [667, 375, true]].filter(([w, h]) => !only || only === `${w}x${h}`)) {
+    const size = `${w}x${h}`, {page, problems} = await open(touch);
+    await sparing(page);
+    const press = selector => { const e = page.locator(selector).first(); return touch ? e.tap() : e.click(); };
+    const visit = async link => {
+      await page.goto("about:blank");
+      await page.goto(`${origin}/walk/${link}`);
+      await settled(page);
       await page.waitForTimeout(400);
-      await test(size.join("x"), size[0] > 790);
-    }
-    await page.setViewportSize({width: SIDEWAYS[0], height: SIDEWAYS[1]});
-    await page.waitForTimeout(400);
-  };
-  // Can the end of a panel be scrolled into view?
-  const toEnd = async (what, box, last) => {
-    await page.evaluate(q => { const e = document.querySelector(q); e.scrollTop = e.scrollHeight; }, box);
-    await clear(`the end of ${what}`, last);
-    await page.evaluate(q => (document.querySelector(q).scrollTop = 0), box);
-  };
-  try {
-    // A tap on the first answer of a search opens it, with one answer and with a full list.
-    for (const size of [UPRIGHT, SIDEWAYS]) for (const words of ["215 E Main", "Main"]) {
-      const what = `the search for "${words}" at ${size.join("x")}`;
-      await visit("#rotunda", size);
-      await page.locator("#search").fill(words);
-      await page.waitForFunction(() => document.querySelector("#results button"), null, {timeout: 8000 * SLOW});
+    };
+    const clear = async what => problems.push(...(await overlaps(page, touch)).map(b => `${what}: ${b}`));
+    const line = async name => { await press("#menuButton"); await press(`#menuList [data-panel="${name}"], #menuList #${name}`); await page.waitForTimeout(300); };
+    const wait = (fn, arg) => page.waitForFunction(fn, arg, {timeout: 30000 * SLOW, polling: 100});
+    const need = async (what, test) => { if (!await test.catch(() => false)) problems.push(what); };
+    const is = (fn, arg) => page.evaluate(fn, arg);
+    const shot = async name => await is(() => drawCity()) || page.screenshot({path: join(options.out, `screen-${name}-${size}.jpg`), type: "jpeg", quality: 80});
+    await page.setViewportSize({width: w, height: h});
+    try {
+      // At rest: five controls and the credits. The hint shows on a first visit, goes at the first touch and stays away.
+      await visit("#downtown-mall");
+      const shown = await is(() => [...document.querySelectorAll("button,a,input,select,summary")].filter(e => e.checkVisibility({visibilityProperty: true}) && e.getBoundingClientRect().width).map(e => e.id || e.textContent));
+      if (shown.sort().join() !== "bike,map,menuButton,walk,whereButton,© OpenStreetMap contributors") problems.push("at rest the screen shows " + shown);
+      if (!/Drag to look around/.test(await page.locator("#hint").innerText())) problems.push("no hint on a first visit");
+      await clear("at rest, with the hint");
+      await shot("rest");
+      await (touch ? page.touchscreen.tap(w / 2, 90) : page.mouse.click(w / 2, 90));
+      await shut(page);
+      if (await page.locator("#hint").isVisible()) problems.push("the hint stays after the first touch");
+
+      // Every panel: it has a name, takes the keyboard, closes with Escape, and gives the keyboard back. Nothing lies on it.
+      for (const [opener, panel] of [["whereButton", "where"], ["menuButton", "menu"], ...["weather", "real", "share", "settings"].map(p => ["menuButton", p])]) {
+        if (panel === opener.replace("Button", "")) await press("#" + opener);
+        else await line(panel);
+        await page.waitForTimeout(200);
+        await clear("the panel " + panel);
+        const got = await is(id => { const p = document.getElementById(id); return {in: p.contains(document.activeElement), name: p.getAttribute("aria-label") || document.getElementById(p.getAttribute("aria-labelledby"))?.textContent, role: p.getAttribute("role")}; }, panel);
+        if (!got.in || !got.name || got.role !== "dialog") problems.push(`the panel ${panel} has no name or does not take the keyboard: ${JSON.stringify(got)}`);
+        await page.keyboard.press("Escape");
+        if (await page.locator("#" + panel).isVisible() || await is(() => document.activeElement.id) !== opener) problems.push(`Escape does not close ${panel} and give the keyboard back to ${opener}`);
+      }
+      await line("real");
+      await press('#real [data-panel="sources-panel"]');
+      if (!await page.locator("#sources-panel").isVisible()) problems.push("the sources are not one tap inside What is real?");
+      await shut(page);
+
+      // The eight things most visitors come to do. 1: go to a place by its name.
+      const at = () => is(() => ({...cvilleWalk.ctx.state}));
+      await press("#whereButton");
+      await press('#placeList [data-key="rotunda"]');
+      await settled(page);
+      await need("the list of places does not lead to the Rotunda", at().then(a => Math.hypot(a.x + 4061, a.y + 347) < 700));
+      // 2: find an address, with one answer and with many. The tap lands on the first answer.
+      for (const words of ["Main", "215 E Main"]) {
+        const was = await at();
+        await press("#whereButton");
+        await page.locator("#search").fill(words);
+        await wait(() => document.querySelector("#results button"));
+        await page.waitForTimeout(500);
+        if (await page.locator("#whereList").isVisible()) problems.push("the list of places stays under the answers");
+        await clear(`the answers to "${words}"`);
+        await press("#results button");
+        await need(`a tap on the first answer to "${words}" does not open it`, wait(a => Math.hypot(cvilleWalk.ctx.state.x - a.x, cvilleWalk.ctx.state.y - a.y) > 500, was).then(() => is(() => !document.querySelector(".panel:not([hidden])"))));
+      }
+      // 3: read about a building. The card's close button stays while the card scrolls, and the card has both ways out.
+      await visit("#downtown-mall");
+      await need("a tap on a building opens no card", (async () => {
+        for (const [u, v] of [[0.85, 0.35], [0.8, 0.3], [0.7, 0.42], [0.1, 0.4], [0.6, 0.4], [0.5, 0.38], [0.65, 0.35], [0.75, 0.25], [0.9, 0.25], [0.55, 0.42]]) {
+          await (touch ? page.touchscreen.tap(w * u, h * v) : page.mouse.click(w * u, h * v));
+          await page.waitForTimeout(500);
+          if (await is(() => !document.querySelector("#info").hidden && cvilleWalk.ctx.W.selected?.row !== undefined)) return true;
+        }
+      })());
+      await aCard(page);
+      await page.waitForTimeout(500);
+      await clear("a building's card");
+      await shot("card");
+      await is(() => { const b = document.querySelector(".cardBody"); b.scrollTop = b.scrollHeight; });
+      const foot = await is(() => ["#info .close", "#info .spotted", "#info .photo"].filter(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !e.contains(hit); }));
+      if (foot.length) problems.push("at the end of a card, out of sight: " + foot);
+      // 8 (with the card open): report a mistake. The report carries the building's record.
+      await press("#info .spotted");
+      if (!/Card: .*(Structure: |GPIN: |parcel: )/.test(await is(() => new URL(document.querySelector("#reportIssue").href).searchParams.get("where")))) problems.push("a report from a card does not name the building's record");
+      await press("#reportClose");
+      await press("#info .close");
+      // 4: walk, run, stop, and turn at a corner.
+      await press("#walk");
+      await wait(() => cvilleWalk.modules.movement.walking());
+      await clear("while walking");
+      await press("#paceRun");
+      if (await is(() => cvilleWalk.modules.movement.pace()) !== 2) problems.push("Run does not run");
+      const from = await is(() => cvilleWalk.modules.movement.position());
+      await wait(a => { const p = cvilleWalk.modules.movement.position(); return Math.hypot(p.x - a.x, p.y - a.y) > 2; }, from);
+      // A frame walks a tenth of a second at most, so a computer that needs seconds for one takes minutes to the corner. Steps go most of the way.
+      await is(() => { const mv = cvilleWalk.modules.movement; for (let k = 0; k < 200 && !mv.corner(70).length; k++) mv.stepBy(8); });
+      await press("#walk");
+      await wait(() => document.querySelectorAll("#corner button").length > 1);
+      await clear("at a corner");
+      await shot("corner");
+      await press("#walk");
+      await need("no Turn around at a corner", wait(() => !document.querySelector("#turnBack").hidden).then(() => true));
+      await clear("standing at a corner");
+      const side = page.locator("#corner .right button, #corner .side:first-child button").first(), name = (await side.getAttribute("aria-label")).replace(/^\w+: |, toward.*/g, "");
+      await (touch ? side.tap() : side.click());
+      await need(`a tap on ${name} at the corner does not turn into it`, wait(n => cvilleWalk.modules.movement.street() === n, name).then(() => is(() => !cvilleWalk.modules.movement.walking())));
+      await page.waitForTimeout(500);
+      const way = await is(() => cvilleWalk.modules.movement.position().yaw);
+      if (await page.locator("#turnBack").isVisible()) {
+        await press("#turnBack");
+        await need("Turn around does not turn", wait(y => Math.cos(cvilleWalk.modules.movement.position().yaw - y) < -0.9, way).then(() => true));
+      }
+      // 5: see it from above, and come back.
+      await line("above");
+      await need("See it from above does not show the way back", wait(() => cvilleWalk.ctx.state.view === "roof" && [...document.querySelectorAll(".banner")].some(b => !b.hidden && b.textContent === "Back to the street")).then(() => true));
+      await clear("from above");
+      await press(".banner:not([hidden])");
+      if ((await at()).view !== "street") problems.push("Back to the street does not come back");
+      // 6: another year, with a card open too, and back to today.
+      await visit("#downtown-mall");
+      await line("past");
+      await wait(() => !document.querySelector("#then").hidden && !document.querySelector('#then [data-year="1907"]').hidden);
+      await clear("Go back in time");
+      await press('#then [data-year="1907"]');
+      await wait(() => cvilleWalk.modules.then.on() === 1907 && cvilleWalk.stats().settled);
+      await clear("Go back in time, in 1907");
+      await shot("1907");
+      await aCard(page);
       await page.waitForTimeout(600);
-      await clear(what, "#results button");
-      if (size === UPRIGHT) await shot("search-" + words.length);
-      const at = await page.evaluate(() => { const r = document.querySelector("#results button").getBoundingClientRect(), {x, y, view} = cvilleWalk.ctx.state; return {tap: [r.left + Math.min(110, r.width / 2), r.top + r.height / 2], x, y, view}; });
-      await page.touchscreen.tap(...at.tap);
-      await page.waitForTimeout(1200);
-      const now = await page.evaluate(() => ({x: cvilleWalk.ctx.state.x, y: cvilleWalk.ctx.state.y, view: cvilleWalk.ctx.state.view, open: !!document.querySelector("#results button")}));
-      if (Math.hypot(now.x - at.x, now.y - at.y) < 500 || now.view !== at.view || now.open) problems.push(`${what}: a tap on the first answer does not open it: ${JSON.stringify(now)}`);
+      await clear("a card in 1907");
+      await need("a card covers the way back to today", wait(() => { const on = e => e?.checkVisibility() && (r => e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))(e.getBoundingClientRect()); return on(document.querySelector('#then [data-year="0"]')) || [...document.querySelectorAll(".banner")].some(b => /Back to today/.test(b.textContent) && on(b)); }).then(() => true));
+      await press("#info .close");
+      await press('#then [data-year="0"]');
+      await wait(() => !cvilleWalk.modules.then.on());
+      await press("#yearsClose");
+      if (await page.locator("#years").isVisible()) problems.push("Go back in time does not close");
+      // 7: share this spot, and only what is on record.
+      await line("share");
+      if (!await page.locator("#share .photo").isVisible()) problems.push("Share this spot has no Street photo");
+      await shut(page);
+      await line("real");
+      await press("#records");
+      if ((await at()).mode !== "geometry") problems.push("the switch in What is real? does not show only records");
+      await press("#records");
+      await shut(page);
+
+      // The Rivanna Trail's card stays in reach with the years open.
+      await visit("#rivanna-trail");
+      await clear("on the trail");
+      await line("past");
+      await clear("on the trail, with the years open");
+      if (!await page.locator("#trailNext").isVisible()) problems.push("the years hide the trail's card");
+      await press("#yearsClose");
+      // Old links open what they always did.
+      if (!process.env.CI) for (const [link, what, test] of [["?view=roof#downtown-mall", "from above", () => cvilleWalk.ctx.state.view === "roof"], ["?year=1922#belmont", "in 1922", () => cvilleWalk.modules.time.year() === 1922],
+        ["?then=1907#downtown-mall", "in 1907", () => cvilleWalk.modules.then.on() === 1907], ["?proposal=1#940.0,-1560.0,140", "with the proposal", () => document.querySelector("#proposal").checkVisibility()],
+        ["?survey=1#downtown-mall", "with the sidewalk survey", () => document.querySelector("#survey").checkVisibility()]]) {
+        await visit(link);
+        await wait(test).catch(() => problems.push(`the link ${link} does not open ${what}`));
+        await clear("the link " + link);
+      }
+      await shot("survey");
+    } catch (e) {
+      problems.push(said(e));
+      await shot("failed");
     }
-    // The menus of the top bar still open over everything.
-    await visit("#rotunda", UPRIGHT);
-    for (const [menu, item] of [["#views", "#placeList button"], ["#display", "#displayPanel select"]]) {
-      await page.locator(`${menu}>summary`).click();
-      await clear(`the menu ${menu}`, item);
-      await page.locator(`${menu}>summary`).click();
-    }
-    // The years: the year, its close button and, where there is room, the street stay in view.
-    await visit("?year=1922#vinegar-hill", SIDEWAYS);
-    await onSizes(async (size, wide) => {
-      await clear(`the years at ${size}`, "#yearsClose", "#yearPlay", "#yearNow", "#yearRange", ...WALK, ...(wide ? BAR : []));
-      await toEnd(`the years at ${size}`, "#years", "#years .small");
-    });
-    await shot("years");
-    await page.locator("#yearsClose").click();
-    // The row of old years, on today and on 1920, and a note that shows for a moment.
-    for (const year of ["today", "1920"]) {
-      await onSizes(size => clear(`the row of old years on ${year} at ${size}`, ...THEN, ...BAR, ...WALK, "#nextTurn"));
-      if (year === "today") await page.locator(THEN[1]).click();
-      await page.waitForTimeout(1500);
-    }
-    await shot("then");
-    await page.locator(THEN[0]).click();
-    await page.waitForFunction(() => { const r = document.querySelector("#notice").getBoundingClientRect(); return r.width && /today/.test(document.querySelector("#notice").textContent); }, null, {timeout: 5000 * SLOW}).catch(() => problems.push("no note says that the city is drawn as it is today"));
-    await clear("the row of old years under the note", ...THEN);
-    // A building's card.
-    await visit("?view=roof#downtown-mall", SIDEWAYS);
-    await page.evaluate(() => {
-      const {modules, card} = cvilleWalk, at = modules.movement.position();
-      card(modules.buildings.near(at.x, at.y, 300)[0]);
-    });
-    await onSizes(size => clear(`a building's card at ${size}`, "#info h2", "#info .close", ...THEN, ...BAR, ...WALK));
-    await shot("card");
-    // The proposal for 5th Street can be read to its end.
-    await visit("?proposal=1#940.0,-1560.0,140", SIDEWAYS);
-    await page.evaluate(() => (document.querySelector("#proposal details").open = true));
-    await onSizes(async size => {
-      await clear(`the proposal at ${size}`, "#proposal h2", "#proposal .close", ...BAR, ...WALK);
-      await toEnd(`the proposal at ${size}`, "#proposal", "#proposal details>:last-child");
-    });
-    await shot("proposal");
-  } catch (e) {
-    problems.push(e.message.split("\n")[0]);
+    await report("the first screen at " + size, page, problems);
   }
-  await report("a phone, upright and held sideways", page, problems);
 }
 
-if (places.includes("screens")) await screenChecks();
-for (const place of places.filter(p => p !== "screens")) {
+// By keyboard (from Open Belmont): cards and dialogs give the focus back, the walk says where you are, and letter keys can be turned off.
+async function keyboardChecks(page, problems, visit) {
+  await visit("#downtown-mall");
+  const focused = () => page.evaluate(() => document.activeElement.id || document.activeElement.tagName);
+  const press = async (selector, key = "Enter") => {
+    await page.locator(selector).focus();
+    await page.keyboard.press(key);
+    await page.waitForTimeout(200);
+  };
+  const back = async (what, want) => {
+    const got = await focused();
+    if (got !== want) problems.push(`after ${what}, the keyboard is on ${got}, not ${want}`);
+  };
+  // The first Tab lands on the view, which shows it: a line all round, with nothing over it.
+  await page.keyboard.press("Tab");
+  const ring = await page.evaluate(() => { const s = getComputedStyle(document.body, "::after"); return [document.activeElement.id, s.content, s.borderTopWidth, s.position].join(); });
+  if (ring !== 'scene,"",4px,fixed') problems.push("the first Tab shows no focus on the view: " + ring);
+  await page.evaluate(() => drawCity());
+  await page.screenshot({path: join(options.out, "keyboard-first.jpg"), type: "jpeg", quality: 80});
+  // Each thing that can be pressed has a name for a screen reader.
+  const named = async what => {
+    const cdp = await page.context().newCDPSession(page), {nodes} = await cdp.send("Accessibility.getFullAXTree");
+    for (const n of nodes.filter(n => !n.ignored && /^(button|link|textbox|searchbox|checkbox|combobox|slider|switch|option|application|dialog|DisclosureTriangle)$/.test(n.role?.value) && !String(n.name?.value || "").trim())) {
+      const {node} = await cdp.send("DOM.describeNode", {backendNodeId: n.backendDOMNodeId});
+      problems.push(`${what}: a ${n.role.value} has no name: <${node.localName} ${(node.attributes || []).join(" ").slice(0, 80)}>`);
+    }
+    await cdp.detach();
+  };
+  const scene = await page.evaluate(() => cvilleWalk.ctx.renderer.domElement.id || "CANVAS"), view = scene === "CANVAS" ? "canvas:not(#overview)" : "#" + scene;
+  await press("#map");
+  await named("the city map");
+  await page.keyboard.press("Escape");
+  await back("the city map", "map");
+  for (const id of ["openTravel", "reportOpen"]) {
+    await press("#menuButton");
+    await named("the Menu");
+    await press("#" + id);
+    await named(id);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    await back(id, "menuButton");
+  }
+  for (const id of ["where", "settings", "weather", "real"]) {
+    await press(id === "where" ? "#whereButton" : "#menuButton");
+    if (id !== "where") await press(`#menuList [data-panel=${id}]`);
+    await named(id);
+    await page.keyboard.press("Escape");
+  }
+  // Enter on the view reads the building ahead. Its card takes the keyboard, and closing it gives it back.
+  await press(view);
+  await back("Enter on the view", "info");
+  await named("a building's card");
+  await page.keyboard.press("ArrowDown");
+  if (!await page.locator("#info").isVisible()) problems.push("an arrow key in the card walked and closed it");
+  await press("#info .close");
+  await back("closing the card", scene);
+  await press("#whereButton");
+  await page.locator("#search").fill("Main");
+  await page.waitForFunction(() => document.querySelector("#search").getAttribute("aria-activedescendant") && /result/.test(document.querySelector("#announce").textContent), null, {timeout: 15000 * SLOW}).catch(() => problems.push("the answers are not told to a screen reader"));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => cvilleWalk.modules.movement.goPlace(-3339, -487, 0));
+  await page.waitForFunction(() => /The Corner/.test(document.querySelector("#announce").textContent), null, {timeout: 30000 * SLOW}).catch(() => problems.push("a move to the Corner is not announced"));
+  // A key counts only when a frame is drawn while it is down, and a machine without a graphics card may draw one a second.
+  const frames = n => page.evaluate(n => new Promise(done => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), n);
+  // Letter keys off: M opens no map and W walks nowhere.
+  await page.evaluate(() => document.querySelector("#letters").click());
+  await page.locator(view).focus();
+  const at = () => page.evaluate(() => JSON.stringify(cvilleWalk.modules.movement.position())), from = await at();
+  await page.keyboard.press("m");
+  await page.keyboard.down("w");
+  await frames(5);
+  await page.keyboard.up("w");
+  if (await page.locator("#cityMap").isVisible() || await at() !== from) problems.push("letter keys still act when turned off");
+  await page.evaluate(() => document.querySelector("#letters").click());
+  await page.keyboard.down("w");
+  await page.waitForFunction(from => JSON.stringify(cvilleWalk.modules.movement.position()) !== from, from, {timeout: 15000 * SLOW}).catch(() => problems.push("W does not walk"));
+  await page.keyboard.up("w");
+  // The extra walking buttons, and the end of a street: its note goes with a jump.
+  await page.evaluate(() => document.querySelector("#extrasSwitch").click());
+  const over = await overlaps(page);
+  if (over.length || !await page.locator("#extras").isVisible()) problems.push("the extra walking buttons: " + (over.join(", ") || "not there"));
+  await page.evaluate(() => document.querySelector("#extrasSwitch").click());
+  await page.evaluate(() => { cvilleWalk.ctx.emit("notice", "End of this street. Press Turn around."); });
+  await page.evaluate(() => cvilleWalk.modules.movement.goPlace(2591, -2218, 0));
+  await page.waitForTimeout(300);
+  if (await page.locator("#notice").isVisible() && /End of this street/.test(await page.locator("#notice").innerText())) problems.push("End of this street stays after a jump");
+}
+
+if (places.includes("keyboard")) {
+  const {page, problems} = await open();
+  await sparing(page);
+  await page.setViewportSize({width: 1280, height: 800});
+  const visit = async link => {
+    await page.goto(`${origin}/walk/${link}`);
+    await settled(page);
+  };
+  await keyboardChecks(page, problems, visit).catch(e => problems.push(said(e)));
+  await report("the walk without a mouse", page, problems);
+}
+const isScreens = p => /^screens(-|$)/.test(p);
+for (const p of places.filter(isScreens)) await screenChecks(p.split("-")[1]);
+for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));
@@ -371,7 +586,7 @@ for (const place of places.filter(p => p !== "screens")) {
       for (const [key, want] of [["west-main", 0], [place, 1920]]) {
         await choose(key);
         await turned(want);
-        if (await year() !== want) problems.push(`the Places menu opens ${key} in ${await year() || "today's city"}`);
+        if (await year() !== want) problems.push(`the list of places opens ${key} in ${await year() || "today's city"}`);
       }
       const address = () => page.evaluate(() => location.search + location.hash);
       await page.evaluate(() => document.querySelector('#then [data-year="0"]').click());
@@ -384,40 +599,34 @@ for (const place of places.filter(p => p !== "screens")) {
       await page.evaluate(() => document.querySelector('#then [data-year="0"]').click());
       await turned(0);
     }
-    // The place bar names the street the walker is on, in full, and clear of the buttons above it.
+    // Under the round map stands the street the walker is on, in full.
     const bar = await page.evaluate(() => {
-      const el = document.querySelector("#vicinity b"), box = document.querySelector("#placeBar").getBoundingClientRect(), next = document.querySelector("#nextPlace"), mv = cvilleWalk.modules.movement, street = mv.street();
-      const above = Math.max(...[...document.querySelectorAll("header .card, #views>summary")].map(e => e.getBoundingClientRect()).filter(r => r.height && r.height < 60).map(r => r.bottom));
+      const el = document.querySelector("#vicinity b"), box = document.querySelector("#map").getBoundingClientRect(), mv = cvilleWalk.modules.movement, street = mv.street();
       const p = mv.position(), [here, ft] = cvilleWalk.ctx.data.manifest.places.map(q => [q.name, Math.hypot(q.point[0] / 10 - p.x, q.point[1] / 10 - p.y)]).sort((a, b) => a[1] - b[1])[0];
-      return {street, here: ft < 1500 ? here : "", near: mv.away() > 60, text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth || next.scrollWidth > next.clientWidth, over: box.top < above, out: box.left < 0 || box.right > innerWidth};
+      return {street, here: ft < 1500 ? here : "", near: mv.away() > 60, text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth + 1 && el.textContent.length < 22, out: box.left < 0 || box.right > innerWidth || box.bottom > innerHeight};
     });
-    // The key of Records only is clear of the other panels, and stays so where the window is narrower.
+    // Records only says so at the top, with the way back, and its key is in What is real?.
     if (options.mode === "geometry") {
-      for (const w of width >= 791 ? [800, 1080, width] : [width]) {
-        await page.setViewportSize({width: w, height});
-        const covered = () => page.evaluate(() => {
-          const at = s => document.querySelector(s).getBoundingClientRect(), key = at("#geoKey");
-          return ["#placeBar", "#helpers", "header"].filter(s => { const r = at(s); return r.width && key.left < r.right && key.right > r.left && key.top < r.bottom && key.bottom > r.top; }).concat(key.width && key.left >= 0 && key.right <= innerWidth ? [] : ["the edge of the window"]);
-        });
-        let hit = await covered();
-        for (let k = 0; hit.length && k < 20 * SLOW; k++) await page.waitForTimeout(250), hit = await covered(); // the panels move down with the row of buttons, a frame later
-        if (hit.length) problems.push(`the key of Records only is under ${hit.join(" and ")} at ${w} px`);
-      }
+      if (!/Only what is on record/.test(await page.locator("#banners").innerText())) problems.push("nothing on the screen says that only records are shown");
+      await menu(page, "real");
+      if (!await page.locator("#geoKey").isVisible() || await page.locator("#records").getAttribute("aria-checked") !== "true") problems.push("What is real? has no key of Records only, or its switch is off");
+      await shut(page);
     }
-    // The row of buttons fits the window at the widths where its layout changes.
+    // Nothing of the first screen lies on anything at the widths where its layout changes.
     if (place === "downtown-mall" && width >= 791 && options.mode !== "geometry") {
-      for (const w of [800, 960, 985, 1055, 1110, 1140]) {
+      for (const w of [570, 700, 800, 960, 1180, 1190]) {
         await page.setViewportSize({width: w, height});
-        const right = await page.evaluate(() => Math.round(document.querySelector("#display").getBoundingClientRect().right));
-        if (right > w) problems.push(`the Display button ends ${right - w} px past the edge of a window ${w} px wide`);
+        await page.waitForTimeout(200);
+        const over = await overlaps(page);
+        if (over.length) problems.push(`on the first screen at ${w} px: ${over.join(", ")}`);
       }
       await page.setViewportSize({width, height});
     }
     // A phone shortens some words, such as "Street" to "St". A street with the place's own name, such as West Main Street, shows as the place.
     const short = {Street: "St", Avenue: "Ave", Road: "Rd", Square: "Sq", Parkway: "Pkwy", Boulevard: "Blvd", Drive: "Dr", Lane: "Ln", Place: "Pl", Terrace: "Ter", Court: "Ct", Northwest: "NW", Northeast: "NE", Southwest: "SW", Southeast: "SE"};
     const wanted = width < 791 ? bar.street.split(" ").map(w => short[w] || w).join(" ") : bar.street;
-    if (bar.street && bar.text !== (bar.street === bar.here ? bar.street : (bar.near ? "Near " : "") + wanted)) problems.push(`the place bar says "${bar.text}", not "${wanted}"`);
-    if (bar.cut || bar.over || bar.out) problems.push("the place bar is cut off or covered: " + bar.text);
+    if (bar.street && bar.text !== (bar.street === bar.here ? bar.street : (bar.near ? "Near " : "") + wanted)) problems.push(`the name under the round map is "${bar.text}", not "${wanted}"`);
+    if (bar.cut || bar.out) problems.push("the name under the round map is cut off: " + bar.text);
     if (/^(the-corner|west-main)$/.test(place) && options.mode !== "geometry") {
       // Benches, planters and the rest are built a tile at a time once the trees and the shop names are in.
       const pieces = () => Object.values(cvilleWalk.modules.life.stats().plan.shopStreets || {}).reduce((a, n) => a + n, 0) > 60;
@@ -516,7 +725,7 @@ for (const place of places.filter(p => p !== "screens")) {
       if (rail.banks < 20 || rail.open) problems.push("a walker can go into the bank of the railway: " + JSON.stringify(rail));
     }
     if (place === "the-corner") {
-      // Away from the street the bar says "Near". The bar is written a few times a second, or once a frame on a slow computer.
+      // Away from the street the name says "Near". It is written a few times a second, or once a frame on a slow computer.
       const off = await page.evaluate(async () => {
         const mv = cvilleWalk.modules.movement, said = () => document.querySelector("#vicinity b")?.textContent || "", wait = ms => new Promise(r => setTimeout(r, ms));
         mv.goPlace(-3339, -487, 0);
@@ -530,22 +739,22 @@ for (const place of places.filter(p => p !== "screens")) {
         }
         return "";
       });
-      if (!/^Near ./.test(off)) problems.push(`the place bar says "${off}" away from the street, not "Near"`);
+      if (!/^Near ./.test(off)) problems.push(`the name under the round map is "${off}" away from the street, not "Near"`);
     }
     const read = await cards(page);
     problems.push(...read.bad);
     if (!read.kinds) problems.push("no building card could be opened");
     if (place === "downtown-mall") {
       if (!read.estimated) problems.push("no building with an Overture height near the Downtown Mall to check");
-      // "What is real?" is in view with no menu open, and gives the landing page's lists.
-      await page.locator("#whatIsReal").click({trial: true});
-      await page.locator("#whatIsReal").click();
-      const here = await realLists(page, "#realDialog .real-lists");
-      if (!await page.locator("#realDialog").isVisible() || !here.length || (listed.length && here.join() !== listed.join())) problems.push("the walk's What is real? is not the landing page's list");
+      // "What is real?" gives the landing page's lists.
+      await menu(page, "real");
+      const here = await realLists(page, "#real .real-lists");
+      if (!await page.locator("#real").isVisible() || !here.length || (listed.length && here.join() !== listed.join())) problems.push("the walk's What is real? is not the landing page's list");
       await page.screenshot({path: join(options.out, `real-${options.size}.jpg`), type: "jpeg", quality: 80});
-      await page.locator("#realClose").click();
+      await shut(page);
       // A shop is found by its name, and choosing it leads there and opens what is known of it.
       const back = await page.evaluate(() => ({...cvilleWalk.ctx.state}));
+      await page.locator("#whereButton").click();
       await page.locator("#search").fill("mudhouse");
       await page.waitForFunction(() => /Mudhouse[\s\S]*Cafe, /.test(document.querySelector("#results").innerText), null, {timeout: 8000 * SLOW}).catch(() => problems.push("the search does not find a shop by its name"));
       await page.screenshot({path: join(options.out, `search-${options.size}.jpg`), type: "jpeg", quality: 80});
@@ -559,10 +768,12 @@ for (const place of places.filter(p => p !== "screens")) {
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
       if (await sound() !== "false") problems.push("sound is on at a first visit");
+      await page.locator("#menuButton").click();
       await page.locator("#sfx").click();
       if (await sound() !== "true" || !await page.evaluate(() => JSON.parse(localStorage.getItem("open-cambridge.sfx.v1")).on)) problems.push("the sound button does not turn sound on");
       await page.locator("#sfx").click();
       if (await sound() !== "false") problems.push("the sound button does not turn sound off");
+      await shut(page);
       // A tap can land on a tree or the sky, so try a few spots: one must open a card with its historic district.
       const facts = () => /architectural design control district/.test(document.querySelector("#parcelFacts")?.innerText || "");
       let found = false;
@@ -620,6 +831,7 @@ for (const place of places.filter(p => p !== "screens")) {
       await page.screenshot({path: join(options.out, `drain-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
       const where = () => page.evaluate(() => (({x, y}) => [x, y])(cvilleWalk.modules.movement.position()));
+      await page.evaluate(() => document.querySelector("#info .close")?.click()); // on a phone the round map waits while a card is open
       const from = await where(), wide = await page.locator("#map").click().then(() => page.locator("#cityCanvas").boundingBox());
       await page.waitForFunction(() => cvilleWalk.modules.ui.cityMap().view().buildings, null, {timeout: 15000 * SLOW});
       await page.waitForTimeout(400);
@@ -739,8 +951,7 @@ for (const place of places.filter(p => p !== "screens")) {
         if (!await page.locator("#travel").isVisible()) problems.push("a tap on the departures board opens nothing");
         else await page.locator("#travelClose").click();
       }
-      await page.locator("#views summary").click();
-      await page.locator("#openTravel").click();
+      await menu(page, "openTravel");
       const stood = await page.evaluate(() => cvilleWalk.modules.movement.position().yaw);
       await page.keyboard.press("ArrowLeft", {delay: 300});
       await page.keyboard.press("m");
@@ -772,7 +983,7 @@ for (const place of places.filter(p => p !== "screens")) {
       const details = () => page.waitForFunction(() => cvilleWalk.modules.buildings.stats().relief?.boxes, null, {timeout: 15000 * SLOW}).then(h => h.jsonValue());
       const drawn = options.mode === "geometry" ? 0 : await details();
       const before = await state();
-      await page.locator("#yearsButton").click();
+      await menu(page, "past");
       await page.locator("#yearRange").fill("1920");
       await page.waitForFunction(() => /buildings standing today were here/.test(document.querySelector("#yearCount").textContent), null, {timeout: 15000 * SLOW});
       await page.waitForTimeout(1500);
@@ -890,7 +1101,7 @@ for (const place of places.filter(p => p !== "screens")) {
       await page.evaluate(() => cvilleWalk.modules.movement.stepBy(1e6));
       await page.waitForFunction(() => /stretch ends here/.test(document.querySelector("#trailSays").textContent), null, {timeout: 10000 * SLOW}).catch(() => problems.push("the end of a stretch is not said"));
       if (!await page.locator("#trail a[href='https://www.rivannatrails.org']").isVisible()) problems.push("the trail card has no link to the Foundation's map");
-      if (await page.locator("#nextTurn").isVisible()) problems.push("the Turn button shows on the trail");
+      if (await page.locator("#corner button").count()) problems.push("the trail offers a street to turn into");
       await page.screenshot({path: join(options.out, `trail-end-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
       await page.locator("#trailNext").click();
       await settle();
@@ -1071,6 +1282,7 @@ for (const place of places.filter(p => p !== "screens")) {
         return {old: old.length, today: list.length - old.length, hidden: list.filter(r => modules.then.hidesRow(r.row)).length, link: ctx.link().includes("then=" + (year || "")), ground: !!ctx.world.getObjectByName("The city in " + year)};
       }, [x, y, year]);
       const settle = year => page.waitForFunction(([x, y, year]) => cvilleWalk.modules.then.on() === year && cvilleWalk.stats().settled && cvilleWalk.modules.buildings.near(x, y, 500).some(r => r.row >= 1e6) === !!year, [x, y, year], {timeout: 90000 * SLOW, polling: 500}).catch(() => problems.push(place + " does not turn to " + (year || "today")));
+      await menu(page, "past");
       await page.waitForFunction(years => !document.querySelector("#then").hidden && [...document.querySelectorAll("#then [data-year]")].filter(b => !b.hidden).map(b => b.dataset.year).join() === years, ["0", ...Object.keys(OLD.years)].join(), {timeout: 15000 * SLOW}).catch(() => {});
       const offered = await page.evaluate(() => [...document.querySelectorAll("#then [data-year]")].filter(b => !b.hidden).map(b => b.dataset.year).join());
       if (!await page.locator("#then").isVisible() || offered !== ["0", ...Object.keys(OLD.years)].join()) problems.push(`the switch at ${place} offers ${offered || "nothing"}`);
@@ -1099,6 +1311,7 @@ for (const place of places.filter(p => p !== "screens")) {
         await page.locator('#then [data-year="0"]').click();
         await settle(0);
         const now = await state(0);
+        await page.locator("#yearsClose").click();
         if (now.old || now.today < (OLD.back || 20) || now.link || now.ground) problems.push(place + " does not come back to today: " + JSON.stringify(now));
       }
     }
@@ -1122,35 +1335,31 @@ for (const place of places.filter(p => p !== "screens")) {
       await page.screenshot({path: join(options.out, `ramp-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     }
     // The two ways out of the walk (report.mjs). Their addresses are read, never opened.
+    await menu(page, "share");
     const out = await page.evaluate(() => {
-      const {ctx, modules} = cvilleWalk, photo = document.querySelector("#photo"), press = e => photo.dispatchEvent(new Event(e));
+      const {ctx, modules} = cvilleWalk, photo = document.querySelector("#share .photo"), says = () => document.querySelector("#share .photoSays").textContent;
       document.querySelector("#info .close")?.click(); // no card
-      press("focus");
+      photo.dispatchEvent(new Event("focusin", {bubbles: true}));
       const pano = new URL(photo.href || location.href), [lat, lon] = (pano.searchParams.get("viewpoint") || "").split(",").map(Number);
       document.querySelector("#reportOpen").click();
       const issue = new URL(document.querySelector("#reportIssue").href), mail = document.querySelector("#reportMail").href;
       const open = document.querySelector("#report").open, spot = /#at=(-?[\d.]+),(-?[\d.]+),(\d+)/.exec(issue.searchParams.get("where"));
       document.querySelector("#reportClose").click();
-      const box = document.querySelector("#helpers").getBoundingClientRect(), covered = [...document.querySelectorAll("#photo,#reportOpen")].some(e => {
-        const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        return !e.contains(hit);
-      });
       modules.movement.setView("roof");
-      const above = {href: photo.getAttribute("href"), disabled: photo.getAttribute("aria-disabled"), says: document.querySelector("#photoSays").textContent};
+      const above = {href: photo.getAttribute("href"), disabled: photo.getAttribute("aria-disabled"), says: says()};
       modules.movement.setView("street");
       return {pano: pano.href, lat, lon, heading: Number(pano.searchParams.get("heading")), want: Math.round(ctx.state.heading) % 360, rel: photo.rel + " " + photo.target,
-        issue: issue.origin + issue.pathname, title: issue.searchParams.get("title"), form: issue.searchParams.get("template"), mail, open, body: issue.searchParams.get("where"), spot: spot && spot.slice(1).map(Number), covered, inside: box.left >= 0 && box.right <= innerWidth, above};
+        issue: issue.origin + issue.pathname, title: issue.searchParams.get("title"), form: issue.searchParams.get("template"), mail, open, body: issue.searchParams.get("where"), spot: spot && spot.slice(1).map(Number), above};
     });
     if (!out.pano.startsWith("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=") || !(out.lat > 37.9 && out.lat < 38.2 && out.lon > -78.6 && out.lon < -78.3) ||
       out.heading !== out.want || out.rel !== "noopener _blank") problems.push("the street photo link is wrong: " + out.pano);
     if (!out.open || out.issue !== "https://github.com/qfennessy/opencharlottesville/issues/new" || !/^Mistake near ./.test(out.title) || !out.spot || out.form !== "mistake.yml" || !/&from=report(\n|$)/.test(out.body) || !out.mail.startsWith("mailto:qfennessy@gmail.com?subject=") || !out.mail.includes("%23at%3D"))
       problems.push("the mistake report is wrong: " + JSON.stringify([out.issue, out.title, out.spot, out.mail]));
     if (!/^    id: where$/m.test(await readFile(new URL("../.github/ISSUE_TEMPLATE/mistake.yml", import.meta.url), "utf8"))) problems.push("the report fills a box that the GitHub form does not have");
-    if (out.covered || !out.inside) problems.push("the Street photo and mistake buttons are covered or off the screen");
     // The words follow the walker twice a second, later on a slow machine. An earlier test may have sent the walker to the Mall.
-    const words = await page.waitForFunction(() => { const {x, y} = cvilleWalk.ctx.state; return /indoor/.test(document.querySelector("#photoSays").textContent) === (x > 2200 && x < 3490 && Math.abs(y + 2109 + (x - 2242) * 0.4016) < 60); }, null, {timeout: 10000 * SLOW, polling: 250}).catch(() => null);
-    if (!words) problems.push("the words by the Street photo button are wrong: " + await page.evaluate(() => [document.querySelector("#photoSays").textContent, cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, location.hash].join(" ")));
-    if (out.above.href !== null || out.above.disabled !== "true" || !/Street view/.test(out.above.says)) problems.push("the street photo link is not off above the roofs: " + JSON.stringify(out.above));
+    const words = await page.waitForFunction(() => { const {x, y} = cvilleWalk.ctx.state; return /indoor/.test(document.querySelector("#share .photoSays").textContent) === (x > 2200 && x < 3490 && Math.abs(y + 2109 + (x - 2242) * 0.4016) < 60); }, null, {timeout: 10000 * SLOW, polling: 250}).catch(() => null);
+    if (!words) problems.push("the words by the Street photo button are wrong: " + await page.evaluate(() => [document.querySelector("#share .photoSays").textContent, cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, location.hash].join(" ")));
+    if (out.above.href !== null || out.above.disabled !== "true" || !/street level/.test(out.above.says)) problems.push("the street photo link is not off above the roofs: " + JSON.stringify(out.above));
     if (out.spot) {
       // The link in the report puts the walker back on that spot, facing the same way. A card's records come along.
       const back = await page.evaluate(async ([lat, lon, heading]) => {
@@ -1164,7 +1373,7 @@ for (const place of places.filter(p => p !== "screens")) {
         for (let u = 0.9; u > 0 && !body; u -= 0.1) for (let v = 0.35; v < 0.6 && !body; v += 0.05) {
           cvilleWalk.pick(innerWidth * u, innerHeight * v);
           if (ctx.W.selected?.row === undefined) continue;
-          document.querySelector("#reportOpen").click();
+          document.querySelector("#info .spotted").click();
           body = new URL(document.querySelector("#reportIssue").href).searchParams.get("where");
           document.querySelector("#reportClose").click();
         }

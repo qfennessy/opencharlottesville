@@ -123,7 +123,7 @@ export function createProposal(ctx) {
     $("#proposalToday").setAttribute("aria-pressed", String(!proposed));
     $("#proposalPlan").setAttribute("aria-pressed", String(proposed));
     const geometry = ctx.state.mode !== "illustrated";
-    $("#proposalSays").textContent = geometry ? "Geometry shows records only, and a proposal is not a record. Choose Illustrated to compare."
+    $("#proposalSays").textContent = geometry ? "Only what is on record is shown now, and a proposal is not a record. Show the rest to compare."
       : proposed ? `Proposed: two bike lanes of 6 ft and a 4 ft buffer with posts. That leaves one southbound lane of about ${plan.lane.toFixed(0)} ft. The right-turn lane at Cleveland Avenue is painted out: one of two choices the City showed.`
         : "Today: two southbound lanes and a painted bike lane, on a road about 26 ft wide. Its lane lines are estimated.";
     $("#proposalRide").hidden = !shown();

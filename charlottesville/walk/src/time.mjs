@@ -7,7 +7,7 @@
 // Every building mesh carries `era` (its year, and the height of its foot), and one shared uniform holds the
 // chosen year, so moving the slider redraws no geometry. A building rises only in play, after its year.
 //
-// Interface: createTime(ctx) -> {wire(), frame(dt, now), on(), past(), ages(), moving(), gone(row), colour(row),
+// Interface: createTime(ctx) -> {wire(), enter(), leave(old), sign(), stop(), isOpen(), frame(dt, now), on(), past(), ages(), moving(), gone(row), colour(row),
 //   built(row), year(), last, version(), dress(group), mapNote()}; eraMaterial(material). Emits "year" when the year or the
 //   colours change, and "shade" when the shadows are due.
 const FIRST = 1800, OPENS_AT = 1950, RISE = 3; // years a building takes to rise in play
@@ -127,7 +127,7 @@ export function createTime(ctx) {
     range.value = year;
     range.setAttribute("aria-valuetext", today ? "Today" : String(year));
     $("#yearNow").textContent = today ? "Today" : year;
-    $("#yearCount").textContent = !ready ? "Loading the years…" : today ? `${number(n)} buildings have a year on record` : `${number(n)} building${n === 1 ? "" : "s"} standing today ${n === 1 ? "was" : "were"} here`;
+    $("#yearCount").textContent = !on ? "Move the line to see which of today’s buildings stood when." : !ready ? "Loading the years…" : today ? `${number(n)} buildings have a year on record` : `${number(n)} building${n === 1 ? "" : "s"} standing today ${n === 1 ? "was" : "were"} here`;
     $("#yearPlay").setAttribute("aria-label", playing ? "Pause" : "Play the years");
     $("#yearPlay").classList.toggle("on", playing);
     $("#yearPlay path").setAttribute("d", playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z");
@@ -165,9 +165,6 @@ export function createTime(ctx) {
     if (value === on) return;
     on = value;
     playing = false;
-    $("#years").hidden = !on;
-    $("#yearsButton").setAttribute("aria-pressed", String(on));
-    $("#yearsButton").classList.toggle("on", on);
     year = on ? Math.max(FIRST, Math.min(last, first)) : last;
     apply(performance.now());
     if (!on || ready) return;
@@ -183,23 +180,48 @@ export function createTime(ctx) {
     apply(performance.now());
   }
 
+  // "Go back in time" in the Menu: one panel for the years and, where there is one, the city of an old map (then.mjs).
+  // The two are never on together, and closing it brings back today.
+  const bar = show => ($("#years").hidden = !show);
+  function enter() {
+    bar(true);
+    if (ctx.get("then").on()) show();
+    else open(true);
+    $("#yearRange").focus({preventScroll: true});
+  }
+  function leave(old = true) { // old: put away the city of an old map too
+    bar(false);
+    open(false);
+    if (old) ctx.get("then").set(0);
+  }
+  /** What the button at the top says while another year is on and this panel is not in sight, or "". */
+  function sign() {
+    const y = ctx.get("then").on() || (on && past() ? year : 0);
+    return (!y && !(on && ages)) || $("#years").checkVisibility() ? "" : `${y || "Coloured by age"} · Back to today`;
+  }
+
   function wire() {
     const range = $("#yearRange");
     range.min = FIRST;
     range.max = last;
     $("#ageKey").innerHTML = KEY;
-    $("#yearsButton").addEventListener("click", () => open(!on));
     $("#yearsClose").addEventListener("click", () => {
-      open(false);
-      $("#yearsButton").focus({preventScroll: true});
+      leave();
+      $("#menuButton").focus({preventScroll: true});
     });
+    $("#years").addEventListener("keydown", e => e.code !== "Escape" && e.stopPropagation()); // the keys here do not walk
     range.addEventListener("input", () => {
       if (playing) play(false);
-      setYear(Number(range.value));
+      if (!on) open(true, Number(range.value));
+      else setYear(Number(range.value));
     });
-    $("#yearPlay").addEventListener("click", () => play(!playing));
+    $("#yearPlay").addEventListener("click", () => {
+      if (!on) open(true, last);
+      play(!playing);
+    });
     $("#yearAges").addEventListener("change", e => {
       ages = e.target.checked;
+      if (!on) open(true, last);
       apply(performance.now());
     });
     $("#yearLink").addEventListener("click", async () => {
@@ -211,10 +233,8 @@ export function createTime(ctx) {
         ctx.get("ui").notice("Copy this link: " + link, 12000);
       }
     });
-    // The round map and the turn button move up over the panel on a phone (walk.css).
-    if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty("--years", ($("#years").offsetHeight ? $("#years").offsetHeight + 8 : 0) + "px")).observe($("#years"));
     ages = !!ctx.state.ages;
-    if (ctx.state.year || ages) open(true, ctx.state.year || last);
+    if (ctx.state.year || ages) bar(true), open(true, ctx.state.year || last);
   }
 
   function frame(dt, t) {
@@ -240,6 +260,6 @@ export function createTime(ctx) {
     }
   }
 
-  return {wire, frame, mapNote, past, gone, colour, built, dress, year: () => year, last, on: () => active(), ages: () => on && ages,
+  return {wire, enter, leave, sign, stop: () => open(false), isOpen: () => !$("#years").hidden, frame, mapNote, past, gone, colour, built, dress, year: () => year, last, on: () => active(), ages: () => on && ages,
     moving: () => active() && (playing || performance.now() - changedAt < 350), version: () => version};
 }
