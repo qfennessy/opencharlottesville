@@ -101,6 +101,17 @@ export function createWalls(footprints, cell = 100) {
     return { dist, px, py, inside };
   }
 
+  // The corners of the footprints near a place: [x, y], for what is longer than a walker.
+  function corners(x, y, r) {
+    const out = [], seen = new Set();
+    for (const a of [x - r, x, x + r]) for (const b of [y - r, y, y + r]) for (const f of around(a, b)) {
+      if (seen.has(f)) continue;
+      seen.add(f);
+      for (const polygon of f[3]) for (const ring of polygon) for (let i = 0; i < ring.length; i += 2) if (Math.abs(ring[i] / 10 - x) < r && Math.abs(ring[i + 1] / 10 - y) < r) out.push([ring[i] / 10, ring[i + 1] / 10]);
+    }
+    return out;
+  }
+
   function stride(x, y, dx, dy) {
     const from = probe(x, y);
     let u = x + dx,
@@ -123,5 +134,5 @@ export function createWalls(footprints, cell = 100) {
     for (let i = 0; i < n; i++) [x, y] = stride(x, y, dx / n, dy / n);
     return [x, y];
   }
-  return { move, inside: (x, y) => probe(x, y).inside };
+  return { move, inside: (x, y) => probe(x, y).inside, probe, corners };
 }

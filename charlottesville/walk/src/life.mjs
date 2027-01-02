@@ -134,6 +134,7 @@ export function createLife(ctx) {
   };
   const ABOUT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
   let stations = null, plan = null;
+  const PIECES = {bench: [3, 1], hydrant: [0.6, 0.6], bin: [1, 1], rack: [2.2, 0.5], meter: [0.3, 0.3], newsbox: [0.8, 0.8], sign: [0.2, 0.2], mailbox: [0.9, 0.9], planter: [1.5, 1.5], table: [1.6, 1.6], cafe: [2.8, 2.8], board: [1, 0.7]}; // ft from the middle to the edges, along and across
   const signalSets = new Map(); // tile key -> [signal {set, s}]
   const near = new THREE.Group();
   near.name = "street life";
@@ -506,6 +507,7 @@ export function createLife(ctx) {
       }
       const s = signalClear(c.s0);
       if (s.key === c.key) continue;
+      c.s = s;
       c.tile.remove(c.m.group);
       const sets = signalSets.get(c.tileKey) || [];
       const at = sets.indexOf(c.m);
@@ -529,7 +531,7 @@ export function createLife(ctx) {
     const sets = [];
     for (const s0 of plan.signalsByTile.get(t.key) || []) {
       const s = signalClear(s0);
-      const c = {s0, key: s.key, tile: group, tileKey: t.key, n: 0, m: {group: new THREE.Group(), set() {}}};
+      const c = {s0, s, key: s.key, tile: group, tileKey: t.key, n: 0, m: {group: new THREE.Group(), set() {}}};
       signalChecks.push(c);
       if (!s.approaches.length) continue;
       c.m = signalMeshes(THREE, s, stand, phone);
@@ -605,6 +607,7 @@ export function createLife(ctx) {
         plan.shops.get(k).spans.push(...v.spans);
       }
       f.slots = [];
+      f.items = [];
       // Kerbside pieces keep clear of the lamps in and beside this tile too.
       const lampsNear = plan.lamper.box(t.i * 1000 - 40, t.j * 1000 - 40, (t.i + 1) * 1000 + 40, (t.j + 1) * 1000 + 40);
       const items = kerbsidePlan(plan.g, [...sides.values()].filter(v => !shopStreet(v.e)), {avoid: [...plan.kerbAvoid, ...lampsNear.map(o => [o.x, o.y, 3.5])], drives: plan.drives, walks: plan.walks,
@@ -620,6 +623,7 @@ export function createLife(ctx) {
         else if (it.kind === "rack") it.detail = it.seed % 2 === 0;
       }
       plan.counts.kerbside += items.length;
+      f.items = [...items, ...extra].filter(o => kept(o, 8));
       for (const it of extra) (plan.counts.shopStreets ||= {})[it.kind] = (plan.counts.shopStreets[it.kind] || 0) + 1;
       const groups = [fittingMeshes(THREE, items.filter(o => kept(o, 8)), stand, ctx.phone(), LIFE_ILLUSTRATIONS.kerbside), fittingMeshes(THREE, extra.filter(o => kept(o, 8)), stand, ctx.phone(), LIFE_ILLUSTRATIONS.shops)].filter(Boolean);
       f.group = groups.length ? new THREE.Group() : null;
@@ -2418,6 +2422,24 @@ export function createLife(ctx) {
         cars: [...parkedDrawn.filter(close).map(q => body(q, q.half, 3.2, 0)),
           ...cars.filter(c => c.at && close(c.at)).map(c => body({...c.at, h: c.shown}, c.len / 2, c.bike ? 1.2 : c.len > 20 ? 4.2 : 3.2, c.v)),
           ...buses.filter(b => b.at).map(b => body({x: b.at[0], y: b.at[1], h: b.at[2]}, 20, 4.3, b.v)).filter(close)]};
+    },
+    /** What stands fixed in the streets near a point, for a car: [{x, y, h, half, wide}]. Nothing of it where it is not drawn. */
+    fixed(x, y, r) {
+      if (!near.visible || !plan) return [];
+      const out = [], close = o => Math.abs(o.x - x) < r && Math.abs(o.y - y) < r, post = (x, y, half) => out.push({x, y, h: 0, half, wide: half});
+      for (const l of plan.lamper.box(x - r, y - r, x + r, y + r)) if (standing(l)) post(l.x, l.y, 0.4);
+      for (const t of tilesNear(x, y, r)) {
+        for (const c of signalChecks) if (c.tileKey === t.key) for (const a of c.s.approaches) if (close({x: a.post[0], y: a.post[1]})) post(...a.post, 0.4);
+        for (const o of plan.namesByTile.get(t.key) || []) if (close(o) && kept(o, 12) && !paved(o)) post(o.x, o.y, 0.25);
+        for (const o of plan.stopsByTile.get(t.key) || []) if (close(o)) post(o.x, o.y, 0.25);
+        for (const o of [...(plan.fittingsByTile.get(t.key) || []).filter(o => kept(o, 8)), ...(fronts.get(t.key)?.items || []), ...(mall.has(t.key) ? mallTiles.get(t.key).items : [])]) {
+          if (!close(o)) continue;
+          const [half, wide] = PIECES[o.kind] || [1, 1];
+          out.push({x: o.x, y: o.y, h: o.kind === "bench" && o.detail ? Math.atan2(o.detail[0], o.detail[1]) : Math.atan2(-(o.v ?? 0), o.u ?? 1), half, wide});
+        }
+        if (mall.has(t.key)) for (const l of mallTiles.get(t.key).lamps) if (close(l)) post(l.x, l.y, 0.4);
+      }
+      return out;
     },
     mode() {
       signalSets.clear();

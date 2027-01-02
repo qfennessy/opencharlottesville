@@ -22,7 +22,7 @@ export async function runOver({tries = 200, ms = 50000, seed = 1} = {}) {
     for (let k = 0; k < 40 && !c; k++) {
       // On any side of them, or where they are about to walk.
       const on = k % 2 && Math.hypot(q.vx, q.vy) > 0.5, a = on ? Math.atan2(q.vx, q.vy) + rand() * 0.6 - 0.3 : rand() * 2 * Math.PI, r = on ? 8 + rand() * 24 : rand() * 32, x = q.x + r * Math.sin(a), y = q.y + r * Math.cos(a), z = road().level(x, y, W.ctx.data.terrain.surface(x, y)), t = {x, y, z, h: rand() * 2 * Math.PI, steer: 0};
-      if (Math.hypot(x - home.x, y - home.y) < 300 && road().ok({...t}, {...t}) || r < 6 && road().at(x, y, z)) c = t;
+      if (Math.hypot(x - home.x, y - home.y) < 300 && road().ok({...t}) || r < 6 && road().at(x, y, z)) c = t;
     }
     if (!c) continue;
     const way = /ahead/.test(what) ? 1 : /back/.test(what) ? -1 : 0, later = what.startsWith("stands,") ? 1 + rand() * 3 : 0, long = later ? later + 5 : 3.5, dt = [1 / 60, 1 / 60, 1 / 30, 1 / 12][Math.floor(rand() * 4)], side = what.endsWith("turning") ? (rand() < 0.5 ? "left" : "right") : null;

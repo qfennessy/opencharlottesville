@@ -1,22 +1,23 @@
 // A car to drive. It is a game: how it drives (car-physics.mjs) is no record of any car, and no traffic rule is enforced. The streets are the record's.
 //
-// - It stays on the pavement on record, and on the level of the street it is on (car-road.mjs). Curbs, walls, parked cars and trees stop it.
+// - It goes over curbs, sidewalks and grass, and stays on the level of the street it is on (car-road.mjs). Walls, trees, poles, other cars and water stop it, and it can always get away from them.
 // - Nobody gets hurt: it brakes by itself for people and other cars, and stands until they have gone.
 // - It waits where the city has not loaded, and goes slower while it loads.
 // - Who gets out stands on the sidewalk, and the car stays where it is. The others drive round it.
-// - It makes no sound.
+// - Its sound is made here (car-sound.mjs), and is off until somebody turns on the walk's sound, in the card or the Menu.
 //
 // The cars are three of our own (charlottesville/cars, Open Cars). It is a file of its own, which flight.mjs loads when it is chosen.
 // Interface: createDrive(ctx) -> {start(), stop(), flying(), frame(dt, now), leave(), ...}
 import * as THREE from "three";
 import {CARS, carAt, carStick, drive} from "./car-physics.mjs";
 import {START, createRoad} from "./car-road.mjs";
+import {createCarSound} from "./car-sound.mjs";
 import {CARS as MODELS} from "./cars.mjs";
-import {createCockpit, keysElsewhere, savePicture, stick} from "./cockpit.mjs";
+import {createCockpit, keysElsewhere, reachedByTab, savePicture, stick} from "./cockpit.mjs";
 import {panelOpen, somethingOpen} from "./keys.mjs";
 import {along, bodyGap, clash, driveGraphSteps} from "./life-streets.mjs";
 
-const KEYS = {KeyW: "go", ArrowUp: "go", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "hand"};
+const KEYS = {KeyW: "go", ArrowUp: "go", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "hand", KeyH: "horn"};
 const RAD = Math.PI / 180, MPH = 15 / 22, FT_PER_M = 3.28084, LOADING = 44, JAM = 20; // JAM: s that the car stands while somebody presses Go. LOADING: ft/s, 30 mph, the most while streets near the car load
 const IDLE = {go: 0, brake: 0, steer: 0, hand: false}, ORDER = Object.keys(CARS);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), near = (v, to, rate, dt) => to + (v - to) * Math.exp(-rate * dt), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -24,13 +25,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), near = (v, to, rate, dt)
 export function createDrive(ctx) {
   const {camera, scene, data, W} = ctx, $ = id => document.getElementById(id), life = () => ctx.get("life"), move = () => ctx.get("movement"), say = (t, ms) => ctx.get("ui").notice(t, ms);
   const seat = createCockpit(ctx, {id: "drive", label: "Drive a car", car: true,
-    pads: `<div data-stick="steer"><i></i><small>steer</small></div><p><button type="button" data-foot="go">Go</button><button type="button" data-foot="brake">Brake</button></p>`,
+    pads: `<div data-stick="steer"><i></i><small>steer</small></div><button type="button" class="horn">Horn</button><p><button type="button" data-foot="go">Go</button><button type="button" data-foot="brake">Brake</button></p>`,
     help: `Hold Go to drive. Hold Brake to stop, and longer to back up. Round pad: steer.<span class="more"> It brakes for people by itself. This is a game, not how a real car drives.</span>`,
-    keys: "W go · S brake, then back up · A D steer · Space handbrake<br>It brakes for people by itself. This is a game, not how a real car drives.",
+    more: `<button type="button" class="ear" id="driveSound" aria-pressed="false" title="Sound of the whole walk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/></svg><span>Sound</span></button>`,
+    keys: "W go · S brake, then back up · A D steer · Space handbrake · H horn<br>It brakes for people by itself. This is a game, not how a real car drives.",
     acts: [["Kind", "Change car", "Take another car, while this one stands"], ["Back", "Back on street", "Put the car back on the nearest street (R)"], ["Eye", "From the seat", "See what the driver sees (V)"], ["Picture", "Picture", "Save a picture"]]});
-  const held = new Set(), pads = {}, models = {};
+  const held = new Set(), pads = {}, models = {}, noise = () => ctx.get("sound"), sound = createCarSound(() => noise()?.out());
   let road = null, steps = null, kind = ORDER[0], car = null, from = null, waiting = null, view = null, guest = null, left = null;
-  let trackAt = 0, toldAt = 0, wrongFor = 0, stuckFor = 0, lookedAt = 0, warned = false, jammed = 0;
+  let trackAt = 0, toldAt = 0, wrongFor = 0, stuckFor = 0, lookedAt = 0, hitAt = 0, warned = false, jammed = 0;
   const driving = () => !!waiting || !!car && !left;
 
   // ---------- the cars ----------
@@ -91,7 +93,7 @@ export function createDrive(ctx) {
         const c = {...carAt(p.x + dy * off, p.y - dx * off, Math.atan2(dx, dy)), street: e.name};
         c.z = ctx.get("decks").level(c.x, c.y, dx, dy) ?? data.terrain.surface(c.x, c.y);
         road.update(c, performance.now());
-        if (road.ok(c) && !(roomy && road.things().bodies.some(b => clash({...c, half: CARS[kind].long / 2 + 8, wide: CARS[kind].wide / 2}, b)))) {
+        if (road.ok(c) && road.paved(c) && !(roomy && road.things().bodies.some(b => clash({...c, half: CARS[kind].long / 2 + 8, wide: CARS[kind].wide / 2}, b)))) {
           c.free = road.free(e, at, way, off, c.z);
           if (c.free >= START) return c;
           if (!(most?.free >= c.free)) most = c;
@@ -110,6 +112,7 @@ export function createDrive(ctx) {
     view = {orbit: 0, up: 0, zoom: 1, seat: false, yaw: s.heading * RAD, far: 20};
     waiting = {since: performance.now(), tried: 0};
     warned = false;
+    say("Getting your car ready…", 120000); // until it is there, or what went wrong is said
     fetchModel(kind).catch(() => {
       if (!waiting) return;
       delete asked[kind];
@@ -122,7 +125,8 @@ export function createDrive(ctx) {
         view.orbit = wrap(view.orbit + dx * 0.005);
         view.up = clamp(view.up + dy * 0.004, view.seat ? -0.5 : -0.12, view.seat ? 0.5 : 1);
       },
-      zoom(k) { view.zoom = clamp(view.zoom / k, 0.6, 3); }});
+      zoom(k) { view.zoom = clamp(view.zoom / k, 0.6, 3); },
+      where: () => (car ? [car.x, car.y, 0] : [from.x, from.y, 0])});
     eye(false);
   }
   /** The streets for cars. The street life has them, but with records only there is none, so they are worked out here, some each frame. */
@@ -163,7 +167,9 @@ export function createDrive(ctx) {
   /** Ends the drive. The car stays, if there is one. */
   function stop(go = null) {
     if (!driving()) return;
+    if (waiting) say("Getting your car ready…", 300);
     waiting = null;
+    sound.stop();
     held.clear();
     for (const k in pads) delete pads[k];
     if (car) {
@@ -238,7 +244,7 @@ export function createDrive(ctx) {
 
   // ---------- keys, the pad, the pedals and the buttons ----------
 
-  const busy = e => keysElsewhere(e) || (e.code === "Space" && e.target.closest?.("button, a, summary"));
+  const busy = e => keysElsewhere(e) || (e.code === "Space" && reachedByTab(e.target.closest?.("button, a, summary")));
   addEventListener("keydown", e => {
     if (!driving() || e.metaKey || e.ctrlKey || e.altKey || busy(e)) return;
     if (/^Key/.test(e.code) && $("letters")?.checked === false) return; // Settings: letter keys off. The arrow keys and Space are left.
@@ -248,13 +254,33 @@ export function createDrive(ctx) {
     e.preventDefault();
     held.add(k);
   });
-  addEventListener("keyup", e => held.delete(KEYS[e.code]));
+  addEventListener("keyup", e => {
+    if (held.delete(KEYS[e.code]) && e.code === "Space") e.preventDefault(); // or a button that has the keyboard is pressed as the key comes up
+  });
   addEventListener("blur", () => held.clear());
   for (const [id, go] of [["driveStop", leave], ["driveKind", another], ["driveBack", back], ["driveEye", () => eye()], ["drivePicture", () => savePicture(ctx, "charlottesville-from-the-car.jpg")]])
     $(id).addEventListener("click", () => {
       go();
       if (driving() && matchMedia("(pointer:fine)").matches) ctx.renderer.domElement.focus({preventScroll: true});
     });
+  // The sound of the whole walk, on and off.
+  const ear = on => $("driveSound").setAttribute("aria-pressed", String(!!on));
+  ctx.on("sound", ear);
+  ear(noise()?.isOn());
+  $("driveSound").addEventListener("click", () => {
+    const on = noise().toggle();
+    if (on && noise().silent()) say(ctx.state.mode === "geometry" ? "There is sound only in the Illustrated view." : "Your device asks for less motion, so the walk stays silent.", 5000);
+    if (matchMedia("(pointer:fine)").matches) ctx.renderer.domElement.focus({preventScroll: true});
+  });
+  const horn = seat.pads.querySelector(".horn");
+  horn.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    horn.setPointerCapture(e.pointerId);
+    pads.horn = true;
+    if (!noise()?.isOn()) say("The sound is off. Turn it on with the button Sound.", 3500);
+  });
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) horn.addEventListener(end, () => delete pads.horn);
+  horn.addEventListener("contextmenu", e => e.preventDefault());
   stick(seat.pads.querySelector("[data-stick]"), at => {
     if (at) pads.steer = at[0];
     else if ("steer" in pads) {
@@ -275,6 +301,10 @@ export function createDrive(ctx) {
 
   // ---------- each frame ----------
 
+  const wheels = (c, kind) => {
+    const k = CARS[kind], w = k.wide / 2 - 0.5, s = Math.sin(c.h), o = Math.cos(c.h);
+    return [[k.front, -w], [k.front, w], [-k.rear, -w], [-k.rear, w]].map(([a, b]) => [c.x + s * a + o * b, c.y + o * a - s * b]);
+  };
   const rules = {
     ok(q) {
       q.z = road.level(q.x, q.y, q.z);
@@ -284,9 +314,11 @@ export function createDrive(ctx) {
     room: (q, way) => road.room(q, way, CARS[kind]),
     slope(q) {
       const s = Math.sin(q.h) * 5, c = Math.cos(q.h) * 5;
-      return clamp((road.level(q.x + s, q.y + c, q.z) - road.level(q.x - s, q.y - c, q.z)) / 10, -0.25, 0.25);
+      return clamp((road.level(q.x + s, q.y + c, q.z) - road.level(q.x - s, q.y - c, q.z)) / 10, -0.6, 0.6);
     },
+    soft: q => wheels(q, kind).filter(([x, y]) => road.soft(x, y, q.z)).length / 4,
   };
+  const ahead = c => { const f = CARS[kind].long / 2 + 1.5; return [c.x + Math.sin(c.h) * f, c.y + Math.cos(c.h) * f]; };
   const put = (id, text) => $(id).textContent !== text && ($(id).textContent = text);
   function frame(dt, now) {
     seat.frame();
@@ -309,7 +341,7 @@ export function createDrive(ctx) {
     stuckFor = by.go && !car.held && Math.abs(car.v) < 1 ? stuckFor + dt : 0;
     if (stuckFor > 2) {
       stuckFor = -6;
-      say(road.low(car) ? `That bridge is too low for the ${CARS[kind].name.toLowerCase()}. Hold Brake to back up.` : "That is the edge of the street. Hold Brake to back up, or choose Back on street.", 4500);
+      say(road.low(car) ? `That bridge is too low for the ${CARS[kind].name.toLowerCase()}. Hold Brake to back up.` : road.onMall(...ahead(car)) ? "Cars stay off the Downtown Mall. Hold Brake to back up." : road.wet(...ahead(car)) ? "That is water. Hold Brake to back up." : "Something is in the way. Hold Brake to back up.", 4500);
     }
     // In a line of cars that does not move, or behind somebody who stays.
     jammed = Math.abs(car.v) > 2 ? 0 : by.go ? jammed + dt : jammed;
@@ -317,7 +349,10 @@ export function createDrive(ctx) {
       jammed = 0;
       say("Nothing moves here. Back on street gets you out.", 6000);
     }
-    pose(car);
+    sound.frame(car, kind, by, rules.soft(car));
+    sound.horn(!waits && (held.has("horn") || !!pads.horn));
+    if (car.hit > 3 && now - hitAt > 400) (hitAt = now), sound.crash(car.hit);
+    pose(car, dt);
     follow(dt, now);
     if (now - trackAt > 250) {
       const against = Math.abs(car.v) > 4 && road.wrongWay(car.x, car.y, car.v < 0 ? car.h + Math.PI : car.h);
@@ -332,22 +367,38 @@ export function createDrive(ctx) {
     }
   }
 
+  const lifts = [0, 0, 0, 0], bumped = [false, false, false, false], sink = {z: 0, v: 0}, bump = v => sound.bump(v); // ft that each wheel stands above the street, and how far the body bounces
   const f = new THREE.Vector3(), r = new THREE.Vector3(), u = new THREE.Vector3(), basis = new THREE.Matrix4(), turn = new THREE.Quaternion(), tip = new THREE.Quaternion(), tilt = new THREE.Euler();
   /** Sets the car on the street, all four wheels on it, its body leaning in a bend. */
-  function pose(c) {
-    const k = CARS[kind], s = Math.sin(c.h), o = Math.cos(c.h), m = models[kind], z = (a, b) => road.level(c.x + s * a + o * b, c.y + o * a - s * b, c.z);
+  function pose(c, dt = 1) {
+    const k = CARS[kind], s = Math.sin(c.h), o = Math.cos(c.h), m = models[kind], up = wheels(c, kind).map(([x, y]) => road.lift(x, y, c.z));
+    // Each wheel climbs a curb, and the body on its springs follows.
+    for (let n = 0; n < 4; n++) {
+      const to = lifts[n] + clamp(up[n] - lifts[n], -6 * dt, 6 * dt);
+      if (Math.abs(up[n] - lifts[n]) > 0.2 && Math.abs(c.v) > 1 && !bumped[n]) (bumped[n] = true), (sink.v += (up[n] > lifts[n] ? -1 : 1) * Math.min(2.2, Math.abs(c.v) / 9)), bump(Math.abs(c.v));
+      else if (Math.abs(up[n] - lifts[n]) < 0.05) bumped[n] = false;
+      lifts[n] = to;
+    }
+    for (let t = Math.min(dt, 0.1); t > 0; t -= 1 / 120) (sink.v += (-190 * sink.z - 9 * sink.v) / 120), (sink.z = clamp(sink.z + sink.v / 120, -0.3, 0.3));
+    const z = (a, b) => road.level(c.x + s * a + o * b, c.y + o * a - s * b, c.z) + lifts[(a > 0 ? 0 : 2) + (b > 0 ? 1 : 0)];
     // Under each wheel. Three of them always stand on a plane. Where the street is twisted the springs give: two wheels come up a little and two go down.
-    const w = k.wide / 2 - 0.5, fl = z(k.front, -w), fr = z(k.front, w), rl = z(-k.rear, -w), rr = z(-k.rear, w);
-    const front = (fl + fr) / 2, rear = (rl + rr) / 2, L = k.front + k.rear, side = clamp((fr - fl + rr - rl) / (4 * w), -0.3, 0.3), twist = clamp((fr - fl - rr + rl) / 4, -0.7, 0.7);
-    f.set(s, clamp((front - rear) / L, -0.3, 0.3), -o).normalize();
+    // Measured twice, because the wheels of a car that leans stand closer together on the map.
+    let w = k.wide / 2 - 0.5, side = 0, front, rear, twist;
+    const L = k.front + k.rear;
+    for (let n = 0; n < 2; n++) {
+      w = (k.wide / 2 - 0.5) / Math.hypot(1, side);
+      const fl = z(k.front, -w), fr = z(k.front, w), rl = z(-k.rear, -w), rr = z(-k.rear, w);
+      (front = (fl + fr) / 2), (rear = (rl + rr) / 2), (side = clamp((fr - fl + rr - rl) / (4 * w), -0.9, 0.9)), (twist = clamp((fr - fl - rr + rl) / 4, -0.7, 0.7));
+    }
+    f.set(s, clamp((front - rear) / L, -0.6, 0.6), -o).normalize();
     r.set(o, side, s);
     u.crossVectors(r, f).normalize();
     r.crossVectors(f, u).normalize();
     turn.setFromRotationMatrix(basis.makeBasis(r, u, f.clone().negate()));
     turn.multiply(tip.setFromEuler(tilt.set(c.dip, 0, c.lean)));
-    m.pose(c.x, c.y, c.h, (front * k.rear + rear * k.front) / L, c.gone, turn);
+    m.pose(c.x, c.y, c.h, (front * k.rear + rear * k.front) / L + sink.z, c.gone, turn);
     for (const o of m.front) o.rotation.y = -c.steer;
-    for (const {o, y, turn} of m.wheels) o.position.y = y + turn * twist / FT_PER_M;
+    for (const {o, y, turn} of m.wheels) o.position.y = y + (turn * twist - sink.z) / FT_PER_M;
   }
 
   const eyeAt = new THREE.Vector3(), to = new THREE.Vector3();
@@ -388,15 +439,23 @@ export function createDrive(ctx) {
   }
 
   return {start, stop: leave, flying: driving, frame, leave, eye, back, another, held, pads,
+    sound,
     state: () => (car || waiting) && {...car, waiting: !!waiting, kind, view: {...view}, left: !!left},
     road: () => road,
     /** One step of a drive that nobody sees, for the checks. `alone`: with nobody else in the street. */
     step(c, by, dt, {k = kind, alone = false} = {}) {
       road.use(CARS[k]);
       road.update(c, performance.now(), alone);
-      const next = drive(c, k, {...IDLE, ...by}, dt, {...rules, ok(q) { q.z = road.level(q.x, q.y, q.z); return road.ok(q, c); }, room: (q, way) => road.room(q, way, CARS[k])});
+      const next = drive(c, k, {...IDLE, ...by}, dt, {...rules, ok(q) { q.z = road.level(q.x, q.y, q.z); return road.ok(q, c); }, soft: q => wheels(q, k).filter(([x, y]) => road.soft(x, y, q.z)).length / 4, room: (q, way) => road.room(q, way, CARS[k])});
       road.use(CARS[kind]);
       return next;
+    },
+    /** Whether a car of that kind can stand there, for the checks. */
+    fits(c, k = kind) {
+      road.use(CARS[k]);
+      const yes = road.ok(c);
+      road.use(CARS[kind]);
+      return yes;
     },
     /** A place to start from near a point, and the car there, for the checks. */
     lane, put(to) { Object.assign(car, {v: 0, u: 0, r: 0, steer: 0}, to); }};

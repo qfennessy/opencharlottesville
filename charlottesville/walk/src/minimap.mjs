@@ -132,7 +132,7 @@ export function createMinimap(ctx, canvas) {
 
   function draw(force) {
     if (!canvas.offsetWidth) return;
-    const ride = ctx.W.ride?.air && ctx.W.ride.where?.(), s = ride ? {x: ride[0], y: ride[1], yaw: facing(ctx.camera)} : ctx.get("movement").position();
+    const ride = ctx.W.ride?.where?.(), s = ride ? {x: ride[0], y: ride[1], yaw: facing(ctx.camera)} : ctx.get("movement").position();
     K = ride ? SIZE / spanAt(ride[2]) : FOOT;
     // A new picture only where the height changed by a quarter. In between, the one there is grows or shrinks.
     const want = ride ? SIZE / (spanAt(0) * 1.25 ** Math.ceil(Math.log(spanAt(ride[2]) / spanAt(0)) / Math.log(1.25) - 0.02)) : FOOT, zoomed = want !== drawnAt;

@@ -247,7 +247,7 @@ export function createUI(ctx) {
     const [best, d] = nearest();
     if (!best) return;
     const next = m.places[(m.places.indexOf(best) + (d < NEAR_PLACE ? 1 : 0)) % m.places.length];
-    const place = d < NEAR_PLACE ? best.name : "", name = mv().street(), phone = innerWidth < 791 || !!ctx.W.ride?.air; // in the air the pads leave less room on a computer, too
+    const place = d < NEAR_PLACE ? best.name : "", name = mv().street(), phone = innerWidth < 791 || !!ctx.W.ride?.where; // in the air and in the car the pads leave less room on a computer, too
     const street = name && name !== place && (mv().away() > OFF_STREET ? "Near " : "") + (phone ? shortName(name) : name);
     // Away from every place the line below the street, or the name itself where the street has none, says city or county.
     const at = mv().position(), inCity = !data.boundary?.length || inRings(at.x * 10, at.y * 10, data.boundary);

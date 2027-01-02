@@ -25,7 +25,7 @@ import {churchGroup, churchWalls} from "./churches.mjs";
 import {steepleGroup, steeplesTable} from "./steeples.mjs";
 import {skywalkGroup} from "./skywalks.mjs";
 import {homeBox, homesOf, rowFronts, rowsTable} from "./rowhouses.mjs";
-import {classOf, lotWall, frontsTable, roofsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
+import {classOf, lotWall, garageWay, frontsTable, roofsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, buildingName, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
@@ -243,6 +243,12 @@ export function createBuildings(ctx) {
     const rows = t.data.b.flatMap(b => (SCANNED.has(b[1]) ? [b] : roofParts(b[1] === ROTUNDA ? notched(b) : b, data.levels)));
     const style = ctx.style();
     const ground = data.terrain.surface;
+    /** The mapped streets for cars near a building, in ft. */
+    const carLines = b => {
+      const xs = b[5].flatMap(p => p[0].filter((_, k) => k % 2 === 0)), ys = b[5].flatMap(p => p[0].filter((_, k) => k % 2)), box = [Math.min(...xs) - 300, Math.min(...ys) - 300, Math.max(...xs) + 300, Math.max(...ys) + 300];
+      const meets = g => { let [a, c, d, e] = [Infinity, Infinity, -Infinity, -Infinity]; for (let k = 0; k < g.length; k += 2) (a = Math.min(a, g[k])), (d = Math.max(d, g[k])), (c = Math.min(c, g[k + 1])), (e = Math.max(e, g[k + 1])); return a < box[2] && d > box[0] && c < box[3] && e > box[1]; };
+      return (data.layers["osm:streets"] || []).filter(f => f.kind === "line" && !/^(pedestrian|footway|steps|path|cycleway)$/.test(f.tags?.highway)).flatMap(f => typeof f.g[0] === "number" ? [f.g] : f.g).filter(meets).map(g => g.map(v => v / 10));
+    };
     const group = new THREE.Group(), fronted = [];
     let planned = [];
     // A landmark drawn whole from its scan (scanned.mjs) takes the place of its building's shape.
@@ -264,6 +270,7 @@ export function createBuildings(ctx) {
         }
         p.drawn = drawnWalls(p); // first: it may cut a long wall
         p.front = frontWall(p, index);
+        if (p.decks) p.way = garageWay(p, carLines(b));
         p.church = churchWalls(p, steeples.get(b[0]));
         if (p.store) {
           // Three shops or more that OpenStreetMap maps in it make a row, and so does a smaller building with no name.

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {CARS, carAt, carStick, circle, drive, most, pickup, stopping} from "../charlottesville/walk/src/car-physics.mjs";
+import {squeal, turns} from "../charlottesville/walk/src/car-sound.mjs";
 import {areas, gapTo, yields} from "../charlottesville/walk/src/car-road.mjs";
 import {clash, goRound} from "../charlottesville/walk/src/life-streets.mjs";
 
@@ -47,6 +48,37 @@ test("it stays where it stands, on a hill too, and rolls out", () => {
     assert.equal(go({...carAt(0, 0, 0), v: 30}, kind, {}, 20).v, 0);
   }
   assert.ok(go(carAt(0, 0, 0), "van19", {go: 1}, 6, hill).v < go(carAt(0, 0, 0), "van19", {go: 1}, 6).v - 3); // slower uphill
+});
+
+test("grass is slow, and a steep hill stops no car at its foot", () => {
+  const grass = {...open, soft: () => 1}, hill = {...open, slope: () => 0.35}, bank = {...open, slope: () => 0.6, soft: () => 1};
+  for (const kind of KINDS) {
+    const on = go(carAt(0, 0, 0), kind, {go: 1}, 12, grass).v, road = go(carAt(0, 0, 0), kind, {go: 1}, 12).v;
+    assert.ok(on > 15 * MPH && on < 32 * MPH && on < road * 0.75, `${kind}: ${on / MPH} mph on grass, ${road / MPH} on the road`);
+    const up = go(carAt(0, 0, 0), kind, {go: 1}, 4, hill);
+    assert.ok(up.y > 3 && up.v < go(carAt(0, 0, 0), kind, {go: 1}, 4).v * 0.7, `${kind}: ${up.y} ft up a steep hill`);
+    assert.ok(go(carAt(0, 0, 0), kind, {go: 1}, 4, bank).v < 8, kind + " races up a bank");
+    assert.ok(go(carAt(0, 0, 0), kind, {brake: 1}, 4, bank).y < -3, kind + " does not back down a bank");
+  }
+});
+
+test("between two walls it gets out the way it came, however the wheel is turned", () => {
+  // A gap 0.5 ft wider than the car, closed in front. A turn on the spot would swing a corner into a wall.
+  for (const kind of KINDS) for (const steer of [0, 1, -1]) {
+    const {long, wide} = CARS[kind], half = wide / 2 + 0.25, out = c => [-1, -0.5, 0, 0.5, 1].flatMap(f => [-1, 1].map(w => [c.x + Math.sin(c.h) * f * long / 2 + Math.cos(c.h) * w * wide / 2, c.y + Math.cos(c.h) * f * long / 2 - Math.sin(c.h) * w * wide / 2])).filter(([x, y]) => y > 30 || y > 0 && Math.abs(x) > half);
+    const gap = {ok: c => !out(c).length, inward: c => { const o = out(c); return o.length ? {x: -Math.sign(o[0][0]) || 1, y: 0, ahead: 1, side: 0} : null; }};
+    const c = go(carAt(0, 30 - long / 2 - 0.1, 0), kind, {brake: 1, steer}, 4, gap);
+    assert.ok(c.y < 30 - long / 2 - 3, `${kind} ${steer}: ${c.y}`);
+  }
+});
+
+test("the engine turns faster with speed and with the pedal, and the tires are quiet on a calm drive", () => {
+  for (const kind of KINDS) {
+    assert.ok(turns(kind, 0, 0).rpm < 900 && turns(kind, 14, 1).rpm > 2000);
+    for (let v = 0; v < 90; v += 3) { const {rpm, gear} = turns(kind, v, 1); assert.ok(rpm > 700 && rpm < 5200 && gear >= turns(kind, Math.max(0, v - 3), 1).gear, `${kind} ${v}: ${rpm} ${gear}`); }
+    assert.equal(squeal({v: 30, r: 0.1, slide: false}, kind, {}), 0);
+    assert.ok(squeal({v: 30, r: 0.1, slide: true}, kind, {}) > 0.5);
+  }
 });
 
 test("steering is calmer at speed, and the handbrake lets the back go", () => {

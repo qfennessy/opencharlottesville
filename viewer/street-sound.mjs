@@ -810,6 +810,8 @@ export function createStreetSound({
     bird,
     step,
     stats,
+    /** For a sound made elsewhere (the walk's car): where it goes, and the noise there is. Null while nothing plays. */
+    out: () => (ctx && on && ctx.state === "running" ? { ctx, to: sfx, noise: noiseBuffer } : null),
   };
 }
 

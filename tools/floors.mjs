@@ -18,7 +18,7 @@ import {steeplesTable} from "../charlottesville/walk/src/steeples.mjs";
 import {opened, skywalksTable} from "../charlottesville/walk/src/skywalks.mjs";
 import {homeBox, homesOf, rowFronts, rowsTable} from "../charlottesville/walk/src/rowhouses.mjs";
 import {edgeGrid, streetSection} from "../charlottesville/walk/src/streets.mjs";
-import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, groundAlong, plan, porchLevels, porchRoof, porchSpan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
+import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, garageWay, groundAlong, plan, porchLevels, porchRoof, porchSpan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
 import {deckIndex} from "../charlottesville/walk/src/decks.mjs";
 import {cutLine} from "../charlottesville/walk/src/then.mjs";
@@ -72,6 +72,8 @@ const AIR = 1, OVER = 1; // feet that the foot of a wall, and the lowest outside
 let flights = 0, turned = 0, hanging = 0, banked = 0;
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 let porches = 0, high = 0; // porches, and those whose roof stands over the edge of the roof of the house
+let carLines = null, driveIns = 0;
+const onGround = (x, y) => carLines.some(g => { for (let i = 2; i < g.length; i += 2) { const dx = g[i] - g[i - 2], dy = g[i + 1] - g[i - 1], t = Math.max(0, Math.min(1, ((x - g[i - 2]) * dx + (y - g[i - 1]) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(g[i - 2] + dx * t - x, g[i - 1] + dy * t - y) < 26) return true; } return false; });
 let decks = 0, doors = 0, buildings = 0, shops = 0, plain = 0, blank = 0;
 const hung = [], HANGING = 0;
 const bad = new Map(), found = new Map(); // fronts drawn by hand -> [feet of wall they cover, whether one is the wall where the front begins]
@@ -139,6 +141,10 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       if (p.decks || p.shopWalls.length) drawn(b, p);
       if (p.decks) {
         decks++;
+        // Cars drive in where a mapped street leads to the wall: within 14 ft of it, and not over a lawn.
+        carLines ??= (raw["osm:streets"] || []).filter(f => f.kind === "line" && !/^(pedestrian|footway|steps|path|cycleway)$/.test(f.tags?.highway)).flatMap(f => typeof f.g[0] === "number" ? [f.g] : f.g).map(g => g.map(v => v / 10));
+        const way = garageWay(p, carLines), w = way && p.walls[way.wall];
+        if (way) driveIns++, onGround(w.x0 + (w.x1 - w.x0) * way.u / w.len, w.y0 + (w.y1 - w.y0) * way.u / w.len) || sunk(b, "a way into a parking garage without a street, feet long", 22);
         continue; // open decks have no windows to cover
       }
       if (p.trade?.doors) doors++;
@@ -195,7 +201,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       });
     }
 if (decks < 8 || doors < 30) bad.set("business kinds", {what: `only ${decks} parking garages and ${doors} repair garages or fire stations were found; feet missing`, ft: 0, at: []});
-console.log(`${buildings} buildings, ${decks} parking garages, ${doors} with roll-up doors, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
+console.log(`${buildings} buildings, ${decks} parking garages (${driveIns} with a way in from a mapped street), ${doors} with roll-up doors, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + (/missing|long/.test(what) ? "" : " ft from the ground") + " at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
 

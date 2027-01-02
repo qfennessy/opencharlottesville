@@ -2,12 +2,12 @@
 // the car: page.evaluate(drives, {...}), page.evaluate(route, {...}).
 
 /**
- * Random drives from where the car stands, held against what is on record and what is drawn: no corner of the car may come onto a sidewalk or into a
- * building, another car or a person, and it stays on its street or bridge. Returns what it met, and the faults.
+ * Random drives from where the car stands, held against what is on record and what is drawn: no corner of the car may come into a
+ * building, water, another car, a tree, a pole or a person, or onto the Mall, and it stays on the ground or its bridge. Returns what it met, and the faults.
  */
 export function drives({n, seed, secs = 25, kind = undefined}) {
   const W = window.cvilleWalk, {ctx, tiles, modules} = W, {data} = ctx, d = modules.flight.car(), start = d.state(), ground = data.terrain.surface;
-  const size = {hatch16: [13.9, 5.9], pickup94: [16.9, 6.1], van19: [18.3, 6.7]}[kind ?? start.kind], out = {steps: 0, ft: 0, bumps: 0, held: 0, slides: 0, decks: 0, back: 0, far: 0, faults: [], n: 0};
+  const size = {hatch16: [13.9, 5.9], pickup94: [16.9, 6.1], van19: [18.3, 6.7]}[kind ?? start.kind], out = {steps: 0, ft: 0, bumps: 0, held: 0, slides: 0, walks: 0, decks: 0, back: 0, far: 0, faults: [], n: 0};
   let r = seed;
   const random = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const inside = (rings, x, y) => {
@@ -56,12 +56,17 @@ export function drives({n, seed, secs = 25, kind = undefined}) {
       if (far > 120 / 30 + 0.6) fault("a jump of " + far.toFixed(1), c, was);
       if (![c.x, c.y, c.h, c.v].every(Number.isFinite)) { fault("no number", c, was); break; }
       if (far < 0.001) continue;
+      let walked = false;
       for (const [x, y] of points(c)) {
-        // Half a foot of it, or the thin end of a sidewalk between two places that the car asks for would count.
-        const walk = (a, b) => d.road().onWalk(a, b) && !d.road().outlined(a, b) && !d.road().mapped(a, b, {walk: true});
-        if (!deck && !road && walk(x, y) && [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([a, b]) => walk(x + a, y + b))) fault("on a sidewalk", c, was);
+        // Half a foot of it, or a thin end between two places that the car asks for would count.
+        for (const [what, there] of [["on the Mall", "onMall"], ["in water", "wet"]]) {
+          const on = (a, b) => d.road()[there](a, b) && !d.road().at(a, b, c.z);
+          if (!deck && !road && on(x, y) && [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([a, b]) => on(x + a, y + b))) fault(what, c, was);
+        }
+        if (d.road().onWalk(x, y) && !d.road().outlined(x, y)) walked = true;
         for (const h of houses) if (x * 10 > h.x0 && x * 10 < h.x1 && y * 10 > h.y0 && y * 10 < h.y1 && inside(h.rings, x * 10, y * 10)) fault("in building " + h.row, c, was);
       }
+      if (walked) out.walks++;
       const {people, bodies, posts} = d.road().things(), hit = (o, half, wide) => points(c).concat([[c.x, c.y]]).some(([x, y]) => {
         const a = (x - o.x) * Math.sin(o.h || 0) + (y - o.y) * Math.cos(o.h || 0), b = (x - o.x) * Math.cos(o.h || 0) - (y - o.y) * Math.sin(o.h || 0);
         return Math.abs(a) < half - 0.3 && Math.abs(b) < wide - 0.3;
@@ -70,7 +75,7 @@ export function drives({n, seed, secs = 25, kind = undefined}) {
         const a = Math.abs((p.x - c.x) * Math.sin(c.h) + (p.y - c.y) * Math.cos(c.h)), b = Math.abs((p.x - c.x) * Math.cos(c.h) - (p.y - c.y) * Math.sin(c.h));
         if (a < size[0] / 2 && b < size[1] / 2) fault("over a person", c, was);
       }
-      for (const b of [...bodies, ...posts]) if (Math.hypot(b.x - c.x, b.y - c.y) < 30 && hit(b, b.half, b.wide)) fault("in a car or a tree", c, was);
+      for (const b of [...bodies, ...posts]) if (Math.hypot(b.x - c.x, b.y - c.y) < 30 && hit(b, b.half, b.wide)) fault("in a car, a tree or a pole", c, was);
     }
   }
   for (const k of ["ft", "far"]) out[k] = Math.round(out[k]);
