@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {FAST, FLY, HIGH, WALK, flyFrame, flyJet, jetStick, suit} from "../viewer/jetpack.mjs";
+import {HURRY_S, flyWords, hurry} from "../charlottesville/walk/src/flykeys.mjs";
 import {footing, railAt} from "../charlottesville/walk/src/air.mjs";
 
 const idle = jetStick(new Set()), close = (a, b, by) => assert.ok(Math.abs(a - b) < by, `${a} is not near ${b}`);
@@ -144,4 +145,21 @@ test("nobody stands on water: the pack holds one over it, and on foot one stops 
   assert.ok(walker.landed && walker.y > 15 && walker.y <= 20, JSON.stringify(walker));
   assert.ok(fly({...over(60, 60, 60), dropping: true}, {}, 6, river).landed); // the bridge is no water
   assert.ok(fly({...held, z: 13}, {ahead: -1}, 8, river).y < 20); // and one flies back to the bank
+});
+
+test("ahead for two seconds is fast by itself, short pushes are not, and 60 mph is the most", () => {
+  let held = 0;
+  for (let t = 0; t < 1.9; t += 0.1) held = hurry(held, {ahead: 1}, 0.1);
+  assert.ok(held < HURRY_S);
+  assert.ok(hurry(held, {ahead: 0.8, turn: 1, lift: 1}, 0.2) >= HURRY_S); // turning and climbing do not end it
+  assert.equal(hurry(held, {ahead: 0}, 0.1), 0);
+  assert.equal(hurry(held, {ahead: 0.4}, 0.1), 0);
+  assert.ok(Math.abs(FAST * 15 / 22 - 60) < 1e-9);
+});
+
+test("the drone and the jet pack say the same about their keys and buttons", () => {
+  const [a, b] = [flyWords({home: "x", more: "y"}), flyWords({home: "z", more: "w"})];
+  assert.equal(a.pads, b.pads);
+  assert.equal(a.keys, b.keys);
+  assert.deepEqual(a.acts.map(v => v[1]), b.acts.map(v => v[1]));
 });

@@ -4,7 +4,7 @@
 // bridges, piers, water and roofs that slope (charlottesville/walk/src/air.mjs). Long steps are cut short, so that no thin wall is jumped over.
 //
 // Positions are local east and north feet, z is the height of the feet, and heading runs clockwise from grid north, in radians.
-export const HIGH = 600, FLY = 42, FAST = 98, WALK = 8.2, LEAP = 16; // ft over the ground at most, and ft a second
+export const HIGH = 600, FLY = 42, FAST = 88, WALK = 8.2, LEAP = 16; // ft over the ground at most, and ft a second (88 is 60 mph)
 const G = 32.2, CLIMB = 30, CLIMB_FAST = 46, SINK = 26, DROP = 72, STEP = 2, REACH = 0.9, OVER_WATER = 3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

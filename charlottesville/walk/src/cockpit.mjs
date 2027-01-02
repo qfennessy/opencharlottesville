@@ -1,16 +1,28 @@
 // What the drone, the jet pack and the car (drone.mjs, jetpack.mjs, drive.mjs) have in common: the bar with its buttons, the sticks for a thumb, a saved
 // picture, and what changes in the walk while somebody is in the air or in the car.
 //
-// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn, car}) -> {bar, pads, used(name, of), enter({look, zoom}), leave(go), frame(x, y), seen(dt)}
+// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn, car}) -> {bar, pads, crowd(), used(name, of), enter({look, zoom, where}), leave(go), frame(x, y), seen(dt)}
 //            turn(by): turns the flyer by so many radians. With it there is a compass (compass.mjs), and seen(dt) is called once the camera stands
+//            where(): [x, y, ft over the ground], for the round map
 //            stick(element, set): set([x, y]) from -1 to 1 while it is held, set(null) after
 //            savePicture(ctx, name)
 import {farPicture} from "./air.mjs";
 import {COMPASS_CSS, createCompass} from "./compass.mjs";
 import {panelOpen} from "./keys.mjs";
 
+const READ_MS = 8000;
+
 const CSS = `
-body.flying :is(#low,#corner,#map){display:none}
+body.flying :is(#low,#corner),body.flying:not(.aloft) #map{display:none}
+/* The round map in the air: in its corner with the pad beside it, over the pad where there is no room for both, and on a phone at the top. */
+body.aloft #map{z-index:5;bottom:max(26px,calc(var(--foot,18px) + 8px))}
+body.aloft #vicinity b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+@media (min-width:1240px) and (min-height:521px){body.aloft .flightPads{left:214px}body.aloft #vicinity{max-width:182px}}
+@media (max-width:1239px) and (min-height:521px){body.aloft #map{bottom:calc(var(--padsUp) + var(--stick) + 12px)}body.aloft #vicinity{max-width:200px}}
+@media (max-width:899px),(max-height:520px){body.aloft #map{top:calc(var(--edgeGap) + 60px);bottom:auto;justify-items:start}body.aloft #overview{width:88px;height:88px;border-width:2px}body.aloft #vicinity{max-width:118px;margin-top:-10px;padding:3px 8px;border-radius:8px}body.aloft #vicinity b{font-size:14px}body.aloft #vicinity small{font-size:12px}}
+@media (max-width:899px) and (min-height:521px){body.aloft #signals{left:136px;transform:none;justify-items:start;max-width:calc(100vw - 148px)}body.aloft #notice{max-width:100%}}
+@media (max-width:372px),(max-height:340px){body.aloft #overview{width:72px;height:72px}body.aloft #vicinity{max-width:104px}}
+@media (max-height:520px){body.aloft #map{top:calc(var(--edgeGap) + 54px);grid-auto-flow:column;align-items:center}body.aloft #vicinity{max-width:190px;margin:0 0 0 -6px}}
 body.flying{--stick:132px;--padsUp:max(30px,calc(var(--foot,18px) + 10px));--up:calc(max(var(--stick),var(--bar,120px)) + var(--padsUp) + 12px)}
 .flight{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:max(26px,calc(var(--foot,18px) + 8px));display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:14px;width:min(520px,calc(100vw - 340px))}
 .flight[hidden],.flightPads[hidden]{display:none}
@@ -22,7 +34,7 @@ body.flying{--stick:132px;--padsUp:max(30px,calc(var(--foot,18px) + 10px));--up:
 .flight .gold{background:#f6d08a}
 .flight .stop{background:var(--pine);color:#fff;padding:0 18px;white-space:nowrap}
 .flight .how{width:48px;flex:none}
-.flight p{margin:0;font-size:15px;line-height:1.35;color:#3d4b64}.flight p[hidden]{display:none}
+.flight p{margin:0;font-size:15px;line-height:1.35;color:#3d4b64}.flight p[hidden]{display:none!important}
 .flight .keys{text-align:center;font-size:14px}
 .flightPads{display:flex;justify-content:space-between;position:fixed;z-index:5;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:var(--padsUp);pointer-events:none}
 .flightPads div{position:relative;width:var(--stick);height:var(--stick);border-radius:50%;background:#fcf4e5b0;border:2px solid #fcf4e5;box-shadow:var(--shade);display:grid;place-items:center;pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -38,19 +50,32 @@ body.flying{--stick:min(132px,34vw);--up:calc(var(--padsUp) + var(--stick) + 20p
 .flight{bottom:calc(var(--padsUp) + var(--stick) + 12px);width:min(520px,calc(100vw - 20px));padding:8px 10px}
 }
 @media (max-width:899px) and (min-height:521px) and (max-height:700px){.flight{padding:6px 8px;gap:6px;bottom:calc(var(--padsUp) + var(--stick) + 8px)}.flight button{min-height:44px;font-size:15px}.flight .how{width:44px}}
+/* On a small phone the words about the pads take the place of the buttons, so the card stays as low as it is without them. */
+@media (max-width:899px) and (max-height:720px),(max-height:520px){.flight:has(.help:not([hidden])) .acts{display:none}.flight .help{display:flex;align-items:center;min-height:44px;font-size:14px;line-height:1.25}.flight .more{display:none}}
+@media (pointer:fine){.flight .acts{display:grid!important}.flight .help{display:none!important}}
 @media (max-width:372px){.flight .more{display:none}.flight output{gap:8px;font-size:14px}.flight output b{font-size:17px}.flight button{font-size:15px}.flight .how{width:44px}.flight .stop{padding:0 9px}}
 @media (max-height:520px){
 body.flying{--stick:min(120px,35vh)}
 .flight{bottom:var(--padsUp);width:min(440px,calc(100vw - 2*(var(--stick) + 24px)));padding:8px 10px;gap:6px}
 .flight button{font-size:15px;padding:0 2px;min-height:44px}.flight .stop{padding:0 12px}.flight .how{width:44px}
 .flight output{gap:10px;font-size:14px}.flight output b{font-size:17px}.flight .more{display:none}
-.flight p{font-size:14px;line-height:1.25}
 body.flying:is([data-panel],:has(:is(#info,#proposal,#survey):not([hidden]))) :is(.flight,.flightPads){display:none}
 }
 `;
 
 /** Whether a key belongs to a panel, a card or a box to type in, and not to the flight. */
 export const keysElsewhere = e => panelOpen() || !!e.target.closest?.("input, select, textarea, [contenteditable], .panel, .card:not(.flight)");
+
+// The buttons that somebody went to with Tab since the last press of a mouse or finger. Space presses those. On any other button that kept the keyboard,
+// such as the round map after its map was closed, Space flies, as it does on the view.
+const reached = new Set();
+let tab = false;
+if (typeof addEventListener === "function") {
+  addEventListener("keydown", e => (tab = e.key === "Tab"), true);
+  addEventListener("pointerdown", () => ((tab = false), reached.clear()), true);
+  addEventListener("focusin", e => tab && reached.add(e.target), true);
+}
+export const reachedByTab = button => reached.has(button);
 
 export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car = false}) {
   const {camera, W} = ctx, bar = document.createElement("div"), box = document.createElement("div");
@@ -82,24 +107,32 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car
   new ResizeObserver(() => bar.offsetHeight && document.body.style.setProperty("--bar", bar.offsetHeight + "px")).observe(bar); // on a phone a card stands over it
   // What the pads do, in words, by touch. It stays until each was used once, and the button with the question mark brings it back.
   const how = bar.querySelector(".how"), words = bar.querySelector(".help"), used = new Set();
+  let done = 0;
   const tell = on => {
+    clearTimeout(done);
     words.hidden = !on;
     how.setAttribute("aria-expanded", String(on));
   };
   how.addEventListener("click", () => tell(words.hidden));
-  let lens = null, picture = null, shift = "";
+  let lens = null, picture = null, shift = "", crowd = 1;
   /** The middle of the picture lies in the middle of what the card leaves free, or the card would hide the flyer. */
   function free() {
     const [w, h] = [innerWidth, innerHeight], up = bar.offsetHeight ? Math.round((h - bar.getBoundingClientRect().top) / 2) : 0, now = [w, h, up].join();
     if (now === shift) return;
     shift = now;
+    crowd = h / (h - 2 * up);
     camera.setViewOffset(w, h, 0, up, w, h);
   }
   return {
     bar, pads: box,
+    /** How many times higher the screen is than what the card leaves free. */
+    crowd: () => crowd,
     /** One of `of` pads was used. */
     used(name, of) {
-      if (used.add(name).size < of) return;
+      if (used.add(name).size < of) {
+        if (!words.hidden) done = setTimeout(tell, READ_MS, false); // somebody who needs only one pad is not left without the buttons
+        return;
+      }
       used.clear();
       tell(false);
     },
@@ -116,10 +149,11 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car
       W.ride = {on: true, air: !car, ...ride};
       ctx.emit("view", "street"); // the haze thins (light.mjs)
       document.body.classList.add("flying");
+      document.body.classList.toggle("aloft", !car);
       bar.hidden = box.hidden = false;
       compass?.show(true);
       used.clear();
-      tell(innerHeight > 700); // on a small screen the words would cover what one flies over. The pads have names, and ? brings the words
+      tell(true);
       ctx.renderer.domElement.focus({preventScroll: true});
     },
     /** Gives the walk back. go() puts the visitor somewhere; without it they stay where a jump just put them. */
@@ -133,7 +167,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car
       camera.clearViewOffset();
       shift = "";
       camera.rotation.z = 0;
-      document.body.classList.remove("flying");
+      document.body.classList.remove("flying", "aloft");
       bar.hidden = box.hidden = true;
       compass?.show(false);
       go?.();

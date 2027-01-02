@@ -1,5 +1,5 @@
 // A small camera drone over the city. How it flies, its shape and its camera are Open Cambridge's (viewer/drone*.mjs, MIT). Here are the
-// rules of this city, the buttons and the two sticks. The drone is a game: it is no record, and no weather moves it.
+// rules of this city, and the buttons. It is flown as the jet pack is (flykeys.mjs). The drone is a game: it is no record, and no weather moves it.
 //
 // - It stays as high over the ground, a bridge or a roof as the eyes of a person who stands there, and a step away from every wall
 //   (air.mjs). Only when it lands does it come lower. While it flies, every window has its blind down (viewer/rooms.js ocShut).
@@ -8,25 +8,21 @@
 // - Where the city below has not loaded yet, it waits.
 //
 // It is a file of its own, which flight.mjs loads when it is chosen. Interface: createDrone(ctx) -> {start(), stop(), flying(), frame(dt, now), ...}
-import {CEILING, GEAR, droneCamera, flyDrone, launch, mph, sticks} from "../../../viewer/drone.mjs";
+import {CEILING, GEAR, droneCamera, flyDrone, launch, mph} from "../../../viewer/drone.mjs";
 import {droneModel, roofMap} from "../../../viewer/drone-model.mjs";
 import {LOW_FT, createAir} from "./air.mjs";
-import {createCockpit, keysElsewhere, savePicture, stick} from "./cockpit.mjs";
-import {panelOpen, somethingOpen} from "./keys.mjs";
+import {createCockpit, savePicture} from "./cockpit.mjs";
+import {createHands, flyWords} from "./flykeys.mjs";
+import {panelOpen} from "./keys.mjs";
 
-const KEYS = {KeyW: "w", KeyS: "s", KeyA: "a", KeyD: "d", PageUp: "w", PageDown: "s", KeyQ: "a", KeyE: "d",
-  ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", ShiftLeft: "Shift", ShiftRight: "Shift"};
 const IDLE = {climb: 0, turn: 0, ahead: 0, side: 0, sport: false}, UP_FT = 13, RAD = Math.PI / 180;
 
 export function createDrone(ctx) {
   const {THREE, camera, scene, data, W} = ctx, $ = id => document.getElementById(id);
   const air = createAir(ctx, roofMap), move = () => ctx.get("movement"), say = (t, ms) => ctx.get("ui").notice(t, ms);
-  const seat = createCockpit(ctx, {id: "flight", label: "Fly the drone", turn: by => craft && (craft.yaw += by), pads: `<div data-stick="left"><i></i><small>up · turn</small></div><div data-stick="right"><i></i><small>fly</small></div>`,
-    help: `Left pad: up, down and turn. Right pad: fly. Push a pad to its edge to go fast.<span class="more"> Drag the view to look around.</span>`,
-    keys: "W S up and down · A D turn · arrow keys fly · Shift fast<br>With a mouse, drag the two round pads. At the edge they are fast.",
-    acts: [["Land", "Land", "Come down here"], ["Home", "Home", "Back to where you took off"], ["Eye", "Camera", "Look through the drone's camera (V)"], ["Picture", "Picture", "Save a picture"]]});
-
-  const held = new Set(), pads = {}, normal = new THREE.Vector3();
+  const seat = createCockpit(ctx, {id: "flight", label: "Fly the drone", turn: by => craft && (craft.yaw += by),
+    ...flyWords({home: "Back to where you took off", more: "Drag to look round."})});
+  const normal = new THREE.Vector3();
   let model = null, craft = null, view = null, from = null;
   let down = 0, landing = false, edge = false, toldAt = 0, lookedAt = 0, trackAt = 0, still = 0;
 
@@ -52,6 +48,7 @@ export function createDrone(ctx) {
     down = 1;
     landing = edge = false;
     seat.enter({
+      where: () => [craft.x, craft.y, craft.z - data.terrain.surface(craft.x, craft.y)],
       look(dx, dy) {
         lookedAt = performance.now();
         view.orbit -= dx * 0.005;
@@ -60,14 +57,13 @@ export function createDrone(ctx) {
       zoom(k) { view.zoom = Math.max(0.6, Math.min(4, view.zoom / k)); }});
     eye(false);
     say("Your drone is up. Let go and it waits in the air.", 5000);
-    ctx.emit("say", "Flying a drone. W and S go up and down, A and D turn, the arrow keys fly, Shift is faster. The button Stop flying brings you back to the street. The buttons Land, Home, Camera and Picture follow.");
+    ctx.emit("say", "Flying a drone. Hold Space to go up and Q to go down. W, A, S and D fly, the left and right arrows turn. Hold W for two seconds to go fast, or press Shift. J or the button Stop flying brings you back to the street. The buttons Land, Home, Look ahead and Picture follow.");
   }
   /** Ends the flight. `go` puts the visitor somewhere; without it they stay where a jump just put them. */
   function stop(go = null) {
     if (!craft) return;
     craft = null;
-    held.clear();
-    for (const k in pads) delete pads[k];
+    hands.clear();
     scene.remove(model.group);
     seat.leave(go);
   }
@@ -98,36 +94,9 @@ export function createDrone(ctx) {
     view.seat = on;
     view.orbit = view.elevation = 0;
     $("flightEye").setAttribute("aria-pressed", String(on));
-    $("flightEye").textContent = on ? "See the drone" : "Camera";
+    $("flightEye").textContent = on ? "From behind" : "Look ahead";
   }
-  // ---------- keys, sticks and buttons ----------
-
-  addEventListener("keydown", e => {
-    if (!craft || e.metaKey || e.ctrlKey || e.altKey || keysElsewhere(e)) return;
-    if (/^Key/.test(e.code) && $("letters")?.checked === false) return; // Settings: letter keys off. Page Up and Page Down climb and sink.
-    if (e.code === "KeyV" && !e.repeat) return somethingOpen() ? undefined : eye();
-    const k = KEYS[e.code];
-    if (!k) return;
-    e.preventDefault();
-    held.add(k);
-  });
-  addEventListener("keyup", e => held.delete(KEYS[e.code]));
-  addEventListener("blur", () => held.clear());
-  for (const [id, go] of [["flightStop", leave], ["flightLand", land], ["flightHome", home], ["flightEye", () => eye()], ["flightPicture", () => savePicture(ctx)]])
-    $(id).addEventListener("click", () => {
-      go();
-      if (craft && matchMedia("(pointer:fine)").matches) ctx.renderer.domElement.focus({preventScroll: true});
-    });
-  for (const box of seat.pads.querySelectorAll("[data-stick]")) {
-    const side = box.dataset.stick;
-    stick(box, at => {
-      if (at) pads[side] = at;
-      else if (pads[side]) {
-        delete pads[side];
-        seat.used(side, 2);
-      }
-    });
-  }
+  const hands = createHands(ctx, seat, {on: flying, eye: () => eye(), acts: {Stop: leave, Land: land, Home: home, Eye: () => eye(), Picture: () => savePicture(ctx)}}), {held, pads} = hands;
 
   // ---------- each frame ----------
 
@@ -147,9 +116,9 @@ export function createDrone(ctx) {
       craft = {...launch(...at, floor, view.yaw), soft: true};
       craft.rise = Math.min(floor + UP_FT, ceiling - 1);
     }
-    const pad4 = navigator.getGamepads?.().find?.(g => g?.connected && g.axes.length >= 4) ?? null;
-    let stick = sticks(held, pads, pad4);
-    stick.sport ||= !!(pads.left?.fast || pads.right?.fast);
+    const by = hands.read(dt);
+    let stick = {ahead: by.ahead, side: by.side, turn: by.turn, climb: by.lift, sport: by.fast};
+    if (by.tilt) view.elevation = Math.max(-0.6, Math.min(1.45, view.elevation + by.tilt * 1.4 * dt));
     const waits = panelOpen();
     if (waits) {
       held.clear();

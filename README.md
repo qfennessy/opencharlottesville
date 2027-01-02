@@ -62,15 +62,17 @@ A new feature gets a line in the Menu, a switch in Settings or a place on a card
 
 ## Fly a drone
 
-**Menu → Fly a drone** sends up a small camera drone from where you stand. The left stick goes up, down and round, the right stick flies. On a computer these are W, S, A, D and the arrow keys, with Shift for more speed. Two round pads on the screen do the same by touch or with a mouse, fast at their edge, and a game controller works too. Let go and it holds its place. **Stop flying** brings you back to the street below at any time. **Land** brings the drone down, **Home** takes you back to where it took off, and **Picture** saves what you see.
+**Menu → Fly a drone** sends up a small camera drone from where you stand. It is flown as the jet pack is: hold Space or **Up** to climb and Q or **Down** to sink. W, S, A and D fly, and the left and right arrows turn. Hold W for two seconds and it goes fast, or press Shift. On a phone one round pad flies and turns, and a game controller works too. Let go and it holds its place. **Stop flying** brings you back to the street below at any time. **Land** brings the drone down, **Home** takes you back to where it took off, and **Picture** saves what you see.
 
 It flies up to 400 ft over the ground. It stays as high as a person's eyes over the ground and over roofs, and a step away from walls. While it flies, every window has its blind down. It passes through leaves, wires and lamp posts. The flying and the drone's shape are from Open Cambridge. Its code loads only when you choose it.
 
 ## Put on a jet pack
 
-**Menu → Put on a jet pack**, or **J**, takes you over the roofs yourself. Hold Space or **Up** to climb and Q or **Down** to sink. W, S, A and D fly, the left and right arrows turn, and Shift is fast. Let go and you hover. On a phone one round pad flies and turns. Buildings are solid below their roofs, and you slide along a wall.
+**Menu → Put on a jet pack**, or **J**, takes you over the roofs yourself. Hold Space or **Up** to climb and Q or **Down** to sink. W, S, A and D fly, and the left and right arrows turn. Hold W for two seconds and you go fast, up to 60 mph, or press Shift. Let go and you hover. On a phone one round pad flies and turns. Buildings are solid below their roofs, and you slide along a wall.
 
 Land on any roof and walk about, with your feet on its slope. Step off the edge and you fall, until Space or Up catches you. **Look ahead** shows what the flyer sees. **J** or **Stop flying** brings you back to the street below. The pack goes up to 600 ft over the ground. As with the drone, every window has its blind down, and the code loads only when you choose it. The flying is from Open Brookline. The person and the pack are our own drawing.
+
+The round map stays with you in the air, and shows more of the city the higher you are. A tap opens the whole map.
 
 In the air a small compass turns with the view and says which way you look, such as "Facing NE". A tap on it turns you to north. N, E, S and W stand on the horizon.
 

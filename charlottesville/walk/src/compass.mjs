@@ -1,7 +1,8 @@
 // The compass of the flying view: a dial that turns with the view, the direction in words, and N, E, S and W on the horizon.
 // North is the north of the map's grid (EPSG:2284). Its middle line, 78.5 degrees west, runs by the city, so that is true north within a quarter of a degree.
 //
-// Interface: direction(heading, was) -> 0 to 7, N to NW clockwise; heading in radians, clockwise from north
+// Interface: facing(camera) -> the way the picture looks, in radians, clockwise from north. The round map (minimap.mjs) asks it too
+//            direction(heading, was) -> 0 to 7, N to NW clockwise; heading in radians, clockwise from north
 //            createCompass(ctx, {turn(by)}) -> {button, sky, frame(dt), show(on)}. turn: turns the flyer, by so many radians
 const SHORT = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], LONG = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 const TURN_S = 0.7; // how long the turn to north takes
@@ -28,8 +29,15 @@ export function direction(heading, was = -1) {
   return Math.round(turns) % 8;
 }
 
+/** The way the picture looks, in radians clockwise from north. Straight down it is what lies at the top of the picture. */
+export function facing(camera) {
+  const e = camera.matrixWorld.elements;
+  camera.updateMatrixWorld();
+  return Math.hypot(e[8], e[10]) < 0.05 ? Math.atan2(e[4], -e[6]) : Math.atan2(-e[8], e[10]);
+}
+
 export function createCompass(ctx, {turn}) {
-  const {THREE, camera} = ctx, button = document.createElement("button"), sky = document.createElement("div"), at = new THREE.Vector3(), look = new THREE.Vector3();
+  const {THREE, camera} = ctx, button = document.createElement("button"), sky = document.createElement("div"), at = new THREE.Vector3();
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   button.type = "button";
   button.className = "north";
@@ -46,12 +54,7 @@ ${["N", "E", "S", "W"].map((s, k) => `<g transform="rotate(${k * 90}) translate(
   const names = ["N", "E", "S", "W"].map(s => sky.appendChild(Object.assign(document.createElement("i"), {textContent: s, hidden: true})));
 
   let way = -1, shown = NaN, going = null;
-  /** The way the picture looks. Straight down it is what lies at the top of the picture. */
-  function heading() {
-    look.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    if (Math.hypot(look.x, look.z) < 0.05) look.set(0, 1, 0).applyQuaternion(camera.quaternion);
-    return Math.atan2(look.x, -look.z);
-  }
+  const heading = () => facing(camera);
   // A screen reader reads the name when it comes to the button. While the button has the keyboard the name waits until the view holds still, or
   // every turn would be spoken.
   let stale = 0;

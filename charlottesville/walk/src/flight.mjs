@@ -1,6 +1,6 @@
 // Starts what flies over the city or drives in it, and loads it only then: drone.js holds the drone (drone.mjs), jetpack.js the jet pack
 // (jetpack.mjs), drive.js the car (drive.mjs).
-// Until a visitor chooses one, this is all there is. J puts the jet pack on.
+// Until a visitor chooses one, this is all there is. J puts the jet pack on, and while one flies, with the pack or the drone, J stops it.
 //
 // Interface: createFlight(ctx) -> {start(kind), stop(), flying(), frame(dt, now), drone(), jetpack(), car()}
 import {createNPC} from "../../../viewer/street-people.mjs";
@@ -47,7 +47,8 @@ export function createFlight(ctx) {
   addEventListener("keydown", e => {
     if (e.code !== "KeyJ" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.getElementById("letters")?.checked === false) return;
     if (somethingOpen() || e.target.closest?.("input, select, textarea, [contenteditable]")) return;
-    ready.jetpack?.flying() ? ready.jetpack.leave() : start("jetpack");
+    const aloft = [ready.jetpack, ready.drone].find(f => f?.flying());
+    aloft ? aloft.leave() : start("jetpack");
   });
   return {
     start,

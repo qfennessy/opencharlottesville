@@ -11,13 +11,12 @@
 import * as THREE from "three";
 import {droneCamera} from "../../../viewer/drone.mjs";
 import {roofMap} from "../../../viewer/drone-model.mjs";
-import {HIGH, LEAP, flyFrame, flyJet, jetStick, suit} from "../../../viewer/jetpack.mjs";
+import {HIGH, LEAP, flyFrame, flyJet, suit} from "../../../viewer/jetpack.mjs";
 import {LOW_FT, createAir} from "./air.mjs";
-import {createCockpit, keysElsewhere, savePicture, stick} from "./cockpit.mjs";
-import {panelOpen, somethingOpen} from "./keys.mjs";
+import {createCockpit, savePicture} from "./cockpit.mjs";
+import {createHands, flyWords} from "./flykeys.mjs";
+import {panelOpen} from "./keys.mjs";
 
-const KEYS = {KeyW: "ahead", ArrowUp: "ahead", KeyS: "back", ArrowDown: "back", KeyA: "left", KeyD: "right", ArrowLeft: "turnLeft", ArrowRight: "turnRight",
-  Space: "up", PageUp: "up", KeyQ: "down", PageDown: "down", ShiftLeft: "fast", ShiftRight: "fast"};
 const LOOKS = [[0, 0], [0, 0.35], [0.7, 0], [-0.7, 0], [0, 0.7], [1.4, 0], [-1.4, 0], [2.2, 0], [-2.2, 0], [Math.PI, 0]]; // round the person and up, in radians, the best first
 const RAD = Math.PI / 180, EYE_FT = 5.5, MPH = 15 / 22, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), near = (v, to, rate, dt) => to + (v - to) * Math.exp(-rate * dt);
 
@@ -134,11 +133,8 @@ export function createJetpack(ctx) {
   const {camera, scene, data, W} = ctx, $ = id => document.getElementById(id);
   const air = createAir(ctx, roofMap, {person: true}), move = () => ctx.get("movement"), say = (t, ms) => ctx.get("ui").notice(t, ms);
   const seat = createCockpit(ctx, {id: "jet", label: "Fly with a jet pack", turn: by => craft && (craft.heading += by),
-    pads: `<div data-stick="move"><i></i><small>fly · turn</small></div><p><button type="button" data-lift="up">Up</button><button type="button" data-lift="down">Down</button></p>`,
-    help: `Hold Up to fly. Let go and you hover. Round pad: fly and turn, and at its edge fast.<span class="more"> Land on a roof and walk about.</span>`,
-    keys: "Space up · Q down · W A S D fly · arrows turn · Shift fast · J stop<br>With a mouse, hold Up and drag the round pad. At its edge it is fast.",
-    acts: [["Land", "Land", "Come down here"], ["Home", "Home", "Back to where you put the pack on"], ["Eye", "Look ahead", "See what you see from up there (V)"], ["Picture", "Picture", "Save a picture"]]});
-  const held = new Set(), pads = {}, normal = new THREE.Vector3(0, 1, 0);
+    ...flyWords({home: "Back to where you put the pack on", more: "Land on any roof."})});
+  const normal = new THREE.Vector3(0, 1, 0);
   let who = null, craft = null, view = null, from = null, waiting = false, edge = false, toldAt = 0, wetAt = 0, trackAt = 0, still = 0, shownZ = 0, look = [0, 0], flew = false;
 
   const flying = () => !!craft;
@@ -171,6 +167,7 @@ export function createJetpack(ctx) {
       o.raycast = () => {};
     });
     seat.enter({
+      where: () => [craft.x, craft.y, craft.z - data.terrain.surface(craft.x, craft.y)],
       look(dx, dy) { // as on a phone: a drag turns the person too
         craft.heading -= dx * 0.005;
         view.elevation = clamp(view.elevation + dy * 0.004, -0.6, 1.3);
@@ -178,13 +175,12 @@ export function createJetpack(ctx) {
       zoom(k) { view.zoom = clamp(view.zoom / k, 0.9, 5); }});
     eye(false);
     say("Your pack is on. Hold Up or Space to fly.", 6000);
-    ctx.emit("say", "You wear a jet pack. Hold Space to go up and Q to go down. W, A, S and D fly, the left and right arrows turn, Shift is faster. J or the button Stop flying brings you back to the street. The buttons Land, Home, Look ahead and Picture follow.");
+    ctx.emit("say", "You wear a jet pack. Hold Space to go up and Q to go down. W, A, S and D fly, the left and right arrows turn. Hold W for two seconds to go fast, or press Shift. J or the button Stop flying brings you back to the street. The buttons Land, Home, Look ahead and Picture follow.");
   }
   function stop(go = null) {
     if (!craft) return;
     craft = null;
-    held.clear();
-    for (const k in pads) delete pads[k];
+    hands.clear();
     scene.remove(who.group);
     seat.leave(go);
   }
@@ -212,45 +208,10 @@ export function createJetpack(ctx) {
     camera.near = on ? 0.4 : 1; // one may stand close to a wall
     camera.updateProjectionMatrix();
     $("jetEye").setAttribute("aria-pressed", String(on));
-    $("jetEye").textContent = on ? "See yourself" : "Look ahead";
+    $("jetEye").textContent = on ? "From behind" : "Look ahead";
   }
 
-  // ---------- keys, the stick and the buttons ----------
-
-  const busy = e => keysElsewhere(e) || (e.code === "Space" && e.target.closest?.("button, a, summary"));
-  addEventListener("keydown", e => {
-    if (!craft || e.metaKey || e.ctrlKey || e.altKey || busy(e)) return;
-    if (/^Key/.test(e.code) && $("letters")?.checked === false) return; // Settings: letter keys off. Space, Page Down and the arrow keys are left.
-    if (e.code === "KeyV" && !e.repeat) return somethingOpen() ? undefined : eye();
-    const k = KEYS[e.code];
-    if (!k) return;
-    e.preventDefault();
-    held.add(k);
-  });
-  addEventListener("keyup", e => held.delete(KEYS[e.code]));
-  addEventListener("blur", () => held.clear());
-  for (const [id, go] of [["jetStop", leave], ["jetLand", land], ["jetHome", home], ["jetEye", () => eye()], ["jetPicture", () => savePicture(ctx)]])
-    $(id).addEventListener("click", () => {
-      go();
-      if (craft && matchMedia("(pointer:fine)").matches) ctx.renderer.domElement.focus({preventScroll: true});
-    });
-  stick(seat.pads.querySelector("[data-stick]"), at => {
-    if (at) pads.stick = at;
-    else if (pads.stick) {
-      delete pads.stick;
-      seat.used("stick", 2);
-    }
-  });
-  for (const b of seat.pads.querySelectorAll("[data-lift]")) {
-    const way = b.dataset.lift, off = () => pads[way] && (delete pads[way], seat.used("lift", 2));
-    b.addEventListener("pointerdown", e => {
-      e.preventDefault();
-      b.setPointerCapture(e.pointerId);
-      pads[way] = true;
-    });
-    for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(end, off);
-    b.addEventListener("contextmenu", e => e.preventDefault());
-  }
+  const hands = createHands(ctx, seat, {on: flying, eye: () => eye(), acts: {Stop: leave, Land: land, Home: home, Eye: () => eye(), Picture: () => savePicture(ctx)}}), {held, pads} = hands;
 
   // ---------- each frame ----------
 
@@ -271,8 +232,8 @@ export function createJetpack(ctx) {
       waiting = false;
       scene.add(who.group);
     }
-    const pad = navigator.getGamepads?.().find?.(g => g?.connected && g.axes.length >= 4) ?? null, by = jetStick(held, pads, pad);
-    if (pad && Math.abs(pad.axes[3]) > 0.14) view.elevation = clamp(view.elevation + pad.axes[3] * 1.4 * dt, -0.6, 1.3);
+    const by = hands.read(dt);
+    if (by.tilt) view.elevation = clamp(view.elevation + by.tilt * 1.4 * dt, -0.6, 1.3);
     if (W.nearby) by.fast = false; // the city below comes first
     const waits = panelOpen();
     if (waits) held.clear();
@@ -332,7 +293,7 @@ export function createJetpack(ctx) {
       camera.lookAt(x + s * h, head.z + Math.sin(tilt), -y - c * h);
       return;
     }
-    const behind = ([orbit, more]) => droneCamera(head, {yaw: craft.heading, orbit, elevation: Math.min(1.3, view.elevation + more), zoom: view.zoom}, (a, b, z) => {
+    const behind = ([orbit, more]) => droneCamera(head, {yaw: craft.heading, orbit, elevation: Math.min(1.3, view.elevation + more), zoom: view.zoom * Math.max(1, 0.76 * seat.crowd())}, (a, b, z) => {
       if (Math.hypot(a - x, b - y) < 4.5) return air.roofs(a, b) > z - 0.5; // the steeple that one leans on is beside the camera, too
       const c = air.body(a, b).column(z - 3);
       return c.solid || c.over > 0 || c.floor > z - 1 || c.ceiling < z - 3;
