@@ -238,6 +238,7 @@ export function createBuildings(ctx) {
 
   const wallsFor = style => style.name === "illustrated" ? (walls ??= createWallMaterials(THREE, ctx.renderer)) : null;
 
+  // `t.only`: only the records are wanted, so the walls are not built.
   function tile(t) {
     if (!t.data.b.length) return null;
     const rows = t.data.b.flatMap(b => (SCANNED.has(b[1]) ? [b] : roofParts(b[1] === ROTUNDA ? notched(b) : b, data.levels)));
@@ -348,9 +349,8 @@ export function createBuildings(ctx) {
       if (planned.length) {
         const round = planned.find(p => p.record.struct === ROTUNDA);
         if (round) group.add(rotunda(THREE, round.record, ground, true));
-        const shell = shellMeshes(THREE, planned, walls, t.key);
-        group.add(shell);
-        for (const p of planned) if (p.church.length) group.add(churchGroup(THREE, p, p.church, p.record, walls));
+        if (!t.only) group.add(shellMeshes(THREE, planned, walls, t.key));
+        for (const p of planned) if (!t.only && p.church.length) group.add(churchGroup(THREE, p, p.church, p.record, walls));
         for (const f of new Set(planned.flatMap(p => [...p.drawn.values()].filter(d => d.first).map(d => d.facade)))) {
           const front = facadeGroup(THREE, f, {mats: walls, sky: windowSky(), phone: ctx.phone(), lantern: lanternMaterial(THREE), year: fronts.built(f.row)});
           group.add(front);
@@ -454,6 +454,17 @@ export function createBuildings(ctx) {
       if (!fronts) return null;
       const info = fronts.get(row), look = lookOf(row, classOf(info, area), info, null, area);
       return look.finish === "brick" ? "#93503d" : look.finish === "tan" ? "#b89a74" : look.wall;
+    },
+    /** The records of a square that is not built, the same as close by. */
+    records(t) {
+      if (byTile.has(t.key)) return byTile.get(t.key);
+      const at = relief.dirty, group = tile({...t, only: true});
+      if (!group) return [];
+      const {records, dispose} = group.userData;
+      group.traverse(o => o.geometry?.dispose());
+      dispose();
+      relief.dirty = at;
+      return records;
     },
     near(x, y, r = 60) {
       const out = [];

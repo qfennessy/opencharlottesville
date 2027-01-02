@@ -8,6 +8,7 @@
 //   addSwitch({id, label, title, checked, onChange}) -> input, notice(text, ms)}
 import {frameStats, inRings, parcelsAt, tileKey, tileOf} from "./geo.mjs";
 import {SOURCES} from "./style.mjs";
+import {distanceWords, hitGround, pickRecord} from "./far.mjs";
 import {facadeOf} from "./facades.mjs";
 import {BY_CITY, cardLine, estimatedHeight} from "./real.mjs";
 import {createCityMap} from "./citymap.mjs";
@@ -835,8 +836,80 @@ export function createUI(ctx) {
         const hit = castAt(r.left + r.width * u, r.top + r.height * v, r, ctx.world.children)[0], rec = hit && structureOf(hit);
         if (rec) return showBuilding((ctx.W.selected = rec), true);
       }
+    // From the air the first ones in view may all be far away.
+    for (const v of [0.48, 0.38, 0.58, 0.3])
+      for (const u of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+        const hit = castAt(r.left + r.width * u, r.top + r.height * v, r, ctx.world.children)[0];
+        if (pickFar(r, hit, true)) return;
+      }
     hideInfo();
     ctx.emit("say", "No building in view. Turn with the left and right arrows, then press Enter again.");
+  }
+
+  // Far away there are only boxes for the buildings, and the ground without its records. Both are read when somebody asks for one.
+  let asks = 0, chosen = null; // {rec, box} of the far building whose card is open
+  /** What a click far away means: true when it opens a card. `first`: what it hits close by. `keys`: for Enter, which wants a building and reads its card. */
+  function pickFar(r, first, keys = false) {
+    const {origin: o, direction: d} = ray.ray, line = {x: o.x, y: -o.z, z: o.y, dx: d.x, dy: -d.z, dz: d.y}, near = first ? first.distance : Infinity;
+    const dots = 2 * Math.tan(camera.fov * Math.PI / 360) / r.height, got = ctx.get("distance").find(line, dots * (matchMedia("(pointer:coarse)").matches ? 14 : 6));
+    const land = hitGround(line, data.terrain.surface), b = data.terrain.bounds;
+    if (got && got.d < near && got.d < land + 60) return farBuilding(got.box, line, got.d, keys), true;
+    const x = line.x + line.dx * land, y = line.y + line.dy * land;
+    if (keys || first || land === Infinity || ctx.style().name !== "illustrated" || x < b.west || x > b.east || y < b.south || y > b.north) return false;
+    farGround(x, y, land);
+    return true;
+  }
+  const farLine = ft => `<p class="far"><span>${distanceWords(ft)}</span><button type="button" id="goThere">Go there</button></p>`;
+  /** The line with the distance stands under the heading of the card. */
+  function addFar(ft, x, y) {
+    const head = $("#info h2");
+    head.insertAdjacentHTML("afterend", farLine(ft));
+    $("#goThere").addEventListener("click", () => {
+      hideInfo();
+      mv().goStreet(x, y);
+      ctx.renderer.domElement.focus({preventScroll: true});
+    });
+  }
+  function farBuilding(box, line, ft, keys) {
+    const mine = ++asks, wait = ctx.W.selected = {wait: true}, key = box.tile, x = line.x + line.dx * (ft + 2), y = line.y + line.dy * (ft + 2);
+    chosen = {rec: wait, box};
+    showInfo(`<h2>Building</h2><p>Reading its record…</p>`, false, false);
+    addFar(ft, box.x, box.y);
+    Promise.all([data.walkTile(key), ctx.get("buildings").ready()]).then(([t]) => {
+      if (mine !== asks || ctx.W.selected !== wait) return;
+      const rec = pickRecord(ctx.get("buildings").records({key, data: t}).filter(r => r.row === box.row), x, y);
+      if (!rec) throw new Error("no record of row " + box.row);
+      ctx.W.selected = rec;
+      chosen = {rec, box};
+      showBuilding(rec, keys);
+      addFar(ft, box.x, box.y);
+    }).catch(err => {
+      console.warn("A far building's record could not be read: " + err.message);
+      if (mine !== asks || ctx.W.selected !== wait) return;
+      showInfo(`<h2>Building</h2><p>Its record could not load. Please try again.</p>`, false, false);
+      addFar(ft, box.x, box.y);
+    });
+  }
+  /** The name of far ground, from records only: a park, a place of the walk, the City's neighborhood, or else the city or the county. */
+  function farGround(x, y, ft) {
+    const mine = ++asks, wait = ctx.W.selected = {ground: [x, y]};
+    const inside = f => f.tags?.name && (typeof f.g?.[0]?.[0] === "number" ? inRings(x * 10, y * 10, f.g) : (f.g || []).some(g => inRings(x * 10, y * 10, g)));
+    const park = [...(data.layers["osm:parks"] || [])].find(f => f.kind !== "line" && inside(f))?.tags.name;
+    const place = data.manifest.places.map(p => [Math.hypot(p.point[0] / 10 - x, p.point[1] / 10 - y), p.name]).sort((a, b) => a[0] - b[0])[0];
+    const inCity = !data.boundary?.length || inRings(x * 10, y * 10, data.boundary), land = inCity ? "Charlottesville" : "Albemarle County";
+    const show = (parcels, hood) => {
+      showGround(x, y, parcels);
+      const name = park || (place[0] < 800 ? place[1] : hood || (place[0] < NEAR_PLACE ? "Near " + place[1] : land));
+      $("#info h2").textContent = name;
+      $("#info").setAttribute("aria-label", name);
+      if (name !== land) $("#info h2").insertAdjacentHTML("afterend", `<p class="sub">${hood && hood !== name ? esc(hood) + ", " : ""}${land}</p>`);
+      addFar(ft, x, y);
+    };
+    show([], "");
+    data.walkTile(tileKey(...tileOf(x, y))).then(async t => {
+      const loc = parcelsAt({p: t?.p || []}, x * 10, y * 10)[0]?.[0], facts = inCity && loc ? await parcelFacts() : null;
+      if (mine === asks && ctx.W.selected === wait) show(t?.p || [], facts?.parcels[loc]?.hood || "");
+    }).catch(() => {}); // the name stays as it is
   }
 
   function pick(cx, cy) {
@@ -850,6 +923,7 @@ export function createUI(ctx) {
     // Moving vehicles are posed every frame; bring their matrices up to date before the ray is cast.
     ctx.world.updateMatrixWorld();
     const hits = castAt(cx, cy, r, ctx.world.children), hit = hits[0];
+    if (pickFar(r, hit)) return;
     if (!hit) return hideInfo();
     for (let o = hit.object; o && o !== ctx.world; o = o.parent)
       if (o.userData.kind === "travel") return ctx.get("travel").open();
@@ -928,6 +1002,7 @@ export function createUI(ctx) {
       cover(now);
       screen.frame(dt, now);
       if (minimap) minimap.draw();
+      ctx.get("distance")?.mark(chosen && ctx.W.selected === chosen.rec ? chosen.box : null);
       if (now - vicinityAt > 400) {
         vicinityAt = now;
         vicinity();

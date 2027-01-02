@@ -72,6 +72,8 @@ It flies up to 400 ft over the ground. It stays as high as a person's eyes over 
 
 Land on any roof and walk about, with your feet on its slope. Step off the edge and you fall, until Space or Up catches you. **Look ahead** shows what the flyer sees. **J** or **Stop flying** brings you back to the street below. The pack goes up to 600 ft over the ground. As with the drone, every window has its blind down, and the code loads only when you choose it. The flying is from Open Brookline. The person and the pack are our own drawing.
 
+Click a building far away, or press Enter for the one ahead, and its card opens with how far it is and **Go there**. The building is marked until the card closes. Far ground gives the name of its park, place or neighborhood, when a record has one.
+
 The round map stays with you in the air, and shows more of the city the higher you are. A tap opens the whole map.
 
 In the air a small compass turns with the view and says which way you look, such as "Facing NE". A tap on it turns you to north. N, E, S and W stand on the horizon.

@@ -69,6 +69,7 @@ body.keys::after{content:"";position:fixed;inset:0;z-index:2;pointer-events:none
 #info dl.facts dd>small{display:block;font-size:12px;line-height:1.3;color:#52716b}#info dl.facts+p.real{margin-top:10px}#info p+p{margin-top:8px}
 #info .fold{margin-top:10px;border-top:1px solid var(--edge);padding-top:4px}
 #info .fold summary{padding:6px 0;justify-content:flex-start;font-size:13px;color:#52716b}
+#info .far{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;font-weight:600}#info .far button{min-height:44px;padding:0 16px;border-radius:10px;background:var(--pine);color:#fff;font-weight:700}
 #info .values{display:block;width:100%;height:auto;margin-top:4px}#info .values path{fill:none;stroke:#1a6f78;stroke-width:2;stroke-linejoin:round}#info .values .base{stroke:var(--edge);stroke-width:1}
 #info .ends{display:flex;justify-content:space-between;margin:2px 0 6px}
 #info .years{width:100%;border-collapse:collapse;font-size:13px}#info .years th{text-align:left;font-weight:400}#info .years td{text-align:right;font-variant-numeric:tabular-nums}
