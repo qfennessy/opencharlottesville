@@ -575,6 +575,30 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
   page.on("request", r => asked.push(new URL(r.url()).pathname));
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
+    // The lamps, signals, cars and people are worked out in slices once the street is on screen. Nothing a visitor does then may ask for
+    // them at once, or a phone stands still for seconds. All of this runs in one go, so a plan that is there afterwards was forced.
+    if (place === "downtown-mall" && options.mode !== "geometry") {
+      const forced = await page.waitForFunction(() => {
+        const W = window.cvilleWalk, life = W?.modules?.life;
+        if (!W?.ready || W.opening) return false;
+        if (!life.waiting()) return ["the street life was there before the cover lifted, so this shows nothing"];
+        const $ = s => document.querySelector(s), got = [], key = (type, name, code) => $("#scene").dispatchEvent(new KeyboardEvent(type, {key: name, code, bubbles: true}));
+        const shut = () => $(".panel:not([hidden]) [data-close]")?.click();
+        const acts = {"a tap": () => [[0.5, 0.45], [0.2, 0.4], [0.8, 0.5], [0.5, 0.75]].forEach(([x, y]) => W.pick(innerWidth * x, innerHeight * y)), "a key": () => (key("keydown", "w", "KeyW"), key("keyup", "w", "KeyW")),
+          Walk: () => ($("#walk").click(), $("#walk").click()), Bike: () => ($("#bike").click(), $("#walk").click(), $("#walk").click()), Menu: () => ($("#menuButton").click(), shut()),
+          "Where to?": () => ($("#whereButton").click(), ($("#search").value = "avon"), $("#search").dispatchEvent(new Event("input", {bubbles: true})), $("#whereButton").click(), shut()),
+          "the round map": () => ($("#map").click(), $("dialog[open]")?.close()), Enter: () => (key("keydown", "Enter", "Enter"), key("keyup", "Enter", "Enter"))};
+        for (const [name, act] of Object.entries(acts)) {
+          act();
+          if (!life.waiting()) return [...got, name + " makes the whole street life at once"];
+        }
+        W.modules.ui.hideInfo();
+        W.modules.movement.setWalking(false);
+        W.modules.movement.goPlace(W.ctx.data.manifest.places.find(p => p.key === "downtown-mall").point[0] / 10, W.ctx.data.manifest.places.find(p => p.key === "downtown-mall").point[1] / 10, W.ctx.data.manifest.start.heading_deg);
+        return ["fine"];
+      }, null, {timeout: 90000 * SLOW, polling: "raf"}).then(h => h.jsonValue());
+      if (forced[0] !== "fine") problems.push("right after the cover lifts: " + forced);
+    }
     await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});

@@ -25,7 +25,6 @@ import {sideAt} from "./roads.mjs";
 import {edgeGrid} from "./streets.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furnitureSteps, hash, kerbsidePlan, measure,
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalSteps, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
-import {finish} from "./slices.mjs";
 import {EATS, mallEdges, mallPlan} from "./mall.mjs";
 import {pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "./shopstreets.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
@@ -395,7 +394,7 @@ export function createLife(ctx) {
 
   let planning = null;
   const made = p => ((planning = null), (plan = p));
-  const ensure = () => plan || (ctx.ready() || data.layers["osm:streets"] ? made(finish(planning || planSteps())) : null);
+  // Nothing may ask for the plan at once: it takes seconds on a phone. What needs it before step() has made it does without.
   const PLAN_MS = 12; // a frame, until the street life is in
   const illustrated = () => ctx.state && ctx.state.mode === "illustrated";
 
@@ -2040,7 +2039,7 @@ export function createLife(ctx) {
   }
   function liveUpdate(list) {
     if (!liveOn) return;
-    if (!illustrated() || !ensure()) return void (livePending = list);
+    if (!illustrated() || !plan) return void (livePending = list);
     livePending = null;
     const seen = new Set();
     for (const item of list) {
@@ -2135,7 +2134,7 @@ export function createLife(ctx) {
    * stands the walker here rather than at the schedule feed's stop point, which can fall inside a building.
    */
   function stopAt(id) {
-    if (!ensure()) return null;
+    if (!plan) return null;
     if (!plan.stopIndex) plan.stopIndex = new Map([...plan.stopsByTile.values()].flat().map(st => [st.id, st]));
     const st = plan.stopIndex.get(id);
     return st ? {x: st.x, y: st.y, u: st.u, v: st.v} : null;
@@ -2342,8 +2341,8 @@ export function createLife(ctx) {
     liveDrawn,
     audible,
     stopAt,
-    // Every bus stop pole as planned (busstops.mjs): {id, name, x, y, ...}.
-    stopPoles: () => (ensure() ? [...plan.stopsByTile.values()].flat() : []),
+    // Every bus stop pole as planned (busstops.mjs): {id, name, x, y, ...}. None before the plan is made, because none is drawn.
+    stopPoles: () => (plan ? [...plan.stopsByTile.values()].flat() : []),
     stats:() => ({fg: [fgTries, fgMade], hidden: hiddenNow, laneSeen, ms: timing.length ? [0, 1, 2].map(k => +(timing.reduce((a, t) => a + t[k], 0) / timing.length).toFixed(2)) : null,
       live: {on: liveOn, buses: [...liveNow.values()].filter(o => o.kind === "bus").length, trains: [...liveNow.values()].filter(o => o.kind === "rail").length,
         ids: [...liveNow.keys()]},
