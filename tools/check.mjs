@@ -1703,9 +1703,24 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !=
       for (const [x, y, h] of [[2879, -2540, -69], [-3033, -725, 125], [-3707, -543, -155]]) {
         await put("goTo", x, y, h);
         await click("#walk");
-        await page.waitForFunction(([x, y]) => Math.hypot(cvilleWalk.ctx.state.x - x, cvilleWalk.ctx.state.y - y) > 8, [x, y], {timeout: 60000}).catch(() => problems.push(`Walk does not leave the wall at ${x}, ${y}`));
+        await page.waitForFunction(([x, y]) => Math.hypot(cvilleWalk.ctx.state.x - x, cvilleWalk.ctx.state.y - y) > 8, [x, y], {timeout: 60000}).catch(async () => problems.push(`Walk does not leave the wall at ${x}, ${y}: ${await page.evaluate(() => document.querySelector("#notice").textContent)}`));
         await page.evaluate(() => cvilleWalk.modules.movement.setWalking(false));
       }
+      // Walk pressed while the houses on one side are still on their way: it waits for them. It once went off toward 14th Street, and stopped at the railway.
+      await put("goTo", -3033, -725, 125);
+      await page.waitForFunction(() => cvilleWalk.tiles.has("-3_-1") && !cvilleWalk.loading, null, {timeout: 60000}).catch(() => problems.push("the houses at -3033, -725 do not come"));
+      const early = await page.evaluate(() => {
+        const {ctx, modules: {movement}} = cvilleWalk, far = () => Math.hypot(ctx.state.x + 3033, ctx.state.y + 725), on = n => { for (let k = 0; k < n && far() < 20; k++) movement.frame(0.05); return far(); };
+        ctx.emit("untile", "-3_-1");
+        movement.goTo(-3033, -725, 125);
+        document.querySelector("#walk").click();
+        const before = on(20);
+        ctx.emit("tile", "-3_-1");
+        const after = on(200);
+        movement.setWalking(false);
+        return [before, after, document.querySelector("#notice").textContent];
+      });
+      if (early[0] > 0 || early[1] < 20) problems.push("Walk pressed before the houses have come: " + early);
       // Each of the City's neighborhoods, typed in the search box and opened with Enter, puts the walker on a street with a name.
       const unnamed = await page.evaluate(async () => {
         const box = document.querySelector("#search"), {movement} = cvilleWalk.modules, bad = [], list = cvilleWalk.ctx.data.manifest.neighborhoods;

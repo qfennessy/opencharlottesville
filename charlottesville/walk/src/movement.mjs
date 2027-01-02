@@ -22,7 +22,7 @@
 //   setCapture(on), view(), setView("street" | "roof"), riding(), setRiding(on)}
 // Events emitted: walking (bool), moved, street (name), pace (pace), turn (item | null), notice (text),
 //   escape, pick ({x, y, key}), view ("street" | "roof"), riding (bool), jump (a move to another place), end (Walk came to the end of a street).
-import {EYE_FT, tileOf, tilesNear, trailing} from "./geo.mjs";
+import {EYE_FT, tileKey, tileOf, tilesNear, trailing} from "./geo.mjs";
 import {bearing, createWalls, rejoin} from "../../../viewer/roam.mjs";
 import {faster, followTurn, walkRate} from "../../../viewer/walking.mjs";
 import {BIKE_EYE_HEIGHT, CRUISE_SPEED} from "../../../viewer/bike.mjs";
@@ -32,6 +32,7 @@ import {ownDeck} from "./trail.mjs";
 
 const RAD = Math.PI / 180;
 const OPEN_FT = 400; // how far off a street Walk looks for one that no building hides
+const UNSEEN_MS = 8000; // how long Walk waits for the houses beside the walker
 const TILT = 5 * RAD;            // Cambridge looks 5 degrees up along a street
 const FARTHEST = 700;            // ft a walker may roam from any mapped street
 const STEP = 28;                 // ft for the − and + buttons, as in Cambridge
@@ -118,6 +119,8 @@ export function createMovement(ctx) {
     wallsKey = "";
   });
   let walls = createWalls([]), wallsKey = "";
+  /** Whether the houses round here have come: a square that is on its way has none yet. */
+  const housesIn = (x, y) => tilesNear(x, y, 90).every(t => footprints.has(t.key) || ctx.W.tiles.has(t.key) && !ctx.W.tiles.get(t.key).data || !ctx.data.manifest.tiles.some(m => tileKey(...m.tile) === t.key));
   function wallsAt(x, y) {
     const key = Math.round(x / 25) + "," + Math.round(y / 25);
     if (key === wallsKey) return walls;
@@ -228,10 +231,11 @@ export function createMovement(ctx) {
     const decks = ctx.get("decks");
     if (!decks) return true;
     if (level === null) footing(at()); // put here since the last frame
-    const steps = Math.ceil(Math.hypot(to.x - foot[0], to.y - foot[1]) / 4), surface = ctx.data.terrain.surface;
+    // Every 4 ft, counted from the street: so the points stay where they are while the walker comes nearer, and the answer with them.
+    const far = Math.hypot(to.x - foot[0], to.y - foot[1]), steps = Math.ceil(far / 4), surface = ctx.data.terrain.surface;
     let from = foot, height = level;
-    for (let k = 1; k <= steps; k++) {
-      const p = [foot[0] + ((to.x - foot[0]) * k) / steps, foot[1] + ((to.y - foot[1]) * k) / steps];
+    for (let k = steps - 1; k >= 0; k--) {
+      const t = (k * 4) / far, p = [to.x + (foot[0] - to.x) * t, to.y + (foot[1] - to.y) * t];
       if (!decks.may(from, p, height)) return false;
       height = [surface(...p), ...decks.at(...p).map(h => h.z)].reduce((a, z) => (Math.abs(z - height) < Math.abs(a - height) ? z : a));
       from = p;
@@ -411,7 +415,7 @@ export function createMovement(ctx) {
     if (on && foot && !auto) pos = open() || pos;
     if (on && !pos) pos = rail(...(foot || [state.x, state.y]));
     if (on && !pos) return;
-    if (on) gliding = stuck = again = false, shoves = 0;
+    if (on) gliding = stuck = again = false, shoves = 0, unseen = auto ? unseen : foot && !housesIn(...foot) ? performance.now() : 0;
     if (on === auto) return;
     auto = on;
     if (!on && riding) setRiding(false);
@@ -456,6 +460,18 @@ export function createMovement(ctx) {
 
   // Off the street, with something between the walker and the nearest one.
   let stuck = false, shoves = 0, again = false;
+  // When Walk was pressed beside houses that had not come yet (0: they were there). It starts when they have, or it would choose a way
+  // through them, or past a bridge that they hide. It waits no longer than UNSEEN_MS, or a lost network would hold it for good.
+  let unseen = 0;
+  /** Another street to go to, once for each press of Walk. */
+  function other() {
+    if (again || !auto) return false;
+    again = true;
+    shoves = 0;
+    const way = open();
+    if (way) pos = way;
+    return !!way;
+  }
   function halt(why) {
     setWalking(false);
     stuck = true;
@@ -501,7 +517,14 @@ export function createMovement(ctx) {
     const prev = at(), was = n.sample(pos);
     let rejoined = false;
     if (foot) {
+      if (unseen) {
+        if (!housesIn(...foot) && performance.now() - unseen < UNSEEN_MS) return;
+        unseen = 0;
+        pos = open() || pos;
+        return;
+      }
       if (!reaches(was)) {
+        if (other()) return;
         halt("The nearest street is on another level, at a bridge.");
         return;
       }
@@ -511,15 +534,7 @@ export function createMovement(ctx) {
       if (stayed(r)) r = rejoin(wallsAt(...foot), foot, was, Math.sign(feet) * 0.1);
       if (stayed(r) || (r.blocked && ++shoves > 5)) {
         // The way was chosen when Walk began. Houses that came in since may stand in it, so look for another one before giving up.
-        if (!again && auto) {
-          again = true;
-          shoves = 0;
-          const other = open();
-          if (other) {
-            pos = other;
-            return;
-          }
-        }
+        if (other()) return;
         halt("A building is in the way.");
         return;
       }
