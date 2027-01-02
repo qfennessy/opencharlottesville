@@ -11,7 +11,7 @@
 import * as THREE from "three";
 import {droneCamera} from "../../../viewer/drone.mjs";
 import {roofMap} from "../../../viewer/drone-model.mjs";
-import {HIGH, LEAP, flyJet, jetStick, suit} from "../../../viewer/jetpack.mjs";
+import {HIGH, LEAP, flyFrame, flyJet, jetStick, suit} from "../../../viewer/jetpack.mjs";
 import {LOW_FT, createAir} from "./air.mjs";
 import {createCockpit, keysElsewhere, savePicture, stick} from "./cockpit.mjs";
 import {panelOpen, somethingOpen} from "./keys.mjs";
@@ -279,8 +279,7 @@ export function createJetpack(ctx) {
     const before = craft;
     if (waits) craft = {...before, vx: 0, vy: 0, vz: 0}; // the keys are the panel's
     else if (air.covers(before.x, before.y)) {
-      const n = Math.max(1, Math.ceil(dt / 0.034));
-      for (let k = 0; k < n; k++) craft = flyJet(craft, by, dt / n, air.body);
+      craft = flyFrame(craft, by, dt, air.body);
       still = 0;
     } else {
       craft = {...before, vx: 0, vy: 0, vz: 0};

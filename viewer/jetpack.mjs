@@ -10,6 +10,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export const suit = (x, y, z, heading) => ({x, y, z, vx: 0, vy: 0, vz: 0, heading, landed: true, falling: false, dropping: false, bumped: false, capped: false});
 
+/** One frame of any length, in short steps. What a step tells of water holds for the whole frame, or a slow screen would never hear of it. */
+export function flyFrame(was, stick, dt, body) {
+  const n = Math.max(1, Math.ceil(dt / 0.034));
+  let d = was, wet = false;
+  for (let k = 0; k < n; k++) (d = flyJet(d, stick, dt / n, body)), (wet ||= d.wet);
+  return {...d, wet};
+}
+
 /**
  * One step. stick: {ahead, side, turn, lift} from -1 to 1, fast and drop.
  * body(x, y) gives {land, column(z)}, and column {floor, ceiling, over, solid, wet} for a person whose feet are at z: `over` is how far

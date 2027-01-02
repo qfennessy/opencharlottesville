@@ -52,9 +52,23 @@ const cards = page => page.evaluate(() => {
   document.querySelector("#info .close").click();
   return {bad, estimated, kinds: seen.size};
 });
+// What the walk is busy with, for a wait that ran out: a slow machine gives few long frames, and something that never ends gives many short ones.
+const busy = page => Promise.race([page.evaluate(() => {
+  const W = window.cvilleWalk, m = W?.modules, last = W?.frameTimes?.slice(-10) || [];
+  if (!W?.ready) return "the walk is not ready";
+  const waits = {"the cover": !document.querySelector("#cover").hidden, "the whole walk": !W.ctx.data.whole, tiles: W.loading > 0, ground: !m.ground.settled(), trees: !m.green.settled(), "the distance": !m.distance.settled(), "the street life": m.life.waiting(), "parts of tiles": [...W.tiles.values()].some(t => t.late.length)};
+  return `${W.frameTimes.length} frames so far, the last of ${Math.round(last.reduce((a, b) => a + b, 0) / (last.length || 1))} ms; still to come: ${Object.keys(waits).filter(k => waits[k]).join(", ") || "nothing"}`;
+}).catch(e => e.message.split("\n")[0]), new Promise(done => setTimeout(done, 20000, "the page does not answer"))]);
 async function open(touch = width < 600, size = {width, height}) {
   const page = await browser.newPage({viewport: size, hasTouch: touch}), problems = [];
   page.setDefaultTimeout(30000 * SLOW);
+  // Each problem is printed as it comes, so a job that GitHub stops at its limit still says what was wrong.
+  const from = Date.now(), add = problems.push.bind(problems), wait = page.waitForFunction.bind(page);
+  problems.push = (...all) => (all.forEach(p => console.log(`  after ${Math.round((Date.now() - from) / 1000)} s: ${p}`)), add(...all));
+  page.waitForFunction = (...all) => wait(...all).catch(async e => {
+    if (/Timeout/.test(e.message)) e.message = e.message.split("\n")[0] + ` (${await busy(page)})`;
+    throw e;
+  });
   page.on("pageerror", e => problems.push("page error: " + e.message));
   page.on("response", r => r.status() > 399 && problems.push(r.status() + " " + r.url()));
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));

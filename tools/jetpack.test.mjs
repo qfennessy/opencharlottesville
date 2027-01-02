@@ -2,7 +2,7 @@
 // The flying itself is Open Brookline's (viewer/jetpack.mjs, MIT).
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {FAST, FLY, HIGH, WALK, flyJet, jetStick, suit} from "../viewer/jetpack.mjs";
+import {FAST, FLY, HIGH, WALK, flyFrame, flyJet, jetStick, suit} from "../viewer/jetpack.mjs";
 import {footing, railAt} from "../charlottesville/walk/src/air.mjs";
 
 const idle = jetStick(new Set()), close = (a, b, by) => assert.ok(Math.abs(a - b) < by, `${a} is not near ${b}`);
@@ -130,6 +130,12 @@ test("nobody stands on water: the pack holds one over it, and on foot one stops 
   const down = fly({...over(0, 60, 80), dropping: true}, {}, 6, river, d => (told += d.wet));
   assert.ok(!down.landed && !down.dropping && down.z > 11 && down.z < 20, JSON.stringify(down));
   assert.ok(told > 0);
+  // A computer that draws once in two seconds hears of the water too, whichever short step of that frame met it.
+  for (const frame of [1 / 60, 1 / 7, 0.1, 0.5, 2]) {
+    let d = {...over(0, 60, 80), dropping: true}, heard = 0;
+    for (let t = 0; t < 8; t += frame) (d = flyFrame(d, idle, frame, river)), (heard += d.wet);
+    assert.ok(heard > 0 && !d.landed && !d.dropping, `frames of ${frame} s: ${JSON.stringify(d)}`);
+  }
   const fell = fly({...over(0, 60, 60), falling: true}, {}, 6, river);
   assert.ok(!fell.landed && !fell.falling && fell.z > 10);
   const held = fly(over(0, 60, 40), {lift: -1}, 6, river, d => assert.ok(d.z >= 10.5));
