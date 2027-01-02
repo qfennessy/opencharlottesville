@@ -123,9 +123,12 @@ export function createUI(ctx) {
       }
       $("#whereList").hidden = q.value.trim().length > 1; // the answers take the place of the list
     }
-    function choose(it) {
+    function choose(it, byKey) {
       screen.close(false);
       goFound(it);
+      if (!byKey || !matchMedia("(pointer:fine)").matches || $("#info").hidden) return;
+      $("#info").focus({preventScroll: true}); // its card is what was asked for
+      ctx.emit("say", ""); // the card is read because the keyboard is on it, so once is enough
     }
     // The panel opens with an empty box.
     ctx.on("panel", name => {
@@ -157,7 +160,7 @@ export function createUI(ctx) {
         render();
       } else if (e.key === "Enter") {
         e.preventDefault();
-        if (items[active]) choose(items[active]);
+        if (items[active]) choose(items[active], true);
       }
     });
   }
@@ -338,11 +341,11 @@ export function createUI(ctx) {
     $("#info").addEventListener("click", e => {
       if (e.target.closest(".close")) hideInfo();
     });
-    // The arrows in a card do not walk, which would close it: they scroll it. Keyup goes on, so a held key is let go.
+    // The arrows in a card do not walk, which would close it: they scroll it, and so do Space, Home and End. Keyup goes on, so a held key is let go.
     $("#info").addEventListener("keydown", e => {
-      if (!/^(Arrow|Page)/.test(e.code)) return;
+      if (!/^(Arrow|Page|Home|End|Space)/.test(e.code)) return;
       e.stopPropagation();
-      const body = $("#info .cardBody"), by = {ArrowDown: 40, ArrowUp: -40, PageDown: 300, PageUp: -300}[e.code];
+      const body = $("#info .cardBody"), by = {ArrowDown: 40, ArrowUp: -40, PageDown: 300, PageUp: -300, Space: e.shiftKey ? -300 : 300, Home: -1e5, End: 1e5}[e.code];
       if (by && body && e.target === $("#info")) body.scrollBy(0, by); // on a part of the card the browser does it
     });
     ctx.on("pick", ({x, y, key}) => (key ? pickAhead() : pick(x, y)));
@@ -498,7 +501,7 @@ export function createUI(ctx) {
     const box = $("#info"), had = box.contains(document.activeElement);
     box.hidden = true;
     ctx.W.selected = null;
-    if (had) (opener?.checkVisibility?.() ? opener : ctx.renderer.domElement).focus({preventScroll: true});
+    if (had) (opener?.checkVisibility?.({visibilityProperty: true}) ? opener : ctx.renderer.domElement).focus({preventScroll: true});
   }
   // byKey: opened from the keyboard, so the keyboard goes into the card. Otherwise it is only announced.
   // ways: the street photo and the report (report.mjs) at its foot. The close button stays while the card scrolls.
@@ -916,6 +919,7 @@ export function createUI(ctx) {
     findHomes() {
       cityMap.open();
       if ($("#findHomes").hidden) $("#findOpen").click();
+      $("#findHomes [data-tab]").focus({preventScroll: true}); // in the panel, and not on the map behind it
     },
     cityMap: () => cityMap,
     notice,

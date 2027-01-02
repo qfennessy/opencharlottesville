@@ -50,6 +50,8 @@ body.keys::after{content:"";position:fixed;inset:0;z-index:2;pointer-events:none
 
 /* inspector */
 #info h2{font:normal 24px/1.12 Georgia,serif;letter-spacing:-.4px;margin:4px 0 10px}
+#keyList summary{justify-content:flex-start;min-height:44px;padding:6px 12px}#keyList summary:before{content:"▸";margin-right:6px}#keyList[open] summary:before{content:"▾"}
+#keyList dl{margin:0 12px 10px;font-size:14px}#keyList dt{font-weight:600}#keyList dd{margin:0 0 7px}
 #info dl{margin:0;font-size:13.5px}#info dt{font-weight:650;margin-top:8px;color:#52716b;font-size:12.5px}#info dd{margin:2px 0 0}
 #info ul{margin:4px 0;padding-left:18px}
 #info .links{margin-top:10px}

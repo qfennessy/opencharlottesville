@@ -639,8 +639,55 @@ async function keyboardChecks(page, problems, visit) {
   await page.keyboard.up("ArrowDown");
   await frames(2);
   if (!await page.locator("#info").isVisible()) problems.push("an arrow key in the card walked and closed it");
+  // End goes to the foot of a long card, and Home back to its head.
+  const foot = await page.evaluate(() => { const b = document.querySelector("#info .cardBody"); return b.scrollHeight - b.clientHeight; }), down = () => page.evaluate(() => document.querySelector("#info .cardBody").scrollTop);
+  await page.keyboard.press("End");
+  if (foot > 20 && await down() < foot - 2) problems.push("End does not go to the foot of the card");
+  await page.keyboard.press("Home");
+  if (await down() > 0) problems.push("Home does not go to the head of the card");
   await press("#info .close");
   await back("closing the card", scene);
+  // What a key changes is said aloud, and the keyboard is on the thing that the next key is for.
+  const says = (what, text) => page.waitForFunction(t => document.querySelector("#announce").textContent.includes(t), text, {timeout: 20000 * SLOW}).catch(() => problems.push(`${what} is not said aloud: "${text}"`));
+  if (await page.evaluate(() => cvilleWalk.ctx.renderer.domElement.getAttribute("role")) !== "application") problems.push("a screen reader keeps the walking keys to itself: the view is no application");
+  await press("#walk");
+  await says("Walk", "Walking on ");
+  await press("#walk");
+  await says("Stop", "Stopped.");
+  await press("#menuButton");
+  await press("#above");
+  await back("See it from above", scene);
+  await says("the view from above", "You look down from above.");
+  const eye = () => page.evaluate(() => { const c = cvilleWalk.ctx.camera; return [c.position.y, c.rotation.x]; });
+  const holds = async (key, what, k, sign) => {
+    const was = (await eye())[k];
+    await page.keyboard.down(key);
+    await frames(5);
+    await page.keyboard.up(key);
+    await frames(2);
+    if (((await eye())[k] - was) * sign <= 0.01) problems.push(`${key} does not ${what}`);
+  };
+  await frames(3);
+  await holds("+", "come nearer from above", 0, -1);
+  await holds("-", "go farther from above", 0, 1);
+  await holds("PageDown", "look more steeply down from above", 1, -1);
+  await page.evaluate(() => cvilleWalk.modules.movement.setView("street"));
+  await says("the way back down", "You are back on the street.");
+  await frames(3);
+  await holds("PageUp", "look up", 1, 1);
+  await holds("PageDown", "look down", 1, -1);
+  await press("#menuButton");
+  await press("#homes");
+  if (!await page.evaluate(() => document.querySelector("#findHomes").contains(document.activeElement))) problems.push("Find homes leaves the keyboard on " + await focused());
+  for (let i = 0; i < 3 && await page.locator("#cityMap").isVisible(); i++) await page.keyboard.press("Escape");
+  // A place found and chosen with the keys opens its card, and the keyboard is on it.
+  await press("#whereButton");
+  await page.locator("#search").fill("Paramount");
+  await page.waitForFunction(() => document.querySelector("#search").getAttribute("aria-activedescendant"), null, {timeout: 15000 * SLOW}).catch(() => problems.push("no answer for the Paramount"));
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  await back("choosing an answer", "info");
+  await page.keyboard.press("Escape");
   await press("#whereButton");
   await page.locator("#search").fill("Main");
   await page.waitForFunction(() => document.querySelector("#search").getAttribute("aria-activedescendant") && /result/.test(document.querySelector("#announce").textContent), null, {timeout: 15000 * SLOW}).catch(() => problems.push("the answers are not told to a screen reader"));
