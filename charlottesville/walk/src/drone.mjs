@@ -11,7 +11,8 @@
 import {CEILING, GEAR, droneCamera, flyDrone, launch, mph, sticks} from "../../../viewer/drone.mjs";
 import {droneModel, roofMap} from "../../../viewer/drone-model.mjs";
 import {LOW_FT, createAir} from "./air.mjs";
-import {createCockpit, keysElsewhere, panelOpen, savePicture, stick} from "./cockpit.mjs";
+import {createCockpit, keysElsewhere, savePicture, stick} from "./cockpit.mjs";
+import {panelOpen, somethingOpen} from "./keys.mjs";
 
 const KEYS = {KeyW: "w", KeyS: "s", KeyA: "a", KeyD: "d", PageUp: "w", PageDown: "s", KeyQ: "a", KeyE: "d",
   ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", ShiftLeft: "Shift", ShiftRight: "Shift"};
@@ -104,7 +105,7 @@ export function createDrone(ctx) {
   addEventListener("keydown", e => {
     if (!craft || e.metaKey || e.ctrlKey || e.altKey || keysElsewhere(e)) return;
     if (/^Key/.test(e.code) && $("letters")?.checked === false) return; // Settings: letter keys off. Page Up and Page Down climb and sink.
-    if (e.code === "KeyV" && !e.repeat) return eye();
+    if (e.code === "KeyV" && !e.repeat) return somethingOpen() ? undefined : eye();
     const k = KEYS[e.code];
     if (!k) return;
     e.preventDefault();

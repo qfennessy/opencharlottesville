@@ -5,6 +5,7 @@
 //            stick(element, set): set([x, y]) from -1 to 1 while it is held, set(null) after
 //            savePicture(ctx)
 import {farPicture} from "./air.mjs";
+import {panelOpen} from "./keys.mjs";
 
 const CSS = `
 body.flying :is(#low,#corner,#map){display:none}
@@ -45,8 +46,6 @@ body.flying:is([data-panel],:has(:is(#info,#proposal,#survey):not([hidden]))) :i
 }
 `;
 
-/** With the Menu, a panel or the search open the keys are theirs, and the flyer waits in the air. */
-export const panelOpen = () => !!document.body.dataset.panel || !!document.querySelector("dialog[open]");
 /** Whether a key belongs to a panel, a card or a box to type in, and not to the flight. */
 export const keysElsewhere = e => panelOpen() || !!e.target.closest?.("input, select, textarea, [contenteditable], .panel, .card:not(.flight)");
 

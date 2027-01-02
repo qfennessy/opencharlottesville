@@ -3,7 +3,7 @@
 //
 // - One stands only where there is something underfoot: the ground, a bridge, or a roof as it is drawn, slope and all (body in air.mjs).
 // - Nobody gets into a building, and while the pack is on, every window has its blind down (viewer/rooms.js ocShut).
-// - Leaves, wires and lamp posts let one through.
+// - Leaves, wires and lamp posts let one through. Nobody stands on water.
 // - At most 600 ft over the ground. Where the city below has not loaded yet, one waits in the air.
 //
 // The person is one of the people of the street (viewer/street-people.mjs), and the pack is drawn here. Both are ours.
@@ -13,7 +13,8 @@ import {droneCamera} from "../../../viewer/drone.mjs";
 import {roofMap} from "../../../viewer/drone-model.mjs";
 import {HIGH, LEAP, flyJet, jetStick, suit} from "../../../viewer/jetpack.mjs";
 import {LOW_FT, createAir} from "./air.mjs";
-import {createCockpit, keysElsewhere, panelOpen, savePicture, stick} from "./cockpit.mjs";
+import {createCockpit, keysElsewhere, savePicture, stick} from "./cockpit.mjs";
+import {panelOpen, somethingOpen} from "./keys.mjs";
 
 const KEYS = {KeyW: "ahead", ArrowUp: "ahead", KeyS: "back", ArrowDown: "back", KeyA: "left", KeyD: "right", ArrowLeft: "turnLeft", ArrowRight: "turnRight",
   Space: "up", PageUp: "up", KeyQ: "down", PageDown: "down", ShiftLeft: "fast", ShiftRight: "fast"};
@@ -138,7 +139,7 @@ export function createJetpack(ctx) {
     keys: "Space up · Q down · W A S D fly · arrows turn · Shift fast · J stop<br>With a mouse, hold Up and drag the round pad. At its edge it is fast.",
     acts: [["Land", "Land", "Come down here"], ["Home", "Home", "Back to where you put the pack on"], ["Eye", "Look ahead", "See what you see from up there (V)"], ["Picture", "Picture", "Save a picture"]]});
   const held = new Set(), pads = {}, normal = new THREE.Vector3(0, 1, 0);
-  let who = null, craft = null, view = null, from = null, waiting = false, edge = false, toldAt = 0, trackAt = 0, still = 0, shownZ = 0, look = [0, 0], flew = false;
+  let who = null, craft = null, view = null, from = null, waiting = false, edge = false, toldAt = 0, wetAt = 0, trackAt = 0, still = 0, shownZ = 0, look = [0, 0], flew = false;
 
   const flying = () => !!craft;
   const under = (x, y, z) => air.body(x, y).column(z).floor;
@@ -220,7 +221,7 @@ export function createJetpack(ctx) {
   addEventListener("keydown", e => {
     if (!craft || e.metaKey || e.ctrlKey || e.altKey || busy(e)) return;
     if (/^Key/.test(e.code) && $("letters")?.checked === false) return; // Settings: letter keys off. Space, Page Down and the arrow keys are left.
-    if (e.code === "KeyV" && !e.repeat) return eye();
+    if (e.code === "KeyV" && !e.repeat) return somethingOpen() ? undefined : eye();
     const k = KEYS[e.code];
     if (!k) return;
     e.preventDefault();
@@ -295,6 +296,10 @@ export function createJetpack(ctx) {
     } else if (Math.hypot(craft.vx, craft.vy) > 1) edge = false;
     if (craft.capped && !before.capped) say(HIGH + " ft is as high as the pack goes.", 4000);
     if (craft.falling && !before.falling) say("You fall! Hold Up or Space.", 2500);
+    if (craft.wet && now - wetAt > 5000) {
+      wetAt = now;
+      say(craft.landed ? "That is water. Fly over it." : "That is water. Land beside it.", 4000);
+    }
     if (craft.landed && !before.landed) {
       const roof = onRoof();
       if (!flew && roof) say("You stand on a roof. Walk about, or step off the edge.", 4000);

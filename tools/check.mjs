@@ -753,7 +753,36 @@ function cockpitChecks(page, problems, size, kind, id) {
     }, [kind, points]);
     if (way.reached < points.length - 1 || way.bare) problems.push(`the flight from ${what}: ${JSON.stringify(way)}`);
   };
-  return {wait, fits, panels, tried, route};
+  // From the air no window shows a room or what stands in a shop's window, upstairs too: by the brick house on 2nd Street nothing behind the
+  // glass is red, green or yellow. Before, pots of flowers stood in every window there.
+  const blinds = async () => {
+    await page.evaluate(([kind]) => {
+      const d = cvilleWalk.modules.flight[kind](), a = 112 * Math.PI / 180;
+      d.put({x: 2521, y: -2278.2, z: cvilleWalk.ctx.data.terrain.surface(2521, -2278.2) + 22, vx: 0, vy: 0, vz: 0, ...(kind === "drone" ? {yaw: a} : {heading: a})});
+      d.eye(true);
+    }, [kind]);
+    await page.waitForTimeout(500);
+    await wait("the street by the windows does not load", () => cvilleWalk.stats().settled);
+    await page.waitForTimeout(700 * SLOW);
+    const [seen, drawn] = await page.evaluate(async () => {
+      const src = cvilleWalk.ctx.renderer.domElement, c = document.createElement("canvas"), pen = c.getContext("2d");
+      [c.width, c.height] = [300, 200];
+      window.drawCity?.();
+      await new Promise(requestAnimationFrame);
+      cvilleWalk.modules.light.render();
+      pen.drawImage(src, src.width * 0.3, src.height * 0.1, src.width * 0.6, src.height * 0.65, 0, 0, 300, 200); // the window fills this part
+      const p = pen.getImageData(0, 0, 300, 200).data;
+      let bright = 0, light = 0;
+      for (let k = 0; k < p.length; k += 4) if (Math.max(p[k], p[k + 1], p[k + 2]) - Math.min(p[k], p[k + 1], p[k + 2]) > 75) bright++;
+      for (let k = 0; k < p.length; k += 4) if (p[k] > 60) light++;
+      return [bright / 60000, light / 60000];
+    });
+    console.log(`  ${(seen * 100).toFixed(2)} % of the window upstairs is colourful`);
+    if (drawn < 0.3) problems.push("the picture of the window upstairs is black, so it shows nothing");
+    if (seen > 0.004) problems.push(`a window upstairs shows what is in it: ${(seen * 100).toFixed(1)} % of it is colourful`);
+    await page.evaluate(kind => cvilleWalk.modules.flight[kind]().eye(false), kind);
+  };
+  return {wait, fits, panels, tried, route, blinds};
 }
 
 async function droneChecks(page, problems, size) {
@@ -806,6 +835,7 @@ async function droneChecks(page, problems, size) {
     if (!gone || !await shown()) problems.push("the words about the pads do not go and come back");
   }
   // Random flights where the way goes: by the Rotunda, at the railway bridge over University Avenue, and at Scott Stadium.
+  if (options.mode !== "geometry") await cockpit.blinds();
   await cockpit.tried("the Rotunda", -4060, -252, 11);
   await cockpit.tried("University Avenue", -2978, -883, 12);
   await cockpit.route("the Rotunda to the stadium and back", [[-4060, -252], [-4300, -1100], [-7000, -2000], [-4300, -1100], [-4060, -252]]);
@@ -908,6 +938,16 @@ async function jetChecks(page, problems, size) {
   });
   // With records only most roofs are flat, this one too.
   if (!ways.some(w => w.slope > (options.mode === "geometry" ? -1 : 3) && w.over > 12 && w.fall < -8 && w.caught)) problems.push("nobody walks down the gable, steps off and is caught by the pack: " + JSON.stringify(ways));
+  if (options.mode !== "geometry") await cockpit.blinds();
+  // Land, over the Rivanna: nobody stands on the water, and the page says why.
+  await page.evaluate(() => cvilleWalk.modules.flight.jetpack().put({x: 10240, y: -4960, z: cvilleWalk.ctx.data.terrain.surface(10240, -4960) + 60}));
+  await page.waitForTimeout(300);
+  await wait("the river does not load", () => { const d = cvilleWalk.modules.flight.jetpack(), s = d.state(); return d.air.covers(s.x, s.y) && d.air.fresh(); });
+  await page.locator("#jetLand").click();
+  await wait("nothing says that one cannot land on water", () => /That is water/.test(document.querySelector("#notice")?.textContent));
+  await page.waitForTimeout(500 * SLOW);
+  const river = await state();
+  if (river.landed || river.dropping) problems.push("one stands on the Rivanna: " + JSON.stringify(river));
   await cockpit.tried("the Mall", 2591, -2218, 21);
   await cockpit.route("the Mall to University Avenue", [[2591, -2218], [1000, -1700], [-2978, -883]]);
   await cockpit.tried("University Avenue", -2978, -883, 22);
@@ -924,6 +964,25 @@ async function jetChecks(page, problems, size) {
   await wait("J does not put the pack on", () => { const s = cvilleWalk.modules.flight.jetpack().state(); return s && !s.waiting; });
   await page.locator("#jetStop").click();
   if (await page.evaluate(() => cvilleWalk.modules.flight.flying())) problems.push("Stop flying does not take the pack off");
+  // With a card, a panel, the Menu or the search open, a single key starts nothing: J no flight, and M no map.
+  await settled(page);
+  const quiet = async what => {
+    await page.evaluate(() => document.activeElement?.blur());
+    for (const key of ["j", "m"]) await page.keyboard.press(key);
+    await page.waitForTimeout(700 * SLOW);
+    const got = await page.evaluate(() => [cvilleWalk.modules.flight.flying() && "J flies", document.querySelector("dialog[open]") && "M opens the map"].filter(Boolean));
+    if (got.length) problems.push(`with ${what} open ${got.join(" and ")}`);
+    await page.evaluate(() => (cvilleWalk.modules.flight.stop(), document.querySelector("dialog[open]")?.close()));
+  };
+  await page.evaluate(() => { for (const [x, y] of [[0.5, 0.4], [0.25, 0.4], [0.75, 0.4], [0.1, 0.35], [0.9, 0.35]]) if (document.querySelector("#info").hidden) cvilleWalk.pick(innerWidth * x, innerHeight * y); });
+  await wait("no card opens by the street", () => !document.querySelector("#info").hidden);
+  await quiet("a building's card");
+  await page.evaluate(() => cvilleWalk.modules.ui.hideInfo());
+  for (const [what, button] of [["the Menu", "#menuButton"], ["the search", "#whereButton"]]) {
+    await page.locator(button).click();
+    await quiet(what);
+    await page.evaluate(() => document.querySelector(".panel:not([hidden]) [data-close]")?.click());
+  }
 }
 
 const isDrone = p => /^(drone|jetpack)(-|$)/.test(p);

@@ -3,6 +3,7 @@
 //
 // Interface: createFlight(ctx) -> {start(kind), stop(), flying(), frame(dt, now), drone(), jetpack()}
 import {createNPC} from "../../../viewer/street-people.mjs";
+import {somethingOpen} from "./keys.mjs";
 
 const KINDS = {drone: {wait: "Getting the drone ready…", fail: "The drone could not load. Please try again."},
   jetpack: {wait: "Getting the jet pack ready…", fail: "The jet pack could not load. Please try again."}};
@@ -43,7 +44,7 @@ export function createFlight(ctx) {
   ctx.on("jump", () => (wanted = null)); // the visitor went elsewhere while it loaded
   addEventListener("keydown", e => {
     if (e.code !== "KeyJ" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.getElementById("letters")?.checked === false) return;
-    if (document.body.dataset.panel || e.target.closest?.("input, select, textarea, [contenteditable]") || document.querySelector("dialog[open]")) return;
+    if (somethingOpen() || e.target.closest?.("input, select, textarea, [contenteditable]")) return;
     ready.jetpack?.flying() ? ready.jetpack.leave() : start("jetpack");
   });
   return {

@@ -140,6 +140,24 @@ export function createAir(ctx, roofMap, {person = false} = {}) {
   const around = [-SIDE_FT, -SIDE_FT / 2, 0, SIDE_FT / 2, SIDE_FT], square = around.flatMap(dx => around.map(dy => [dx, dy]));
 
   const land = (x, y) => data.terrain.surface(x, y);
+  let waters = null, watersOf = null;
+  /** Whether a point lies in mapped water. */
+  function wet(x, y) {
+    const px = x * 10, py = y * 10;
+    if (watersOf !== data.streets.water) waters = (watersOf = data.streets.water).map(poly => {
+      const rings = Array.isArray(poly[0]) ? poly : [poly], box = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const r of rings) for (let k = 0; k < r.length; k += 2) (box[0] = Math.min(box[0], r[k])), (box[1] = Math.min(box[1], r[k + 1])), (box[2] = Math.max(box[2], r[k])), (box[3] = Math.max(box[3], r[k + 1]));
+      return {rings, box};
+    });
+    return waters.some(({rings, box}) => {
+      if (px < box[0] || py < box[1] || px > box[2] || py > box[3]) return false;
+      let odd = false;
+      for (const r of rings)
+        for (let k = 0, e = r.length - 2; k < r.length; e = k, k += 2)
+          if (r[k + 1] > py !== r[e + 1] > py && px < r[k] + (r[e] - r[k]) * (py - r[k + 1]) / (r[e + 1] - r[k + 1])) odd = !odd;
+      return odd;
+    });
+  }
   // Bridges between buildings (skywalks.mjs): people and cars pass under them, and so does a flyer.
   const halls = [...(data.skywalks?.bridges.values() || [])].flat().flatMap(({outline, under, roof}) => outline.map(([ring]) => {
     const p = Array.from({length: ring.length / 2}, (_, k) => [ring[2 * k] / 10, ring[2 * k + 1] / 10]), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
@@ -192,7 +210,11 @@ export function createAir(ctx, roofMap, {person = false} = {}) {
         if (high > top + 1) top = high;
       }
       if (s.halls.length) top = s.top;
-      return {land: s.low, column: z => footing(s.under, s.decks, top, Math.max(s.top, top), z, s.posts, s.halls)};
+      let water = null;
+      return {land: s.low, column: z => {
+        const c = footing(s.under, s.decks, top, Math.max(s.top, top), z, s.posts, s.halls);
+        return c.floor < s.low + 0.5 && (water ??= wet(x, y)) ? {...c, wet: true} : c;
+      }};
     },
     floor(x, y, z) {
       const s = at(x, y);
@@ -238,17 +260,7 @@ export function createAir(ctx, roofMap, {person = false} = {}) {
       for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (known.has(tileKey(i + a, j + c))) return true;
       return false;
     },
-    /** Whether a point lies in mapped water. */
-    wet(x, y) {
-      const px = x * 10, py = y * 10;
-      return data.streets.water.some(poly => {
-        let odd = false;
-        for (const r of Array.isArray(poly[0]) ? poly : [poly])
-          for (let k = 0, e = r.length - 2; k < r.length; e = k, k += 2)
-            if (r[k + 1] > py !== r[e + 1] > py && px < r[k] + (r[e] - r[k]) * (py - r[k + 1]) / (r[e + 1] - r[k + 1])) odd = !odd;
-        return odd;
-      });
-    },
+    wet,
   };
 }
 

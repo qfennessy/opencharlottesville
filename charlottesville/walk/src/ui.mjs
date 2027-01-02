@@ -14,6 +14,7 @@ import {createCityMap} from "./citymap.mjs";
 import {LAYERS} from "./maplayers.mjs";
 import {createMinimap} from "./minimap.mjs";
 import {createSearch, norm} from "./search.mjs";
+import {somethingOpen} from "./keys.mjs";
 import {createScreen, keep} from "../../../screen/screen.mjs";
 import {MENU, WORDS as FIRST} from "./menu.mjs";
 
@@ -213,7 +214,7 @@ export function createUI(ctx) {
     $("#openMap").addEventListener("click", open);
     addEventListener("keydown", e => {
       if (e.code !== "KeyM" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || ctx.W.covered) return;
-      if (!$("#letters").checked || e.target.closest && e.target.closest("input, select, textarea")) return;
+      if (!$("#letters").checked || somethingOpen() || e.target.closest && e.target.closest("input, select, textarea")) return;
       e.preventDefault();
       open();
     });

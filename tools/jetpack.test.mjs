@@ -119,3 +119,23 @@ test("keys, a touch pad and a controller move the same stick", () => {
   assert.equal(jetStick(new Set(), {}, {axes: [0.05, -1, 0]}).side, 0); // a controller that does not rest quite in the middle
   assert.equal(jetStick(new Set(["ahead"]), {stick: [0, -1]}).ahead, 1);
 });
+
+test("nobody stands on water: the pack holds one over it, and on foot one stops at the bank", () => {
+  // A river from 20 ft north, and a bridge over it from 40 ft east on.
+  const river = (x, y) => ({land: 10, column: z => {
+    const c = footing(10, x > 40 ? [24] : [], -Infinity, -Infinity, z);
+    return y > 20 && c.floor < 10.5 ? {...c, wet: true} : c;
+  }});
+  let told = 0;
+  const down = fly({...over(0, 60, 80), dropping: true}, {}, 6, river, d => (told += d.wet));
+  assert.ok(!down.landed && !down.dropping && down.z > 11 && down.z < 20, JSON.stringify(down));
+  assert.ok(told > 0);
+  const fell = fly({...over(0, 60, 60), falling: true}, {}, 6, river);
+  assert.ok(!fell.landed && !fell.falling && fell.z > 10);
+  const held = fly(over(0, 60, 40), {lift: -1}, 6, river, d => assert.ok(d.z >= 10.5));
+  assert.ok(!held.landed);
+  const walker = fly(suit(0, 0, 10, 0), {ahead: 1}, 8, river);
+  assert.ok(walker.landed && walker.y > 15 && walker.y <= 20, JSON.stringify(walker));
+  assert.ok(fly({...over(60, 60, 60), dropping: true}, {}, 6, river).landed); // the bridge is no water
+  assert.ok(fly({...held, z: 13}, {ahead: -1}, 8, river).y < 20); // and one flies back to the bank
+});
