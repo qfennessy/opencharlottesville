@@ -688,12 +688,15 @@ async function droneChecks(page, problems, size) {
     });
     return bad;
   }, [PARTS, touch]);
+  const settle = async w => {
+    await wait("the pads do not stand over the credits at a width of " + w, w => innerWidth === w && parseFloat(document.documentElement.style.getPropertyValue("--foot")) === document.querySelector(".foot").offsetHeight, w);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  };
   const sizes = touch ? [[390, 844], [844, 390], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
   for (const [w, h] of sizes) {
     await page.setViewportSize({width: w, height: h});
-    // The pads stand over the credits, whose new height is known a frame later. On a slow machine that frame can be seen.
-    await wait(`the pads do not stand over the credits at ${w}x${h}`, w => innerWidth === w && parseFloat(document.documentElement.style.getPropertyValue("--foot")) === document.querySelector(".foot").offsetHeight, w);
-    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    // The pads stand over the credits by their real height, which the page measures before it paints. On a slow machine this script can look sooner than that.
+    await settle(w);
     for (const [land, eye] of [["Land", "Camera"], ["Stop landing", "See the drone"], ["Take off", "Camera"]]) {
       await page.waitForTimeout(100);
       await page.evaluate(([land, eye]) => {
@@ -702,6 +705,13 @@ async function droneChecks(page, problems, size) {
       const bad = await fits();
       if (bad.length) problems.push(`the drone's buttons at ${w}x${h} (${land}): ${bad.join(", ")}`);
     }
+    // With larger letters, as on some phones, the credits take more lines. All of it moves up, and the link in the credits still works.
+    await page.evaluate(() => { document.querySelector(".foot").style.fontSize = "18px"; });
+    await settle(w);
+    const bad = await fits();
+    if (!await page.evaluate(() => { const a = document.querySelector(".foot a").getBoundingClientRect(); return document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2)?.closest(".foot a"); })) bad.push("the link in the credits is covered");
+    if (bad.length) problems.push(`the drone's buttons at ${w}x${h} with large credits: ${bad.join(", ")}`);
+    await page.evaluate(() => { document.querySelector(".foot").style.fontSize = ""; });
   }
   await page.setViewportSize(size);
   await page.evaluate(() => cvilleWalk.modules.flight.drone().eye(false)); // its own word again
