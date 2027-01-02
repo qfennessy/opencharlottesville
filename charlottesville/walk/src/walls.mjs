@@ -68,7 +68,8 @@ function windowMask(THREE, wood, shape) {
 const MEDFORD_GLASS = `
 vec3 mfRoom(vec2 p, vec3 d, vec4 room, vec4 pane, vec4 dice, vec3 sunIn, bool lite){
   vec3 col = ocRoom(p,d,room,pane,dice,sunIn,lite);
-  if (!(room.w>.5 && room.w<1.5)) return col;
+  // While something flies every blind is down, in a shop upstairs too, and nothing stands before it (rooms.js ocShut).
+  if (ocShut>.5 || !(room.w>.5 && room.w<1.5)) return col;
   float show = floor((room.w-1.)/.08+.5);
   // A phone keeps the plain room, except a bakery steered by its assessor Style (a few panes).
   if (lite && show<5.5) return col;
@@ -275,7 +276,7 @@ export function createWallMaterials(THREE, renderer) {
       // Medford glass on top of the shared rooms: a shop window shows the sky and the street opposite
       // over its room even head on, and its display varies by shop (MEDFORD_GLASS).
       const rooms = glass.onBeforeCompile;
-      glass.customProgramCacheKey = () => "medford-front-glass-v2";
+      glass.customProgramCacheKey = () => "medford-front-glass-v3";
       glass.onBeforeCompile = shader => {
         rooms(shader);
         shader.fragmentShader = shader.fragmentShader

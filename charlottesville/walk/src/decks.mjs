@@ -191,6 +191,12 @@ export function createDecks(ctx) {
     return at(x, y).some(h => h.d !== d && Math.abs(h.z - z) < 3);
   }
 
+  /** Whether the edge nearest to a place on a deck has a rail, a barrier or a girder, as draw() gives it one. */
+  function railed({d, off, k, open}) {
+    const n = Math.floor(k), edge = off > 0 ? d.left : -d.right;
+    return !beside(d, n + 0.5, edge) && (open || Math.min(...[n, n + 1].map(e => d.point(Math.min(e, d.n - 1), edge)).map(p => p[2] - ground(p[0], p[1]))) >= RAISED);
+  }
+
   // ---------- what the ground leaves to the decks ----------
 
   const boxOf = q => [Math.min(q[0], q[2], q[4], q[6]), Math.min(q[1], q[3], q[5], q[7]), Math.max(q[0], q[2], q[4], q[6]), Math.max(q[1], q[3], q[5], q[7])];
@@ -415,14 +421,23 @@ export function createDecks(ctx) {
     known.set(key, last);
     return last;
   }
-  /** Feet of a railway's bank over the drawn ground at a point beside its bed, or 0. */
+  /** The height of a triangle over a point, or null beside it. */
+  function over([a, b, c], x, y) {
+    const all = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / all, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / all;
+    return all && u > -1e-6 && v > -1e-6 && u + v < 1 + 1e-6 ? u * a[2] + v * b[2] + (1 - u - v) * c[2] : null;
+  }
+  /** Feet of a railway's bank over the drawn ground at a point beside its bed, or 0: the height of the two triangles that track() draws there. */
   function underBank(x, y) {
     let most = 0;
     if (ctx.state.mode !== "geometry") for (const h of at(x, y, BANK_FT)) {
-      const {d} = h, s = Math.sign(h.off), out = Math.abs(h.off) - (s > 0 ? d.left : d.right), k = Math.floor(h.k);
-      if (d.kind !== "rail" || out <= 0 || (d.open[k] && d.open[k + 1])) continue;
-      const edge = d.point(h.k, h.off - s * out), foot = toe(d, Math.round(h.k), s), wide = Math.hypot(foot[0] - edge[0], foot[1] - edge[1]);
-      if (out < wide) most = Math.max(most, edge[2] - out / BANK - ground(x, y));
+      const {d} = h, s = Math.sign(h.off), edge = s > 0 ? d.left : d.right, n = Math.floor(h.k);
+      if (d.kind !== "rail" || Math.abs(h.off) <= edge) continue;
+      for (const k of [n - 1, n, n + 1]) { // at a bend the piece before or after may lie here
+        if (k < 0 || k > d.n - 2 || (d.open[k] && d.open[k + 1])) continue;
+        const a = d.point(k, s * edge), b = d.point(k + 1, s * edge), p = toe(d, k, s), q = toe(d, k + 1, s);
+        for (const face of s > 0 ? [[a, b, q], [a, q, p]] : [[b, a, p], [b, p, q]]) most = Math.max(most, (over(face, x, y) ?? -Infinity) - ground(x, y));
+      }
     }
     return most;
   }
@@ -507,5 +522,5 @@ export function createDecks(ctx) {
   }
 
   for (const event of ["layers", "whole"]) ctx.on(event, () => (pieces = new Map(), lines = null));
-  return {tile, at, level, stand, rail, underBank, keep, may, cuts};
+  return {tile, at, railed, level, stand, rail, underBank, keep, may, cuts};
 }

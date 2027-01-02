@@ -24,7 +24,7 @@
 //
 // Interface: createGreen(ctx) -> {frame(), mode(), streets(), settled(), stats(), record(i), inspect(hit)}
 import {groundTint} from "./night.mjs";
-import {generateTreeSteps, greenery} from "../../../viewer/green.js";
+import {clearing, generateTreeSteps, greenery} from "../../../viewer/green.js";
 import {tilesNear} from "./geo.mjs";
 import {onLawn} from "./lawn.mjs";
 import {inStadium} from "./stadium.mjs";
@@ -743,6 +743,8 @@ export function createGreen(ctx) {
     /** True once the trees around the walker are drawn (always true in geometry mode or with no records). */
     settled: () => here() && (ctx.state.mode !== "illustrated" || !table.length || (!!block && !block.stale && !job && !compiling)),
     stats: () => ({...stats, building: !!job, records: table.length, lidarRecords: lidar, squares: squares.size, markers: marks ? marks.mesh.count : 0}),
+    /** Leaves nearer to the camera than this are left out (drone.mjs, jetpack.mjs). */
+    clear: feet => (clearing.value = feet),
     /** Where trunks stand in a box [x0, y0, x1, y1] (feet), or null until the crowns there are loaded. */
     trunks: ([x0, y0, x1, y1]) => ask((x0 + x1) / 2, (y0 + y1) / 2) && grid ? table.filter(t => t.x > x0 && t.x < x1 && t.y > y0 && t.y < y1) : null,
     record,

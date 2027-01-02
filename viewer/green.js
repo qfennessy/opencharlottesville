@@ -2,6 +2,9 @@ import { finishNow } from "./slices.mjs";
 import { shapeCrown } from "./tree-records.mjs";
 import { addTree, toItem } from "./tree-mesh.mjs";
 import { barkRelief } from "./bark-relief.mjs";
+
+/** Leaves nearer to the camera than this, in feet, are left out, so that one who flies through a tree still sees the way. */
+export const clearing = { value: 0 };
 // Distances in feet. Tree caliper is the diameter at breast height, in inches.
 // Foliage, bark and shadows are generated locally. No image requests at runtime.
 const TAU = 2 * Math.PI;
@@ -719,9 +722,11 @@ export function greenery(T, scene, curb = 0, { castShadows = false } = {}) {
           shader.uniforms.crownSun = {value:light};
           shader.uniforms.crownDim = dim;
           shader.uniforms.autumn = autumn;
-          shader.fragmentShader = "uniform bool autumn; varying float season;\n" +
+          shader.uniforms.clearing = clearing;
+          shader.fragmentShader = "uniform bool autumn; uniform float clearing; varying float season;\n" +
             shader.fragmentShader.replace("#include <color_fragment>", `
               #include <color_fragment>
+              if (1. / gl_FragCoord.w < clearing) discard;
               if (autumn && season < .87) {
                 float l = dot(diffuseColor.rgb,vec3(.27,.64,.09));
                 vec3 rust = mix(vec3(2.35,.255,.04), vec3(1.96,.105,.038), min(1.,season * 3.));
@@ -754,6 +759,10 @@ export function greenery(T, scene, curb = 0, { castShadows = false } = {}) {
               }`);
         };
       }
+      if (b === wood) m.onBeforeCompile = (shader) => {
+        shader.uniforms.clearing = clearing;
+        shader.fragmentShader = "uniform float clearing;\n" + shader.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\nif (1. / gl_FragCoord.w < clearing) discard;");
+      };
       const mesh = new T.Mesh(g, m);
       mesh.castShadow = castShadows;
       mesh.name = name;

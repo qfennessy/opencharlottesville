@@ -150,14 +150,16 @@ async function buildTile(want) {
   ctx.emit("tile", want.key);
 }
 
-// A module that was not ready when a tile was built (waiting) adds its part afterwards, a tile a frame.
+// A module that was not ready when a tile was built (waiting) adds its part afterwards, a tile a frame. Where
+// each frame takes long (pace.mjs), as many as fit in an eighth of it, or the last tile waits for a minute.
 const behind = t => t.late.some(name => !modules[name].waiting());
 function catchUp() {
+  const until = performance.now() + (modules.pace?.slow() ? modules.pace.budget() : 0);
   for (const [key, t] of W.tiles) if (behind(t)) {
     const [i, j] = key.split("_").map(Number), name = t.late.find(name => !modules[name].waiting());
     t.late = t.late.filter(n => n !== name);
     if ((t.parts[name] = modules[name].tile({i, j, key, level: t.level, data: t.data, items: itemsIn(key, t.data)}) || null)) t.group.add(t.parts[name]);
-    return;
+    if (performance.now() >= until) return;
   }
 }
 

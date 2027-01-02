@@ -13,6 +13,7 @@ To report a mistake, share a source or change the code, read [how to help](CONTR
 | [Open Cambridge](https://github.com/burhanazeem/open-cambridge) by [burhanazeem](https://github.com/burhanazeem) | The original walkable city, and most of the drawing modules in `viewer/` |
 | [OpenMedford](https://github.com/natea/OpenMedford) by [natea](https://github.com/natea) | A fork of Open Cambridge for Medford, MA. The walk viewer and the method here are adapted from it, starting at commit [`ea11a70`](https://github.com/natea/OpenMedford/commit/ea11a70fa5941bbb8d761645ad777114b2d0620e). See [how it was made](https://openmedford.org/medford/how-it-was-made/). |
 | [Boston-Drive](https://github.com/acoh64/Boston-Drive) | Code reused through Open Cambridge, with its [licence](viewer/BOSTON-DRIVE-LICENSE) |
+| [Open Brookline](https://github.com/citizenlee/openbrookline) | How the jet pack flies, with its [licence](viewer/OPEN-BROOKLINE-LICENSE) |
 | [blender-vehicles](https://github.com/mcfletch/blender-vehicles) | Car models (CC0) |
 | [three.js](https://github.com/mrdoob/three.js), [Earcut](https://github.com/mapbox/earcut), [MiniSearch](https://github.com/lucaong/minisearch) | 3D drawing, polygon triangulation and search |
 
@@ -62,6 +63,12 @@ A new feature gets a line in the Menu, a switch in Settings or a place on a card
 **Menu → Fly a drone** sends up a small camera drone from where you stand. The left stick goes up, down and round, the right stick flies. On a computer these are W, S, A, D and the arrow keys, with Shift for more speed. Two round pads on the screen do the same by touch or with a mouse, fast at their edge, and a game controller works too. Let go and it holds its place. **Stop flying** brings you back to the street below at any time. **Land** brings the drone down, **Home** takes you back to where it took off, and **Picture** saves what you see.
 
 It flies up to 400 ft over the ground. It stays as high as a person's eyes over the ground and over roofs, and a step away from walls. While it flies, every window has its blind down. It passes through leaves, wires and lamp posts. The flying and the drone's shape are from Open Cambridge. Its code loads only when you choose it.
+
+## Put on a jet pack
+
+**Menu → Put on a jet pack**, or **J**, takes you over the roofs yourself. Hold Space or **Up** to climb and Q or **Down** to sink. W, S, A and D fly, the left and right arrows turn, and Shift is fast. Let go and you hover. On a phone one round pad flies and turns. Buildings are solid below their roofs, and you slide along a wall.
+
+Land on any roof and walk about, with your feet on its slope. Step off the edge and you fall, until Space or Up catches you. **Look ahead** shows what the flyer sees. **J** or **Stop flying** brings you back to the street below. The pack goes up to 600 ft over the ground. As with the drone, every window has its blind down, and the code loads only when you choose it. The flying is from Open Brookline. The person and the pack are our own drawing.
 
 ## What is real and what is drawn
 
