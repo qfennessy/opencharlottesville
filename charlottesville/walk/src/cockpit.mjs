@@ -23,7 +23,7 @@ body.aloft #map{z-index:5;bottom:max(26px,calc(var(--foot,18px) + 8px))}
 @media (max-height:520px){body.aloft #vicinity b{-webkit-line-clamp:1}}
 
 @media (max-width:372px),(max-height:340px){body.aloft #overview{width:72px;height:72px}body.aloft #vicinity{max-width:104px}}
-@media (max-height:340px){body.aloft #map{top:calc(var(--edgeGap) + 54px)}body.aloft #vicinity{margin-top:-15px}body.aloft #vicinity small{display:none}}
+@media (max-height:340px){body.aloft #map{top:calc(var(--edgeGap) + 54px)}body.aloft #map{grid-auto-flow:column;align-items:center}body.aloft #vicinity{margin:0 0 0 -6px}}
 body.flying{--stick:132px;--padsUp:max(30px,calc(var(--foot,18px) + 10px));--up:calc(max(var(--stick),var(--bar,120px)) + var(--padsUp) + 12px)}
 .flight{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:max(26px,calc(var(--foot,18px) + 8px));display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:14px;width:min(520px,calc(100vw - 340px))}
 .flight[hidden],.flightPads[hidden]{display:none}
