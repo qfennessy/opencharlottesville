@@ -277,14 +277,15 @@ async function atNight(page, problems, place) {
   await page.waitForFunction(() => !/light=|date=|time=/.test(location.search), null, {timeout: 5000 * SLOW}).catch(() => problems.push("the usual light stays in the page's address"));
   // Go to a second spot in the same page and choose a light, the proposal and an old map: Back brings all of it back with the first spot,
   // Forward the choices, and a reload keeps them.
-  const from = await page.evaluate(() => (location.hash = "#1900,-1500,90", location.hash)), to = "#1500,-1800,90", chosen = [1500, -1800, "golden", 1907, "1"], plain = [1900, -1500, "springAfterRain", 0, ""];
+  const from = await page.evaluate(() => (location.hash = "#1900,-1500,90", location.hash)), to = "#1500,-1800,297", chosen = [1500, -1800, 297, "golden", 1907, "1"], plain = [1900, -1500, 90, "springAfterRain", 0, ""];
+  // The address must say what is on the screen, the way the walker faces too, or the next reload turns them.
   const shows = (want, what) => page.waitForFunction(w => {
-    const {ctx, modules, ready, stats} = window.cvilleWalk || {};
-    return ready && !modules.then.busy() && Math.hypot(ctx.state.x - w[0], ctx.state.y - w[1]) < 2 && ctx.state.light === w[2] && modules.then.on() === w[3] && (ctx.state.proposal || "") === w[4] && stats().settled;
+    const {ctx, modules, ready, stats} = window.cvilleWalk || {}, near = ([x, y, h]) => Math.hypot(x - w[0], y - w[1]) < 2 && Math.abs(h - w[2]) < 1;
+    return ready && !modules.then.busy() && near([ctx.state.x, ctx.state.y, ctx.state.heading]) && near(location.hash.slice(1).split(",").map(Number)) && ctx.state.light === w[3] && modules.then.on() === w[4] && (ctx.state.proposal || "") === w[5] && stats().settled;
   }, want, {timeout: 60000 * SLOW, polling: 250}).catch(async () => problems.push(what + ": " + await page.evaluate(() => JSON.stringify([location.search + location.hash, cvilleWalk.ctx.state]))));
   await shows(plain, `the address ${from} does not open its spot`);
   await page.evaluate(h => (location.hash = h), to);
-  await shows([1500, -1800, ...plain.slice(2)], `the address ${to} does not open its spot`);
+  await shows([1500, -1800, 297, ...plain.slice(3)], `the address ${to} does not open its spot`);
   await page.evaluate(() => {
     const light = [...document.querySelectorAll("select")].find(s => [...s.options].some(o => o.value === "golden"));
     light.value = "golden";
@@ -294,10 +295,12 @@ async function atNight(page, problems, place) {
   });
   await shows(chosen, "the light, the proposal and the old map do not show together");
   await page.waitForFunction(() => ["light=golden", "proposal=1", "then=1907"].every(s => location.search.includes(s)), null, {timeout: 5000 * SLOW}).catch(async () => problems.push("the page's address misses a choice: " + page.url()));
-  await page.goBack();
-  await shows(plain, "Back does not bring back the spot and what it showed");
-  await page.goForward();
-  await shows(chosen, "Forward does not bring back the choices");
+  for (const again of ["", "a second time "]) {
+    await page.goBack();
+    await shows(plain, `Back ${again}does not bring back the spot and what it showed`);
+    await page.goForward();
+    await shows(chosen, `Forward ${again}does not bring back the choices`);
+  }
   await page.reload();
   await shows(chosen, "a reload loses a choice");
 }

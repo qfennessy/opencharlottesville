@@ -245,6 +245,7 @@ export function createMovement(ctx) {
     yaw = shownYaw = h * RAD;
     tilt = shownTilt = t;
     ease = 0;
+    state.heading = ((h % 360) + 360) % 360; // now, as place() sets x and y: a choice may write the page's address before the next frame
   }
 
   // Exactly here (an address with coordinates, the capture views, the hash).
