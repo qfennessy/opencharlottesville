@@ -16,14 +16,13 @@ const CSS = `
 body.flying :is(#low,#corner),body.flying:not(.aloft) #map{display:none}
 /* The round map in the air: in its corner with the pad beside it, over the pad where there is no room for both, and on a phone at the top. */
 body.aloft #map{z-index:5;bottom:max(26px,calc(var(--foot,18px) + 8px))}
+body.aloft #vicinity b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 @media (min-width:1240px) and (min-height:521px){body.aloft .flightPads{left:214px}body.aloft #vicinity{max-width:182px}}
 @media (max-width:1239px) and (min-height:521px){body.aloft #map{bottom:calc(var(--padsUp) + var(--stick) + 12px)}body.aloft #vicinity{max-width:200px}}
-@media (max-width:899px),(max-height:520px){body.aloft #map{top:calc(var(--edgeGap) + 60px);bottom:auto;justify-items:start}body.aloft #overview{width:88px;height:88px;border-width:2px}body.aloft #vicinity{max-width:118px;margin-top:-10px;padding:3px 8px;border-radius:8px}body.aloft #vicinity b{font-size:14px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}body.aloft #vicinity small{font-size:12px}}
+@media (max-width:899px),(max-height:520px){body.aloft #map{top:calc(var(--edgeGap) + 60px);bottom:auto;justify-items:start}body.aloft #overview{width:88px;height:88px;border-width:2px}body.aloft #vicinity{max-width:118px;margin-top:-10px;padding:3px 8px;border-radius:8px}body.aloft #vicinity b{font-size:14px}body.aloft #vicinity small{font-size:12px}}
 @media (max-width:899px) and (min-height:521px){body.aloft #signals{left:136px;transform:none;justify-items:start;max-width:calc(100vw - 148px)}body.aloft #notice{max-width:100%}}
-@media (max-height:520px){body.aloft #vicinity b{-webkit-line-clamp:1}}
-
 @media (max-width:372px),(max-height:340px){body.aloft #overview{width:72px;height:72px}body.aloft #vicinity{max-width:104px}}
-@media (max-height:340px){body.aloft #map{top:calc(var(--edgeGap) + 54px)}body.aloft #map{grid-auto-flow:column;align-items:center}body.aloft #vicinity{margin:0 0 0 -6px}}
+@media (max-height:520px){body.aloft #map{top:calc(var(--edgeGap) + 54px);grid-auto-flow:column;align-items:center}body.aloft #vicinity{max-width:190px;margin:0 0 0 -6px}}
 body.flying{--stick:132px;--padsUp:max(30px,calc(var(--foot,18px) + 10px));--up:calc(max(var(--stick),var(--bar,120px)) + var(--padsUp) + 12px)}
 .flight{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:max(26px,calc(var(--foot,18px) + 8px));display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:14px;width:min(520px,calc(100vw - 340px))}
 .flight[hidden],.flightPads[hidden]{display:none}
@@ -66,6 +65,17 @@ body.flying:is([data-panel],:has(:is(#info,#proposal,#survey):not([hidden]))) :i
 
 /** Whether a key belongs to a panel, a card or a box to type in, and not to the flight. */
 export const keysElsewhere = e => panelOpen() || !!e.target.closest?.("input, select, textarea, [contenteditable], .panel, .card:not(.flight)");
+
+// The buttons that somebody went to with Tab since the last press of a mouse or finger. Space presses those. On any other button that kept the keyboard,
+// such as the round map after its map was closed, Space flies, as it does on the view.
+const reached = new Set();
+let tab = false;
+if (typeof addEventListener === "function") {
+  addEventListener("keydown", e => (tab = e.key === "Tab"), true);
+  addEventListener("pointerdown", () => ((tab = false), reached.clear()), true);
+  addEventListener("focusin", e => tab && reached.add(e.target), true);
+}
+export const reachedByTab = button => reached.has(button);
 
 export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car = false}) {
   const {camera, W} = ctx, bar = document.createElement("div"), box = document.createElement("div");

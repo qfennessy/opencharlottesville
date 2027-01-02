@@ -760,7 +760,9 @@ function cockpitChecks(page, problems, size, kind, id) {
       await page.setViewportSize({width: w, height: h});
       await settle(w);
       // A long name of a street, under the round map.
-      await page.evaluate(() => (document.querySelector("#vicinity").innerHTML = "<b>Near Martin Luther King Jr Blvd</b><small>Albemarle High School</small>"));
+      const sign = name => page.evaluate(name => { const v = document.querySelector("#vicinity"); v.innerHTML = `<b>${name}</b><small>Albemarle High School</small>`; const b = v.firstChild; return b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 1; }, name);
+      if (await sign("Heather Heyer Way")) problems.push(`the name of a street is cut at ${w}x${h} (${kind})`);
+      await sign("Near Martin Luther King Jr Blvd");
       // On a small phone the words about the pads stand in the place of the buttons, so the card is looked at with them and without.
       for (const told of touch ? [true, false] : [false]) for (const [land, eye] of words) {
         if (touch) await page.evaluate(([id, told]) => document.getElementById(id + "Help").hidden === told && document.getElementById(id + "How").click(), [id, told]);
@@ -904,6 +906,35 @@ function cockpitChecks(page, problems, size, kind, id) {
     await pass(page);
     const now = await page.evaluate(kind => cvilleWalk.modules.flight[kind]().state(), kind);
     if (!now || Math.hypot(now.x - was.x, now.y - was.y, now.z - was.z) > 3) problems.push(`the ${kind} does not wait behind the city map`);
+    if (touch) return;
+    // Space climbs after the city map was closed with Escape or with a click on its ×, and where a screen reader left the keyboard on the round map.
+    // It opens the map only for somebody who went to it with Tab.
+    const isOpen = () => cvilleWalk.modules.ui.cityMap().isOpen(), close = {Escape: () => page.keyboard.press("Escape"), "×": () => page.locator("#cityClose").click()};
+    for (const way of ["Escape", "×", "a screen reader"]) {
+      if (close[way]) {
+        await page.locator("#map").click({position: {x: 30, y: 30}});
+        await wait("the round map does not open the city map", isOpen);
+        await close[way]();
+        await wait("the city map does not close with " + way, () => !cvilleWalk.modules.ui.cityMap().isOpen());
+        await pass(page);
+        if (await page.evaluate(() => document.activeElement !== cvilleWalk.ctx.renderer.domElement)) problems.push(`the city map, closed with ${way}, does not give the keyboard back to the view`);
+      } else await page.evaluate(() => document.querySelector("#map").focus());
+      const {z} = await page.evaluate(kind => cvilleWalk.modules.flight[kind]().state(), kind);
+      await page.keyboard.down("Space");
+      await wait(`Space does not lift the ${kind} after ${way}`, ([kind, z]) => cvilleWalk.modules.flight[kind]().state().z > z + 5, [kind, z]);
+      await page.keyboard.up("Space");
+      await pass(page);
+      if (await page.evaluate(isOpen)) problems.push(`Space opens the city map again after ${way}`), await page.keyboard.press("Escape");
+    }
+    await page.evaluate(() => { const all = [...document.querySelectorAll("button, a[href], input, select, summary, [tabindex='0']")].filter(e => e.checkVisibility({visibilityProperty: true}) && !e.disabled), k = all.indexOf(document.querySelector("#map")); all[k + 1].focus(); });
+    await page.keyboard.press("Shift+Tab");
+    if (await page.evaluate(() => document.activeElement.id !== "map")) problems.push("Shift and Tab do not lead to the round map, so this check shows nothing");
+    await page.keyboard.press("Space");
+    await wait("Space does not open the round map for somebody who went there with Tab", isOpen);
+    await page.keyboard.press("Escape");
+    await wait("the city map does not close", () => !cvilleWalk.modules.ui.cityMap().isOpen());
+    await page.evaluate(() => cvilleWalk.ctx.renderer.domElement.focus());
+    await wait(`the ${kind} does not hover after the city map`, kind => { const s = cvilleWalk.modules.flight[kind]().state(); return Math.hypot(s.vx, s.vy, s.vz) < 0.05; }, kind);
   };
   const panels = async () => {
     // With the Menu or the search open the keys are theirs, and the flyer waits in the air.

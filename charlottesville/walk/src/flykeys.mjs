@@ -6,7 +6,7 @@
 //            read(dt) -> {ahead, side, turn, lift, fast, drop, tilt}, from the keys, the pads and a game controller together
 //            hurry(was, by, dt) -> seconds that one has held forward; at HURRY_S it goes fast by itself
 import {jetStick} from "../../../viewer/jetpack.mjs";
-import {keysElsewhere, stick} from "./cockpit.mjs";
+import {keysElsewhere, reachedByTab, stick} from "./cockpit.mjs";
 import {somethingOpen} from "./keys.mjs";
 
 const KEYS = {KeyW: "ahead", ArrowUp: "ahead", KeyS: "back", ArrowDown: "back", KeyA: "left", KeyD: "right", ArrowLeft: "turnLeft", ArrowRight: "turnRight",
@@ -25,7 +25,13 @@ export const hurry = (was, by, dt) => (by.ahead >= WELL ? was + dt : 0);
 export function createHands(ctx, seat, {on, eye, acts}) {
   const held = new Set(), pads = {}, $ = id => document.getElementById(id), round = seat.pads.querySelector("[data-stick]");
   let ahead = 0;
-  const busy = e => keysElsewhere(e) || (e.code === "Space" && e.target.closest?.("button, a, summary"));
+  const busy = e => keysElsewhere(e) || (e.code === "Space" && reachedByTab(e.target.closest?.("button, a, summary")));
+  const view = () => ctx.renderer.domElement.focus({preventScroll: true});
+  // A panel or map that closes gives the keyboard to the button that opened it. In the air it goes to the view, or the next Space would open it again.
+  addEventListener("close", () => {
+    const at = document.activeElement;
+    if (on() && at?.matches("button, a, summary") && !reachedByTab(at)) view();
+  }, true);
   addEventListener("keydown", e => {
     if (!on() || e.metaKey || e.ctrlKey || e.altKey || busy(e)) return;
     if (/^Key/.test(e.code) && $("letters")?.checked === false) return; // Settings: letter keys off. Space, Page Down and the arrow keys are left.
@@ -35,12 +41,14 @@ export function createHands(ctx, seat, {on, eye, acts}) {
     e.preventDefault();
     held.add(k);
   });
-  addEventListener("keyup", e => held.delete(KEYS[e.code]));
+  addEventListener("keyup", e => {
+    if (held.delete(KEYS[e.code]) && e.code === "Space") e.preventDefault(); // or a button that has the keyboard is pressed as the key comes up
+  });
   addEventListener("blur", () => held.clear());
   for (const [name, go] of Object.entries(acts))
     $(seat.bar.id + name).addEventListener("click", () => {
       go();
-      if (on() && matchMedia("(pointer:fine)").matches) ctx.renderer.domElement.focus({preventScroll: true});
+      if (on() && matchMedia("(pointer:fine)").matches) view();
     });
   stick(round, at => {
     if (at) pads.stick = at;
