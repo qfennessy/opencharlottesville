@@ -193,6 +193,7 @@ export async function loadCars(THREE) {
       const person = driver(THREE, 0, seed % 4), [up, back] = CARS[type].seat;
       person.position.y += up;
       person.position.z += back;
+      person.name = "driver";
       object.add(person);
       object.scale.setScalar(FT_PER_M);
       body.add(object);

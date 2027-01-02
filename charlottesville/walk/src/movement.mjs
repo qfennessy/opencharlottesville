@@ -664,7 +664,7 @@ export function createMovement(ctx) {
     if (was) setWalking(true);
   }
 
-  /** In the air over this point (drone.mjs, jetpack.mjs): the map, the name of the street and the address follow. */
+  /** In the air over this point, or there in a car (drone.mjs, jetpack.mjs, drive.mjs): the map, the name of the street and the address follow. */
   function over(x, y, h) {
     foot = [x, y];
     line = pendingTurn = null;
@@ -676,6 +676,7 @@ export function createMovement(ctx) {
 
   const api = {
     over,
+    walls: wallsAt, // for a car, within 75 ft of the point (drive.mjs)
     trail,
     nextStretch,
     goTo, goStreet, goPlace, goSpot, goAddress, setWalking, setPace,

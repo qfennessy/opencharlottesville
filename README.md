@@ -74,6 +74,14 @@ Land on any roof and walk about, with your feet on its slope. Step off the edge 
 
 In the air a small compass turns with the view and says which way you look, such as "Facing NE". A tap on it turns you to north. N, E, S and W stand on the horizon.
 
+## Drive a car
+
+**Menu → Drive a car** puts you at the wheel on the street beside you. W goes, S brakes and then backs up, A and D steer, and Space is the handbrake. On a phone a round pad steers and two pedals say Go and Brake. A game controller works too. **Change car** takes you from the hatchback to the pickup and the van, and each drives in its own way. **From the seat** (V) shows what the driver sees. **Back on street** (R) puts the car back in its lane. **Stop driving** puts you on the sidewalk, or at the edge of the street where there is none near. The car stays where you left it, and near it the Menu gets you back in.
+
+The car keeps to streets, bridges and parking lots on record. It does not go on a sidewalk, a yard or the Mall. Curbs, walls, trees, poles and other cars stop it. Nobody is ever hit: the car brakes by itself for people, and for the car ahead. A note tells you when you drive against a one-way street. No record here gives speed limits, so the page shows none. The van does not fit under every railway bridge.
+
+How the cars drive is a game, not a record. It is worked out from a simple model of four wheels on two axles, written for this walk in `car-physics.mjs`. `node --test tools/drive.test.mjs` holds the numbers of the three cars. The car makes no sound, and its code loads only when you choose it.
+
 ## What is real and what is drawn
 
 Records and illustration stay apart. At first, facades, windows, doors, tree shapes, cars and people are drawn in. **Menu → What is real? → Show only what is on record** takes them away. In the code and in links that view is called Geometry (`?mode=geometry`), and the usual one Illustrated.
