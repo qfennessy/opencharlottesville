@@ -21,7 +21,7 @@ const IDLE = {climb: 0, turn: 0, ahead: 0, side: 0, sport: false}, UP_FT = 13, R
 export function createDrone(ctx) {
   const {THREE, camera, scene, data, W} = ctx, $ = id => document.getElementById(id);
   const air = createAir(ctx, roofMap), move = () => ctx.get("movement"), say = (t, ms) => ctx.get("ui").notice(t, ms);
-  const seat = createCockpit(ctx, {id: "flight", label: "Fly the drone", pads: `<div data-stick="left"><i></i><small>up · turn</small></div><div data-stick="right"><i></i><small>fly</small></div>`,
+  const seat = createCockpit(ctx, {id: "flight", label: "Fly the drone", turn: by => craft && (craft.yaw += by), pads: `<div data-stick="left"><i></i><small>up · turn</small></div><div data-stick="right"><i></i><small>fly</small></div>`,
     help: `Left pad: up, down and turn. Right pad: fly. Push a pad to its edge to go fast.<span class="more"> Drag the view to look around.</span>`,
     keys: "W S up and down · A D turn · arrow keys fly · Shift fast<br>With a mouse, drag the two round pads. At the edge they are fast.",
     acts: [["Land", "Land", "Come down here"], ["Home", "Home", "Back to where you took off"], ["Eye", "Camera", "Look through the drone's camera (V)"], ["Picture", "Picture", "Save a picture"]]});
@@ -118,7 +118,7 @@ export function createDrone(ctx) {
       go();
       if (craft && matchMedia("(pointer:fine)").matches) ctx.renderer.domElement.focus({preventScroll: true});
     });
-  for (const box of seat.pads.children) {
+  for (const box of seat.pads.querySelectorAll("[data-stick]")) {
     const side = box.dataset.stick;
     stick(box, at => {
       if (at) pads[side] = at;
@@ -192,6 +192,7 @@ export function createDrone(ctx) {
     view.yaw = craft.yaw;
     down += Math.max(-2.5 * dt, Math.min(1.2 * dt, (craft.landed ? 1 : 0) - down));
     pose();
+    seat.seen(dt);
     if (now - trackAt > 250) {
       trackAt = now;
       move().over(craft.x, craft.y, craft.yaw / RAD);
