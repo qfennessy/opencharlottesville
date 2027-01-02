@@ -212,7 +212,7 @@ export function createRoad(ctx, graph) {
       let {x, y, h} = c;
       for (let d = 0; d <= need + PERSON && !ahead.free; d += 1.5) {
         const p = {x, y, h, ...size};
-        if (others.some(b => clash(p, b, 0.3))) ahead.free ??= {ft: d - GAP, what: "car"};
+        if (others.some(b => clash(p, b, 0.15))) ahead.free ??= {ft: d - GAP, what: "car"};
         const fx = x + Math.sin(h) * UNREAD * way, fy = y + Math.cos(h) * UNREAD * way;
         if (!loaded(fx, fy)) ahead.free ??= {ft: d, what: inside(fx, fy) ? "load" : "edge"};
         h += turn * 1.5 * way;

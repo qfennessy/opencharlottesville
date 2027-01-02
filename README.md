@@ -72,6 +72,8 @@ It flies up to 400 ft over the ground. It stays as high as a person's eyes over 
 
 Land on any roof and walk about, with your feet on its slope. Step off the edge and you fall, until Space or Up catches you. **Look ahead** shows what the flyer sees. **J** or **Stop flying** brings you back to the street below. The pack goes up to 600 ft over the ground. As with the drone, every window has its blind down, and the code loads only when you choose it. The flying is from Open Brookline. The person and the pack are our own drawing.
 
+In the air a small compass turns with the view and says which way you look, such as "Facing NE". A tap on it turns you to north. N, E, S and W stand on the horizon.
+
 ## Drive a car
 
 **Menu → Drive a car** puts you at the wheel on the street beside you. W goes, S brakes and then backs up, A and D steer, and Space is the handbrake. On a phone a round pad steers and two pedals say Go and Brake. A game controller works too. **Change car** takes you from the hatchback to the pickup and the van, and each drives in its own way. **From the seat** (V) shows what the driver sees. **Back on street** (R) puts the car back in its lane. **Stop driving** puts you on the sidewalk, or at the edge of the street where there is none near. The car stays where you left it, and near it the Menu gets you back in.

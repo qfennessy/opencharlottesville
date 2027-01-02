@@ -1434,7 +1434,7 @@ export function createLife(ctx) {
           // Across the street's line (a lot, a driveway) or nosed into an angled stall at the kerb: clear of the lane.
           if (q.angled || Math.abs(Math.cos(q.h - pos[i].heading)) < 0.7) continue;
           const ql = qx * Math.cos(pos[i].heading) - qy * Math.sin(pos[i].heading) + (c.dodge || 0);
-          const clear = 3.3 + (q.own ? 4.3 : facing ? halfW : halfW + (c.bike ? 1.5 : 2));
+          const clear = 3.3 + (q.own ? 4.3 : facing ? (guest.stall > 5 ? 2.9 : halfW) : halfW + (c.bike ? 1.5 : 2));
           if (Math.abs(ql) >= clear) continue;
           // Pass on the side away from the car: left of a car at the right kerb, right of one at the left.
           const shift = ql >= 0 ? ql - clear : ql + clear;
