@@ -4,8 +4,9 @@
 // Then opens each place in the walk, waits for the scene to settle, taps a building or a surveyed curb ramp, saves a screenshot and
 // fails on a page error, a missing file, a request to another site, or a card without its City facts.
 // The place `screens` goes through the first screen (screen/screen.mjs) at six sizes, by touch on a phone: what is in view at rest, that no
-// panel or card lies over another, the size of each button, the keyboard, and the eight things most visitors come to do. It picks its own sizes.
-// `screens-390x844` does one of them. GitHub does three, and leaves out the old links, which take it minutes.
+// panel or card lies over another, the size of each button, and the eight things most visitors come to do. It picks its own sizes.
+// `screens-390x844` does one of them. GitHub does three, and leaves out the old links, which take it minutes. The place `keyboard` goes
+// through the walk without a mouse, at 1280x800.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
@@ -279,6 +280,8 @@ const aCard = page => page.evaluate(() => {
   card(modules.buildings.near(at.x, at.y, 300)[0]);
 });
 
+// What went wrong, and at which line of this file.
+const said = e => e.message.split("\n").slice(0, 3).join(" ") + (/check\.mjs:\d+/.exec(e.stack || "") ? ` (${/check\.mjs:\d+/.exec(e.stack)[0]})` : "");
 async function screenChecks(only) {
   for (const [w, h, touch] of [[1440, 900], [1280, 800], [390, 844, true], [844, 390, true], [360, 740, true], [667, 375, true]].filter(([w, h]) => !only || only === `${w}x${h}`)) {
     const size = `${w}x${h}`, {page, problems} = await open(touch);
@@ -369,6 +372,11 @@ async function screenChecks(only) {
       await clear("while walking");
       await press("#paceRun");
       if (await is(() => cvilleWalk.modules.movement.pace()) !== 2) problems.push("Run does not run");
+      const from = await is(() => cvilleWalk.modules.movement.position());
+      await wait(a => { const p = cvilleWalk.modules.movement.position(); return Math.hypot(p.x - a.x, p.y - a.y) > 2; }, from);
+      // A frame walks a tenth of a second at most, so a computer that needs seconds for one takes minutes to the corner. Steps go most of the way.
+      await is(() => { const mv = cvilleWalk.modules.movement; for (let k = 0; k < 200 && !mv.corner(70).length; k++) mv.stepBy(8); });
+      await press("#walk");
       await wait(() => document.querySelectorAll("#corner button").length > 1);
       await clear("at a corner");
       await shot("corner");
@@ -434,9 +442,8 @@ async function screenChecks(only) {
         await clear("the link " + link);
       }
       await shot("survey");
-      if (size === "1280x800") await keyboardChecks(page, problems, visit);
     } catch (e) {
-      problems.push(e.message.split("\n").slice(0, 3).join(" "));
+      problems.push(said(e));
       await shot("failed");
     }
     await report("the first screen at " + size, page, problems);
@@ -456,6 +463,11 @@ async function keyboardChecks(page, problems, visit) {
     const got = await focused();
     if (got !== want) problems.push(`after ${what}, the keyboard is on ${got}, not ${want}`);
   };
+  // The first Tab lands on the view, which shows it: a line all round, with nothing over it.
+  await page.keyboard.press("Tab");
+  const ring = await page.evaluate(() => { const s = getComputedStyle(document.body, "::after"); return [document.activeElement.id, s.content, s.borderTopWidth, s.position].join(); });
+  if (ring !== 'scene,"",4px,fixed') problems.push("the first Tab shows no focus on the view: " + ring);
+  await page.screenshot({path: join(options.out, "keyboard-first.jpg"), type: "jpeg", quality: 80});
   // Each thing that can be pressed has a name for a screen reader.
   const named = async what => {
     const cdp = await page.context().newCDPSession(page), {nodes} = await cdp.send("Accessibility.getFullAXTree");
@@ -525,9 +537,19 @@ async function keyboardChecks(page, problems, visit) {
   if (await page.locator("#notice").isVisible() && /End of this street/.test(await page.locator("#notice").innerText())) problems.push("End of this street stays after a jump");
 }
 
+if (places.includes("keyboard")) {
+  const {page, problems} = await open();
+  await page.setViewportSize({width: 1280, height: 800});
+  const visit = async link => {
+    await page.goto(`${origin}/walk/${link}`);
+    await settled(page);
+  };
+  await keyboardChecks(page, problems, visit).catch(e => problems.push(said(e)));
+  await report("the walk without a mouse", page, problems);
+}
 const isScreens = p => /^screens(-|$)/.test(p);
 for (const p of places.filter(isScreens)) await screenChecks(p.split("-")[1]);
-for (const place of places.filter(p => !isScreens(p))) {
+for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));

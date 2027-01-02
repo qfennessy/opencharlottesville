@@ -193,7 +193,7 @@ export function createScreen(ctx, {menu, words, key}) {
 
   // stood: the visitor walked to where they stand, so a place that opens at a corner opens with five controls.
   let stood = false, ended = false, shown = "", options = [], cornerAt = 0;
-  ctx.on("walking", on => on && (stood = true));
+  ctx.on("walking", on => on && (stood = $("#turnBack").hidden = true)); // at once: with it, the row is too wide for a phone
   ctx.on("jump", () => (stood = ended = false));
   ctx.on("moved", () => (ended = false));
   ctx.on("end", () => (ended = true));

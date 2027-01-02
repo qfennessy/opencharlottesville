@@ -1,6 +1,6 @@
 // For visitors who cannot see the 3D view, or who use a keyboard (WCAG 2.1 AA). It says politely, in one hidden
 // line, where the walker is, what card opened and what a notice says, and it names the choices under a search box
-// for a screen reader. It changes nothing that is drawn. The same file in Open Charlottesville and Open Belmont: change both.
+// for a screen reader. It marks the view when the keyboard comes to it (body.keys). The same file in Open Charlottesville and Open Belmont: change both.
 //
 // Interface: createAccess(ctx, {name}) -> {say(text), frame(dt, now)}. name: what the walk calls itself. Listens for: vicinity, card, say, shown.
 const $ = s => document.querySelector(s);
@@ -29,6 +29,12 @@ export function createAccess(ctx, {name}) {
   });
   ctx.on("card", say);
   ctx.on("say", say);
+
+  // Tab to the view, or a card closed with a key, draws a line round it. A click on it does not, nor do the walking keys after a click.
+  const view = $("#scene"), keys = on => document.body.classList.toggle("keys", on);
+  view.addEventListener("focus", () => keys(view.matches(":focus-visible")));
+  view.addEventListener("blur", () => keys(false));
+  view.addEventListener("pointerdown", () => keys(false));
 
   // A search box and the list under it, as a combo box: the list is rebuilt as the visitor types and arrows.
   function combo(input, list) {
