@@ -2,23 +2,41 @@
 // the width of a mapped street where that outline has none (the county, alleys), mapped parking lots, and the road on a bridge. Never on
 // a sidewalk, a yard, a traffic island or the Downtown Mall.
 //
-// Interface: clash(a, b, pad) -> two bodies {x, y, h, half, wide} seen from above touch
-//            createRoad(ctx, graph) -> {at(x, y, z, deck), level(x, y, z, h), ok(car, size), inward(car), room(car, way), update(car), loaded(x, y), curb(x, y, z), wrongWay(x, y, h), low(car)}
+// Interface: yields(me, people, way, v, turn, need) -> how far a car can go before a person
+//            createRoad(ctx, graph) -> {at(x, y, z, deck), level(x, y, z, h), ok(car, size), inward(car), room(car, way), update(car), loaded(x, y), free(e, s, way, off, z), curb(x, y, z, h), wrongWay(x, y, h), low(car)}
 import {tileKey, tileOf} from "./geo.mjs";
-import {along, nearestEdge} from "./life-streets.mjs";
+import {along, bodyGap, clash, nearestEdge} from "./life-streets.mjs";
 import {piersAt} from "./air.mjs";
 
 const STEP = 4.5, SPARE = 0.9, NEAR = 1.5; // ft: how far a place under the car may lie from its middle in height, on the steepest street; room over the roof under a bridge; a deck this near in height is the one it drives onto
 const SIDES = [[0.7, 0], [0, 0.7], [0.5, 0.5], [0.5, -0.5]];
-const PERSON = 6, GAP = 3, UNREAD = 60; // ft the car keeps from a person, from another car, and from a part of the city that is not here yet
+export const START = 150; // ft of street ahead of a car that a visitor gets into
+const TOUCH = 0.8, PERSON = 6, GAP = 3, UNREAD = 60; // ft: half a person's width; the car keeps from a person, from another car, and from a part of the city that is not here yet
 
-/** Whether two bodies seen from above touch, `pad` ft added to the first on every side. */
-export function clash(a, b, pad = 0) {
-  const dx = b.x - a.x, dy = b.y - a.y, ha = a.half + pad, wa = a.wide + pad;
-  if (Math.hypot(dx, dy) > ha + wa + b.half + b.wide) return false;
-  const s = Math.sin(a.h), c = Math.cos(a.h), t = Math.sin(b.h), d = Math.cos(b.h), p = Math.abs(s * t + c * d), q = Math.abs(s * d - c * t);
-  return Math.abs(dx * s + dy * c) < ha + b.half * p + b.wide * q && Math.abs(dx * c - dy * s) < wa + b.half * q + b.wide * p
-    && Math.abs(dx * t + dy * d) < b.half + ha * p + wa * q && Math.abs(dx * d - dy * t) < b.wide + ha * q + wa * p;
+/** How far a person at (x, y) is from a body, in ft: 0 where the body is over them. */
+export const gapTo = (b, x, y) => bodyGap(b, x, y, [b.half, b.wide]);
+
+/**
+ * How far a car can go the way its wheels point before it comes to a person: {ft, what: "person", under}, or null when it is free for `need` ft.
+ * me: {x, y, h, half, wide}, people: [{x, y, vx, vy, road}], way: 1 ahead, -1 back, v: its speed, turn: radians for each foot.
+ * `under`: somebody touches the car. Then it stays where it is, whichever way it would go.
+ */
+export function yields(me, people, way, v, turn, need) {
+  if (people.some(w => gapTo(me, w.x, w.y) < TOUCH)) return {ft: -PERSON, what: "person", under: true};
+  let {x, y, h} = me;
+  for (let d = 0; d <= need + PERSON; d += 1.5) {
+    const p = {x, y, h, half: me.half + 0.5, wide: me.wide}, t = Math.min(4, d / Math.max(6, Math.abs(v)));
+    for (const w of people) {
+      // Where they are now, and where somebody who walks will be when the car comes there.
+      const gap = t => gapTo(p, w.x + (w.vx || 0) * t, w.y + (w.vy || 0) * t), f = ((w.x - me.x) * Math.sin(me.h) + (w.y - me.y) * Math.cos(me.h)) * way;
+      // Beyond the bumper it keeps well away. Who is beside the car is in its way only where it would touch them, as its side swings out in a turn.
+      if (f > me.half - 1 ? gap(0) < (w.road ? 3.3 : 1.2) || w.road && gap(t) < 3.3 + t || t < 1.2 && gap(t) < 1.4 : d > 0 && (gap(0) < TOUCH + 0.1 || t < 1.2 && gap(t) < TOUCH)) return {ft: d - (f > me.half - 1 ? PERSON : 1.5), what: "person"};
+    }
+    h += turn * 1.5 * way;
+    x += Math.sin(h) * 1.5 * way;
+    y += Math.cos(h) * 1.5 * way;
+  }
+  return null;
 }
 
 /**
@@ -103,8 +121,11 @@ export function createRoad(ctx, graph) {
   }
   /** Whether the bridge over the place in front of the car is too low for it. */
   function low(c) {
-    const a = size.half + 2, x = c.x + Math.sin(c.h) * a, y = c.y + Math.cos(c.h) * a;
-    return decks().at(x, y).some(h => h.d.kind !== "path" && h.open && h.air > NEAR && h.air - 3 < tall && h.z - c.z > NEAR);
+    // Its whole front, as it may come at the bridge from the side.
+    return [0, 2, 4].some(a => [-1, 0, 1].some(b => {
+      const f = size.half + a, r = (size.wide + 0.5) * b, x = c.x + Math.sin(c.h) * f + Math.cos(c.h) * r, y = c.y + Math.cos(c.h) * f - Math.sin(c.h) * r;
+      return decks().at(x, y).some(h => h.d.kind !== "path" && h.open && h.air > NEAR && h.air - 3 < tall && h.z - c.z > NEAR);
+    }));
   }
   /** The height under a place near the car, pavement or not: of the same bridge, or the ground. */
   function level(x, y, z) {
@@ -149,8 +170,7 @@ export function createRoad(ctx, graph) {
     for (const b of bodies) if (clash(me, b) && !(was && clash(was, b) && Math.hypot(b.x - c.x, b.y - c.y) >= Math.hypot(b.x - old.x, b.y - old.y))) return false;
     for (const b of posts) if (clash(me, b) && !(was && clash(was, b))) return false;
     // It has braked long before. Should somebody be there all the same, it stands.
-    for (const p of people) if (clash(me, {...p, h: 0, half: 0.8, wide: 0.8}, 0.3) && !(was && clash(was, {...p, h: 0, half: 0.8, wide: 0.8}, 0.3))) return false;
-    return true;
+    return !people.some(p => gapTo(me, p.x, p.y) < TOUCH);
   }
   /** Away from the curb or the wall that the car touches: {x, y, ahead, side}, where `side` is not 0 when only one side of the car touches, or null where another car or a tree stops it. */
   function inward(c) {
@@ -187,18 +207,11 @@ export function createRoad(ctx, graph) {
   function room(c, way, kind) {
     if (!ahead || ahead.way !== way) {
       const turn = Math.tan(c.steer) / (kind.front + kind.rear), need = c.v * c.v / (1.2 * kind.brake) + 12, me = {...body(c)};
-      const close = list => list.filter(b => Math.hypot(b.x - c.x, b.y - c.y) < need + 30), others = close(bodies).filter(b => !clash(me, b, 0.4)), walkers = close(people);
-      ahead = {way, free: null, gone: c.gone};
+      const close = list => list.filter(b => Math.hypot(b.x - c.x, b.y - c.y) < need + 30), others = close(bodies).filter(b => !clash(me, b, 0.4)), person = yields(me, close(people), way, c.v, turn, need);
+      ahead = {way, free: person?.under ? person : null, gone: c.gone};
       let {x, y, h} = c;
       for (let d = 0; d <= need + PERSON && !ahead.free; d += 1.5) {
         const p = {x, y, h, ...size};
-        // Where somebody who crosses is now, and where they will be when the car comes there.
-        const t = Math.min(4, d / Math.max(6, Math.abs(c.v))), meets = (w, t, more) => clash({...p, half: p.half + 0.5, wide: p.wide + more}, {x: w.x + w.vx * t, y: w.y + w.vy * t, h: 0, half: 0.8, wide: 0.8});
-        for (const w of walkers) if (meets(w, 0, w.road ? 2.5 : 0.4) || w.road && meets(w, t, 2.5 + t) || t < 1.2 && meets(w, t, 0.6)) {
-          // Beside or behind the car nobody is in its way.
-          const f = ((w.x - c.x) * Math.sin(c.h) + (w.y - c.y) * Math.cos(c.h)) * way;
-          if (f > size.half - 1) ahead.free = {ft: d - PERSON, what: "person"};
-        }
         if (others.some(b => clash(p, b, 0.3))) ahead.free ??= {ft: d - GAP, what: "car"};
         const fx = x + Math.sin(h) * UNREAD * way, fy = y + Math.cos(h) * UNREAD * way;
         if (!loaded(fx, fy)) ahead.free ??= {ft: d, what: inside(fx, fy) ? "load" : "edge"};
@@ -206,8 +219,9 @@ export function createRoad(ctx, graph) {
         x += Math.sin(h) * 1.5 * way;
         y += Math.cos(h) * 1.5 * way;
       }
+      if (person && !(ahead.free?.ft < person.ft)) ahead.free = person;
     }
-    return ahead.free && {ft: ahead.free.ft - Math.abs(c.gone - ahead.gone), what: ahead.free.what};
+    return ahead.free && {...ahead.free, ft: ahead.free.ft - Math.abs(c.gone - ahead.gone)};
   }
 
   /** The street the car drives on, if it is one-way and the car goes against it. */
@@ -218,22 +232,60 @@ export function createRoad(ctx, graph) {
     return (p.dx * Math.sin(h) + p.dy * Math.cos(h)) * hit.e.oneway < -0.6 ? hit.e : null;
   }
 
-  /** The nearest place beside the street for somebody who gets out: a sidewalk, or else the ground beside the pavement. */
+  /**
+   * How many feet of street lie ahead of a car in the lane `off` ft to the right of the middle of street `e`, at `s` on it and going `way`: as far as
+   * `want`. It goes on over junctions where the next street runs on, and ends at the Mall, at a car parked in the lane and where the street does.
+   */
+  function free(e, s, way, off, z, want = START) {
+    const a = {};
+    let hx = 0, hy = 0, x = 0, y = 0, lane = off;
+    for (let ft = 0, tried = 0; tried < 8; tried++) {
+      for (let u = s; way > 0 ? u <= e.len : u >= 0; u += way * 5, ft += 5) {
+        if (ft >= want) return want;
+        along(e, u, a);
+        (hx = a.dx * way), (hy = a.dy * way), (x = a.x + hy * lane), (y = a.y - hx * lane);
+        if (!loaded(x, y)) return want; // not known yet
+        z = level(x, y, z);
+        // At a junction the lane may lead over a corner.
+        if (ft > size.half && Math.min(u, e.len - u) > 20 && !at(x, y, z)) return ft;
+        if (ft > size.half && bodies.some(b => !b.v && clash({x, y, h: Math.atan2(hx, hy), half: 2.5, wide: size.wide}, b))) return ft;
+      }
+      const n = way > 0 ? e.b : e.a;
+      let best = null;
+      for (const id of graph.nodes[n].edges) {
+        const o = graph.edges[id], to = o.a === n ? 1 : -1;
+        if (o === e || !forCars(o) || o.oneway && o.oneway !== to) continue;
+        const q = along(o, to > 0 ? Math.min(3, o.len) : Math.max(0, o.len - 3), {}), on = (q.dx * hx + q.dy * hy) * to;
+        if (on > 0.64 && !(best?.on >= on)) best = {o, to, on};
+      }
+      if (!best) return ft;
+      (e = best.o), (way = best.to), (s = way > 0 ? 0 : e.len), (lane = e.oneway ? 0 : e.width / 4);
+    }
+    return want;
+  }
+
+  /**
+   * Where somebody stands who gets out: {x, y, walk}. On a sidewalk, where one is near. Else at the edge of the pavement beside the car, and only
+   * where there is no room for that on the ground beside it.
+   */
   function curb(x, y, z, h) {
+    const own = {x, y, h, half: size.half, wide: size.wide};
     const hits = (a, b) => decks().at(a, b).filter(d => d.d.kind !== "path"), dry = (a, b) => loaded(a, b) && !walls(a, b).inside(a, b) && !data.water?.(a, b);
     const good = (a, b, walk) => {
       if (!dry(a, b)) return false;
       const over = hits(a, b);
       if (over.length) return over.some(d => d.d.kind === "street" && Math.abs(d.z - z) < 4 && d.d.walks?.[d.off > 0 ? 0 : 1] && Math.abs(d.off) > d.d.road / 2 + 1.5 && Math.min(d.d.left - d.off, d.d.right + d.off) > 1.5);
       if (Math.abs(ground(a, b) - z) > 8 || decks().underBank(a, b) > 0.5) return false;
-      if (walk) return onWalk(a, b) && !outlined(a, b);
+      if (walk === "walk") return onWalk(a, b) && !outlined(a, b);
+      const open = k => !!at(a + 3 * Math.sin(k * Math.PI / 4), b + 3 * Math.cos(k * Math.PI / 4), ground(a, b));
+      if (walk === "edge") return !!at(a, b, ground(a, b)) && gapTo(own, a, b) > 1.5 && [0, 1, 2, 3, 4, 5, 6, 7].some(k => !open(k));
       return [0, 1, 2, 3, 4, 5, 6, 7].every(k => !at(a + 2.5 * Math.sin(k * Math.PI / 4), b + 2.5 * Math.cos(k * Math.PI / 4), ground(a, b)));
     };
-    for (const [walk, far] of [[true, 70], [false, 60], [true, 500], [false, 500]]) for (let r = size.wide + 2; r < far; r += r < 70 ? 1.5 : 10) for (let k = 0; k < 24; k++) {
+    for (const [walk, far] of [["walk", 70], ["edge", 60], ["ground", 60], ["walk", 500], ["ground", 500]]) for (let r = size.wide + 2; r < far; r += r < 70 ? 1.5 : 10) for (let k = 0; k < 24; k++) {
       const a = h + Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, px = x + r * Math.sin(a), py = y + r * Math.cos(a); // the right side first
-      if (good(px, py, walk)) return [px, py];
+      if (good(px, py, walk)) return {x: px, y: py, walk: walk === "walk"};
     }
     return null;
   }
-  return {at, level, outlined, onWalk, ok, inward, room, mapped, update, use, loaded, inside, curb, low, wrongWay, forCars, walls, things: () => ({people, bodies, posts})};
+  return {free, at, level, outlined, onWalk, ok, inward, room, mapped, update, use, loaded, inside, curb, low, wrongWay, forCars, walls, things: () => ({people, bodies, posts})};
 }

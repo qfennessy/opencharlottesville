@@ -9,7 +9,8 @@
 // through the walk without a mouse, at 1280x800. The place `homes` goes through Find homes, and the place
 // `address` through Back, Forward, a reload, and links and jumps with no good heading. The place `drone` flies from the Rotunda over the Lawn to
 // Scott Stadium and back, and makes 210 random flights that may go through nothing. `drone-390x844` does that at the size of a phone, whatever --size says.
-// The place `drive` drives from the Mall to the Rotunda, makes random drives with the three cars, and drives in the traffic (also `drive-390x844`).
+// The place `drive` drives from the Mall to the Rotunda, makes random drives with the three cars, and drives in the traffic (also `drive-390x844`). The place `starts` gets into a car at
+// every named place.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
@@ -18,6 +19,7 @@ import {chromium} from "playwright-core";
 import {drives, route as driven} from "./drives.mjs";
 import {flights} from "./flights.mjs";
 import {serve} from "./serve.mjs";
+import {VIEWS} from "../charlottesville/walk/src/views.mjs";
 
 const args = process.argv.slice(2), options = {size: "1280x720", mode: "illustrated", out: "shots"}, places = [];
 for (let i = 0; i < args.length; i++) args[i].startsWith("--") ? (options[args[i].slice(2)] = args[++i]) : places.push(args[i]);
@@ -98,6 +100,9 @@ async function open(touch = width < 600, size = {width, height}) {
   });
   return {page, problems};
 }
+/** Waits until the walk has gone through `n` more pictures: the camera and the place follow a press or a jump only with the next one, which a slow machine may not
+ *  have made in any fixed time. */
+const pass = (page, n = 2) => page.evaluate(n => new Promise(done => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : done()); next(); }), n);
 // For the checks of buttons, panels and cards. A machine without a graphics card needs seconds to draw the city once, and each press waits for a few
 // frames. So once the first view is there, the city itself is drawn only for a picture. All the rest of the walk runs as it always does.
 const sparing = page => page.addInitScript(() => {
@@ -787,7 +792,7 @@ function cockpitChecks(page, problems, size, kind, id) {
   };
   const tried = async (what, x, y, seed) => {
     await page.evaluate(([kind, x, y]) => cvilleWalk.modules.flight[kind]().put({x, y, z: cvilleWalk.ctx.data.terrain.surface(x, y) + 200}), [kind, x, y]);
-    await page.waitForTimeout(500);
+    await pass(page, 3);
     await wait("the city below does not load at " + what, kind => { const d = cvilleWalk.modules.flight[kind](), s = d.state(); return cvilleWalk.street() && d.air.covers(s.x, s.y) && d.air.fresh(); }, kind);
     await page.waitForTimeout(500);
     const r = await page.evaluate(flights, {n: 70, seed, kind});
@@ -828,6 +833,7 @@ function cockpitChecks(page, problems, size, kind, id) {
     await page.waitForTimeout(500);
     await wait("the street by the windows does not load", () => cvilleWalk.stats().settled);
     await page.waitForTimeout(700 * SLOW);
+    await pass(page);
     const [seen, drawn] = await page.evaluate(async () => {
       const src = cvilleWalk.ctx.renderer.domElement, c = document.createElement("canvas"), pen = c.getContext("2d");
       [c.width, c.height] = [300, 200];
@@ -919,7 +925,7 @@ async function droneChecks(page, problems, size) {
   await fly();
   await page.evaluate(() => { const d = cvilleWalk.modules.flight.drone(), {x, y, z} = d.state(); d.put({x: x + 150, y, z: z + 150}); });
   await page.locator("#flightStop").click();
-  await page.waitForTimeout(300 * SLOW);
+  await pass(page, 3);
   const out = await page.evaluate(() => [cvilleWalk.modules.flight.flying(), cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y, cvilleWalk.ctx.camera.position.y - cvilleWalk.ctx.data.terrain.surface(cvilleWalk.ctx.state.x, cvilleWalk.ctx.state.y)]);
   if (out[0] || Math.hypot(out[1] - before[0] - 150, out[2] - before[1]) > 200 || out[3] > 8 || await page.locator("#flight").isVisible() || !await page.locator("#walk").isVisible()) problems.push("Stop flying does not lead back to the street: " + out);
   await settled(page);
@@ -971,7 +977,7 @@ async function jetChecks(page, problems, size) {
   // Down onto three roofs near the Mall: a flat one, the side of a steeple, and the ridge of a gable.
   for (const [what, x, y] of [["flat roof", 2624, -2218], ["steeple", 2523.5, -1419.8], ["gable", 2576, -1999]]) {
     await page.evaluate(([x, y]) => cvilleWalk.modules.flight.jetpack().put({x, y, z: cvilleWalk.ctx.data.terrain.surface(x, y) + 140}), [x, y]);
-    await page.waitForTimeout(300);
+    await pass(page, 3);
     await wait("the roofs are not measured by the " + what, () => { const d = cvilleWalk.modules.flight.jetpack(), s = d.state(); return d.air.covers(s.x, s.y) && d.air.fresh(); });
     await page.evaluate(() => { const d = cvilleWalk.modules.flight.jetpack(), {x, y} = d.state(); d.put({x, y, z: d.air.body(x, y).column(2000).floor + 12}); });
     await page.locator("#jetLand").click();
@@ -1005,11 +1011,12 @@ async function jetChecks(page, problems, size) {
   if (options.mode !== "geometry") await cockpit.blinds();
   // Land, over the Rivanna: nobody stands on the water, and the page says why.
   await page.evaluate(() => cvilleWalk.modules.flight.jetpack().put({x: 10240, y: -4960, z: cvilleWalk.ctx.data.terrain.surface(10240, -4960) + 60}));
-  await page.waitForTimeout(300);
+  await pass(page, 3);
   await wait("the river does not load", () => { const d = cvilleWalk.modules.flight.jetpack(), s = d.state(); return d.air.covers(s.x, s.y) && d.air.fresh(); });
   await page.locator("#jetLand").click();
   await wait("nothing says that one cannot land on water", () => /That is water/.test(document.querySelector("#notice")?.textContent));
   await page.waitForTimeout(500 * SLOW);
+  await pass(page);
   const river = await state();
   if (river.landed || river.dropping) problems.push("one stands on the Rivanna: " + JSON.stringify(river));
   await cockpit.tried("the Mall", 2591, -2218, 21);
@@ -1020,7 +1027,7 @@ async function jetChecks(page, problems, size) {
   await page.evaluate(() => { const d = cvilleWalk.modules.flight.jetpack(), {x, y} = d.state(); d.put({x, y, z: cvilleWalk.ctx.data.terrain.surface(x, y) + 150}); });
   const over = await state();
   await page.keyboard.press("j");
-  await page.waitForTimeout(300 * SLOW);
+  await pass(page, 3);
   const out = await page.evaluate(() => { const {state: s, camera: c, data} = cvilleWalk.ctx; return [cvilleWalk.modules.flight.flying(), s.x, s.y, c.position.y - Math.max(data.terrain.surface(s.x, s.y), ...cvilleWalk.modules.decks.at(s.x, s.y).map(h => h.z)), c.near, c.far]; });
   if (out[0] || Math.hypot(out[1] - over.x, out[2] - over.y) > 250 || out[3] > 8 || out[4] !== before[2] || out[5] !== before[3] || await page.locator("#jet").isVisible() || !await page.locator("#walk").isVisible()) problems.push("J does not lead back to the street: " + out);
   await settled(page);
@@ -1034,6 +1041,7 @@ async function jetChecks(page, problems, size) {
     await page.evaluate(() => document.activeElement?.blur());
     for (const key of ["j", "m"]) await page.keyboard.press(key);
     await page.waitForTimeout(700 * SLOW);
+    await pass(page);
     const got = await page.evaluate(() => [cvilleWalk.modules.flight.flying() && "J flies", document.querySelector("dialog[open]") && "M opens the map"].filter(Boolean));
     if (got.length) problems.push(`with ${what} open ${got.join(" and ")}`);
     await page.evaluate(() => (cvilleWalk.modules.flight.stop(), document.querySelector("dialog[open]")?.close()));
@@ -1120,7 +1128,7 @@ async function carChecks(page, problems, size) {
   // R does nothing while the Menu is open. With nothing open it puts the car back on a street, from a yard too.
   await page.evaluate(() => { const d = cvilleWalk.modules.flight.car(), s = d.state(); d.put({x: s.x + 60, y: s.y + 60}); });
   await page.keyboard.press("r");
-  await page.waitForTimeout(300);
+  await pass(page);
   await stands("after R");
   // All three cars, and the view from the seat.
   for (const name of ["Pickup", "Van", "Hatchback"]) {
@@ -1131,26 +1139,78 @@ async function carChecks(page, problems, size) {
     await stands("as a " + name);
   }
   await page.locator("#driveEye").click();
-  await page.waitForTimeout(300 * SLOW);
+  await pass(page, 3);
   await shot("seat");
   await page.locator("#driveEye").click();
+  // Somebody who crosses the street is under the car all at once: it stays, whichever pedal is pressed, and they walk out from under it. And nobody comes
+  // under a car that stands.
+  const people = async () => {
+    await page.evaluate(() => { const d = cvilleWalk.modules.flight.car(), c = d.lane(2890, -2700, 5); d.put({x: c.x, y: c.y, z: c.z, h: c.h}); });
+    await pass(page);
+    await wait("Water Street does not settle", () => cvilleWalk.stats().settled);
+    const r = await page.evaluate(async ms => {
+      const d = cvilleWalk.modules.flight.car(), life = cvilleWalk.modules.life, frame = () => new Promise(requestAnimationFrame), out = {tried: 0, freed: 0, faults: []};
+      const under = (c, p) => { const s = Math.sin(c.h), o = Math.cos(c.h), x = p.x - c.x, y = p.y - c.y; return Math.abs(x * s + y * o) < 6.6 && Math.abs(x * o - y * s) < 2.6; };
+      for (let since = performance.now(), end = since + ms; out.tried < 4 && performance.now() < end;) {
+        await frame();
+        const s = d.state(), all = life.inStreet(s.x, s.y, 240).people, q = all.find(p => p.road && d.road().at(p.x, p.y, d.road().level(p.x, p.y, s.z))) || performance.now() - since > 6000 && all.find(p => p.vx || p.vy);
+        if (!q) continue;
+        const pedal = out.tried++ % 2 ? "go" : "brake", h = out.tried, at = {x: q.x + Math.sin(h) * 2, y: q.y + Math.cos(h) * 2, h};
+        d.put({...at, z: d.road().level(at.x, at.y, s.z), wait: 0});
+        d.held.add(pedal);
+        for (let was = d.state(), n = 0, clear = false; n < 900; n++) {
+          await frame();
+          const c = d.state(), on = life.inStreet(c.x, c.y, 30).people.filter(p => under(c, p)).length;
+          if (on && Math.hypot(c.x - was.x, c.y - was.y) > 0.01) { out.faults.push(`it moves over somebody with ${pedal} at ${c.x.toFixed(1)},${c.y.toFixed(1)}`); break; }
+          if (on && clear) { out.faults.push(`somebody walks under it at ${c.x.toFixed(1)},${c.y.toFixed(1)}`); break; }
+          if (!on && !clear) (clear = true), out.freed++, (n = Math.max(n, 840));
+          was = c;
+        }
+        d.held.delete(pedal);
+        since = performance.now();
+      }
+      return out;
+    }, 40000);
+    console.log(`  ${r.tried} times somebody under the car, ${r.freed} walked out`);
+    problems.push(...r.faults);
+    if (!r.tried) problems.push("nobody walks on Water Street");
+    if (r.freed < r.tried) problems.push(`${r.tried - r.freed} of ${r.tried} people do not come out from under the car`);
+  };
+  // All four wheels stand on the street, where it is twisted too.
+  const wheels = await page.evaluate(async () => {
+    const d = cvilleWalk.modules.flight.car(), {ctx} = cvilleWalk, r = d.road(), m = ctx.scene.children.find(o => o.userData.kind === "drive"), v = ctx.camera.position.clone(), s = d.state(), far = [];
+    for (let k = 0; k < 40; k++) {
+      const c = d.lane(s.x + 300 * Math.sin(k * 2.4) * k / 40, s.y + 300 * Math.cos(k * 2.4) * k / 40, k);
+      if (!c) continue;
+      d.put({x: c.x, y: c.y, z: c.z, h: c.h + 0.1 * (k % 3)});
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      m.updateMatrixWorld(true);
+      const gaps = [];
+      m.traverse(o => { if (/wheel(front|rear)(left|right)$/.test(o.name)) o.getWorldPosition(v), gaps.push(v.y - r.level(v.x, -v.z, c.z)); });
+      const g = Math.max(...gaps) - Math.min(...gaps);
+      if (gaps.length !== 4 || g > 0.12) far.push(`${c.x.toFixed(0)},${c.y.toFixed(0)} ${gaps.length} wheels, ${g.toFixed(2)} ft apart`);
+    }
+    return far;
+  });
+  if (wheels.length) problems.push("wheels off the street: " + wheels.slice(0, 4).join("; "));
   // Random drives with each car: no corner of it comes onto a sidewalk, into a building, another car, a tree or a person, and it stays on its street or bridge.
   const tried = async (what, x, y, kind, seed) => {
     await page.evaluate(([x, y]) => { const d = cvilleWalk.modules.flight.car(), c = d.lane(x, y, 1.9); if (c) d.put({x: c.x, y: c.y, z: c.z, h: c.h}); else d.put({x, y, z: cvilleWalk.ctx.data.terrain.surface(x, y)}); }, [x, y]);
-    await page.waitForTimeout(500);
+    await pass(page, 3);
     await wait("the streets do not load at " + what, () => { const s = cvilleWalk.modules.flight.car().state(); return cvilleWalk.street() && cvilleWalk.modules.flight.car().road().loaded(s.x, s.y); });
     await page.evaluate(([x, y]) => { const d = cvilleWalk.modules.flight.car(), c = d.lane(x, y, 1.9); d.put({x: c.x, y: c.y, z: c.z, h: c.h}); }, [x, y]);
     const r = await page.evaluate(drives, {n: 16, seed, kind});
     if (r.steps < 9000 || r.ft < 1500 || r.bumps < 20) problems.push(`the random drives at ${what} show nothing: ${JSON.stringify(r)}`);
     problems.push(...r.faults.slice(0, 3).map(f => `${what}, ${kind}: ${f}`));
   };
+  if (!records) await people();
   await tried("the Mall", 2591, -2218, "hatch16", 31);
   await tried("the Ting Pavilion", 3700, -2600, "van19", 32);
   // To the Rotunda along the mapped streets, ahead of the clock: the streets are there all the way, and the car falls through nothing and leaves no bridge.
   await page.evaluate(() => { const d = cvilleWalk.modules.flight.car(), c = d.lane(2591, -2218, 2); d.put({x: 2591, y: -2218, z: cvilleWalk.ctx.data.terrain.surface(2591, -2218)}); });
   await wait("the Mall does not load again", () => cvilleWalk.street());
   await page.keyboard.press("r");
-  await page.waitForTimeout(300);
+  await pass(page);
   // With records only the bridge of West Main Street over the railway is left out, because it was not measured. The car stops before it and goes round.
   const way = await page.evaluate(driven, {points: [[-4060, -252]], secs: 900});
   if (!way.reached || way.lost || way.stuck.length > (records ? 4 : 0) || way.ft < 6000) problems.push("the drive from the Mall to the Rotunda: " + JSON.stringify(way));
@@ -1173,6 +1233,25 @@ async function carChecks(page, problems, size) {
     await wait(`nothing says that ${street} is one-way`, () => /is one-way, and you are driving against it/.test(document.querySelector("#notice")?.textContent));
     await press("go", false);
   }
+  // The van is too tall for the railway bridge over 4th Street, and the page says so, also where it comes at the bridge from the side.
+  if (!records) {
+    await page.evaluate(() => { const d = cvilleWalk.modules.flight.car(); d.put({x: 2708.5, y: -2844.3, z: cvilleWalk.ctx.data.terrain.surface(2708.5, -2844.3)}); });
+    await pass(page);
+    await wait("4th Street does not load", () => { const r = cvilleWalk.modules.flight.car().road(); return r.loaded(2708, -2844) && r.loaded(2740, -2810); });
+    for (const name of ["Van", "Hatchback"]) {
+      for (let k = 0; k < 2 && await page.locator("#driveName").innerText() !== name; k++) {
+        const was = await page.locator("#driveName").innerText();
+        await page.locator("#driveKind").click();
+        await wait("the car does not change", was => document.querySelector("#driveName").textContent !== was, was);
+      }
+      if (name !== "Van") break;
+      for (const h of [37.6, 44.8, 30]) {
+        await page.evaluate(h => { const d = cvilleWalk.modules.flight.car(); cvilleWalk.modules.ui.notice(""); d.put({x: 2708.5, y: -2844.3, h: h * Math.PI / 180, z: d.road().level(2708.5, -2844.3, cvilleWalk.ctx.data.terrain.surface(2708.5, -2844.3))}); d.held.add("go"); }, h);
+        await wait(`nothing says that the van is too tall at ${h} degrees`, () => /too low for the van/.test(document.querySelector("#notice")?.textContent));
+        await page.evaluate(() => { const d = cvilleWalk.modules.flight.car(); d.held.delete("go"); cvilleWalk.modules.ui.notice(""); });
+      }
+    }
+  }
   // In the traffic, with the pedals: nobody is under the car, and no other car in it.
   if (!records) {
     await page.evaluate(() => { const d = cvilleWalk.modules.flight.car(); d.put({x: 2591, y: -2218, z: cvilleWalk.ctx.data.terrain.surface(2591, -2218)}); });
@@ -1184,11 +1263,11 @@ async function carChecks(page, problems, size) {
   }
   // Out of the car: on a sidewalk or beside the street, with the car where it was. Near it, the same car is there to drive on with.
   await page.keyboard.press("r");
-  await page.waitForTimeout(300 * SLOW);
+  await pass(page, 3);
   const parked = await state();
   await page.locator("#driveStop").click();
-  await page.waitForTimeout(300 * SLOW);
-  const out = await page.evaluate(() => { const {state: s, camera: c} = cvilleWalk.ctx, d = cvilleWalk.modules.flight.car(), r = d.road(); return [cvilleWalk.modules.flight.flying(), s.x, s.y, r.onWalk(s.x, s.y) || !r.at(s.x, s.y, cvilleWalk.ctx.data.terrain.surface(s.x, s.y)), c.near, c.far, d.state().left]; });
+  await pass(page, 3);
+  const out = await page.evaluate(() => { const {state: s, camera: c} = cvilleWalk.ctx, d = cvilleWalk.modules.flight.car(), r = d.road(); return [cvilleWalk.modules.flight.flying(), s.x, s.y, r.onWalk(s.x, s.y) || !r.at(s.x, s.y, cvilleWalk.ctx.data.terrain.surface(s.x, s.y)) || /on foot again/.test(document.querySelector("#notice").textContent), c.near, c.far, d.state().left]; });
   if (out[0] || !out[3] || !out[6] || Math.hypot(out[1] - parked.x, out[2] - parked.y) > 80 || out[4] !== before[0] || out[5] !== before[1] || await page.locator("#drive").isVisible() || !await page.locator("#walk").isVisible()) problems.push("Stop driving does not put one on the sidewalk by the car: " + out + " " + JSON.stringify(parked));
   await shot("left");
   await sit();
@@ -1204,6 +1283,47 @@ for (const p of places.filter(isDrone)) {
   const [what, checks] = {drone: ["the drone", droneChecks], jetpack: ["the jet pack", jetChecks], drive: ["the car", carChecks]}[p.split("-")[0]];
   await checks(page, problems, size).catch(e => problems.push(said(e)));
   await report(`${what} at ${w}x${h}`, page, problems);
+}
+if (places.includes("starts")) {
+  // At every named place a visitor who gets into a car has a street ahead: about 150 ft of it, and the car gets on. And who gets out stands where the words say.
+  const {page, problems} = await open(false, {width: 480, height: 320}), poor = [];
+  await sparing(page);
+  await page.goto(`${origin}/walk/#2591,-2218,110`);
+  await settled(page);
+  await page.evaluate(() => cvilleWalk.modules.flight.start("drive"));
+  await page.waitForFunction(() => { const s = cvilleWalk.modules.flight.car?.()?.state(); return s && !s.waiting; }, null, {timeout: 60000 * SLOW});
+  for (const [key, {x, y, heading}] of Object.entries(VIEWS)) {
+    await page.evaluate(([x, y]) => cvilleWalk.modules.flight.car().put({x, y, z: cvilleWalk.ctx.data.terrain.surface(x, y)}), [x, y]);
+    await pass(page);
+    const here = await page.waitForFunction(([x, y]) => {
+      const r = cvilleWalk.modules.flight.car().road();
+      return [0, 1, 2, 3, 4, 5, 6, 7, 8].every(k => { const a = x + (k ? 300 * Math.sin(k * Math.PI / 4) : 0), b = y + (k ? 300 * Math.cos(k * Math.PI / 4) : 0); return r.loaded(a, b) || !r.inside(a, b); });
+    }, [x, y], {timeout: 60000 * SLOW}).then(() => true, () => false);
+    const r = here && await page.evaluate(([x, y, h]) => {
+      const d = cvilleWalk.modules.flight.car(), road = d.road(), from = d.lane(x, y, h);
+      if (!from) return null;
+      // Nine seconds on along the street, at the wheel: towards the middle of the lane 30 ft ahead.
+      let c = from, ft = 0;
+      for (let t = 0; t < 9; t += 1 / 30) {
+        const turn = [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5, 0.75, -0.75].find(a => [8, 16, 24, 32].every(f => { const a2 = c.h + a, x = c.x + Math.sin(a2) * f, y = c.y + Math.cos(a2) * f; return !road.loaded(x, y) || [-3, 0, 3].every(w => road.at(x + Math.cos(a2) * w, y - Math.sin(a2) * w, road.level(x, y, c.z))); })) ?? 0;
+        const was = c;
+        c = d.step(c, {go: c.v < 25 ? 1 : 0, steer: turn * 2}, 1 / 30, {alone: true});
+        ft += Math.hypot(c.x - was.x, c.y - was.y);
+      }
+      const out = road.curb(from.x, from.y, from.z, from.h);
+      return {free: Math.round(from.free), ft: Math.round(ft), at: [from.x, from.y, from.h * 57.3].map(v => v.toFixed(0)).join(), street: from.street, off: Math.round(Math.hypot(from.x - x, from.y - y)),
+        out: out && (out.walk ? road.onWalk(out.x, out.y) || cvilleWalk.modules.decks.at(out.x, out.y).some(h => h.d.walks) : !!road.at(out.x, out.y, road.level(out.x, out.y, from.z))), walk: out?.walk};
+    }, [x, y, heading * Math.PI / 180]);
+    if (!r) problems.push(`${key}: ${here ? "no place for a car" : "the streets do not load"}`);
+    else {
+      if (r.free < 150) poor.push(`${key} ${r.at} (${r.free} ft)`);
+      if (r.ft < Math.min(100, r.free * 0.6)) problems.push(`${key}: in nine seconds the car gets ${r.ft} ft on: ${JSON.stringify(r)}`);
+      if (!r.out) problems.push(`${key}: who gets out stands neither on a sidewalk nor at the edge of the street: ${JSON.stringify(r)}`);
+    }
+  }
+  console.log(`  ${Object.keys(VIEWS).length} places, ${poor.length} with less than 150 ft of street ahead: ${poor.join("; ")}`);
+  if (poor.length) problems.push("too little street ahead at " + poor.join("; "));
+  await report("a car at every place", page, problems);
 }
 if (places.includes("keyboard")) {
   const {page, problems} = await open();
@@ -1230,7 +1350,7 @@ if (places.includes("address")) {
 }
 const isScreens = p => /^screens(-|$)/.test(p);
 for (const p of places.filter(isScreens)) await screenChecks(p.split("-")[1]);
-for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "homes" && p !== "address" && !isDrone(p))) {
+for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "starts" && p !== "homes" && p !== "address" && !isDrone(p))) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));
@@ -1380,6 +1500,7 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !=
       });
       await page.waitForFunction(() => cvilleWalk.stats().settled, null, {timeout: 60000 * SLOW, polling: 250});
       await page.waitForTimeout(1000); // the view turns to face the bridge
+      await pass(page);
       const over = await page.evaluate(() => [0.3, 0.35, 0.25, 0.4, 0.2, 0.45].some(v => [0.5, 0.4, 0.6, 0.3, 0.7].some(u => {
         cvilleWalk.pick(innerWidth * u, innerHeight * v);
         return /^Railway over University Avenue/.test(document.querySelector("#info h2")?.textContent || "");
@@ -2090,6 +2211,7 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !=
       await page.evaluate(() => document.querySelector("#surveySwitch").click());
       await page.waitForFunction(() => cvilleWalk.modules.survey.dots().length && document.querySelector("#surveyNear li"), null, {timeout: 15000 * SLOW});
       await page.waitForTimeout(1500);
+      await pass(page);
       await page.screenshot({path: join(options.out, `survey-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
       const ramp = await page.evaluate(() => {
         const {camera, modules, ctx} = cvilleWalk;

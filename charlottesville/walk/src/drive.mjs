@@ -10,14 +10,14 @@
 // Interface: createDrive(ctx) -> {start(), stop(), flying(), frame(dt, now), leave(), ...}
 import * as THREE from "three";
 import {CARS, carAt, carStick, drive} from "./car-physics.mjs";
-import {clash, createRoad} from "./car-road.mjs";
+import {START, createRoad} from "./car-road.mjs";
 import {CARS as MODELS} from "./cars.mjs";
 import {createCockpit, keysElsewhere, savePicture, stick} from "./cockpit.mjs";
 import {panelOpen, somethingOpen} from "./keys.mjs";
-import {along, driveGraphSteps} from "./life-streets.mjs";
+import {along, clash, driveGraphSteps} from "./life-streets.mjs";
 
 const KEYS = {KeyW: "go", ArrowUp: "go", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "hand"};
-const RAD = Math.PI / 180, MPH = 15 / 22, FT_PER_M = 3.28084, LOADING = 44; // LOADING: ft/s, 30 mph, the most while streets near the car load
+const RAD = Math.PI / 180, MPH = 15 / 22, FT_PER_M = 3.28084, LOADING = 44, JAM = 20; // JAM: s that the car stands while somebody presses Go. LOADING: ft/s, 30 mph, the most while streets near the car load
 const IDLE = {go: 0, brake: 0, steer: 0, hand: false}, ORDER = Object.keys(CARS);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), near = (v, to, rate, dt) => to + (v - to) * Math.exp(-rate * dt), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -30,7 +30,7 @@ export function createDrive(ctx) {
     acts: [["Kind", "Change car", "Take another car, while this one stands"], ["Back", "Back on street", "Put the car back on the nearest street (R)"], ["Eye", "From the seat", "See what the driver sees (V)"], ["Picture", "Picture", "Save a picture"]]});
   const held = new Set(), pads = {}, models = {};
   let road = null, steps = null, kind = ORDER[0], car = null, from = null, waiting = null, view = null, guest = null, left = null;
-  let trackAt = 0, toldAt = 0, wrongFor = 0, stuckFor = 0, lookedAt = 0, warned = false;
+  let trackAt = 0, toldAt = 0, wrongFor = 0, stuckFor = 0, lookedAt = 0, warned = false, jammed = 0;
   const driving = () => !!waiting || !!car && !left;
 
   // ---------- the cars ----------
@@ -44,11 +44,13 @@ export function createDrive(ctx) {
     m.object.userData = {illustration: "the car you drive", kind: "drive"};
     m.driver = null;
     m.front = [];
+    m.wheels = []; // {o, y: where it sits in the model, turn: how a twist in the street moves it}
     m.object.traverse(o => {
       o.userData.illustration = "the car you drive";
       o.raycast = () => {};
       if (o.name === "driver") m.driver = o;
       if (/wheel.?front/.test(o.name)) (o.rotation.order = "YXZ"), m.front.push(o);
+      if (/wheel(front|rear)(left|right)$/.test(o.name)) m.wheels.push({o, y: o.position.y, turn: /front/.test(o.name) === /right$/.test(o.name) ? 1 : -1});
     });
     m.eye = [-0.38 * FT_PER_M, (m.driver.position.y + 1.25) * FT_PER_M, (m.driver.position.z + 0.16) * FT_PER_M];
     return (models[k] = m);
@@ -77,20 +79,26 @@ export function createDrive(ctx) {
       });
       if (list.length) break;
     }
-    // First in the middle of the right lane, with room to the cars before and behind it. Where there is none, wherever the car fits.
-    for (const roomy of [true, false]) for (const {e, s} of list.sort((a, b) => a.d - b.d).slice(0, roomy ? 4 : 12)) for (let k = 0; k < 24; k++) {
+    // First in the middle of the right lane, with room to the cars before and behind it. Where there is none, wherever the car fits. And with a good piece
+    // of street ahead: else the other way along it, or on the next street. Where no place has that, the one with the most.
+    let most = null;
+    for (const roomy of [true, false]) for (const {e, s} of list.sort((a, b) => a.d - b.d).slice(0, roomy ? 4 : 12)) for (const turned of e.oneway ? [false] : [false, true]) for (let k = 0; k < 24; k++) {
       const at = s + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 10;
       if (at < 8 || at > e.len - 8) continue;
-      const p = along(e, at, {}), way = e.oneway || (p.dx * Math.sin(h) + p.dy * Math.cos(h) < 0 ? -1 : 1), dx = p.dx * way, dy = p.dy * way;
+      const p = along(e, at, {}), way = e.oneway || (p.dx * Math.sin(h) + p.dy * Math.cos(h) < 0 !== turned ? -1 : 1), dx = p.dx * way, dy = p.dy * way;
       if (!road.loaded(p.x, p.y)) continue;
       for (const off of e.oneway ? roomy ? [0] : [0, e.width / 5, -e.width / 5] : roomy ? [e.width / 4, e.width / 5] : [e.width / 4, e.width / 5, e.width / 8, 1, 0]) {
         const c = {...carAt(p.x + dy * off, p.y - dx * off, Math.atan2(dx, dy)), street: e.name};
         c.z = ctx.get("decks").level(c.x, c.y, dx, dy) ?? data.terrain.surface(c.x, c.y);
         road.update(c, performance.now());
-        if (road.ok(c) && !(roomy && road.things().bodies.some(b => clash({...c, half: CARS[kind].long / 2 + 8, wide: CARS[kind].wide / 2}, b)))) return c;
+        if (road.ok(c) && !(roomy && road.things().bodies.some(b => clash({...c, half: CARS[kind].long / 2 + 8, wide: CARS[kind].wide / 2}, b)))) {
+          c.free = road.free(e, at, way, off, c.z);
+          if (c.free >= START) return c;
+          if (!(most?.free >= c.free)) most = c;
+        }
       }
     }
-    return null;
+    return most;
   }
 
   function start() {
@@ -146,11 +154,11 @@ export function createDrive(ctx) {
     left = waiting = null;
     view.yaw = car.h;
     show(kind);
-    guest = {at: {x: car.x, y: car.y, heading: car.h}, shown: car.h, v: 0, len: CARS[kind].long, kind: "car", bike: false, uid: 0, driven: true};
+    guest = {at: {x: car.x, y: car.y, heading: car.h}, shown: car.h, v: 0, len: CARS[kind].long, wide: CARS[kind].wide / 2, kind: "car", bike: false, uid: 0, driven: true};
     life().guest(guest);
     const street = car.street || "the street";
     say(again ? "You are back in your car." : `Your car is on ${street}. Hold Go or W to drive.`, 6000);
-    ctx.emit("say", `You sit in a car on ${street}. W goes, S brakes and then backs up, A and D steer, Space is the handbrake. R puts the car back on the street. It brakes for people by itself. The button Stop driving puts you on the sidewalk.`);
+    ctx.emit("say", `You sit in a car on ${street}. W goes, S brakes and then backs up, A and D steer, Space is the handbrake. R puts the car back on the street. It brakes for people by itself. The button Stop driving lets you get out.`);
   }
   /** Ends the drive. The car stays, if there is one. */
   function stop(go = null) {
@@ -177,13 +185,13 @@ export function createDrive(ctx) {
     life().guest(old ? null : guest);
   });
 
-  /** Out of the car, onto the sidewalk beside it. */
+  /** Out of the car, onto the sidewalk beside it, or the edge of the street. */
   function leave() {
     if (!driving()) return;
     if (!car || waiting) return stop(() => move().goTo(from.x, from.y, from.heading));
     const at = road.curb(car.x, car.y, car.z, car.h), {x, y, h} = car;
-    stop(() => (at ? move().goTo(...at, h / RAD) : move().goStreet(x, y)));
-    say(at ? "You are on foot again. Your car stays here." : "You are on foot again.", 4000);
+    stop(() => (at ? move().goTo(at.x, at.y, h / RAD) : move().goStreet(x, y)));
+    say(at ? `You are on ${at.walk ? "the sidewalk" : "foot again"}. Your car stays here.` : "You are on foot again.", 4000);
   }
   function back() {
     if (!car || waiting) return;
@@ -209,6 +217,7 @@ export function createDrive(ctx) {
       kind = next;
       car = {...carAt(here.x, here.y, here.h), z: here.z};
       guest.len = CARS[kind].long;
+      guest.wide = CARS[kind].wide / 2;
       show(kind);
       eye(view.seat);
       say("Now you drive the " + CARS[kind].said + ".", 3500);
@@ -302,6 +311,12 @@ export function createDrive(ctx) {
       stuckFor = -6;
       say(road.low(car) ? `That bridge is too low for the ${CARS[kind].name.toLowerCase()}. Hold Brake to back up.` : "That is the edge of the street. Hold Brake to back up, or choose Back on street.", 4500);
     }
+    // In a line of cars that does not move, or behind somebody who stays.
+    jammed = Math.abs(car.v) > 2 ? 0 : by.go ? jammed + dt : jammed;
+    if (jammed > JAM && (car.held === "car" || car.held === "person")) {
+      jammed = 0;
+      say("Nothing moves here. Back on street gets you out.", 6000);
+    }
     pose(car);
     follow(dt, now);
     if (now - trackAt > 250) {
@@ -321,7 +336,9 @@ export function createDrive(ctx) {
   /** Sets the car on the street, all four wheels on it, its body leaning in a bend. */
   function pose(c) {
     const k = CARS[kind], s = Math.sin(c.h), o = Math.cos(c.h), m = models[kind], z = (a, b) => road.level(c.x + s * a + o * b, c.y + o * a - s * b, c.z);
-    const front = z(k.front, 0), rear = z(-k.rear, 0), L = k.front + k.rear, side = clamp((z(0, 2.6) - z(0, -2.6)) / 5.2, -0.125, 0.125);
+    // Under each wheel. Three of them always stand on a plane. Where the street is twisted the springs give: two wheels come up a little and two go down.
+    const w = k.wide / 2 - 0.5, fl = z(k.front, -w), fr = z(k.front, w), rl = z(-k.rear, -w), rr = z(-k.rear, w);
+    const front = (fl + fr) / 2, rear = (rl + rr) / 2, L = k.front + k.rear, side = clamp((fr - fl + rr - rl) / (4 * w), -0.3, 0.3), twist = clamp((fr - fl - rr + rl) / 4, -0.7, 0.7);
     f.set(s, clamp((front - rear) / L, -0.3, 0.3), -o).normalize();
     r.set(o, side, s);
     u.crossVectors(r, f).normalize();
@@ -329,7 +346,8 @@ export function createDrive(ctx) {
     turn.setFromRotationMatrix(basis.makeBasis(r, u, f.clone().negate()));
     turn.multiply(tip.setFromEuler(tilt.set(c.dip, 0, c.lean)));
     m.pose(c.x, c.y, c.h, (front * k.rear + rear * k.front) / L, c.gone, turn);
-    for (const w of m.front) w.rotation.y = -c.steer;
+    for (const o of m.front) o.rotation.y = -c.steer;
+    for (const {o, y, turn} of m.wheels) o.position.y = y + turn * twist / FT_PER_M;
   }
 
   const eyeAt = new THREE.Vector3(), to = new THREE.Vector3();

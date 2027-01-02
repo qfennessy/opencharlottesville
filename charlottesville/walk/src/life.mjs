@@ -23,7 +23,7 @@ import {lengthFt, loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {sideAt} from "./roads.mjs";
 import {edgeGrid} from "./streets.mjs";
-import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraphSteps, drivewayIndex, frontage, furnitureSteps, hash, kerbsidePlan, measure,
+import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, clash, goRound, byTile, driveGraphSteps, drivewayIndex, frontage, furnitureSteps, hash, kerbsidePlan, measure,
   BODY_HALF, lampPlanner, nearestEdge, onRoad, crossingIndex, islandReach, roundIsland, overlaps, truckPlace, wheelsDown, polygonIndex, signalPhase, signalSteps, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {EATS, mallEdges, mallPlan} from "./mall.mjs";
 import {pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "./shopstreets.mjs";
@@ -1310,19 +1310,16 @@ export function createLife(ctx) {
   }
 
   const BUS_LEN = 40, busesAt = [];
-  // The car that a visitor drives, or left standing (drive.mjs): {at: {x, y, heading}, shown, v, len, kind: "car", uid: 0, driven}. The others
+  // The car that a visitor drives, or left standing (drive.mjs): {at: {x, y, heading}, shown, v, len, wide (half of it), kind: "car", uid: 0, driven}. The others
   // give way to it. The camera rides behind it, and is nobody in the street.
   let guest = null;
   const traffic = () => (guest ? [...cars, guest] : cars), left = () => (guest && !guest.driven ? [...parkedDrawn, {x: guest.at.x, y: guest.at.y, h: guest.at.heading, half: guest.len / 2}] : parkedDrawn), bodyClear = () => (guest?.driven ? 0.5 : BODY_CLEAR);
   /** Whether a car, a truck or a bus would touch the visitor's own, this much farther on. */
   function touches(c, p, h, on, wide = c.len > 20 ? 4 : 3) {
-    const s = Math.sin(h), o = Math.cos(h), n = Math.ceil((c.len + on) / 5), own = {...guest.at, h: guest.at.heading}, half = [guest.len / 2, 3.2];
-    for (let k = 0; k <= n; k++) for (const w of [-wide, 0, wide]) {
-      const d = -c.len / 2 + (c.len + on) * k / n;
-      if (bodyGap(own, p.x + s * d + o * w, p.y + o * d - s * w, half) < 1) return true;
-    }
-    return false;
+    // And when all have stood for long, they pass closer by.
+    return clash({x: p.x + Math.sin(h) * on / 2, y: p.y + Math.cos(h) * on / 2, h, half: (c.len + on) / 2, wide}, {...guest.at, h: guest.at.heading, half: guest.len / 2, wide: guest.wide}, guest.stall > 5 ? 0.15 : 0.5);
   }
+  const guestGap = (x, y) => bodyGap({x: guest.at.x, y: guest.at.y, h: guest.at.heading}, x, y, [guest.len / 2, 3.4]), CLEAR = 1.2; // ft that people keep from it
   function driveCars(dt) {
     const cam = ctx.camera.position, [x, y] = guest?.driven ? [guest.at.x, guest.at.y] : [cam.x, -cam.z], all = guest?.driven ? traffic() : cars, parked = left(); // a car left standing is passed like a parked one
     // Where each car is drawn: on its lane, plus what is left of the swing through the last junction.
@@ -1356,7 +1353,7 @@ export function createLife(ctx) {
         // Cars pass riders who keep to the edge.
         // On a bend the car ahead is off to one side of this car's heading: allow for that further out.
         const width = o.bike !== c.bike ? 2.6 : Math.max(5.8, 4.5 + Math.min(90, Math.max(0, fwd)) * 0.15);
-        if (fwd > 0 && side < width && Math.cos(pos[j].heading - pos[i].heading) > 0.5) gap = Math.min(gap, fwd - (c.len + o.len) / 2);
+        if (fwd > 0 && side < width && Math.cos(pos[j].heading - pos[i].heading) > 0.5) gap = Math.min(gap, fwd - (c.len + o.len) / 2 - (o === guest ? 9 : 0)); // behind a visitor with room to back up and swing out
         // A car and a rider going the same way along a street pass each other; crossing, turning across or
         // merging at a junction (on different streets), they give way to each other as two cars do.
         else if (Math.cos(pos[j].heading - pos[i].heading) > ONCOMING
@@ -1377,7 +1374,7 @@ export function createLife(ctx) {
             }
           }
         }
-        else if (o === guest && fwd > 0 && side < 5.5) gap = Math.min(gap, fwd - (c.len + o.len) / 2 - 8); // it comes the wrong way, or backs up
+        else if (o === guest && guest.stall < 3 && fwd > 0 && side < 5.5) gap = Math.min(gap, fwd - (c.len + o.len) / 2 - 8); // it comes the wrong way, or backs up
         // On the same stretch of street, measure along it.
         if (o.e === c.e && o.dir === c.dir && o.bike === c.bike && o.s > c.s) gap = Math.min(gap, o.s - c.s - (c.len + o.len) / 2);
       }
@@ -1426,7 +1423,10 @@ export function createLife(ctx) {
         // has no room. A rider keeps 1.5 ft from its side, a car 2 ft.
         const halfW = c.bike ? 1.2 : c.len > 20 ? 4.2 : 3.6;
         let edge = null;
-        for (const q of parked) {
+        // Who comes towards the visitor goes closer by the parked cars, to leave them room. And where the visitor stands over the middle of the street,
+        // they are passed like a parked car.
+        const facing = guest?.driven && Math.cos(guest.at.heading - pos[i].heading) < -0.5 && Math.hypot(x - pos[i].x, y - pos[i].y) < 120;
+        for (const q of facing && guest.stall >= 3 ? [...parked, {x: guest.at.x, y: guest.at.y, h: guest.at.heading, half: guest.len / 2, own: true}] : parked) {
           const qx = q.x - pos[i].x, qy = q.y - pos[i].y;
           if (qx * qx + qy * qy > 90 * 90) continue;
           const qf = qx * Math.sin(pos[i].heading) + qy * Math.cos(pos[i].heading);
@@ -1434,7 +1434,7 @@ export function createLife(ctx) {
           // Across the street's line (a lot, a driveway) or nosed into an angled stall at the kerb: clear of the lane.
           if (q.angled || Math.abs(Math.cos(q.h - pos[i].heading)) < 0.7) continue;
           const ql = qx * Math.cos(pos[i].heading) - qy * Math.sin(pos[i].heading) + (c.dodge || 0);
-          const clear = 3.3 + halfW + (c.bike ? 1.5 : 2);
+          const clear = 3.3 + (q.own ? 4.3 : facing ? halfW : halfW + (c.bike ? 1.5 : 2));
           if (Math.abs(ql) >= clear) continue;
           // Pass on the side away from the car: left of a car at the right kerb, right of one at the left.
           const shift = ql >= 0 ? ql - clear : ql + clear;
@@ -1514,6 +1514,7 @@ export function createLife(ctx) {
       if (a.blend && a.at && a.move) {
         const ax = a.at.x + a.move[0] * 3, ay = a.at.y + a.move[1] * 3;
         if (a.inRoad || onRoad(plan.g, ax, ay, 0.5)) hold = traffic().some(c => {
+          if (c === guest && guest.stall > 1) return false; // it stands: they go round it (below)
           const far = c === guest ? 30 + c.v * 3.5 : 80; // a visitor may drive faster than the others
           if (!c.at || Math.abs(c.at.x - ax) > Math.max(80, far) || Math.abs(c.at.y - ay) > Math.max(80, far)) return false;
           const h = c.shown ?? c.at.heading, w = c.bike ? 1.2 : c.len > 20 ? 4.2 : 3.6;
@@ -1525,6 +1526,7 @@ export function createLife(ctx) {
         });
       }
       a.waiting = hold;
+      const was = guest && a.at && guestGap(a.at.x, a.at.y) < 12 ? {...a, blend: a.blend && [...a.blend]} : null;
       if (!hold) advance(a, a.v * dt, a.accept);
       // Follow the City sidewalk where it swings toward or away from the kerb, at an easy walking angle.
       // Kept off a shop front: `pull` ft in from the sidewalk line where a wall stands too close.
@@ -1536,8 +1538,9 @@ export function createLife(ctx) {
         const most = a.v * 0.7 * dt;
         a.off += Math.max(-most, Math.min(most, lane - a.off));
       }
-      const p = place(a, {});
-      if (a.blend && !hold) {
+      let p = place(a, {});
+      if (a.blend && hold) (p.x += a.blend[0]), (p.y += a.blend[1]); // who waits in the middle of the street stands there
+      else if (a.blend) {
         // Close the gap to the new sidewalk at walking pace: across a crosswalk, round a corner.
         const m = Math.hypot(...a.blend), k = m > 0 ? Math.max(0, m - a.v * 1.1 * dt) / m : 0;
         a.blend[0] *= k;
@@ -1545,6 +1548,19 @@ export function createLife(ctx) {
         p.x += a.blend[0];
         p.y += a.blend[1];
         if (m * k < 0.05) a.blend = null;
+      }
+      // Nobody steps into the visitor's car. While it stands they walk round it, and while it drives they wait.
+      if (was) {
+        const now = guestGap(a.at.x, a.at.y), then = guestGap(p.x, p.y);
+        if (now < CLEAR - 0.3 && then < now + 0.001 || then < CLEAR && then < now - 0.001) {
+          const way = guest.v < 0.5 || now < 0.5 ? goRound({x: guest.at.x, y: guest.at.y, h: guest.at.heading}, [guest.len / 2, 3.4], a.at, p, a.v * dt, a.round, CLEAR) : {...a.at, turn: a.round};
+          const shut = movement?.inside?.(way.x, way.y), {x: px, y: py} = a.at;
+          Object.assign(a, was, {round: shut ? -(way.turn || 1) : way.turn});
+          p = place(a, {});
+          a.blend = shut ? [px - p.x, py - p.y] : [way.x - p.x, way.y - p.y];
+          p.x += a.blend[0];
+          p.y += a.blend[1];
+        } else if (then > CLEAR + 1) a.round = 0;
       }
       a.check = (a.check || 0) - dt;
       if (a.check <= 0) {

@@ -62,7 +62,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, car = fal
   bar.setAttribute("role", "group");
   bar.setAttribute("aria-label", label);
   bar.innerHTML = `<div class="top"><output>${car ? "" : `<span><b id="${id}High">0</b> ft<span class="more"> up</span></span>`}<span><b id="${id}Fast">0</b> mph</span>${car ? `<span class="more" id="${id}Name">Hatchback</span>` : ""}</output>
-<button type="button" class="how" id="${id}How" aria-label="How to ${car ? "drive" : "fly"}" aria-controls="${id}Help">?</button><button type="button" class="stop" id="${id}Stop" title="${car ? "Get out onto the sidewalk. The car stays here" : "Walk on from the street below"}">Stop ${car ? "driving" : "flying"}</button></div>
+<button type="button" class="how" id="${id}How" aria-label="How to ${car ? "drive" : "fly"}" aria-controls="${id}Help">?</button><button type="button" class="stop" id="${id}Stop" title="${car ? "Get out. The car stays here" : "Walk on from the street below"}">Stop ${car ? "driving" : "flying"}</button></div>
 <p class="help" id="${id}Help">${help}</p>
 <div class="acts">${acts.map(([name, text, title], k) => `<button type="button" id="${id + name}" title="${title}"${k ? "" : ' class="gold"'}>${text}</button>`).join("")}</div>
 <p class="keys">${keys}</p>`;

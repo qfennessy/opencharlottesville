@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {CARS, carAt, carStick, circle, drive, most, pickup, stopping} from "../charlottesville/walk/src/car-physics.mjs";
-import {areas, clash} from "../charlottesville/walk/src/car-road.mjs";
+import {areas, gapTo, yields} from "../charlottesville/walk/src/car-road.mjs";
+import {clash, goRound} from "../charlottesville/walk/src/life-streets.mjs";
 
 const KINDS = Object.keys(CARS), MPH = 22 / 15, open = {ok: () => true, inward: () => null};
 const go = (c, kind, stick, secs, road = open, each) => {
@@ -106,4 +107,65 @@ test("keys, the pad, the pedals and a controller", () => {
   buttons[7] = {value: 0.6};
   buttons[0] = {value: 1};
   assert.deepEqual(carStick(new Set(), {}, {axes: [0.1, 0], buttons}), {go: 0.6, brake: 0, steer: 0, hand: true}); // a stick that does not rest quite in the middle
+});
+
+/** A wide open place with people in it: each {x, y, vx, vy} walks on, and `people` is what the car sees. */
+const square = (kind, people) => {
+  const k = CARS[kind], body = c => ({x: c.x, y: c.y, h: c.h, half: k.long / 2, wide: k.wide / 2});
+  return {body, ok: c => !people.some(p => gapTo(body(c), p.x, p.y) < 0.8), inward: () => null,
+    room: (c, way) => yields(body(c), people, way, c.v, Math.tan(c.steer) / (k.front + k.rear), c.v * c.v / (1.2 * k.brake) + 12)};
+};
+const person = (x, y, vx = 0, vy = 0) => ({x, y, vx, vy, road: true});
+
+test("nobody is run over: people before, behind, beside and at the corners of each car, standing or walking, whichever way it goes", () => {
+  let moved = 0, tried = 0;
+  for (const kind of KINDS) for (const stick of [{go: 1}, {brake: 1}]) for (const steer of [-1, 0, 1]) for (const [vx, vy] of [[0, 0], [4.3, 0], [-4.3, 0], [0, 4.3], [0, -4.3], [3, -3]])
+    for (let a = 0; a < 16; a++) for (const gap of [1.3, 4, 12]) {
+      const {long, wide} = CARS[kind], people = [], road = square(kind, people), dx = Math.sin(a * Math.PI / 8), dy = Math.cos(a * Math.PI / 8);
+      // Out from the middle of the car this way, as far as `gap` ft off it.
+      let r = 0;
+      while (gapTo(road.body(carAt(0, 0, 0)), dx * r, dy * r) < gap) r += 0.1;
+      const p = person(dx * r, dy * r, vx, vy);
+      people.push(p);
+      let c = carAt(0, 0, 0);
+      for (let t = 0; t < 4; t += 1 / 20) {
+        // People do not walk into a car either (goRound, in the walk): here they wait.
+        const body = road.body(c), x = p.x + vx / 20, y = p.y + vy / 20, now = gapTo(body, p.x, p.y), on = gapTo(body, x, y);
+        if (on > 1.2 || on >= now) (p.x = x), (p.y = y), (p.vx = vx), (p.vy = vy);
+        else p.vx = p.vy = 0;
+        c = drive(c, kind, {...stick, steer}, 1 / 20, road);
+        assert.ok(gapTo(road.body(c), p.x, p.y) > 0.75, `${kind} ${JSON.stringify(stick)} steer ${steer}, somebody at ${a * 22.5} degrees, ${gap} ft off, who walks ${vx}, ${vy}: ${JSON.stringify(c)}`);
+      }
+      tried++;
+      if (Math.hypot(c.x, c.y) > 20) moved++;
+      assert.ok(long > wide);
+    }
+  assert.ok(moved > tried / 3, `${moved} of ${tried} drives got anywhere`); // the car does not simply stay
+});
+
+test("a car with somebody under it or touching it does not move at all, and goes on when they have left", () => {
+  for (const kind of KINDS) for (const stick of [{go: 1}, {brake: 1}, {go: 1, steer: 1}, {brake: 1, steer: -1}]) for (const [f, r] of [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0.5, -1.15], [-1.05, 0.5]]) for (const v of [0, 6, -6]) {
+    const k = CARS[kind], people = [person(r * k.wide / 2, f * k.long / 2)], road = square(kind, people), from = {...carAt(0, 0, 0), v};
+    const c = go(from, kind, stick, 8, road);
+    assert.deepEqual([c.x, c.y, c.h, c.v, c.held], [0, 0, 0, 0, "person"], `${kind} ${JSON.stringify(stick)}, somebody at ${f}, ${r}`);
+    people.length = 0;
+    assert.ok(Math.hypot(go(c, kind, stick, 4, road).x, go(c, kind, stick, 4, road).y) > 8, kind + " does not go on");
+  }
+});
+
+test("people walk round a car that stands in their way, and out from under it", () => {
+  for (const kind of KINDS) for (const h of [0, 0.7, 2.2]) for (let a = 0; a < 16; a++) {
+    const k = CARS[kind], half = [k.long / 2, k.wide / 2], c = {x: 50, y: -20, h}, body = {...c, half: half[0], wide: half[1]}, ux = Math.sin(a * Math.PI / 8), uy = Math.cos(a * Math.PI / 8);
+    for (const start of [20, 1]) {
+      const to = {x: c.x + ux * 20, y: c.y + uy * 20};
+      let p = {x: c.x - ux * start, y: c.y - uy * start}, turn = 0, n = 0;
+      for (; Math.hypot(to.x - p.x, to.y - p.y) > 0.2 && n < 900; n++) {
+        const d = Math.hypot(to.x - p.x, to.y - p.y), s = 4 / 30, on = {x: p.x + (to.x - p.x) * s / d, y: p.y + (to.y - p.y) * s / d}, now = gapTo(body, p.x, p.y), then = gapTo(body, on.x, on.y);
+        if (now < 0.9 && then < now + 0.001 || then < 1.2 && then < now - 0.001) ({turn, ...p} = goRound(c, half, p, on, s, turn));
+        else p = on;
+        assert.ok(start === 1 && n < 60 || gapTo(body, p.x, p.y) > 0.85, `${kind} at ${h}, from ${a}: too near the car`);
+      }
+      assert.ok(n < 900, `${kind} at ${h}, from ${a}: they do not get past it`);
+    }
+  }
 });

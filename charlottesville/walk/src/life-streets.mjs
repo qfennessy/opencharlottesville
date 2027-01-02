@@ -47,6 +47,35 @@ export function bodyGap(c, x, y, half = BODY_HALF) {
   return Math.hypot(Math.max(0, along), Math.max(0, across));
 }
 
+/** Whether two bodies {x, y, h, half, wide} seen from above touch, `pad` ft added to the first on every side. */
+export function clash(a, b, pad = 0) {
+  const dx = b.x - a.x, dy = b.y - a.y, ha = a.half + pad, wa = a.wide + pad;
+  if (Math.hypot(dx, dy) > ha + wa + b.half + b.wide) return false;
+  const s = Math.sin(a.h), c = Math.cos(a.h), t = Math.sin(b.h), d = Math.cos(b.h), p = Math.abs(s * t + c * d), q = Math.abs(s * d - c * t);
+  return Math.abs(dx * s + dy * c) < ha + b.half * p + b.wide * q && Math.abs(dx * c - dy * s) < wa + b.half * q + b.wide * p
+    && Math.abs(dx * t + dy * d) < b.half + ha * p + wa * q && Math.abs(dx * d - dy * t) < b.wide + ha * q + wa * p;
+}
+
+/**
+ * One step of somebody in whose way a car stands (c: {x, y, h}, half: [half its length, half its width]): along its side and round its corner, `keep` ft
+ * off it, and straight out when they are nearer than that. `to` is where they want to go, `turn` the way round they took before (1, -1 or 0).
+ * Returns {x, y, turn}.
+ */
+export function goRound(c, half, at, to, step, turn = 0, keep = 1.2) {
+  const s = Math.sin(c.h), o = Math.cos(c.h), into = (x, y) => [x * s + y * o, x * o - y * s];
+  let [f, r] = into(at.x - c.x, at.y - c.y);
+  const of = Math.max(0, Math.abs(f) - half[0]) * Math.sign(f), or = Math.max(0, Math.abs(r) - half[1]) * Math.sign(r), gap = Math.hypot(of, or);
+  const n = gap > 0.01 ? [of / gap, or / gap] : half[1] - Math.abs(r) < half[0] - Math.abs(f) ? [0, Math.sign(r) || 1] : [Math.sign(f) || 1, 0];
+  if (gap < keep - 0.15) (f += n[0] * step), (r += n[1] * step);
+  else {
+    const [wf, wr] = into(to.x - at.x, to.y - at.y);
+    turn ||= wr * n[0] - wf * n[1] < 0 ? -1 : 1;
+    f -= n[1] * turn * step;
+    r += n[0] * turn * step;
+  }
+  return {x: c.x + s * f + o * r, y: c.y + o * f - s * r, turn};
+}
+
 /** A small deterministic hash in [0, 1). */
 export function hash(...v) {
   let n = 2166136261;

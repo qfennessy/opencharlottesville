@@ -101,6 +101,7 @@ export function drive(c, kind, stick, dt, road) {
     // Somebody or another car in the way: the car brakes by itself, in time, and stands until they have gone.
     const way = Math.abs(c.v) > 0.05 ? sign(c.v) : s.brake && !s.go ? -1 : 1, free = road.room?.(c, way) ?? null;
     let by = s;
+    if (free?.under) return {...c, v: 0, u: 0, r: 0, held: free.what}; // somebody touches the car: it stays until they have walked off
     if (free) {
       const fast = Math.sqrt(2 * k.brake * 0.75 * Math.max(0, free.ft));
       if (Math.abs(c.v) >= fast - 1 || free.ft <= 0) {
