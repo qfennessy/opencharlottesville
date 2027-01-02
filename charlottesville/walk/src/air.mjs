@@ -32,6 +32,7 @@ export function layers(land, decks, top, z, posts = [], halls = []) {
       break;
     }
   }
+  if (ceiling - floor < LOW_FT + 1) return {floor, ceiling, solid: true}; // too low to fly under
   if (top <= floor + 1) return {floor, ceiling, solid: false};
   // Within half a foot of the lowest height over a roof is over it. Below that is the building.
   return z >= top + LOW_FT - 0.5 ? {floor: top, ceiling, solid: false} : {floor, ceiling, solid: true};
@@ -124,6 +125,7 @@ export function createAir(ctx, roofMap) {
       const k = tileKey(...tileOf(x, y));
       return roofs.covers(x, y) && (W.tiles.has(k) || !known.has(k));
     },
+    roofs: (x, y) => roofs.top(x, y), // for the checks
     /** Whether the map goes on here. */
     inside(x, y) {
       const b = data.terrain.bounds, [i, j] = tileOf(x, y);

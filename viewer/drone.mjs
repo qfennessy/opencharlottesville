@@ -1,5 +1,6 @@
-// From Open Cambridge (MIT), commit fca54b0. Two changes here: a spot may bring its own column(z), for a map with real bridge
-// decks (charlottesville/walk/src/air.mjs), and a drone that is `soft` is not damaged (drone-impacts.mjs).
+// From Open Cambridge (MIT), commit fca54b0. Three changes here: a spot may bring its own column(z), for a map with real bridge
+// decks (charlottesville/walk/src/air.mjs), a drone that is `soft` is not damaged (drone-impacts.mjs),
+// and a step looks at the place itself as well as RADIUS ahead, for the corner of a bridge can lie between the two.
 // Drone flight for Walk. Positions are local east/north feet, z is feet on the scene's height scale,
 // and yaw runs clockwise from grid north. The sticks follow the usual Mode 2 layout: the left stick
 // climbs and turns, the right stick flies forward, back and sideways. Let go and it holds its place.
@@ -121,8 +122,8 @@ export function flyDrone(from, stick, dt, survey, highFlight = false, contacts =
       next[axis] += d[speed] * h;
       const probe = { ...next };
       probe[axis] += Math.sign(d[speed]) * RADIUS;
-      const wall = here(probe.x, probe.y);
-      if (!inside && (wall.solid || wall.floor > d.z + 1.5 || wall.ceiling < d.z + GEAR)) {
+      const shut = (wall) => wall.solid || wall.floor > d.z + 1.5 || wall.ceiling < d.z + GEAR;
+      if (!inside && (shut(here(probe.x, probe.y)) || shut(here(next.x, next.y)))) {
         impact(d, Math.abs(d[speed]));
         d[speed] = Math.abs(d[speed]) > 9 ? -.22 * d[speed] : 0;
         d.bumped = true;
