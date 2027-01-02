@@ -22,7 +22,7 @@
 //   setCapture(on), view(), setView("street" | "roof"), riding(), setRiding(on)}
 // Events emitted: walking (bool), moved, street (name), pace (pace), turn (item | null), notice (text),
 //   escape, pick ({x, y, key}), view ("street" | "roof"), riding (bool), jump (a move to another place), end (Walk came to the end of a street).
-import {EYE_FT, tilesNear, trailing} from "./geo.mjs";
+import {EYE_FT, tileOf, tilesNear, trailing} from "./geo.mjs";
 import {bearing, createWalls, rejoin} from "../../../viewer/roam.mjs";
 import {faster, followTurn, walkRate} from "../../../viewer/walking.mjs";
 import {BIKE_EYE_HEIGHT, CRUISE_SPEED} from "../../../viewer/bike.mjs";
@@ -249,6 +249,7 @@ export function createMovement(ctx) {
 
   // Exactly here (an address with coordinates, the capture views, the hash).
   function goTo(x, y, h) {
+    if (waits(x, y, () => goTo(x, y, h))) return;
     clearTurn();
     ctx.emit("jump");
     setWalking(false);
@@ -298,6 +299,17 @@ export function createMovement(ctx) {
     ease = 0;
     place();
   }
+  // All streets are in (app.mjs): the same place and the same turn on the new graph. `old` is the one that held the streets near here.
+  ctx.on("whole", old => {
+    if (!old || !pos) return;
+    const move = p => { // from 3 ft on, because at a junction several streets are equally near
+      const a = old.advance(p, 3), s = old.sample(a), q = ctx.data.nav.nearest(s.x, s.y, {dx: s.dx, dy: s.dy});
+      return q && ctx.data.nav.advance(q, -3);
+    };
+    if (pendingTurn) pendingTurn = {...pendingTurn, pos: move(pendingTurn.pos)};
+    if (!onTrail) pos = move(pos);
+    if (!pos || pendingTurn && !pendingTurn.pos) pendingTurn = null;
+  });
   ctx.on("layers", () => {
     onTrail = !snapWanted && trailAt(...(foot || line || [state.x, state.y]));
     if (snapWanted) snap();
@@ -314,8 +326,20 @@ export function createMovement(ctx) {
     place();
   });
 
+  // A jump out of the part that has loaded waits for the rest, which is on its way. The last one asked for is made.
+  let later = null;
+  function waits(x, y, go) {
+    later = null;
+    if (!ctx.data.nav || ctx.data.covers(...tileOf(x, y))) return false;
+    notice("Loading that part of the city…");
+    const mine = (later = {});
+    ctx.data.wholeReady.then(() => later === mine && go());
+    return true;
+  }
+
   // A named place: stand on the nearest street, facing along it near the given heading.
   function goPlace(x, y, h = 0) {
+    if (waits(x, y, () => goPlace(x, y, h))) return;
     state.place = "named";
     goTo(x, y, h);
     state.place = null;
@@ -323,6 +347,7 @@ export function createMovement(ctx) {
   }
   // A point on the map: the nearest street to it, facing along the way you were looking.
   function goStreet(x, y) {
+    if (waits(x, y, () => goStreet(x, y))) return;
     clearTurn();
     ctx.emit("jump");
     setWalking(false);
@@ -338,6 +363,7 @@ export function createMovement(ctx) {
   }
   // A spot from another city's link: the nearest street or path, facing the way the link says. False if there is none near.
   function goSpot(x, y, h) {
+    if (waits(x, y, () => goSpot(x, y, h))) return true;
     onTrail = trailAt(x, y);
     const n = nav(), road = n ? n.nearest(x, y, {dx: Math.sin(h * RAD), dy: Math.cos(h * RAD)}) : null; // Walk then goes on the way the link faces
     if (!road || road.dist > OUTSIDE) return false;
@@ -354,6 +380,7 @@ export function createMovement(ctx) {
   }
   // An address: the nearest street, turned to face the parcel's label point.
   function goAddress(x, y, from = null) { // from: stand on the street here rather than the nearest one
+    if (waits(x, y, () => goAddress(x, y, from))) return;
     clearTurn();
     ctx.emit("jump");
     setWalking(false);

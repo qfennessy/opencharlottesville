@@ -502,6 +502,6 @@ export function createDecks(ctx) {
     return group.children.length ? group : null;
   }
 
-  ctx.on("layers", () => (pieces = new Map(), lines = null));
+  for (const event of ["layers", "whole"]) ctx.on(event, () => (pieces = new Map(), lines = null));
   return {tile, at, level, stand, rail, underBank, keep, may, cuts};
 }

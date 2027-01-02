@@ -25,7 +25,10 @@ export function flatRows(json) {
  * A terrain sampler over data/layers/terrain.json. Heights in feet NAVD88. `fine` (terrain-fine.json, build/fine_ground.py)
  * adds the posts halfway between, inside the city and along streets. Elsewhere those lie on the coarse surface, so there is one grid and no seam.
  */
-export function terrain(json, fine = null, lower = []) {
+export const terrain = (...all) => terrainOf(groundPosts(...all));
+
+/** The heights of all posts, from the files: {v, rows, cols, west, north, step, min, max, at(col, row)}. */
+export function groundPosts(json, fine = null, lower = []) {
   let g = json.grid, rows = json.values.length, cols = json.values[0].length, v = new Float32Array(rows * cols);
   if (json.differences === 2) json = flatRows(json);
   // With "differences" each value after the first of a row is the step from the one before it (build/county.py).
@@ -55,7 +58,19 @@ export function terrain(json, fine = null, lower = []) {
     const c = (x - g.west) / g.step, r = (g.north - y) / g.step;
     if (Number.isInteger(c) && Number.isInteger(r)) v[r * cols + c] = Math.min(v[r * cols + c], z);
   }
-  const at = (c, r) => v[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
+  return {v, rows, cols, west: g.west, north: g.north, step: g.step, min: json.min_ft, max: json.max_ft,
+    at: (c, r) => v[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))]};
+}
+
+/**
+ * The ground to walk on, from its posts. `part` is a piece of the grid, {v, wide, high, col, row}, for while the rest is on its way
+ * (first.mjs): outside it the nearest post of the piece counts. fill(v) then gives all of them.
+ */
+export function terrainOf({v, rows, cols, west, north, step, min, max}, part = {v, wide: cols, high: rows, col: 0, row: 0}) {
+  const g = {west, north, step};
+  let {v: z, wide, high, col, row} = part;
+  const at = (c, r) => z[Math.min(high - 1, Math.max(0, r - row)) * wide + Math.min(wide - 1, Math.max(0, c - col))];
+  const fill = all => ([z, wide, high, col, row] = [all, cols, rows, 0, 0]);
   /** Ground height at a point in local feet, bilinear between grid posts, clamped at the edge. */
   function height(x, y) {
     const fc = (x - g.west) / g.step, fr = (g.north - y) / g.step;
@@ -83,7 +98,7 @@ export function terrain(json, fine = null, lower = []) {
     return u >= w ? za + u * (zb - za) + w * (zd - zb) : za + w * (zc - za) + u * (zd - zc);
   }
   const bounds = {west: g.west, north: g.north, east: g.west + (cols - 1) * g.step, south: g.north - (rows - 1) * g.step};
-  return {height, surface, falls, post: at, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
+  return {height, surface, falls, fill, post: at, step, west, north, bounds, min, max};
 }
 
 /**
