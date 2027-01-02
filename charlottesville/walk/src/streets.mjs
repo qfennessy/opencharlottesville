@@ -167,7 +167,7 @@ function segmentIndex(items) {
           }
       return best;
     },
-    /** The nearest street within about 50 ft: {edge, ux, uy}, with the street on the right of (ux, uy); else null. */
+    /** The nearest street within about 50 ft: {edge, ux, uy, mx, my}, with the street on the right of (ux, uy) and (mx, my) on its middle line; else null. */
     nearest(x, y) {
       let best = null;
       const i = Math.floor(x / cell), j = Math.floor(y / cell);
@@ -177,7 +177,7 @@ function segmentIndex(items) {
             const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
             const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (l * l))), ex = ax + t * dx - x, ey = ay + t * dy - y;
             const edge = Math.hypot(ex, ey) - half, side = dy * ex - dx * ey >= 0 ? 1 : -1;
-            if (!best || edge < best.edge) best = {edge, ux: (side * dx) / l, uy: (side * dy) / l};
+            if (!best || edge < best.edge) best = {edge, ux: (side * dx) / l, uy: (side * dy) / l, mx: ax + t * dx, my: ay + t * dy};
           }
       return best;
     },
@@ -620,10 +620,10 @@ const MARKED = /^(marked|zebra|traffic_signals)/;
  * rails with 2 ft bars between them, =lines the two rails alone, anything else continental bars 2 ft
  * wide every 4 ft. The pattern and sizes are illustration; the crossing is the record. Where the City
  * maps crosswalk paint inside the same footprint its thin lines give way to this one (`clears`).
- * Returns {polys, pads, rects, clears}; `rects` are the painted footprints for stop bars.
+ * No paint lies on a traffic island (`islands`, a polygonIndex in feet). Returns {polys, pads, rects, clears}; `rects` are the painted footprints for stop bars.
  */
 export const crossingPaint = (...all) => finish(crossingSteps(...all));
-export function* crossingSteps(crossings, cityCrosswalks, streets, ways = []) {
+export function* crossingSteps(crossings, cityCrosswalks, streets, ways = [], islands = null) {
   const polys = [], pads = [], rects = [];
   const none = {polys, pads, rects, clears: () => false};
   if (!streets) return none;
@@ -699,15 +699,26 @@ export function* crossingSteps(crossings, cityCrosswalks, streets, ways = []) {
       const rect = (cx, cy, a, b) => [[cx - ux * a - vx * b, cy - uy * a - vy * b, cx + ux * a - vx * b, cy + uy * a - vy * b,
         cx + ux * a + vx * b, cy + uy * a + vy * b, cx - ux * a + vx * b, cy - uy * a + vy * b].map(Math.round)];
       const ladder = /ladder/.test(marks), rails = ladder || marks === "lines";
-      if (rails) for (const s of [-45, 45]) polys.push(rect(mx + vx * s, my + vy * s, len / 2, 5));
+      const grass = (d, s) => !!islands && islands.hit((mx + ux * d + vx * s) / 10, (my + uy * d + vy * s) / 10);
+      if (rails) for (const s of [-45, 45]) {
+        for (let d = -len / 2, from = null; d < len / 2; d += 10) {
+          const to = Math.min(len / 2, d + 10), off = grass((d + to) / 2, s), end = off ? d : to;
+          if (!off) from ??= d;
+          if (from === null || !off && to < len / 2) continue;
+          polys.push(rect(mx + ux * (from + end) / 2 + vx * s, my + uy * (from + end) / 2 + vy * s, (end - from) / 2, 5));
+          from = null;
+        }
+      }
       if (marks !== "lines") {
         const n = Math.max(1, Math.round((len - 20) / 40));
         for (let s = 0; s <= n; s++) {
           const d = -len / 2 + 10 + ((len - 20) * s) / n;
+          if (islands && [-10, 0, 10].some(a => [-45, -20, 0, 20, 45].some(b => grass(d + a, b)))) continue;
           polys.push(rect(mx + ux * d, my + uy * d, 10, rails ? 40 : 50));
         }
       }
-      pads.push(rect(mx, my, len / 2 + 10, 70));
+      // The asphalt under the paint. By an island the City's own outline of the road is there already, and this would lie across the grass.
+      if (!islands || !Array.from({length: Math.ceil(len / 20) + 1}, (_, k) => k * 20 - len / 2).some(d => grass(d, 0))) pads.push(rect(mx, my, len / 2 + 10, 70));
       rects.push({x: mx, y: my, ux, uy, half: len / 2 + 20, wide: 65});
     }
   }
@@ -896,7 +907,7 @@ export function kerbBands(walks, kerbs, owners, minWidth = 9) {
  * feature arrays; City keys are simply absent when the City set is off. `trees` are City tree records
  * ({x, y, dbh, kind} in feet) or []. `trunks` are the tree crowns whose trunks a parking stall would hit ([x, y] in feet, bundle.mjs).
  */
-export function streetSection(layers, trees = [], trunks = [], city = (layers["city:sidewalks"] || []).length > 0) {
+export function streetSection(layers, trees = [], trunks = [], city = (layers["city:sidewalks"] || []).length > 0, islands = null) {
   const once = make => { let v; return () => (v ??= make()); };
   const get = k => layers[k] || [];
   const shapes = f => f.kind !== "line" && f.kind !== "point";
@@ -972,7 +983,7 @@ export function streetSection(layers, trees = [], trunks = [], city = (layers["c
   const painted = () => {
     if (paint) return paint;
     // [ground r4] Bold crossings first: City crosswalk lines inside one give way to it.
-    const osm = crossingPaint(get("osm:crossings"), cityCrosswalks, index(), streets), own = paintMarkings(get("city:asphalt-paint"), index(), osm.clears);
+    const osm = crossingPaint(get("osm:crossings"), cityCrosswalks, index(), streets, islands), own = paintMarkings(get("city:asphalt-paint"), index(), osm.clears);
     const controls = get("osm:signals").filter(f => f.kind === "point").map(f => [f.g[0], f.g[1]]);
     const bars = stopBars(controls, streets, osm.rects, index());
     const lane = out.lanes; // [ground r3]
@@ -1049,7 +1060,7 @@ export function streetSection(layers, trees = [], trunks = [], city = (layers["c
   lazy(out, "markings", () => painted().polys);
   lazy(out, "markingPaint", () => painted().paint);
   lazy(out, "paintPads", () => painted().pads);
-  lazy(out, "lanes", () => lanePaint(get("osm:streets").filter(f => !f.deck), get("city:asphalt-paint"), get("osm:crossings")));
+  lazy(out, "lanes", () => lanePaint(get("osm:streets").filter(f => !f.deck), get("city:asphalt-paint"), get("osm:crossings"), islands));
   lazy(out, "stopBars", () => painted().stopBars); // [ground r4] count of illustrated stop bars
   // [integration r4] The painted full-width crossings ({x, y, ux, uy, half, wide} in tenths of a foot, `ux, uy`
   // along the crossing), so street furniture can keep its posts out of them.
@@ -1299,9 +1310,9 @@ const BIKE = /^lane$/; // [ground r4]
  * two-way street with four lanes or more). No paint where no tag supports it: residential and
  * service streets, untagged lanes. The paint stops short of junctions (the cross street's half width
  * plus 10 ft, where a stop bar would sit) and of crossings, and is left out wherever City road paint
- * or a crosswalk lies within 12 ft. Returns {polys, paint} (paint 1 yellow, 0 white).
+ * or a crosswalk lies within 12 ft, and on a traffic island. Returns {polys, paint} (paint 1 yellow, 0 white).
  */
-export function lanePaint(streets, cityPaint, crossings) {
+export function lanePaint(streets, cityPaint, crossings, islands = null) {
   const polys = [], paint = [];
   const ways = streets.filter(f => f.kind === "line" && LANE_CLASSES.test((f.tags || {}).highway || ""));
   if (!ways.length) return {polys, paint};
@@ -1380,7 +1391,7 @@ export function lanePaint(streets, cityPaint, crossings) {
         along += len;
       }
       const road = Math.min(380, Math.max(120, w * 5 - 10));
-      const on = pts.map(p => !blocked(p.x, p.y, road));
+      const on = pts.map(p => !blocked(p.x, p.y, road) && !islands?.hit(p.x / 10, p.y / 10, 1));
       for (const [off, color, dashed] of offsets) {
         let run = [];
         const flush = () => {
@@ -1389,7 +1400,7 @@ export function lanePaint(streets, cityPaint, crossings) {
         };
         for (let i = 0; i < pts.length; i++) {
           const p = pts[i], dash = !dashed || (p.d / 10) % 40 < 10;
-          if (on[i] && dash) run.push(Math.round(p.x + p.nx * off * 10), Math.round(p.y + p.ny * off * 10));
+          if (on[i] && dash && !islands?.hit((p.x + p.nx * off * 10) / 10, (p.y + p.ny * off * 10) / 10, 0.5)) run.push(Math.round(p.x + p.nx * off * 10), Math.round(p.y + p.ny * off * 10));
           else flush();
         }
         flush();

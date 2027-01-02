@@ -44,12 +44,12 @@ jobs:
         include:
           # A job stops at 20 minutes, and GitHub's machines differ by half in speed, so none should need over about 16 on a slow day.
           # The rule that protects main asks for the first seven by name: keep those names. It asks for the last two only once they are added there.
-          - {name: "desktop, Mall and Lawn", args: "downtown-mall the-lawn"}
+          - {name: "desktop, Mall and Lawn", args: "downtown-mall the-lawn address"}
           - {name: "desktop, station and Belmont", args: "amtrak-station belmont"}
           - {name: "desktop, Route 29", args: "stonefield rio-hill west-main"}
           - {name: "desktop, airport", args: "airport rivanna-trail pantops homes"}
           - {name: "phone, Mall and Lawn", args: "--size 390x844 downtown-mall the-lawn screens-390x844 homes"}
-          - {name: "phone, station and Belmont", args: "--size 390x844 amtrak-station belmont the-corner west-main vinegar-hill"}
+          - {name: "phone, station and Belmont", args: "--size 390x844 amtrak-station belmont the-corner west-main vinegar-hill address"}
           - {name: "records only", args: "--mode geometry downtown-mall amtrak-station belvedere belmont vinegar-hill homes"}
           - {name: "desktop, the Corner", args: "the-corner"}
           - {name: "desktop, first screen", args: "screens-1280x800 screens-844x390 keyboard"}

@@ -13,8 +13,8 @@
   "buildings": 34441,
   "parcels": 30819,
   "tiles": 1538,
-  "trees": 270417,
-  "trees_laser": 267753
+  "trees": 270128,
+  "trees_laser": 267464
  },
  "start": {
   "place": "downtown-mall",
@@ -11307,7 +11307,7 @@
   "uses": 112,
   "skyline": 13541,
   "addresses": 13779,
-  "trees": 61293,
+  "trees": 61175,
   "signs": 927,
   "north": 13500,
   "places": 16,

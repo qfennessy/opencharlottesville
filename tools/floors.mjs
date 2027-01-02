@@ -8,7 +8,7 @@ import {createRequire} from "node:module";
 import {farGround, farLevel, terrain} from "../charlottesville/walk/src/geo.mjs";
 import {drawnWalls, FACADES} from "../charlottesville/walk/src/facades.mjs";
 import {landmarkFaults, POSTS, SCANNED} from "../charlottesville/walk/src/scanned.mjs";
-import {driveGraph, drivewayIndex, furniturePlan, lampPlanner, nearestEdge, polygonIndex} from "../charlottesville/walk/src/life-streets.mjs";
+import {along, crossingIndex, driveGraph, drivewayIndex, furniturePlan, lampPlanner, nearestEdge, overlaps, polygonIndex, roundIsland, truckPlace} from "../charlottesville/walk/src/life-streets.mjs";
 import {onWalk, pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "../charlottesville/walk/src/shopstreets.mjs";
 import {shellMeshes} from "../charlottesville/walk/src/shell.mjs";
 import {boxOf, heightsTable, roofParts} from "../charlottesville/walk/src/meshes.mjs";
@@ -16,13 +16,15 @@ import {steeplesTable} from "../charlottesville/walk/src/steeples.mjs";
 import {opened, skywalksTable} from "../charlottesville/walk/src/skywalks.mjs";
 import {homeBox, homesOf, rowFronts, rowsTable} from "../charlottesville/walk/src/rowhouses.mjs";
 import {edgeGrid, streetSection} from "../charlottesville/walk/src/streets.mjs";
-import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, groundAlong, plan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
+import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, lookOf, roofsTable, frontWall, facing, groundAlong, plan, porchLevels, porchRoof, porchSpan, shopBays, streetIndex, streetWalls, wallRows} from "../charlottesville/walk/src/fronts.mjs";
 
 import {deckIndex} from "../charlottesville/walk/src/decks.mjs";
 import {cutLine} from "../charlottesville/walk/src/then.mjs";
 import {coverGrid} from "../charlottesville/walk/src/cover.mjs";
 import {inRings} from "../charlottesville/walk/src/geo.mjs";
 import {ownDeck, trailIndex} from "../charlottesville/walk/src/trail.mjs";
+import {finish} from "../charlottesville/walk/src/slices.mjs";
+import {sideAt} from "../charlottesville/walk/src/roads.mjs";
 import {createWalls} from "../viewer/roam.mjs";
 import {footprintsOf} from "../charlottesville/walk/src/movement.mjs";
 
@@ -65,6 +67,7 @@ const roofDoc = read("data/walk/roofs.json"), roofs = roofsTable(roofDoc), roofF
 let measuredDrawn = 0, measuredPitched = 0, wingsDrawn = 0;
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
+let porches = 0, high = 0; // porches, and those whose roof stands over the edge of the roof of the house
 let decks = 0, doors = 0, buildings = 0, shops = 0, plain = 0, blank = 0;
 const bad = new Map(), found = new Map(); // fronts drawn by hand -> [feet of wall they cover, whether one is the wall where the front begins]
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
@@ -135,6 +138,15 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       }
       if (p.trade?.doors) doors++;
       const shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(k => p.walls[k].len >= 8) : [];
+      const porch = porchLevels(p), front = p.walls[p.front];
+      if (porch) {
+        // The edge of the roof is looked up again here, every half foot along the porch.
+        const {cu, wide} = porchSpan(p, front), top = p.floor + porchRoof(p, porch).top;
+        let edge = Infinity;
+        for (let u = Math.max(0, cu - wide / 2); u <= Math.min(front.len, cu + wide / 2); u += 0.5) edge = Math.min(edge, front.z0 + (front.z1 - front.z0) * u / front.len);
+        porches++;
+        if (top > edge + 0.2) high++, sunk(b, "roof of the porch over the edge of the roof of the house, not", top - edge);
+      }
       p.walls.forEach((w, k) => {
         if (!w.body || w.facet || w.inner) return;
         if (shopWalls.includes(k)) {
@@ -169,6 +181,8 @@ if (decks < 8 || doors < 30) bad.set("business kinds", {what: `only ${decks} par
 console.log(`${buildings} buildings, ${decks} parking garages, ${doors} with roll-up doors, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + (/missing|long/.test(what) ? "" : " ft from the ground") + " at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
+
+console.log(`${high ? "FAIL" : "ok  "} ${high || "none"} of ${porches} porches has a roof above the edge of the roof of its house`);
 
 // Roof colours and shapes (build/roof_look.py): the file belongs to these buildings, most measured slopes are drawn, and
 // a measured colour reaches the roof.
@@ -268,6 +282,47 @@ if (posts.length < 20000 || inRoad.length > posts.length * 0.015) roadFaults.pus
 if (plates.length < 1900 || platesInRoad.length > plates.length * 0.09) roadFaults.push(`${platesInRoad.length} of ${plates.length} street-name signs stand on the pavement`);
 for (const f of roadFaults) console.log("FAIL", f);
 if (!roadFaults.length) console.log(`ok   ${roadSides.size} streets have the City's own edges, and ${kerbside.length - astray.length} of ${kerbside.length} cars parked beside them stand on the pavement`), console.log(`ok   ${posts.length} lamps and poles and ${plates.length} street-name signs are planned, all but ${inRoad.length + platesInRoad.length} of them off the pavement`);
+
+// Traffic islands, crossings and water. No paint lies on the grass of an island (data/walk/road-sides.json), no moving car drives over one, no
+// parked car stands on one or on a painted crossing, all tires of a parked truck are on the pavement, and no trunk stands in mapped water.
+const placeFaults = [];
+{
+  const islands = polygonIndex([{g: sidesDoc.islands}]), town = streetSection(raw, [], [], undefined, islands), some = l => l.slice(0, 3).join(" ");
+  const middle = q => [0, 1].map(k => q.reduce((a, v, i) => a + (i % 2 === k ? v : 0), 0) / q.length * 2 / 10), spot = ([x, y]) => Math.round(x) + "," + Math.round(y);
+  const paint = town.markings.map(p => middle(p.flat())), bars = paint.filter(q => islands.hit(...q)).map(spot);
+  if (sidesDoc.islands.length < 40 || bars.length) placeFaults.push(`${bars.length} stripes of paint lie on ${sidesDoc.islands.length} traffic islands, such as at ${some(bars)}`);
+  let asked = 0;
+  const over = [], spotOf = {};
+  for (const e of graph.edges) for (let s = 5; s < e.len; s += 5) for (const dir of e.oneway ? [e.oneway] : [1, -1]) {
+    const p = along(e, s, spotOf), edge = sideAt(e.sides, (e.from || 0) + s, dir), own = edge > 4 && edge < e.width / 2 + 16 ? edge : e.width / 2, off = roundIsland(islands, e, s, dir, Math.min(5.5, own - 4.4), 4.4, own);
+    if (!e.islands || e.islands === "none") break;
+    asked++;
+    if ([-2.8, 0, 2.8].some(w => islands.hit(p.x + p.dy * dir * (off + w), p.y - p.dx * dir * (off + w)))) over.push(`${e.name} ${spot([p.x, p.y])}`);
+  }
+  // Left are the ends of a few islands, and streets with too little road beside one.
+  if (asked < 1000 || over.length > 45) placeFaults.push(`cars drive over a traffic island at ${over.length} of ${asked} places beside one, such as ${some(over)}`);
+  const inCrossing = crossingIndex(finish(town.crossingSteps())), planned = furniturePlan(graph, {walks, drives: drivewayIndex(raw["city:driveways"]), lamps: false}).parked;
+  const stand = planned.filter(c => !overlaps(inCrossing, c, 8) && !overlaps(islands.hit, c, 8));
+  const trucks = stand.filter(c => c.seed % 7 === 6).map(c => truckPlace(graph, walks, c)).filter(c => c && !overlaps(inCrossing, c, 13));
+  // The City's own outline is asked here, and where it has a road at all, all four tires stand on it.
+  const tires = trucks.filter(c => onRoad(c.x, c.y)).filter(c => [-9, 9].some(a => [-3.9, 3.9].some(b => {
+    const u = Math.sin(c.h), v = Math.cos(c.h), x = c.x + u * a + v * b, y = c.y + v * a - u * b;
+    return walks.hit(x, y) || !onRoad(x, y);
+  })));
+  if (trucks.length < 1500 || tires.length > trucks.length / 50) placeFaults.push(`${tires.length} of ${trucks.length} parked trucks have a tire off the pavement, such as at ${some(tires.map(c => spot([c.x, c.y])))}`);
+  const pond = polygonIndex(town.water.map(g => ({g: g.slice(0, 1)}))), isle = polygonIndex([{g: town.water.flatMap(g => g.slice(1))}]);
+  const canopy = read("data/walk/canopy.json"), at = [0, 0], swim = [];
+  let trees = 0;
+  for (let k = 0; k < canopy.columns[0].length; k++) {
+    at[0] += canopy.columns[0][k], at[1] += canopy.columns[1][k], trees++;
+    if (!canopy.columns[4][k] && pond.hit(at[0] / 10, at[1] / 10) && !isle.hit(at[0] / 10, at[1] / 10)) swim.push(spot([at[0] / 10, at[1] / 10]));
+  }
+  if (trees < 200000 || swim.length) placeFaults.push(`${swim.length} of ${trees} trees from the surveys stand in mapped water, such as at ${some(swim)}: run build/lidar_trees.py --water`);
+  for (const f of placeFaults) console.log("FAIL", f);
+  if (!placeFaults.length) console.log(`ok   ${paint.length} pieces of paint keep off ${sidesDoc.islands.length} traffic islands, and cars drive round them at all but ${over.length} of ${asked} places`),
+    console.log(`ok   ${planned.length - stand.length} of ${planned.length} parked cars are left out, on a crossing or an island, and ${trucks.length - tires.length} of ${trucks.length} trucks have every tire on the pavement`),
+    console.log(`ok   no trunk of ${trees} trees from the surveys stands in mapped water`);
+}
 
 // A bridge meets the ground at both ends, is no steeper than a street, and leaves room for what passes below it.
 // A railway bridge clears the street, the track never jumps or dips where the walk goes, and no street that crosses on the level is walled off.
@@ -482,4 +537,4 @@ for (const [file, source, parts, away, names] of [
 // A line is cut where it leaves the kept ground, and keeps its own corners.
 if (JSON.stringify(cutLine([0, 0, 100, 0, 100, 100], [[50, -10, 50, 10]], x => x > 50)) !== "[[50,0,100,0,100,100]]") thenFaults.push("a street is not cut at the edge of an old map");
 for (const f of thenFaults.slice(0, 20)) console.log("FAIL", f);
-process.exit(thenFaults.length || roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || leaning.length > 800 || covered.length || trod.length ? 1 : 0);
+process.exit(placeFaults.length || high || thenFaults.length || roadFaults.length || homeFaults.length || skyFaults.length || mallFaults.length || leftFaults.length || steepleFaults.length || coverFaults.length || roofFaults.length || bad.size || broken.length || lost.length || moved.length || blocked.length || few || wrong.length || leaning.length > 800 || covered.length || trod.length ? 1 : 0);

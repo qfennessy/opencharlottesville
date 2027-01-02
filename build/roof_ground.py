@@ -15,6 +15,8 @@ from walk_ground import Ground
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 LEAST = 0.5  # feet: less than this is not worth a row
+MOST = 8     # feet: where the two grounds are farther apart, the walk's is from before the building's site was dug or filled. A roof put back there
+             # would stand a storey or two too high over the ground that is drawn, so it stays at its height over that.
 kept = RAW / "ground-posts.npy"
 if not kept.exists():
     sys.exit("Run build/county.py and build/fine_ground.py first: they keep the ground that the heights start from.")
@@ -42,7 +44,8 @@ last = json.loads((DATA / "walk/manifest.json").read_text())["city_rows"]["build
 off = np.where(np.array(rows) <= last, at_posts(posts, x, y), survey(x, y) + at_posts(moved, x, y)) - ground(x, y)
 for k in ("ground", "ground_unit"):
     doc.pop(k, None)
-doc["ground"] = [[r, int(np.rint(o * 10))] for r, o in zip(rows, off) if abs(o) >= LEAST]
+doc["ground"] = [[r, int(np.rint(o * 10))] for r, o in zip(rows, off) if LEAST <= abs(o) <= MOST]
 doc["ground_unit"] = "building row, and how far the ground its height was measured from is over the walk's ground, in tenths of a foot"
 path.write_text(json.dumps(doc, separators=(",", ":")))
-print(len(rows), "measured roofs,", len(doc["ground"]), "put back by", LEAST, "ft or more,", int((abs(off) > 1).sum()), "by over 1 ft, at most", round(float(abs(off).max()), 1), "ft")
+print(len(rows), "measured roofs,", len(doc["ground"]), "put back by", LEAST, "ft or more,", int((abs(off) > 1).sum()), "by over 1 ft")
+print("on ground older than the building, left at their height over the ground as drawn:", [(r, round(float(o), 1)) for r, o in zip(rows, off) if abs(o) > MOST])

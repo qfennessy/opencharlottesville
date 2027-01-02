@@ -56,6 +56,17 @@ export function stretch(line, x, y, want, reach) {
   }
 }
 
+/** Whether a point lies in the pavement, with more of it on every side: an opening in a curb cannot stand there. paved(x, y): feet. */
+export const inAsphalt = (paved, x, y) => [0, 1, 2, 3, 4, 5, 6, 7].every(k => paved(x + 3 * Math.cos(k * Math.PI / 4), y + 3 * Math.sin(k * Math.PI / 4)));
+
+/** Whether a street is drawn at a point in feet: inside the City's outline, or within the width of a street that the outline leaves out
+ * and 2 ft beside it, where the pieces of two streets are drawn into each other. */
+export function pavedAt(s, x, y) {
+  if (!s.surface || s.surface.within(x * 10, y * 10)) return !!s.surface;
+  const n = s.nearestStreet(x, y);
+  return !!n && n.edge < 2 && !s.surface.within(n.mx, n.my);
+}
+
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
 export function createDrains(ctx) {
@@ -157,7 +168,8 @@ export function createDrains(ctx) {
     }
     const street = s.nearestStreet(d.x, d.y);
     const [ux, uy] = street ? [street.ux, street.uy] : [1, 0];
-    // No curb is drawn here. Beside a street an opening gets its own piece of curb.
+    // No curb is drawn here. Beside a street an opening gets its own piece of curb. In the middle of the pavement it is a grate that lies flat.
+    if (slot && inAsphalt((a, b) => pavedAt(s, a, b), d.x, d.y)) return {d, x: d.x, y: d.y, ux, uy, long: Math.min(4, long), wide};
     if (slot && street && street.edge >= 0 && street.edge <= 8) return {d, x: d.x, y: d.y, ux, uy, slot, own: true, long};
     return {d, x: d.x, y: d.y, ux, uy, long, wide};
   }
@@ -261,6 +273,8 @@ export function createDrains(ctx) {
   return {
     pick,
     placed: () => placed,
+    // For the browser check: openings that stand up with asphalt all round. There should be none.
+    raised: () => placed.filter(p => p.own && inAsphalt((a, b) => pavedAt(data.section(p.x, p.y), a, b), p.x, p.y)),
     mode() {
       job = null;
       clear();

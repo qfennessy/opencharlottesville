@@ -1,6 +1,6 @@
 // The colours and strengths of the real sun's light (sun.mjs), by how high it stands. Pure. The colours are drawn:
 // only the sun's place is computed, and no weather is known.
-const smooth = (a, b, x) => {
+export const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };

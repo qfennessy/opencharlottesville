@@ -24,7 +24,7 @@ import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {sideAt} from "./roads.mjs";
 import {edgeGrid} from "./streets.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraphSteps, drivewayIndex, frontage, furnitureSteps, hash, kerbsidePlan, measure,
-  lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalSteps, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
+  BODY_HALF, lampPlanner, nearestEdge, onRoad, crossingIndex, islandReach, roundIsland, overlaps, truckPlace, polygonIndex, signalPhase, signalSteps, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {EATS, mallEdges, mallPlan} from "./mall.mjs";
 import {pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "./shopstreets.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
@@ -224,20 +224,7 @@ export function createLife(ctx) {
     // Furniture keeps clear of the line Walk follows (data.nav), so the walker never passes through a post.
     // [integration r4] Nor does a signal post, lamp or fitting stand in a painted crossing (ground's full-width
     // crosswalks, out to a foot past each kerb end and a foot and a half either side of the paint).
-    const xings = data.streets ? yield* data.streets.crossingSteps() : [], xcell = new Map();
-    for (const r of xings) {
-      const reach = r.half + 10;
-      for (let i = Math.floor((r.x - reach) / 1000); i <= Math.floor((r.x + reach) / 1000); i++)
-        for (let j = Math.floor((r.y - reach) / 1000); j <= Math.floor((r.y + reach) / 1000); j++) {
-          const k = i + "," + j;
-          if (!xcell.has(k)) xcell.set(k, []);
-          xcell.get(k).push(r);
-        }
-    }
-    const inCrossing = (x, y) => (xcell.get(Math.floor(x / 100) + "," + Math.floor(y / 100)) || []).some(r => {
-      const dx = x * 10 - r.x, dy = y * 10 - r.y;
-      return Math.abs(dx * r.ux + dy * r.uy) < r.half + 10 && Math.abs(-dx * r.uy + dy * r.ux) < r.wide;
-    });
+    const inCrossing = crossingIndex(data.streets ? yield* data.streets.crossingSteps() : []);
     const clear = (x, y) => (!data.nav || !data.nav.nearest(x, y, {maxDist: 4})) && !inCrossing(x, y);
     const walks = layers["city:sidewalks"] ? polygonIndex(layers["city:sidewalks"]) : null;
     yield;
@@ -278,6 +265,7 @@ export function createLife(ctx) {
     const cells = new Map();
     for (const p of [...stalls, ...f.parked.filter(p => !stallAt(p.x, p.y))]) {
       if (++seen % 200 === 0) yield;
+      if (overlaps(inCrossing, p, BODY_HALF[0]) || data.islands && overlaps(data.islands.hit, p, BODY_HALF[0])) continue;
       if (inLane(p.x, p.y, BUS_LANE_CAR_FT)) {
         busLaneCleared++;
         continue;
@@ -382,7 +370,7 @@ export function createLife(ctx) {
         yield;
       }
     return {
-      clearShops,
+      clearShops, inCrossing,
       g, signals, signalOf, stops, walks, drives, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
@@ -547,7 +535,7 @@ export function createLife(ctx) {
     if (sets.length) signalSets.set(t.key, sets);
     const lampList = lampsIn(t.i, t.j);
     plan.counts.lamps += lampList.length;
-    const lamps = lampMeshes(THREE, lampList, stand, phone, (x0, y0, x1, y1) => plan.lamper.box(x0, y0, x1, y1).filter(standing));
+    const lamps = lampMeshes(THREE, lampList, stand, phone, (x0, y0, x1, y1) => plan.lamper.box(x0, y0, x1, y1).filter(standing), ground);
     if (lamps) group.add(lamps);
     const names = nameMeshes(THREE, (plan.namesByTile.get(t.key) || []).filter(o => kept(o, 12) && !paved(o)), stand);
     if (names) group.add(names);
@@ -763,7 +751,7 @@ export function createLife(ctx) {
     if (!cars.length) return cars;
     const trunks = ctx.get("green")?.trunks?.([i * 200 - 10, j * 200 - 10, i * 200 + 210, j * 200 + 210]);
     if (!trunks) return cars;
-    treed.set(key, cars.filter(c => !trunks.some(t => Math.hypot(t.x - c.x, t.y - c.y) < 12 && bodyGap(c, t.x, t.y) < 1)));
+    treed.set(key, cars.filter(c => !overlaps(plan.inCrossing, c, BODY_HALF[0]) && !trunks.some(t => Math.hypot(t.x - c.x, t.y - c.y) < 12 && bodyGap(c, t.x, t.y) < 1)));
     return treed.get(key);
   }
   function buildParked(x, y) {
@@ -793,13 +781,12 @@ export function createLife(ctx) {
           // The set is rebuilt every 2 s: never fill a stall round a rider or car that is in it now
           // (a cyclist waiting at a light in the kerb lane would end up inside the parked body).
           if (occupied(c)) continue;
-          // One in seven is a box truck. A box truck is longer than a car: both its ends must be on the
-          // carriageway, off the sidewalk.
+          // One in seven is a box truck, where there is room for one.
           let set = c.seed % 7 === 6 && !c.lot && trucks.length ? trucks[0] : autos[c.seed % autos.length];
           if (set.truck) {
             if (c.truck === undefined) {
-              const ends = [-13, 13].map(d => [c.x + Math.sin(c.h) * d, c.y + Math.cos(c.h) * d]);
-              c.truck = ends.every(([ex, ey]) => onRoad(plan.g, ex, ey, 0) && !(plan.walks && plan.walks.hit(ex, ey, 0)));
+              c.truck = truckPlace(plan.g, plan.walks, c);
+              if (c.truck && overlaps(plan.inCrossing, c.truck, 13)) c.truck = null;
             }
             if (!c.truck) set = autos[c.seed % autos.length];
           }
@@ -812,11 +799,12 @@ export function createLife(ctx) {
           const n = counts.get(set) || 0;
           if (n >= set.cap) continue;
           if (d < 90) parkedClose.push(c);
-          parkedDrawn.push({x: c.x, y: c.y, h: c.h, half: set.truck ? 13 : set.fine ? lengthFt(c.seed) / 2 : 8, angled: !!c.angled});
-          onSlope(q, c.x, c.y, c.h);
+          const {x: cx, y: cy} = set.truck ? c.truck : c;
+          parkedDrawn.push({x: cx, y: cy, h: c.h, half: set.truck ? 13 : set.fine ? lengthFt(c.seed) / 2 : 8, angled: !!c.angled});
+          onSlope(q, cx, cy, c.h);
           const lift = set.fine ? fleet.liftFt : 0; // fine sets exist only while fineOn()
           counts.set(set, n + 1);
-          set.set(n, m.compose(p.set(c.x, ground(c.x, c.y) + (c.lot ? LOT_Z : ROAD_Z) + lift, -c.y), q, one), pick(c.seed).paint);
+          set.set(n, m.compose(p.set(cx, ground(cx, cy) + (c.lot ? LOT_Z : ROAD_Z) + lift, -cy), q, one), pick(c.seed).paint);
         }
     for (const set of parkedMeshes) set.count(counts.get(set) || 0);
     clearLeaving();
@@ -1053,9 +1041,10 @@ export function createLife(ctx) {
     const tx = p.dx * a.dir, ty = p.dy * a.dir;
     let off = a.off + (a.dodge || 0);
     const keep = KERB_KEEP[a.kind];
-    if (keep && !a.blend) {
+    if (keep) {
       const [right, left] = kerbsHere(e, param, a.dir, p);
-      off = Math.max(-(left - keep), Math.min(right - keep, off));
+      if (!a.blend) off = Math.max(-(left - keep), Math.min(right - keep, off));
+      off = roundIsland(data.islands, e, param, a.dir, off, keep, right);
     }
     out.x = p.x + ty * off;
     out.y = p.y - tx * off;
@@ -1693,7 +1682,8 @@ export function createLife(ctx) {
   // jump at the vertex. `o` keeps
   // the rear axle and wheel phase between frames. Returns [x, y, heading] of the body's centre.
   function poseBus(o, mesh, line, s, offset, lift) {
-    const a = trailAxle(line, s + BUS_FRONT_AXLE, o.rear, BUS_FRONT_AXLE - BUS_REAR_AXLE);
+    const a = trailAxle(line, s + BUS_FRONT_AXLE, o.rear, BUS_FRONT_AXLE - BUS_REAR_AXLE), past = islandReach(data.islands, line, s, 1);
+    if (past) offset = Math.max(offset, past + 4.75);
     const moved = o.rear ? Math.hypot(a.rear.x - o.rear.x, a.rear.y - o.rear.y) : 0;
     o.rear = a.rear;
     const hx = Math.sin(a.heading), hy = Math.cos(a.heading);
@@ -2377,6 +2367,8 @@ export function createLife(ctx) {
       cars: cars.filter(c => c.at && Math.hypot(c.at.x - x, c.at.y - y) < r).map(c => ({x: Math.round(c.at.x), y: Math.round(c.at.y), v: Math.round(c.v), kind: c.kind,
         h: +(c.shown ?? 0).toFixed(3), fx: +c.at.x.toFixed(1), fy: +c.at.y.toFixed(1)})),
       parked: parkedDrawn.filter(q => Math.hypot(q.x - x, q.y - y) < r),
+      inTheWay: parkedDrawn.filter(q => Math.hypot(q.x - x, q.y - y) < r && (overlaps(plan.inCrossing, q, q.half) || data.islands && overlaps(data.islands.hit, q, q.half)))
+        .map(q => Math.round(q.x) + "," + Math.round(q.y)),
       buses: [...buses, ...(liveOn ? [...liveNow.values()].filter(o => o.kind === "bus") : [])].filter(b => b.at && Math.hypot(b.at[0] - x, b.at[1] - y) < r)
         .map(b => ({x: Math.round(b.at[0]), y: Math.round(b.at[1]), heading: +b.at[2].toFixed(3), live: !!b.row})),
       people: people.filter(a => a.at && Math.hypot(a.at.x - x, a.at.y - y) < r).length,

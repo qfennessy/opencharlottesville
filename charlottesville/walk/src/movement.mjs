@@ -241,14 +241,18 @@ export function createMovement(ctx) {
 
   // ---------- jumps ----------
 
+  // A jump that brings no heading, or one that is not a number, keeps the way the walker faces: NaN here would turn the camera to nowhere.
+  const sound = h => (Number.isFinite(h) ? h : yaw / RAD);
   function look(h, t = 0) {
     yaw = shownYaw = h * RAD;
     tilt = shownTilt = t;
     ease = 0;
+    state.heading = ((h % 360) + 360) % 360; // now, as place() sets x and y: a choice may write the page's address before the next frame
   }
 
   // Exactly here (an address with coordinates, the capture views, the hash).
   function goTo(x, y, h) {
+    h = sound(h);
     if (waits(x, y, () => goTo(x, y, h))) return;
     clearTurn();
     ctx.emit("jump");
@@ -363,6 +367,7 @@ export function createMovement(ctx) {
   }
   // A spot from another city's link: the nearest street or path, facing the way the link says. False if there is none near.
   function goSpot(x, y, h) {
+    h = sound(h);
     if (waits(x, y, () => goSpot(x, y, h))) return true;
     onTrail = trailAt(x, y);
     const n = nav(), road = n ? n.nearest(x, y, {dx: Math.sin(h * RAD), dy: Math.cos(h * RAD)}) : null; // Walk then goes on the way the link faces
@@ -406,7 +411,7 @@ export function createMovement(ctx) {
     if (on && foot && !auto) pos = open() || pos;
     if (on && !pos) pos = rail(...(foot || [state.x, state.y]));
     if (on && !pos) return;
-    if (on) gliding = stuck = false, shoves = 0;
+    if (on) gliding = stuck = again = false, shoves = 0;
     if (on === auto) return;
     auto = on;
     if (!on && riding) setRiding(false);
@@ -450,7 +455,7 @@ export function createMovement(ctx) {
   }
 
   // Off the street, with something between the walker and the nearest one.
-  let stuck = false, shoves = 0;
+  let stuck = false, shoves = 0, again = false;
   function halt(why) {
     setWalking(false);
     stuck = true;
@@ -505,6 +510,16 @@ export function createMovement(ctx) {
       // Closer to a wall than a person stands, a small first step goes away from the wall, and a long one not at all.
       if (stayed(r)) r = rejoin(wallsAt(...foot), foot, was, Math.sign(feet) * 0.1);
       if (stayed(r) || (r.blocked && ++shoves > 5)) {
+        // The way was chosen when Walk began. Houses that came in since may stand in it, so look for another one before giving up.
+        if (!again && auto) {
+          again = true;
+          shoves = 0;
+          const other = open();
+          if (other) {
+            pos = other;
+            return;
+          }
+        }
         halt("A building is in the way.");
         return;
       }
@@ -733,7 +748,7 @@ export function createMovement(ctx) {
       const s = foot && pos && nav() ? nav().sample(pos) : null;
       return s ? Math.hypot(foot[0] - s.x, foot[1] - s.y) : 0;
     },
-    position: () => ({...at(), yaw, onStreet: !foot}),
+    position: () => ({...at(), yaw, heading: ((yaw / RAD) % 360 + 360) % 360, onStreet: !foot}),
     inside: (x, y) => wallsAt(x, y).inside(x, y),
     setCapture(on) {
       captureOn = on;

@@ -25,6 +25,9 @@ const DEPTH = {street: 4, path: 1, rail: 3}, BANK = 1.5, BANK_FT = 60; // a bank
 const RAIL = 3.6, BARRIER = 2.7;
 const HIGHWAY = /^(motorway|trunk)/;
 
+/** The number of lanes on record, or 1. */
+export const lanesOf = tags => Math.max(1, parseInt(tags.lanes, 10) || 1);
+
 /** Unit direction of the line at station k, and the side vector to its left. */
 function directions(p, n) {
   return Array.from({length: n}, (_, k) => {
@@ -462,13 +465,14 @@ export function createDecks(ctx) {
     }
   }
 
-  // Yellow down the middle of a two-way street, white between lanes and at the edges of a highway.
+  // Yellow down the middle of a two-way street, white between lanes and at the edges of a highway. As on the streets beside it (lanePaint in
+  // streets.mjs), there is no line between lanes where OpenStreetMap does not give their number, or a line would begin and end with the bridge.
   function paint(body, d, k, at, half, highway, lift) {
     const t = d.tags, main = /^(motorway|trunk|primary|secondary|tertiary)/.test(t.highway || "");
     if (!main) return;
     const stripe = (off, c) => body.quad(at(k, off + 0.17, lift), at(k, off - 0.17, lift), at(k + 1, off - 0.17, lift), at(k + 1, off + 0.17, lift), c);
-    const oneway = t.oneway === "yes" || t.highway === "motorway", lanes = Math.max(1, parseInt(t.lanes, 10) || (oneway ? 1 : 2));
-    if (!oneway) for (const s of [-0.3, 0.3]) stripe(s, tint.yellow);
+    const oneway = t.oneway === "yes" || t.highway === "motorway", lanes = lanesOf(t);
+    if (!oneway && lanes > 1) for (const s of [-0.3, 0.3]) stripe(s, tint.yellow);
     if (k % 4 === 0) for (let i = 1; i < lanes; i++) if (oneway || i !== lanes / 2) stripe(half - (2 * half * i) / lanes, tint.white);
     if (highway) for (const s of [-1, 1]) stripe(s * (half - 1), s > 0 && oneway ? tint.yellow : tint.white);
   }

@@ -4,7 +4,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {instant, moonPosition, parseDate, parseTime, sunPosition, sunTimes, wallTime} from "../charlottesville/walk/src/sun.mjs";
 import {lateness, lightAt} from "../charlottesville/walk/src/skylook.mjs";
-import {writeState} from "../charlottesville/walk/src/geo.mjs";
+import {terrain, writeState} from "../charlottesville/walk/src/geo.mjs";
+import {lightNow} from "../charlottesville/walk/src/night.mjs";
+import {lightPools} from "../charlottesville/walk/src/life-props.mjs";
+import * as THREE from "../viewer/node_modules/three/build/three.module.js";
+import {readFileSync} from "node:fs";
 
 const near = (got, want, within, what) => assert.ok(Math.abs(got - want) <= within, `${what}: ${got}, not ${want}`);
 const noon = date => {
@@ -67,6 +71,38 @@ test("night follows the sun, and fewer windows are lit late", () => {
   assert.equal(lateness(19 * 60), 0);
   assert.equal(lateness(2 * 60), 1);
   assert.ok(lateness(22 * 60) > 0 && lateness(22 * 60) < 1);
+});
+
+test("the light never jumps to another side", () => {
+  // The light that is cast, as an arrow as long as it is strong, 1 at most. In a minute it may change by a tenth.
+  for (const date of ["2027-01-02", "2027-03-20", "2027-06-21", "2027-06-28", "2027-09-15", "2027-12-13"]) {
+    let was = null, gone = 0;
+    for (let m = 0; m < 1440; m++) {
+      const {offset, cast} = lightNow(instant(date, m)), arrow = offset.map(v => v / 300 * cast);
+      if (was) assert.ok(Math.hypot(...arrow.map((v, i) => v - was[i])) < 0.1, `${date}, minute ${m}: ${Math.hypot(...arrow.map((v, i) => v - was[i]))}`);
+      if (cast < 0.02) gone++;
+      was = arrow;
+    }
+    assert.ok(gone > 1, date + ": one light goes before the next comes");
+  }
+  assert.equal(lightNow(instant("2027-06-21", 720)).cast, 1);
+});
+
+test("the light under a street lamp lies on the ground", () => {
+  // The walk's own ground: a lamp every 1,300 ft over the whole of it, in the city (posts 25 ft apart) and in the county (50 ft).
+  const read = name => JSON.parse(readFileSync(new URL(`../data/layers/${name}.json`, import.meta.url)));
+  const {surface} = terrain(read("terrain"), read("terrain-fine")), heads = [];
+  for (let x = -18000; x < 15000; x += 1307) for (let y = -14000; y < 24000; y += 1301) heads.push([x, y, 0, x % 2 ? 30 : 12]);
+  const g = lightPools(THREE, heads, surface).geometry, at = g.attributes.position, uv = g.attributes.uv, ix = g.index.array;
+  let worst = 0, steep = 0;
+  for (let i = 0; i < ix.length; i += 3) for (const w of [[0.98, 0.01, 0.01], [0.49, 0.49, 0.02], [0.02, 0.49, 0.49], [0.49, 0.02, 0.49], [1 / 3, 1 / 3, 1 / 3]]) {
+    const [x, h, z] = ["getX", "getY", "getZ"].map(k => w.reduce((a, v, j) => a + v * at[k](ix[i + j]), 0));
+    worst = Math.max(worst, Math.abs(h - surface(x, -z) - 0.5));
+    steep = Math.max(steep, Math.abs(at.getY(ix[i]) - at.getY(ix[i + 1])));
+  }
+  assert.ok(heads.length > 700 && steep > 10, "no bank among them");
+  assert.ok(worst < 0.02, `${worst} ft off the ground`);
+  assert.ok(Math.max(...Array.from({length: 900}, (_, i) => Math.hypot(uv.getX(i) - 0.5, uv.getY(i) - 0.5))) >= 0.5, "past the rim");
 });
 
 test("a link keeps the date and the time", () => {

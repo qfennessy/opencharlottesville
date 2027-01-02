@@ -783,6 +783,10 @@ export function segBays(sg) {
  * street (the wall is at least 30 ft from the centreline).
  */
 export function porchLevels(p) {
+  const k = porchAsked(p);
+  return k > 1 && roomAt(p) < k * p.storey + PORCH_ROOF - PORCH_CUT ? k - 1 : k; // one storey less, where the roof of the house comes down too low
+}
+function porchAsked(p) {
   if (p.front < 0 || p.look.kind !== "wood" || (p.cls !== "house" && p.cls !== "threedecker")) return 0;
   const w = p.walls[p.front];
   if (!w || w.len < 15 || !(w.streetD >= 25) || bays(w).n < 2) return 0;
@@ -803,6 +807,25 @@ export function doorBay(p, w) {
   if (n <= 1) return 0;
   if (n === 3 && /COLONIAL|CAPE/.test(p.look.style)) return 1;
   return p.look.seed % 2 ? 0 : n - 1;
+}
+
+// The roof of a porch stays under the edge of the roof of its house (from Open Belmont). Feet: how far it stands over the top storey of
+// the porch, how much of that can be given up, and the least and the usual fall of it.
+const PORCH_ROOF = 0.9, PORCH_CUT = 1.2, FALL = [0.35, 1.2];
+/** The porch on the two bays at the front door: its middle along the wall and its width. */
+export function porchSpan(p, w) {
+  const db = doorBay(p, w), other = db === 0 ? 1 : db - 1, {slot, inset} = bays(w);
+  return {cu: inset + slot * ((db + other) / 2 + 0.5), wide: Math.min(2 * slot - 0.4, 17), side: db < other ? -1 : 1};
+}
+/** From the floor to the lowest edge of the house's roof over the porch. */
+function roomAt(p) {
+  const w = p.walls[p.front], {cu, wide} = porchSpan(p, w), at = u => w.z0 + (w.z1 - w.z0) * Math.max(0, Math.min(1, u / w.len));
+  return Math.min(at(cu - wide / 2 - 0.4), at(cu + wide / 2 + 0.4)) - p.floor;
+}
+/** The roof of a porch: how far over the floor it meets the wall, how far it falls, and how far over the floor the edge of the house's roof is. */
+export function porchRoof(p, levels) {
+  const room = roomAt(p), full = levels * p.storey + PORCH_ROOF, top = Math.min(full, Math.max(room, 6.8));
+  return {top, fall: Math.max(FALL[0], FALL[1] - (full - top)), room};
 }
 
 /** Interior kind of a shopfront from the OpenStreetMap tag of its sign: 0 home-like (a cafe or
