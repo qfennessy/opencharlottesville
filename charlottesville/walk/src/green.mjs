@@ -107,9 +107,9 @@ export function createGreen(ctx) {
       if (!squares.has(name)) {
         const s = {rows: null, done: false};
         squares.set(name, s);
-        data.take(CROWNS + name + ".json").then(async res => {
-          if (!res.ok) throw new Error(name + " " + res.status);
-          s.rows = canopyRows(await res.json());
+        // While a file is lost the street does without its trees, and they come when it does.
+        data.later(CROWNS + name + ".json", () => (s.done = true)).then(doc => {
+          s.rows = canopyRows(doc);
           if (!grid) return; // index() plants it
           plant(s.rows);
           if (toSquare(name, x, y) > reach() - 200) return dropMarks();

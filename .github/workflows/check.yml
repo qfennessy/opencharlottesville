@@ -63,6 +63,7 @@ jobs:
           - {name: "desktop, car", args: "drive"}
           - {name: "phone, car", args: "drive-390x844"}
           - {name: "a car at every place", args: "starts"}
+          - {name: "files that hang", args: "stuck"}
           - {name: "a car among walkers", args: "walkers"}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0

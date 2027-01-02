@@ -10,7 +10,7 @@
 // `address` through Back, Forward, a reload, and links and jumps with no good heading. The place `drone` flies from the Rotunda over the Lawn to
 // Scott Stadium and back, and makes 210 random flights that may go through nothing. `drone-390x844` does that at the size of a phone, whatever --size says.
 // The place `drive` drives from the Mall to the Rotunda, makes random drives with the three cars, and drives in the traffic (also `drive-390x844`). The place `starts` gets into a car at
-// every named place, and the place `walkers` tries to run somebody over, hundreds of times with each car (tools/walkers.mjs).
+// every named place, and the place `walkers` tries to run somebody over, hundreds of times with each car (tools/walkers.mjs). The place `stuck` holds files back on their way, and counts the shader programs that a jump makes.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
@@ -1464,6 +1464,49 @@ if (places.includes("starts")) {
   if (poor.length) problems.push("too little street ahead at " + poor.join("; "));
   await report("a car at every place", page, problems);
 }
+if (places.includes("stuck")) {
+  {
+    // Shader programs stay when the walker jumps away: the second time at a place none is compiled, or the walk jerks at every jump.
+    const {page, problems} = await open(false, {width: 640, height: 400}), jump = async (x, y) => {
+      await page.evaluate(([x, y]) => (cvilleWalk.modules.movement.goTo(x, y, 110), new Promise(r => setTimeout(r, 600))), [x, y]);
+      await settled(page);
+    };
+    await page.addInitScript(() => {
+      const link = WebGL2RenderingContext.prototype.linkProgram;
+      window.links = 0;
+      WebGL2RenderingContext.prototype.linkProgram = function (p) { window.links++; return link.call(this, p); };
+    });
+    await page.goto(origin + "/walk/#2591,-2218,110");
+    await settled(page);
+    for (const at of [[-695, 10226], [2591, -2218]]) await jump(...at);
+    const first = await page.evaluate(() => { const n = window.links; window.links = 0; return n; });
+    for (const at of [[-695, 10226], [2591, -2218]]) await jump(...at);
+    const second = await page.evaluate(() => window.links);
+    console.log(`  ${first} programs compiled at first, ${second} on the way back to the same two places`);
+    if (first < 30) problems.push("hardly a program was counted, so this check shows nothing: " + first);
+    if (second > 6) problems.push(`${second} programs are compiled again at places where the walker has been`);
+    await report("programs that stay", page, problems);
+  }
+  // Files that hang on the way, as on a phone in a tunnel: no answer and no error. Each is held back once, after a jump to Stonefield.
+  for (const [name, held] of [["one file of squares that hangs", /\/tiles\/-1_2\.json/], ["the trees of a square that hang", /\/crowns\/-1_2\.json/], ["every file of squares and trees that hangs", /\/(tiles|crowns)\//]]) {
+    const {page, problems} = await open(false, {width: 640, height: 400}), hung = new Set();
+    await sparing(page);
+    await page.goto(origin + "/walk/#2591,-2218,110");
+    await settled(page);
+    await page.route(held, r => (hung.has(r.request().url()) ? r.continue() : void hung.add(r.request().url())));
+    await page.evaluate(() => cvilleWalk.modules.movement.goTo(-695, 10226, 120));
+    await page.waitForTimeout(1000);
+    const from = Date.now(), all = name.startsWith("every");
+    // The other squares come at once.
+    if (!all) await page.waitForFunction(() => [...cvilleWalk.tiles.keys()].some(k => Number(k.split("_")[1]) > 7), null, {timeout: 12000 * SLOW}).catch(() => problems.push("no square is built while one file hangs"));
+    const early = await page.evaluate(() => cvilleWalk.loading);
+    // And all of it when the walk asks again, 20 quiet seconds later.
+    await page.waitForFunction(() => cvilleWalk.loading === 0 && cvilleWalk.modules.green.trunks([-900, 10000, -500, 10450])?.length > 0 && cvilleWalk.street(), null, {timeout: 22000 + 20000 * SLOW}).catch(async () => problems.push("the city does not become whole: " + await page.evaluate(() => JSON.stringify({loading: cvilleWalk.loading, near: cvilleWalk.nearby, trees: cvilleWalk.modules.green.trunks([-900, 10000, -500, 10450])}).slice(0, 200))));
+    console.log(`  ${hung.size} files held back, ${early} squares missing after the first look, whole after ${Math.round((Date.now() - from) / 1000)} s`);
+    if (!hung.size) problems.push("no file was held back, so this check shows nothing");
+    await report(name, page, problems);
+  }
+}
 if (places.includes("walkers")) {
   // On Wertland Street, where people once jumped from one side to the other and under a car. Each car in a page of its own.
   for (const [k, name] of ["Hatchback", "Pickup", "Van"].entries()) {
@@ -1510,7 +1553,7 @@ if (places.includes("address")) {
 }
 const isScreens = p => /^screens(-|$)/.test(p);
 for (const p of places.filter(isScreens)) await screenChecks(p.split("-")[1]);
-for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "starts" && p !== "walkers" && p !== "homes" && p !== "address" && !isDrone(p))) {
+for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "starts" && p !== "stuck" && p !== "walkers" && p !== "homes" && p !== "address" && !isDrone(p))) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));
