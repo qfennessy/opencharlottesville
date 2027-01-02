@@ -409,21 +409,6 @@ async function screenChecks(only) {
         await press("#turnBack");
         await need("Turn around does not turn", wait(y => Math.cos(cvilleWalk.modules.movement.position().yaw - y) < -0.9, way).then(() => true));
       }
-      // On the Lawn, Walk follows the paths and does not stop at a wall. In a closed yard it has to stop, and says how to go on.
-      await is(() => cvilleWalk.modules.movement.goPlace(-4275.8, -853, 0));
-      await settled(page);
-      await press("#walk");
-      await need("Walk does not lead along the Lawn", wait(() => cvilleWalk.modules.movement.walking() && Math.hypot(cvilleWalk.ctx.state.x + 4205, cvilleWalk.ctx.state.y + 700) > 110).then(() => true));
-      await press("#walk");
-      await is(() => cvilleWalk.modules.movement.goTo(3869, 5851, 90));
-      await settled(page);
-      await press("#walk");
-      await need("a wall stops Walk without a way on", wait(() => /in the way/.test(document.querySelector("#notice").textContent) && !document.querySelector("#turnBack").hidden).then(() => true));
-      const way2 = await page.locator("#notice").innerText();
-      if (touch && /W A S D|key/i.test(way2)) problems.push("a message on a touch screen names a key: " + way2);
-      await press("#turnBack");
-      await need("Turn around does not lead out of a closed yard", wait(() => Math.hypot(cvilleWalk.ctx.state.x - 3869, cvilleWalk.ctx.state.y - 5851) > 100).then(() => true));
-      await visit("#downtown-mall");
       // 5: see it from above, and come back.
       await line("above");
       await need("See it from above does not show the way back", wait(() => cvilleWalk.ctx.state.view === "roof" && [...document.querySelectorAll(".banner")].some(b => !b.hidden && b.textContent === "Back to the street")).then(() => true));
@@ -1182,6 +1167,23 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
         return {tops: ["Hotel A", "Hotel C (Jefferson Hall)", "Hotel D", "Hotel E"].map(top), records: modules.buildings.near(-4200, -650, 620).filter(r => /^(Hotel [ACDE]|(West|East) Range)/.test(r.name) && r.measured).length};
       });
       if (ranges.records !== 8 || ranges.tops.some((t, k) => Math.abs(t - [591.8, 593.7, 577.2, 599.75][k]) > 1.2)) problems.push("the Ranges are not drawn once: " + JSON.stringify(ranges));
+      // Walk follows the paths here and does not stop at a wall. In a closed yard it has to stop, and says how to go on.
+      // Nothing is drawn meanwhile (covered), because with no graphics card a frame takes over a second.
+      const until = (fn, says) => page.waitForFunction(fn, null, {timeout: 60000}).catch(() => problems.push(says));
+      const put = (...at) => page.evaluate(([go, x, y, h]) => (cvilleWalk.modules.movement[go](x, y, h), cvilleWalk.covered = 1), at).then(() => page.waitForFunction(() => cvilleWalk.street() && !cvilleWalk.loading, null, {timeout: 90000}));
+      const click = id => page.evaluate(q => document.querySelector(q).click(), id);
+      await put("goPlace", -4275.8, -853, 0);
+      await click("#walk");
+      await until(() => cvilleWalk.modules.movement.walking() && Math.hypot(cvilleWalk.ctx.state.x + 4205, cvilleWalk.ctx.state.y + 700) > 110, "Walk does not lead along the Lawn");
+      await click("#walk");
+      await put("goTo", 3869, 5851, 90);
+      await click("#walk");
+      await until(() => /in the way/.test(document.querySelector("#notice").textContent) && !document.querySelector("#turnBack").hidden, "a wall stops Walk without a way on");
+      const says = await page.evaluate(() => [matchMedia("(pointer: coarse)").matches, document.querySelector("#notice").innerText]);
+      if (says[0] && /W A S D|key/i.test(says[1])) problems.push("a message on a touch screen names a key: " + says[1]);
+      await click("#turnBack");
+      await until(() => Math.hypot(cvilleWalk.ctx.state.x - 3869, cvilleWalk.ctx.state.y - 5851) > 100, "Turn around does not lead out of a closed yard");
+      await page.evaluate(() => (cvilleWalk.covered = 0));
     }
     if (place === "ting-pavilion") {
       // Walk has somewhere to go from the opening view: it once stopped after 13 ft.
