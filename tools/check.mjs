@@ -988,8 +988,26 @@ async function jetChecks(page, problems, size) {
     if (got.length) problems.push(`with ${what} open ${got.join(" and ")}`);
     await page.evaluate(() => (cvilleWalk.modules.flight.stop(), document.querySelector("dialog[open]")?.close()));
   };
-  await page.evaluate(() => { for (const [x, y] of [[0.5, 0.4], [0.25, 0.4], [0.75, 0.4], [0.1, 0.35], [0.9, 0.35]]) if (document.querySelector("#info").hidden) cvilleWalk.pick(innerWidth * x, innerHeight * y); });
-  await wait("no card opens by the street", () => !document.querySelector("#info").hidden);
+  // A tap on a building opens its card. On the Mall, where buildings stand on both sides, and at a place on the screen where the walk says that one is:
+  // after the flight the walker may look at nothing but the sky. Two frames later the camera is the walker's again.
+  await page.evaluate(() => (cvilleWalk.modules.movement.goTo(2591, -2218, 110), new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  await settled(page);
+  const spot = await page.evaluate(() => {
+    const W = cvilleWalk, {ui} = W.modules, canvas = W.ctx.renderer.domElement;
+    for (const v of [0.4, 0.3, 0.5]) for (const u of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9]) {
+      const x = innerWidth * u, y = innerHeight * v;
+      if (document.elementFromPoint(x, y) !== canvas) continue;
+      W.pick(x, y);
+      const found = W.selected?.row !== undefined;
+      ui.hideInfo();
+      if (found) return [x, y];
+    }
+  });
+  if (!spot) problems.push("no building in view on the Mall");
+  else {
+    await (touch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+    await wait("a tap on a building opens no card", () => !document.querySelector("#info").hidden && cvilleWalk.selected?.row !== undefined);
+  }
   await quiet("a building's card");
   await page.evaluate(() => cvilleWalk.modules.ui.hideInfo());
   for (const [what, button] of [["the Menu", "#menuButton"], ["the search", "#whereButton"]]) {
