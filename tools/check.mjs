@@ -1084,6 +1084,19 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
       if (/City of Charlottesville records|Parcel GPIN|assessor/i.test(card)) problems.push("the county building card names a City record");
     }
     if (place === "pantops") {
+      // When the models of the cars change, as they do once the detailed ones are in, the cars that stand stay until the new ones do.
+      if (options.mode !== "geometry") {
+        const parked = await page.evaluate(() => {
+          const {ctx, modules} = cvilleWalk, was = modules.life.stats().carDetail.mode;
+          const count = () => { let n = 0; ctx.world.traverse(o => { if (o.name === "parked cars") n += o.count; }); return n; };
+          const got = [count()];
+          modules.life.setCarDetail(was === "simple" ? "auto" : "simple");
+          got.push(count());
+          modules.life.setCarDetail(was);
+          return got;
+        });
+        if (!(parked[0] > 0 && parked[1] > 0)) problems.push("the parked cars vanish when their models change: " + parked.join(" before, ") + " after");
+      }
       // Free Bridge joins the city and Pantops: the walker is up on it, not down at the river.
       const [off, air] = await page.evaluate(async () => {
         const {ctx, modules} = cvilleWalk, d = ctx.data.decks.list.find(d => d.name === "US 250;VA 20" && !d.join), k = Math.round((d.over[0] + d.over[1]) / 2), [x, y, z] = d.point(k, 0);
