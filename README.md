@@ -72,6 +72,8 @@ It flies up to 400 ft over the ground. It stays as high as a person's eyes over 
 
 Land on any roof and walk about, with your feet on its slope. Step off the edge and you fall, until Space or Up catches you. **Look ahead** shows what the flyer sees. **J** or **Stop flying** brings you back to the street below. The pack goes up to 600 ft over the ground. As with the drone, every window has its blind down, and the code loads only when you choose it. The flying is from Open Brookline. The person and the pack are our own drawing.
 
+In the air a small compass turns with the view and says which way you look, such as "Facing NE". A tap on it turns you to north. N, E, S and W stand on the horizon.
+
 ## What is real and what is drawn
 
 Records and illustration stay apart. At first, facades, windows, doors, tree shapes, cars and people are drawn in. **Menu → What is real? → Show only what is on record** takes them away. In the code and in links that view is called Geometry (`?mode=geometry`), and the usual one Illustrated.

@@ -133,7 +133,7 @@ function pilot(createNPC) {
 export function createJetpack(ctx) {
   const {camera, scene, data, W} = ctx, $ = id => document.getElementById(id);
   const air = createAir(ctx, roofMap, {person: true}), move = () => ctx.get("movement"), say = (t, ms) => ctx.get("ui").notice(t, ms);
-  const seat = createCockpit(ctx, {id: "jet", label: "Fly with a jet pack",
+  const seat = createCockpit(ctx, {id: "jet", label: "Fly with a jet pack", turn: by => craft && (craft.heading += by),
     pads: `<div data-stick="move"><i></i><small>fly · turn</small></div><p><button type="button" data-lift="up">Up</button><button type="button" data-lift="down">Down</button></p>`,
     help: `Hold Up to fly. Let go and you hover. Round pad: fly and turn, and at its edge fast.<span class="more"> Land on a roof and walk about.</span>`,
     keys: "Space up · Q down · W A S D fly · arrows turn · Shift fast · J stop<br>With a mouse, hold Up and drag the round pad. At its edge it is fast.",
@@ -305,6 +305,7 @@ export function createJetpack(ctx) {
       flew ||= roof;
     }
     pose(dt, by);
+    seat.seen(dt);
     if (now - trackAt > 250) {
       trackAt = now;
       move().over(craft.x, craft.y, craft.heading / RAD);
