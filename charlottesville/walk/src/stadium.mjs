@@ -77,6 +77,13 @@ function fieldFrame() {
     of: (x, y) => [(x - mid[0]) * u[0] + (y - mid[1]) * u[1], (x - mid[0]) * n[0] + (y - mid[1]) * n[1]]};
 }
 
+/** The goal posts, too thin for the drone's picture of the roofs (air.mjs): [from x, from y, to x, to y, height of the top]. */
+export function goals() {
+  const {at} = fieldFrame(), z = SIZES.field;
+  return [-1, 1].flatMap(s => [[...at(s * 186.8, 0), ...at(s * 180, 0), z + 10.5], [...at(s * 180, -9.4), ...at(s * 180, 9.4), z + 10.5],
+    ...[-9.25, 9.25].map(e => [...at(s * 180, e), ...at(s * 180, e), z + 35])]);
+}
+
 /** The posts of the 25 ft ground that would stand above the field, the seats or the way between the decks. */
 export function stadiumPosts() {
   const out = [], F = fieldFrame();

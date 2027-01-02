@@ -5,6 +5,7 @@
 //   spot(x, y)      {land, column(z)}: the ground, and at height z the lowest and highest that a flyer may be: {floor, ceiling, solid}
 //   floor(x, y, z)  the height of what is right below: the ground, a bridge or a roof
 import {TILE_FT, tileKey, tileOf} from "./geo.mjs";
+import {goals} from "./stadium.mjs";
 
 // Nothing flies lower over the ground, a bridge or a roof than the eyes of a person who stands there, or nearer to a wall.
 export const LOW_FT = 5.5, SIDE_FT = 2.5;
@@ -79,6 +80,9 @@ export function createAir(ctx, roofMap) {
   /** The one over a point, or within HALL_FT of it, for the picture of the roofs is made of squares. */
   const hallAt = (x, y) => halls.find(h => x > h.x0 && x < h.x1 && y > h.y0 && y < h.y1 && near(h.p, x, y, HALL_FT));
 
+  // Things too thin for the picture of the roofs. The ones in the buildings are the goal posts of the stadium; lamps, wires and trees do not stop a flyer.
+  const sticks = goals().map(([ax, ay, bx, by, head]) => ({head, ring: [[ax, ay], [bx, by]], x: (ax + bx) / 2, y: (ay + by) / 2}));
+
   function at(x, y) {
     const low = land(x, y), bridges = ctx.get("decks"), decks = [], posts = [], over = new Map();
     let under = low + bridges.underBank(x, y), top = -Infinity; // a bank is ground
@@ -95,6 +99,7 @@ export function createAir(ctx, roofMap) {
       if (hall && high < hall.roof + 3) over.set(hall, [hall.under, hall.roof]);
       else top = Math.max(top, high);
     }
+    if (ctx.state.mode !== "geometry") for (const t of sticks) if (Math.abs(x - t.x) < 15 && Math.abs(y - t.y) < 15 && near(t.ring, x, y, SIDE_FT)) top = Math.max(top, t.head);
     return {low, under, decks, posts, halls: [...over.values()], top};
   }
   return {

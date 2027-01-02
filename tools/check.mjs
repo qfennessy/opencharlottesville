@@ -723,7 +723,7 @@ async function droneChecks(page, problems, size) {
     return out;
   }, [[-4060, -252], [-4300, -1100], [-7000, -2000], [-4300, -1100], [-4060, -252]]);
   if (way.reached < 4 || way.bare) problems.push("the flight from the Rotunda to the stadium and back: " + JSON.stringify(way));
-  await tried("Scott Stadium", -7035, -1974, 13);
+  await tried("Scott Stadium", -7100, -1920, 13); // its goal posts are the thinnest solid things
   // Down onto the field. A picture is saved, and Home ends the flight where it began.
   await page.evaluate(() => { const d = cvilleWalk.modules.flight.drone(), {x, y} = d.state(); d.put({x, y, z: d.air.floor(x, y, 2000) + 25, vx: 0, vy: 0, vz: 0}); });
   await page.locator("#flightLand").click();
