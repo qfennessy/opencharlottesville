@@ -1385,7 +1385,7 @@ if (places.includes("walkers")) {
       await page.evaluate(() => document.querySelector("#driveKind").click());
       await page.waitForFunction(was => document.querySelector("#driveName").innerText !== was, was, {timeout: 30000 * SLOW}).catch(() => problems.push("the car does not change"));
     }
-    const r = await page.evaluate(runOver, {tries: Number(process.env.TRIES || 250), ms: 90000, seed: 11 + k});
+    const r = await page.evaluate(runOver, {tries: Number(process.env.TRIES || 250), ms: 75000, seed: 11 + k});
     console.log(`  ${name}: ${r.tries} tries, ${r.steps} steps, the car stood still for somebody in ${r.met}, began over somebody in ${r.over}`);
     if (r.moved || r.entered) problems.push(`the car moved over somebody in ${r.moved} steps, and somebody came under it in ${r.entered}: ${JSON.stringify(r.first)}`);
     if (r.tries < 60 || r.met < r.tries / 10) problems.push(`too few tries to know: ${JSON.stringify(r)}`);
