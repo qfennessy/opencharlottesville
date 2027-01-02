@@ -1,10 +1,12 @@
 // What the drone and the jet pack (drone.mjs, jetpack.mjs) have in common: the bar with its buttons, the sticks for a thumb, a saved
 // picture, and what changes in the walk while somebody is in the air.
 //
-// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads}) -> {bar, pads, used(name, of), enter({look, zoom}), leave(go), frame(x, y)}
+// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn}) -> {bar, pads, used(name, of), enter({look, zoom}), leave(go), frame(x, y), seen(dt)}
+//            turn(by): turns the flyer by so many radians. With it there is a compass (compass.mjs), and seen(dt) is called once the camera stands
 //            stick(element, set): set([x, y]) from -1 to 1 while it is held, set(null) after
 //            savePicture(ctx)
 import {farPicture} from "./air.mjs";
+import {COMPASS_CSS, createCompass} from "./compass.mjs";
 import {panelOpen} from "./keys.mjs";
 
 const CSS = `
@@ -35,6 +37,7 @@ body.flying{--stick:132px;--padsUp:max(30px,calc(var(--foot,18px) + 10px));--up:
 body.flying{--stick:min(132px,34vw);--up:calc(var(--padsUp) + var(--stick) + 20px + var(--bar,120px))}
 .flight{bottom:calc(var(--padsUp) + var(--stick) + 12px);width:min(520px,calc(100vw - 20px));padding:8px 10px}
 }
+@media (max-width:899px) and (min-height:521px) and (max-height:700px){.flight{padding:6px 8px;gap:6px;bottom:calc(var(--padsUp) + var(--stick) + 8px)}.flight button{min-height:44px;font-size:15px}.flight .how{width:44px}}
 @media (max-width:372px){.flight .more{display:none}.flight output{gap:8px;font-size:14px}.flight output b{font-size:17px}.flight button{font-size:15px}.flight .how{width:44px}.flight .stop{padding:0 9px}}
 @media (max-height:520px){
 body.flying{--stick:min(120px,35vh)}
@@ -49,12 +52,12 @@ body.flying:is([data-panel],:has(:is(#info,#proposal,#survey):not([hidden]))) :i
 /** Whether a key belongs to a panel, a card or a box to type in, and not to the flight. */
 export const keysElsewhere = e => panelOpen() || !!e.target.closest?.("input, select, textarea, [contenteditable], .panel, .card:not(.flight)");
 
-export function createCockpit(ctx, {id, label, help, keys, acts, pads}) {
+export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn}) {
   const {camera, W} = ctx, bar = document.createElement("div"), box = document.createElement("div");
   if (!document.getElementById("flightStyle")) {
     const style = document.createElement("style");
     style.id = "flightStyle";
-    style.textContent = CSS;
+    style.textContent = CSS + COMPASS_CSS;
     document.head.append(style);
   }
   bar.id = id;
@@ -69,6 +72,11 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads}) {
   box.id = id + "Pads";
   box.className = "flightPads";
   box.innerHTML = pads;
+  const compass = turn && createCompass(ctx, {turn});
+  if (compass) {
+    box.firstElementChild.after(compass.button); // on a phone held upright it stands between the pads
+    document.body.append(compass.sky);
+  }
   bar.hidden = box.hidden = true;
   document.body.append(bar, box);
   new ResizeObserver(() => bar.offsetHeight && document.body.style.setProperty("--bar", bar.offsetHeight + "px")).observe(bar); // on a phone a card stands over it
@@ -107,8 +115,9 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads}) {
       ctx.emit("view", "street"); // the haze thins (light.mjs)
       document.body.classList.add("flying");
       bar.hidden = box.hidden = false;
+      compass?.show(true);
       used.clear();
-      tell(true);
+      tell(innerHeight > 700); // on a small screen the words would cover what one flies over. The pads have names, and ? brings the words
       ctx.renderer.domElement.focus({preventScroll: true});
     },
     /** Gives the walk back. go() puts the visitor somewhere; without it they stay where a jump just put them. */
@@ -124,6 +133,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads}) {
       camera.rotation.z = 0;
       document.body.classList.remove("flying");
       bar.hidden = box.hidden = true;
+      compass?.show(false);
       go?.();
       ctx.emit("view", "street");
       ctx.renderer.domElement.focus({preventScroll: true});
@@ -132,6 +142,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads}) {
       free();
       picture.frame(x, y);
     },
+    seen: dt => compass?.frame(dt),
   };
 }
 

@@ -699,7 +699,7 @@ function cockpitChecks(page, problems, size, kind, id) {
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   };
   const fits = async words => {
-    const sizes = touch ? [[390, 844], [844, 390], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
+    const sizes = touch ? [[390, 844], [844, 390], [667, 375], [375, 667], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
     for (const [w, h] of sizes) {
       await page.setViewportSize({width: w, height: h});
       await settle(w);
@@ -721,6 +721,29 @@ function cockpitChecks(page, problems, size, kind, id) {
       await page.evaluate(() => { document.querySelector(".foot").style.fontSize = ""; });
     }
     await page.setViewportSize(size);
+  };
+  // The compass: it says and shows the way the picture looks, and a press turns to north. `key`: what the flyer calls its heading.
+  const compass = async key => {
+    const north = `#${id}Pads .north`, face = deg => page.evaluate(([kind, key, a]) => { const d = cvilleWalk.modules.flight[kind](); d.put({...d.state(), [key]: a}); }, [kind, key, deg * Math.PI / 180]);
+    const says = (words, name) => wait(`the compass does not say "${words}" and "${name}"`, ([q, words, name]) => { const b = document.querySelector(q); return b.innerText.trim().endsWith(words) && b.getAttribute("aria-label").includes(name); }, [north, words, name]);
+    for (const [deg, words, name] of [[45, "Facing NE", "Facing north-east"], [180, "Facing S", "Facing south."], [262, "Facing W", "Facing west."]]) {
+      await face(deg);
+      await says(words, name);
+    }
+    // The dial is turned back by the heading, so N on it points to the north, and W stands on the horizon just right of the middle.
+    const [dial, west] = await page.evaluate(q => [document.querySelector(q + " svg g").getAttribute("transform"), [...document.querySelectorAll("#skyNames:not([hidden]) i:not([hidden])")].map(e => e.textContent).join()], north);
+    const off = ((Number(/-?[\d.]+/.exec(dial)[0]) + 262) % 360 + 360) % 360;
+    if (Math.min(off, 360 - off) > 1) problems.push(`the dial of the ${kind} is off by ${off} degrees`);
+    if (west && west !== "W") problems.push(`facing west, the ${kind} shows ${west} on the horizon`);
+    for (const reducedMotion of ["reduce", "no-preference"]) {
+      await page.emulateMedia({reducedMotion});
+      await face(120);
+      await says("Facing SE", "Facing south-east");
+      await page.locator(north).click();
+      await wait("the compass does not turn to north", ([kind, key]) => Math.abs(Math.sin(cvilleWalk.modules.flight[kind]().state()[key])) < 0.03 && Math.cos(cvilleWalk.modules.flight[kind]().state()[key]) > 0, [kind, key]);
+      await says("Facing N", "Facing north.");
+    }
+    await page.emulateMedia({reducedMotion: null});
   };
   const panels = async () => {
     // With the Menu or the search open the keys are theirs, and the flyer waits in the air.
@@ -796,7 +819,7 @@ function cockpitChecks(page, problems, size, kind, id) {
     if (seen > 0.004) problems.push(`a window upstairs shows what is in it: ${(seen * 100).toFixed(1)} % of it is colourful`);
     await page.evaluate(kind => cvilleWalk.modules.flight[kind]().eye(false), kind);
   };
-  return {wait, fits, panels, tried, route, blinds};
+  return {wait, fits, panels, compass, tried, route, blinds};
 }
 
 async function droneChecks(page, problems, size) {
@@ -833,6 +856,7 @@ async function droneChecks(page, problems, size) {
   await page.evaluate(() => window.drawCity?.());
   await page.screenshot({path: join(options.out, `drone-${size.width}x${size.height}-${options.mode}.jpg`), type: "jpeg", quality: 80});
   await cockpit.panels();
+  await cockpit.compass("yaw");
   // The pads work with a mouse too. At the edge they are fast.
   if (!touch) {
     const pad = await page.locator("#flightPads [data-stick=left]").boundingBox(), [cx, cy] = [pad.x + pad.width / 2, pad.y + pad.height / 2], high = () => page.evaluate(() => cvilleWalk.modules.flight.drone().state().z), was = await high();
@@ -918,6 +942,7 @@ async function jetChecks(page, problems, size) {
   await shot("air");
   if (touch && await page.evaluate(() => !document.querySelector("#jetHelp").hidden)) problems.push("the words about the pads stay after both were used");
   await cockpit.panels();
+  await cockpit.compass("heading");
   // Down onto three roofs near the Mall: a flat one, the side of a steeple, and the ridge of a gable.
   for (const [what, x, y] of [["flat roof", 2624, -2218], ["steeple", 2523.5, -1419.8], ["gable", 2576, -1999]]) {
     await page.evaluate(([x, y]) => cvilleWalk.modules.flight.jetpack().put({x, y, z: cvilleWalk.ctx.data.terrain.surface(x, y) + 140}), [x, y]);
