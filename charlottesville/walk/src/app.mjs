@@ -7,6 +7,7 @@
 //   frame(dt, now)                 work each frame (a block builder, the sky, the minimap)
 //   mode()                         the drawing mode changed; tiles are rebuilt by the shell
 //   streets()                      the layer set changed (City switch); data.streets is new
+// The walk opens with the records round the first spot. Once the street is on screen the rest loads, and "whole" tells the modules.
 import * as THREE from "three";
 import {frameStats, onGround, readAt, readState, readTarget, tileKey, writeState} from "./geo.mjs";
 import {STYLES} from "./style.mjs";
@@ -165,7 +166,7 @@ async function pump() {
   const x = camera.position.x, y = -camera.position.z;
   const {wanted, drop} = data.plan(x, y, ctx.state.mode, W.tiles.keys());
   for (const key of drop) dropTile(key);
-  const next = wanted.find(w => !W.tiles.has(w.key) || W.tiles.get(w.key).level !== w.level && (w.level > W.tiles.get(w.key).level || w.d > 500));
+  const next = wanted.find(w => data.covers(w.i, w.j) && (!W.tiles.has(w.key) || W.tiles.get(w.key).level !== w.level && (w.level > W.tiles.get(w.key).level || w.d > 500)));
   // [gauntlet feel r3] Ask for the next few tiles' data at once, so their fetches overlap the builds.
   for (const w of wanted.slice(0, 8)) if (!W.tiles.has(w.key)) data.walkTile(w.key);
   W.loading = wanted.filter(w => !W.tiles.has(w.key)).length;
@@ -190,6 +191,7 @@ function setMode(mode) {
 }
 
 async function setCity(on) {
+  await data.wholeReady;
   ctx.state.city = on && !!data.manifest.city;
   clearTiles();
   W.ready = false;
@@ -229,7 +231,10 @@ function frame(now) {
   if (W.frameTimes.length > 2000) W.frameTimes.splice(0, 1000);
   last = now;
   // The walk behind the open city map (citymap.mjs) holds still, so the map gets the whole machine.
-  if (modules.ui.cityMap()?.isOpen()) return void requestAnimationFrame(frame);
+  if (modules.ui.cityMap()?.isOpen()) {
+    if (W.ready && W.opening) loadRest(); // a link with a list of homes opens the map before the street: it needs the streets of the whole city
+    return void requestAnimationFrame(frame);
+  }
   for (const m of Object.values(modules)) m.frame && m.frame(dt, now);
   pump();
   // [gauntlet feel r3] Under the cover (and the held frame of a mode switch) nothing drawn is seen: compile
@@ -361,7 +366,7 @@ async function start() {
   modules.ui.credits();
   requestAnimationFrame(frame);
   // With the buildings' own files, so that no tile is built without them.
-  await Promise.all([data.loadLayers(ctx.state.city), modules.buildings.ready()]);
+  await Promise.all([data.loadLayers(ctx.state.city), modules.buildings.opening()]);
   ctx.emit("layers");
   layersIn = true;
   faceTarget();
@@ -393,6 +398,25 @@ async function start() {
   resize();
   $("#loading").hidden = true;
   modules.ui.cityMap().homes(listed);
+}
+
+// The rest of the walk, when the first street is on screen.
+ctx.on("shown", () => (data.whole ? ctx.emit("whole") : loadRest()));
+let restAsked = false;
+async function loadRest() {
+  if (restAsked || data.whole) return;
+  restAsked = true;
+  const nav = data.nav;
+  for (let wait = 1000; ; wait = Math.min(60000, wait * 2)) {
+    try {
+      await data.rest(ctx.state.city, () => ctx.emit("whole", nav));
+      break;
+    } catch (err) {
+      console.warn("The rest of the walk did not load, and is asked for again: " + err.message);
+      await new Promise(r => setTimeout(r, wait));
+    }
+  }
+  modules.ui.credits();
 }
 
 start().catch(err => {

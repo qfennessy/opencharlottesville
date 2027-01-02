@@ -156,6 +156,7 @@ export function createSearch(ctx) {
   async function find(text, limit = 8) {
     const q = norm(text);
     if (!q) return [];
+    await ctx.data.wholeReady; // the streets of the whole city
     const paths = ctx.data.streets ? ctx.data.streets.paths : [];
     if (streetsFor !== paths) {
       streets = streetIndex(paths);

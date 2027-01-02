@@ -35,7 +35,6 @@ import {courthouseThen} from "./courthouse.mjs";
 import {COURTS} from "./then.mjs";
 import {drawnWalls, facadeGroup, LETTERED, FACADES} from "./facades.mjs";
 import {lanternMaterial} from "./life-props.mjs";
-import {fromSteps} from "./steps.mjs";
 import {art} from "../../../viewer/architecture.js";
 
 const SCANNED = new Map([...TODAY, ...Object.entries(COURTS).map(([year, name]) => [name, courthouseThen(year)])]);
@@ -72,25 +71,24 @@ export function createBuildings(ctx) {
   const byTile = new Map(), plansByTile = new Map();
   let fronts = null, index = null, roofs = new Map(), steeples = new Map(), rowsOf = new Map();
   let signs = [];
-  const gunzip = async res => {
-    if (!res.ok) throw new Error(res.url + " " + res.status);
-    return res.json();
-  };
-  const frontsReady = Promise.all([
-    data.take(FRONTS).then(gunzip).then(doc => {
-      const table = frontsTable(fromSteps(doc));
+  const load = () => Promise.all([
+    data.file(FRONTS).then(doc => {
+      const table = frontsTable(doc);
       fronts = {...table, get: row => ctx.get("then")?.info(row) ?? table.get(row)}; // a building on an old map (then.mjs)
     })
       .catch(err => console.warn("Fronts not loaded; drawing plain structures.", err)),
-    data.take(ROOFS).then(gunzip).then(doc => (roofs = roofsTable(fromSteps(doc))))
+    data.file(ROOFS).then(doc => (roofs = roofsTable(doc)))
       .catch(err => console.warn("Roof colours and shapes not loaded; drawing guesses.", err)),
-    fetch(STEEPLES).then(gunzip).then(doc => (steeples = steeplesTable(doc)))
+    data.file(STEEPLES).then(doc => (steeples = steeplesTable(doc)))
       .catch(err => console.warn("Steeples not loaded; churches stay without them.", err)),
-    fetch(HOMES).then(gunzip).then(doc => (rowsOf = rowsTable(doc)))
+    data.file(HOMES).then(doc => (rowsOf = rowsTable(doc)))
       .catch(err => console.warn("Rows of houses not loaded; each is drawn as one house.", err)),
-    fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
+    data.file(SIGNS).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Sign names not loaded; sign boards stay plain.", err)),
   ]);
+  // First those round the first spot, then all (data.mjs).
+  const nearReady = load(), all = data.whole, frontsReady = data.wholeReady.then(() => (all ? nearReady : load()));
+  ctx.on("whole", () => (index = null));
 
   // ---------- relief near the walker ----------
   const relief = {group: null, at: [Infinity, Infinity], job: null, dirty: true, ms: 0, counts: null};
@@ -427,6 +425,7 @@ export function createBuildings(ctx) {
       index = null;
       dropRelief();
     },
+    opening: () => nearReady,
     ready: () => frontsReady,
     signs: () => fronts ? signs : null,
     built: row => fronts ? fronts.built(row) : 0,

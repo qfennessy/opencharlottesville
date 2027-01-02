@@ -23,7 +23,7 @@ import {lengthFt, loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {sideAt} from "./roads.mjs";
 import {edgeGrid} from "./streets.mjs";
-import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furnitureSteps, hash, kerbsidePlan, measure,
+import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraphSteps, drivewayIndex, frontage, furnitureSteps, hash, kerbsidePlan, measure,
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalSteps, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {EATS, mallEdges, mallPlan} from "./mall.mjs";
 import {pathAt, shopStreet, shopStreetPlan, sidewalkAt} from "./shopstreets.mjs";
@@ -157,13 +157,14 @@ export function createLife(ctx) {
   function wantCars() {
     // Only in a browser page, and only when they will be drawn: the models are fetched beside the page.
     if (fleet || loading || typeof document === "undefined" || carDetail === "simple" || (carDetail === "auto" && autoOff)) return;
-    if (ctx.W.opening) return void ctx.on("shown", wantCars); // 3 MB that the first view can do without
+    if (ctx.W.opening || !data.whole) return; // 3 MB that the first view can do without: "whole" asks again
     loading = true;
     loadCars(THREE).then(f => {
       fleet = f;
       resetParked();
     }, e => console.warn("Detailed cars did not load; using the simple ones.", e));
   }
+  ctx.on("whole", wantCars);
   function applyCarDetail() {
     if (!fineOn() || lighter) for (const c of cars) if (!fineOn() || !c.model?.far) unDetail(c);
     resetParked();
@@ -217,7 +218,7 @@ export function createLife(ctx) {
   // on screen, and the lamps, signals, cars and people come when it is done.
   function* planSteps() {
     const layers = data.layers;
-    const g = driveGraph(layers["osm:streets"] || [], data.sides);
+    const g = yield* driveGraphSteps(layers["osm:streets"] || [], data.sides);
     // Furniture keeps clear of the line Walk follows (data.nav), so the walker never passes through a post.
     // [integration r4] Nor does a signal post, lamp or fitting stand in a painted crossing (ground's full-width
     // crosswalks, out to a foot past each kerb end and a foot and a half either side of the paint).
@@ -371,6 +372,13 @@ export function createLife(ctx) {
       ...signals.flatMap(sg => sg.approaches.map(a => [a.post[0], a.post[1], 9]))];
     // The furniture of the shopping streets stands on narrow sidewalks, so it may come nearer to the walk's line.
     const clearShops = (x, y) => (!data.nav || !data.nav.nearest(x, y, {maxDist: 1.8})) && !inCrossing(x, y);
+    // The stalls round the walker, a square at a time: all at once they would stop a phone for a third of a second (lots.mjs keeps them).
+    const {x, z} = ctx.camera.position, far = ctx.phone() ? 330 : 560;
+    for (let i = Math.floor((x - far) / 200); i <= Math.floor((x + far) / 200); i++)
+      for (let j = Math.floor((-z - far) / 200); j <= Math.floor((-z + far) / 200); j++) {
+        data.streets?.lots?.cars(i, j);
+        yield;
+      }
     return {
       clearShops,
       g, signals, signalOf, stops, walks, drives, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
@@ -2218,7 +2226,7 @@ export function createLife(ctx) {
     }
     if (!illustrated() || empty() || !ctx.ready()) return;
     if (!plan) {
-      if (ctx.W.opening) return;
+      if (ctx.W.opening || !data.whole) return;
       const r = ctx.get("pace").run((planning ??= planSteps()), PLAN_MS);
       if (r.done) made(r.value);
       return;

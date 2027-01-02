@@ -4,7 +4,10 @@
 //
 // Interface (see README.md, "Modules"):
 //   createData(ctx) -> data
-//   data.load()                   manifest and terrain; sets data.manifest, data.terrain, data.viewerTerrain
+//   data.load(where)              the manifest, and the ground and records round the first spot (first.mjs); sets data.manifest, data.terrain, data.viewerTerrain
+//   data.rest(city)               the same for the whole walk, once the street is on screen; then data.whole is true and data.wholeReady resolves
+//   data.covers(i, j)             whether what is loaded is enough to build a tile
+//   data.file(path)               a file's records: those round the first spot until data.whole, then all
 //   data.loadLayers(city)         every layer; sets data.layers, data.items, data.heights, data.trees,
 //                                 data.stations, data.boundary, data.streets and data.nav
 //   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts, w: the City's walkways, r: its streets}
@@ -14,7 +17,7 @@ import {shapeOf, sizeOf} from "./drains.mjs";
 import {POSTS} from "./scanned.mjs";
 import {heightsTable} from "./meshes.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
-import {TILE_FT, bucket, nearLayers, numbered, terrain, tileKey, tileOf, tilesNear, treeRecords} from "./geo.mjs";
+import {TILE_FT, bucket, groundPosts, nearLayers, numbered, terrainOf, tileKey, tileOf, tilesNear, treeRecords} from "./geo.mjs";
 import {deckIndex} from "./decks.mjs";
 import {coverGrid} from "./cover.mjs";
 import {createLots} from "./lots.mjs";
@@ -22,12 +25,16 @@ import {streetSection, walkGraph} from "./streets.mjs";
 import {fromSteps, placed} from "./steps.mjs";
 import {trailIndex} from "./trail.mjs";
 import {opened, skywalksTable} from "./skywalks.mjs";
+import {FOLDER, WHOLE, joined, squaresAt} from "./first.mjs";
 
 const NEAR = 640; // ft: what the first view waits for (app.mjs)
 const ROOT = "";
 
 // index.html asks the browser for these while the program itself is still on its way.
-const FIRST = ["data/layers/terrain.json", "data/layers/terrain-fine.json", "data/walk/manifest.json", "data/walk/decks.json"];
+const FIRST = ["data/walk/manifest.json", FOLDER + "common.json"];
+const GROUND = ["data/layers/terrain.json", "data/layers/terrain-fine.json"];
+/** Lets the page draw a frame between two pieces of work. */
+const breathe = () => new Promise(r => setTimeout(r));
 // Files asked for before they are needed, so that they come together and not one after the other.
 const asked = new Map();
 function ask(path) {
@@ -45,7 +52,20 @@ function take(path) {
 async function getJSON(path) {
   const res = await take(path);
   if (!res.ok) throw new Error(path + " " + res.status);
-  return fromSteps(await res.json());
+  const doc = await res.json();
+  await breathe();
+  return fromSteps(doc);
+}
+/** The posts of the whole ground, from a worker. Where none can run, the page works them out. */
+function wholeGround() {
+  const here = async () => groundPosts(...await Promise.all(GROUND.map(getJSON)), POSTS);
+  if (typeof Worker === "undefined") return here();
+  return new Promise((done, fail) => {
+    const w = new Worker("groundwork.js");
+    w.onmessage = ({data}) => (w.terminate(), data.posts ? done(data.posts) : fail(new Error(data.error)));
+    w.onerror = () => (w.terminate(), fail(new Error("the worker stopped")));
+    w.postMessage({paths: GROUND.map(p => new URL(p, location.href).href), lower: POSTS});
+  }).catch(err => (console.warn("The ground is worked out in the page: " + err.message), here()));
 }
 
 /**
@@ -86,30 +106,52 @@ export function createData(ctx) {
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
     layers: {}, items: new Map(), heights: null, levels: null, skywalks: null, decks: null, trees: [], drains: [], stations: [], transit: {}, boundary: null,
-    streets: null, nav: null, trail: null, tiles: new Map(),
+    streets: null, nav: null, trail: null, tiles: new Map(), whole: false,
   };
+  let first = null, common = null, tell = null; // the records round the first spot, until the whole walk is in
+  data.wholeReady = new Promise(r => (tell = r));
+  data.file = async path => {
+    const near = first?.get(path);
+    return near ? fromSteps(near) : common?.whole[path] ?? getJSON(path);
+  };
+  data.covers = (i, j) => data.whole || !!first?.holds(i, j);
 
   // where(manifest): the spot that the walk opens on, {x, y} in feet.
   data.load = async where => {
     for (const path of FIRST) ask(path);
     const cover = getJSON("data/walk/cover.json").then(coverGrid).catch(err => (console.warn("The land cover could not load: " + err.message), null)); // beside the others, so nothing waits for it
-    data.manifest = await getJSON("data/walk/manifest.json");
-    const layers = Object.fromEntries(data.manifest.layers.map(r => [r.key, r]));
-    for (const ref of [...data.manifest.osm.layers, ...data.manifest.city.layers]) if (ref.key !== "walkways") ask(ref.path);
-    // The buildings and trees round the first spot, which would wait for all of the above.
-    const spot = where(data.manifest), near = new Set(tilesNear(spot.x, spot.y, data.block()).map(t => t.key));
+    data.manifest = await getJSON(FIRST[0]);
+    const spot = where(data.manifest), near = new Set(tilesNear(spot.x, spot.y, data.block()).map(t => t.key)), grid = data.manifest.ground, squares = squaresAt(spot.x, spot.y, grid);
+    for (const key of squares) ask(FOLDER + key + ".json");
     for (const file of new Set(data.manifest.tiles.filter(t => near.has(tileKey(...t.tile))).map(t => t.file))) {
       ask("data/walk/" + file);
       ask("data/walk/" + file.replace("tiles/", "crowns/"));
     }
-    data.terrain = terrain(...await Promise.all([getJSON(layers.terrain.path), getJSON(FIRST[1])]), POSTS);
+    common = await getJSON(FIRST[1]);
+    // If one does not come, the whole walk loads first.
+    const got = await Promise.all(squares.map(async key => [key, await getJSON(FOLDER + key + ".json")])).catch(err => console.warn("The first street loads with the rest: " + err.message));
+    if (got) first = joined(common, new Map(got), grid);
+    data.terrain = terrainOf(grid, first ? first.ground : {v: (await wholeGround()).v, wide: grid.cols, high: grid.rows, col: 0, row: 0});
+    if (!first) (data.whole = true), tell();
     data.viewerTerrain = viewerTerrain(data.terrain, () => new ctx.THREE.Vector3());
     data.cover = await cover;
     return data;
   };
 
+  /** Everything else, once the first street is on screen. What was built near the walker stays as it is, because its records are the same. */
+  data.rest = async (city, swapped) => {
+    const ground = wholeGround();
+    for (const ref of [...data.manifest.osm.layers, ...data.manifest.city.layers]) if (ref.key !== "walkways" && !WHOLE.includes(ref.path)) ask(ref.path);
+    data.terrain.fill((await ground).v);
+    first = null;
+    await data.loadLayers(city);
+    data.whole = true;
+    swapped();
+    tell();
+  };
+
   data.loadLayers = async city => {
-    const m = data.manifest;
+    const m = data.manifest, getJSON = data.file;
     const items = new Map(), raw = {};
     let boundary = null, stations = [], heights = null, levels = null, skywalks = null, trees = [], drains = [];
     // The bridges come first: what lies on one is marked with its deck, so the ground does not draw it in the cut below.
@@ -192,17 +234,24 @@ export function createData(ctx) {
     for (const [row, parts] of skywalks?.levels || []) if (levels?.has(row)) levels.set(row, {...levels.get(row), parts});
     heights = then ? then.heights(heights) : heights;
     if (then?.on()) for (const f of raw["osm:streets"]) if (f.cut) data.sides?.delete(f.id); // measured along the whole line
-    Object.assign(data, {layers: raw, today: then ? {...raw, ...full} : raw, items, boundary, stations, heights, levels, skywalks, decks, trees, drains});
+    await breathe();
+    const surface = data.streets?.surface; // what the tiles that stand brought (ground.mjs)
     // The sections near the walker (data.section) keep the order of the records, which decides what goes first where two meet.
     numbered(raw);
-    sections.clear();
-    const all = (data.streets = streetSection(raw, trees, data.manifest.stall_trees));
+    const all = streetSection(raw, trees, data.manifest.stall_trees);
+    all.surface = surface;
     // What is asked at one spot is asked of the section there.
     all.onMall = (x, y) => data.section(x, y).onMall(x, y);
     all.onWalk = (x, y) => data.section(x, y).onWalk(x, y);
     all.lots = createLots(raw["osm:streets"] || [], {inLot: (x, y) => data.section(x, y).lotGrid.within(x * 10, y * 10) >= 0, onWalk: all.onWalk,
       trunks: [...data.manifest.stall_trees || [], ...trees.map(t => [t.x, t.y])]});
-    data.nav = data.streets.paths.length ? createNavigator(walkGraph(data.streets.paths, raw["osm:paths"] || [])) : null;
+    await breathe();
+    const graph = all.paths.length ? walkGraph(all.paths, raw["osm:paths"] || []) : null;
+    await breathe();
+    const nav = graph && createNavigator(graph);
+    // All at once, so that no frame sees one without the other.
+    Object.assign(data, {layers: raw, today: then ? {...raw, ...full} : raw, items, boundary, stations, heights, levels, skywalks, decks, trees, drains, streets: all, nav});
+    sections.clear();
     return data;
   };
 
@@ -215,8 +264,9 @@ export function createData(ctx) {
     const key = tileKey(...tileOf(x, y));
     let s = sections.get(key);
     if (!s) {
-      const near = nearLayers(data.items, x, y);
-      s = streetSection(near, (near["city:trees"] || []).map(f => f.tree), [], !!data.layers["city:sidewalks"]?.length);
+      // Far outside the city the first squares hold no sidewalk outline, but the kerbs are drawn as with the whole walk.
+      const near = nearLayers(data.items, x, y), walks = data.layers["city:sidewalks"];
+      s = streetSection(near, (near["city:trees"] || []).map(f => f.tree), [], !!walks && (!data.whole || walks.length > 0));
       s.lots = data.streets.lots;
       Object.defineProperty(s, "surface", {get: () => data.streets.surface});
       for (const old of [...sections.keys()].slice(0, Math.max(0, sections.size - 8))) sections.delete(old);

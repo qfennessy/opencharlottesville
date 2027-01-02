@@ -165,7 +165,7 @@ export function createDistance(ctx) {
     const on = ctx.style().name === "illustrated";
     group.visible = on;
     if (!on) return;
-    if (!ctx.W.opening) start();
+    if (!ctx.W.opening && data.whole) start();
     dirty = true;
   }
 
@@ -175,7 +175,7 @@ export function createDistance(ctx) {
     if (!land) building ??= buildLand();
     load();
   }
-  ctx.on("shown", () => group.visible && start());
+  ctx.on("whole", () => ((dirty = true), group.visible && start()));
 
   // The tiles in range change as the walker moves; refill on the next frame after any change.
   ctx.on("tile", () => (dirty = true));

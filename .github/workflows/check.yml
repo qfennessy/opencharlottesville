@@ -65,6 +65,11 @@ jobs:
       - run: node tools/check.mjs ${{ matrix.args }}
         env:
           SLOW: "4"
+      # What a first visit downloads before the street and in all. A step in the shortest job, not a job of its own: the rule that protects main names the jobs.
+      - run: node tools/speed.mjs --check --runs 1
+        if: matrix.name == 'records only'
+        env:
+          SLOW: "4"
       - name: Keep the pictures of a failed check
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

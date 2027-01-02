@@ -137,6 +137,11 @@ export function createUI(ctx) {
     });
     q.addEventListener("input", async () => {
       const mine = ++ask;
+      if (!ctx.data.whole && q.value.trim().length > 1) {
+        const p = document.createElement("p");
+        p.textContent = "Loading the streets of the city…";
+        list.replaceChildren(p);
+      }
       const found = await search.find(q.value);
       if (mine !== ask) return;
       items = found;

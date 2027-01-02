@@ -604,7 +604,19 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
       }, null, {timeout: 90000 * SLOW, polling: "raf"}).then(h => h.jsonValue());
       if (forced[0] !== "fine") problems.push("right after the cover lifts: " + forced);
     }
-    await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
+    // The street that opens is the one that stays, drawn in the same way as with the records of the whole walk. Boar's Head once had no kerbs.
+    const first = await page.waitForFunction(() => {
+      const W = window.cvilleWalk, {data, state} = W?.ctx || {};
+      if (!W?.ready || W.opening) return false;
+      const s = data.section(state.x, state.y);
+      return {early: !data.whole, kerbs: !!s.illustration.curbs, count: s.curbs?.length ?? 0};
+    }, null, {timeout: 90000 * SLOW, polling: "raf"}).then(h => h.jsonValue());
+    await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.ctx.data.whole && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
+    const then = await page.evaluate(() => {
+      const {data, state} = cvilleWalk.ctx, s = data.section(state.x, state.y);
+      return {early: true, kerbs: !!s.illustration.curbs, count: s.curbs?.length ?? 0};
+    });
+    if (JSON.stringify(first) !== JSON.stringify(then)) problems.push("the first street is not the one of the whole walk: " + JSON.stringify([first, then]));
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     // A place that is gone opens in the year of its map, and the next place turns back to today. The checks below are about today's city.
