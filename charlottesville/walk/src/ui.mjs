@@ -337,6 +337,13 @@ export function createUI(ctx) {
     $("#info").addEventListener("click", e => {
       if (e.target.closest(".close")) hideInfo();
     });
+    // The arrows in a card do not walk, which would close it: they scroll it. Keyup goes on, so a held key is let go.
+    $("#info").addEventListener("keydown", e => {
+      if (!/^(Arrow|Page)/.test(e.code)) return;
+      e.stopPropagation();
+      const body = $("#info .cardBody"), by = {ArrowDown: 40, ArrowUp: -40, PageDown: 300, PageUp: -300}[e.code];
+      if (by && body && e.target === $("#info")) body.scrollBy(0, by); // on a part of the card the browser does it
+    });
     ctx.on("pick", ({x, y, key}) => (key ? pickAhead() : pick(x, y)));
     ctx.on("moved", () => {
       if (!$("#info").hidden && ctx.W.selected && !ctx.W.selected.keep) hideInfo();
