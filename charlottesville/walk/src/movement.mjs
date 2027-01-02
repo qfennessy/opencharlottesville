@@ -797,7 +797,7 @@ export function createMovement(ctx) {
       ctx.emit("escape");
       return;
     }
-    if (typing(e) || ride()) return;
+    if (typing(e) || ride() && !(e.code === "Enter" && ride().air)) return; // in the air Enter reads the building ahead, too
     if (/^Key/.test(e.code) && document.querySelector("#letters")?.checked === false) return; // Settings: letter keys off
     // Enter reads the building ahead (ui.mjs), for a visitor who cannot point at one.
     if (e.code === "Enter" && e.target === el && !e.repeat) {

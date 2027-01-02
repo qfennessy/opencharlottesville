@@ -11,8 +11,11 @@
 //   A structure with no recorded height is left out. Wall tones are illustration.
 // Both take the scene fog, so they fade into the same haze as the sky's horizon (light.mjs).
 //
-// Interface: createDistance(ctx) -> {mode(), frame(), streets(), stats()}
+// Interface: createDistance(ctx) -> {mode(), frame(), streets(), stats(),
+//              find(ray, slack) -> {box: {row, tile, x, y, …}, d} or null: the far building that a click means (far.mjs)
+//              mark(box or null): shows which box was chosen}
 import {again, body} from "./again.mjs";
+import {nearestBox} from "./far.mjs";
 import {orientedBox, outlines} from "./fronts.mjs";
 import {eraMaterial} from "./time.mjs";
 import {farGroundSteps} from "./geo.mjs";
@@ -50,7 +53,7 @@ export function createDistance(ctx) {
   group.visible = false;
   scene.add(group);
   const near = {value: 1e9}, air = {on: {value: 0}, map: {value: null}, box: {value: new THREE.Vector3()}};
-  let land = null, skyline = null, boxes = null, loading = null, dirty = true, shown = 0;
+  let land = null, skyline = null, boxes = null, loading = null, dirty = true, shown = 0, drawn = [], marked = null;
 
   function* buildLand() {
     // Phones take half the posts. Inside the walk range the mesh is discarded, so the coarser
@@ -122,6 +125,7 @@ export function createDistance(ctx) {
     const heights = data.heights, built = ctx.W.tiles, cx = camera.position.x, cy = -camera.position.z;
     const far = ctx.phone() ? FAR_PHONE : FAR;
     let n = 0;
+    drawn = [];
     const b2 = ctx.get("buildings");
     if (heights) {
       const then = ctx.get("then");
@@ -135,6 +139,7 @@ export function createDistance(ctx) {
         q.setFromAxisAngle(up, (turn * Math.PI) / 180);
         mat.compose(p.set(x, z, -y), q, s.set(2 * hl, ft, 2 * hw));
         skyline.setMatrixAt(n, mat);
+        drawn.push({row, tile: i + "_" + j, x, y, z, hl, hw, turn, ft});
         skyline.geometry.attributes.era.setX(n, b2 && b2.built(row) || 1);
         // [integration r2] the buildings piece's own wall tone for the structure when it has one
         const tone = b2 && b2.wallTone ? b2.wallTone(row, 4 * hl * hw) : null;
@@ -200,9 +205,42 @@ export function createDistance(ctx) {
     if (dirty && ctx.ready()) fill();
   }
 
+  // The chosen building: a bright shell a little larger than each of its boxes, which stays until the card closes.
+  const shells = [];
+  let glow = null;
+  function mark(box) {
+    if (box === marked) return;
+    marked = box;
+    const parts = box ? drawn.filter(b => b.row === box.row) : [];
+    if (parts.length && !glow) {
+      const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), look = {transparent: true, fog: false, depthWrite: false};
+      glow = {g, edges: new THREE.EdgesGeometry(g), wall: new THREE.MeshBasicMaterial({...look, color: 0xffb21a, opacity: 0.5}), line: new THREE.LineBasicMaterial({...look, color: 0xff8a00})};
+    }
+    parts.slice(shells.length).forEach(() => {
+      const s = new THREE.Group();
+      s.add(new THREE.Mesh(glow.g, glow.wall), new THREE.LineSegments(glow.edges, glow.line));
+      s.userData = {marker: "the far building whose card is open"};
+      shells.push(s);
+      scene.add(s);
+    });
+    shells.forEach((s, k) => {
+      const b = parts[k];
+      s.visible = !!b;
+      if (!b) return;
+      s.position.set(b.x, b.z, -b.y);
+      s.rotation.y = b.turn * Math.PI / 180;
+      // Far away the shell stands farther off its box, or the two flicker into each other.
+      const more = Math.max(2, Math.hypot(b.x - camera.position.x, b.y + camera.position.z) / 900);
+      s.scale.set(2 * b.hl + 2 * more, b.ft + more, 2 * b.hw + 2 * more);
+    });
+  }
+
   return {
     mode,
     frame,
+    mark,
+    boxes: () => drawn, // for the checks
+    find: (ray, slack) => (group.visible && skyline ? nearestBox(ray, drawn, slack) : null),
     air,
     streets: () => (dirty = true),
     settled: () => !group.visible || (!!land && (!!boxes || failed)),

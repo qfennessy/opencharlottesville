@@ -10,7 +10,7 @@
 // `address` through Back, Forward, a reload, and links and jumps with no good heading. The place `drone` flies from the Rotunda over the Lawn to
 // Scott Stadium and back, and makes 210 random flights that may go through nothing. `drone-390x844` does that at the size of a phone, whatever --size says.
 // The place `drive` drives from the Mall to the Rotunda, makes random drives with the three cars, and drives in the traffic (also `drive-390x844`). The place `starts` gets into a car at
-// every named place, and the place `walkers` tries to run somebody over, hundreds of times with each car (tools/walkers.mjs). The place `stuck` holds files back on their way, and counts the shader programs that a jump makes.
+// every named place, and the place `walkers` tries to run somebody over, hundreds of times with each car (tools/walkers.mjs). The place `stuck` holds files back on their way, and counts the shader programs that a jump makes. The place `far` clicks on buildings far away from the air.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker. SLOW=4 waits four times as long, for a slow computer.
 import {mkdir, readFile} from "node:fs/promises";
@@ -1528,6 +1528,101 @@ if (places.includes("walkers")) {
     await report(`walkers and the ${name.toLowerCase()}`, page, problems);
   }
 }
+if (places.includes("far")) {
+  // From the air a click on a building far away, where only a box stands for it, opens the same card as close by, with its distance and a way there: with a mouse, and with a finger.
+  for (const [w, h] of [[1280, 720], [390, 844]]) {
+    const touch = w < 600, {page, problems} = await open(touch, {width: w, height: h}), seen = [];
+    await sparing(page);
+    await page.goto(`${origin}/walk/#-7600,2900,230`);
+    await settled(page);
+    await page.evaluate(() => cvilleWalk.modules.flight.start("drone"));
+    await page.waitForFunction(() => cvilleWalk.modules.flight.drone?.()?.state?.() && cvilleWalk.modules.distance.settled() && cvilleWalk.modules.distance.boxes().length > 1000, null, {timeout: 60000 * SLOW});
+    const tap = ([x, y]) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y), card = () => page.evaluate(() => document.querySelector("#info").hidden ? "" : document.querySelector("#info").innerText);
+    const face = (x, y) => page.evaluate(([x, y]) => { const d = cvilleWalk.modules.flight.drone(), a = Math.atan2(x + 7600, y - 2900); d.put({x: -7600, y: 2900, z: cvilleWalk.ctx.data.terrain.surface(-7600, 2900) + (innerWidth < 600 ? 700 : 390), yaw: a, heading: a}); cvilleWalk.modules.ui.hideInfo(); }, [x, y]);
+    /** The camera behind the drone has stopped. */
+    const still = () => page.evaluate(async () => {
+      const c = cvilleWalk.ctx.camera;
+      const at = () => [...c.position.toArray(), ...c.quaternion.toArray().map(q => q * 1000)];
+      for (let n = 0, was = at(), k = 0; n < 8 && k < 600; k++) {
+        await new Promise(requestAnimationFrame);
+        const now = at();
+        n = now.every((v, i) => Math.abs(v - was[i]) < 0.2) ? n + 1 : 0;
+        was = now;
+      }
+    });
+    /** Where on the screen a far building stands that nothing hides: one of `row`, or any. */
+    const aim = row => page.evaluate(row => {
+      const {ctx, modules} = cvilleWalk, c = ctx.camera, out = [];
+      c.updateMatrixWorld();
+      for (const b of modules.distance.boxes()) {
+        if (row && b.row !== row) continue;
+        const far = Math.hypot(b.x - c.position.x, b.y + c.position.z), v = c.position.clone().set(b.x, b.z + b.ft * 0.6, -b.y).project(c), x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+        if (v.z > 1 || far < 1700 || far > 6900 || x < 20 || x > innerWidth - 20 || y < 60 || y > innerHeight - 60 || document.elementFromPoint(x, y) !== ctx.renderer.domElement) continue;
+        out.push({row: b.row, x, y, far, size: b.hl * b.hw * b.ft / far ** 2});
+      }
+      out.sort((a, b) => b.size - a.size);
+      return out.slice(0, 25);
+    }, row);
+    const choose = async (x, y, row) => {
+      await face(x, y);
+      await still();
+      await page.waitForFunction(() => document.querySelector("#notice").hidden, null, {timeout: 30000 * SLOW}); // it lies over the hill on a phone
+      for (const t of await aim(row)) {
+        if (!row && seen.some(s => s.row === t.row)) continue;
+        await tap([t.x, t.y]);
+        await page.waitForFunction(() => !/Reading its record/.test(document.querySelector("#info").innerText), null, {timeout: 20000 * SLOW});
+        const got = await page.evaluate(() => { const s = cvilleWalk.selected; return document.querySelector("#info .far") && s?.rings && {row: s.row, rings: JSON.stringify(s.rings), at: [(s.bbox[0] + s.bbox[2]) / 2, (s.bbox[1] + s.bbox[3]) / 2]}; });
+        if (got && (row ? got.row === row : !seen.some(s => s.row === got.row))) return {...got, text: await card()};
+        await page.evaluate(() => cvilleWalk.modules.ui.hideInfo());
+      }
+      return null;
+    };
+    await page.waitForTimeout(1500); // the drone takes off
+    const hill = await page.evaluate(() => cvilleWalk.modules.distance.boxes().filter(b => Math.hypot(b.x + 9150, b.y - 1700) < 150).sort((a, b) => b.hl * b.hw - a.hl * a.hw)[0]?.row);
+    const top = hill && await choose(-9150, 1700, hill);
+    if (!top || !/miles away/.test(top.text)) problems.push("a click on the building on the hill south of Old Ivy Road opens no card: " + (top?.text || await card()));
+    else seen.push(top);
+    if (await page.evaluate(() => { let n = 0; cvilleWalk.ctx.scene.traverse(o => o.visible && o.userData.marker && n++); return !n; })) problems.push("the chosen building is not marked");
+    for (let k = 0; k < (touch ? 2 : 10); k++) {
+      const a = k * Math.PI / 5, got = await choose(-7600 + 5000 * Math.sin(a), 2900 + 5000 * Math.cos(a));
+      if (got) seen.push(got);
+    }
+    if (seen.length < (touch ? 3 : 10)) problems.push(`only ${seen.length} far buildings open a card`);
+    // Enter reads the building ahead, for a visitor who cannot point at one.
+    if (!touch) {
+      await face(-7600, 9000);
+      await still();
+      await page.evaluate(() => cvilleWalk.ctx.renderer.domElement.focus());
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => cvilleWalk.selected?.rings && !document.querySelector("#info").hidden, null, {timeout: 20000 * SLOW}).catch(() => problems.push("Enter in the air opens no building's card"));
+    }
+    // The ground far away: its name, from the records.
+    await face(-7600, 9000);
+    await still();
+    await tap(touch ? [200, 130] : [520, 150]);
+    await pass(page, 3);
+    const land = await card();
+    if (land && !/ away/.test(land)) problems.push("the card of far ground does not say how far it is: " + land.slice(0, 80));
+    // Close by, each has the same card. Go there leads to the first.
+    await choose(-9150, 1700, hill);
+    if (await page.locator("#goThere").isVisible()) await page.locator("#goThere").click();
+    const near = seen.slice(0, touch ? 1 : 11);
+    for (const [k, {row, rings, at, text}] of near.entries()) {
+      if (k) await page.evaluate(([x, y]) => cvilleWalk.modules.movement.goStreet(x, y), at);
+      await pass(page, 5);
+      await settled(page);
+      const way = await page.evaluate(([x, y]) => { const p = cvilleWalk.modules.movement.position(); return Math.hypot(p.x - x, p.y - y); }, at);
+      if (way > 1500) problems.push(`Go there ends ${Math.round(way)} ft from the building`);
+      const same = await page.evaluate(([row, rings, x, y]) => { const r = cvilleWalk.modules.buildings.near(x, y, 300).find(r => r.row === row && JSON.stringify(r.rings) === rings); r && cvilleWalk.card(r); return !!r; }, [row, rings, ...at]);
+      await page.waitForTimeout(600);
+      // The facts that load after the card are left out: they come from the same file either way.
+      const plain = s => s.replace(/\n[^\n]* away\n+Go there/, "").split(/Planning and environment|Record details|Home and lot|Street photo/)[0].replace(/\s+/g, " ").trim(), now = plain(await card()), was = plain(text);
+      if (!same || now !== was) problems.push(`the card of row ${row} differs from far away: "${was.slice(0, 160)}" and close by "${now.slice(0, 160)}"`);
+    }
+    console.log(`  ${seen.length} far buildings at ${w}x${h}: rows ${seen.map(s => s.row).join(", ")}`);
+    await report(`far buildings at ${w}x${h}`, page, problems);
+  }
+}
 if (places.includes("keyboard")) {
   const {page, problems} = await open();
   await sparing(page);
@@ -1553,7 +1648,7 @@ if (places.includes("address")) {
 }
 const isScreens = p => /^screens(-|$)/.test(p);
 for (const p of places.filter(isScreens)) await screenChecks(p.split("-")[1]);
-for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "starts" && p !== "stuck" && p !== "walkers" && p !== "homes" && p !== "address" && !isDrone(p))) {
+for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !== "starts" && p !== "stuck" && p !== "far" && p !== "walkers" && p !== "homes" && p !== "address" && !isDrone(p))) {
   const {page, problems} = await open();
   const asked = [];
   page.on("request", r => asked.push(new URL(r.url()).pathname));
