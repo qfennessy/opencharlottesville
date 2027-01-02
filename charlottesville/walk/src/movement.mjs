@@ -241,6 +241,8 @@ export function createMovement(ctx) {
 
   // ---------- jumps ----------
 
+  // A jump that brings no heading, or one that is not a number, keeps the way the walker faces: NaN here would turn the camera to nowhere.
+  const sound = h => (Number.isFinite(h) ? h : yaw / RAD);
   function look(h, t = 0) {
     yaw = shownYaw = h * RAD;
     tilt = shownTilt = t;
@@ -250,6 +252,7 @@ export function createMovement(ctx) {
 
   // Exactly here (an address with coordinates, the capture views, the hash).
   function goTo(x, y, h) {
+    h = sound(h);
     if (waits(x, y, () => goTo(x, y, h))) return;
     clearTurn();
     ctx.emit("jump");
@@ -364,6 +367,7 @@ export function createMovement(ctx) {
   }
   // A spot from another city's link: the nearest street or path, facing the way the link says. False if there is none near.
   function goSpot(x, y, h) {
+    h = sound(h);
     if (waits(x, y, () => goSpot(x, y, h))) return true;
     onTrail = trailAt(x, y);
     const n = nav(), road = n ? n.nearest(x, y, {dx: Math.sin(h * RAD), dy: Math.cos(h * RAD)}) : null; // Walk then goes on the way the link faces
@@ -744,7 +748,7 @@ export function createMovement(ctx) {
       const s = foot && pos && nav() ? nav().sample(pos) : null;
       return s ? Math.hypot(foot[0] - s.x, foot[1] - s.y) : 0;
     },
-    position: () => ({...at(), yaw, onStreet: !foot}),
+    position: () => ({...at(), yaw, heading: ((yaw / RAD) % 360 + 360) % 360, onStreet: !foot}),
     inside: (x, y) => wallsAt(x, y).inside(x, y),
     setCapture(on) {
       captureOn = on;

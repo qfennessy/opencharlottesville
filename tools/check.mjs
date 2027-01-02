@@ -55,6 +55,28 @@ async function open(touch = width < 600) {
   page.on("pageerror", e => problems.push("page error: " + e.message));
   page.on("response", r => r.status() > 399 && problems.push(r.status() + " " + r.url()));
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
+  // In every check, on every frame: the page's address, the walker's spot and heading, and the camera are numbers.
+  await page.exposeFunction("notNumbers", what => problems.some(p => p.startsWith("not a number: ")) || problems.push("not a number: " + what));
+  await page.addInitScript(() => {
+    let said = false;
+    const say = what => said || ((said = true), window.notNumbers(what));
+    for (const name of ["pushState", "replaceState"]) {
+      const was = history[name];
+      history[name] = function (...all) {
+        if (/NaN|undefined/.test(all[2])) say(`the page's address ${all[2]}`);
+        return was.apply(this, all);
+      };
+    }
+    const frame = () => {
+      const {ready, ctx, modules} = window.cvilleWalk || {};
+      if (ready) {
+        const {x, y, heading} = ctx.state, {position: p, rotation: r} = ctx.camera, all = {x, y, heading, yaw: modules.movement.position().yaw, camera: p.x + p.y + p.z, turn: r.x + r.y};
+        if (!Object.values(all).every(Number.isFinite) || /NaN|undefined/.test(location.href)) say(location.href + " " + Object.entries(all).map(e => e.join(" ")).join(", "));
+      }
+      if (!said) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
   return {page, problems};
 }
 // For the checks of buttons, panels and cards. A machine without a graphics card needs seconds to draw the city once, and each press waits for a few
@@ -280,7 +302,7 @@ async function atNight(page, problems, place) {
   const from = await page.evaluate(() => (location.hash = "#1900,-1500,90", location.hash)), to = "#1500,-1800,297", chosen = [1500, -1800, 297, "golden", 1907, "1"], plain = [1900, -1500, 90, "springAfterRain", 0, ""];
   // The address must say what is on the screen, the way the walker faces too, or the next reload turns them.
   const shows = (want, what) => page.waitForFunction(w => {
-    const {ctx, modules, ready, stats} = window.cvilleWalk || {}, near = ([x, y, h]) => Math.hypot(x - w[0], y - w[1]) < 2 && Math.abs(h - w[2]) < 1;
+    const {ctx, modules, ready, stats} = window.cvilleWalk || {}, near = ([x, y, h = 0]) => Math.hypot(x - w[0], y - w[1]) < 2 && Math.abs(h - w[2]) < 1;
     return ready && !modules.then.busy() && near([ctx.state.x, ctx.state.y, ctx.state.heading]) && near(location.hash.slice(1).split(",").map(Number)) && ctx.state.light === w[3] && modules.then.on() === w[4] && (ctx.state.proposal || "") === w[5] && stats().settled;
   }, want, {timeout: 60000 * SLOW, polling: 250}).catch(async () => problems.push(what + ": " + await page.evaluate(() => JSON.stringify([location.search + location.hash, cvilleWalk.ctx.state]))));
   await shows(plain, `the address ${from} does not open its spot`);
@@ -303,6 +325,20 @@ async function atNight(page, problems, place) {
   }
   await page.reload();
   await shows(chosen, "a reload loses a choice");
+  // A link with no heading faces north, and a jump with none, or a bad one, keeps the way the walker faces.
+  await page.evaluate(() => (location.hash = "#1900,-1500"));
+  await shows([1900, -1500, 0, ...chosen.slice(3)], "the address #1900,-1500, with no heading, does not open its spot");
+  const faced = await page.evaluate(() => {
+    const {movement} = cvilleWalk.modules, out = [];
+    for (const h of [undefined, null, NaN]) for (const go of ["goTo", "goSpot"]) {
+      movement.goTo(1900, -1500, 123);
+      movement[go](1900, -1500, h);
+      const p = movement.position();
+      if (![p.heading, cvilleWalk.ctx.state.heading].every(v => Math.abs(v - 123) < 0.01)) out.push(`${go} with the heading ${h} faces ${p.heading}, ${cvilleWalk.ctx.state.heading}`);
+    }
+    return out;
+  });
+  problems.push(...faced);
 }
 
 // ---------- the first screen (screen/screen.mjs), with a mouse and by touch ----------
@@ -668,7 +704,9 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !=
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     // A storm drain with asphalt all round it is a flat grate, not a raised curb opening. No drawn parked car stands on a crossing or an island.
-    if (options.mode !== "geometry") await page.waitForFunction(() => cvilleWalk.modules.life.near(0, 0, 1), null, {timeout: 60000 * SLOW}).catch(() => problems.push("the street life did not come"));
+    // An old year has no cars or people of today: Vinegar Hill opens in 1920, and is asked again below, once it is back in today.
+    const lively = () => options.mode === "geometry" ? null : page.waitForFunction(() => cvilleWalk.modules.life.near(0, 0, 1), null, {timeout: 60000 * SLOW}).catch(() => problems.push("the street life did not come"));
+    if (!await page.evaluate(() => cvilleWalk.modules.then.on())) await lively();
     const flat = await page.evaluate(() => {
       const {modules, ctx} = cvilleWalk, {x, y} = ctx.state;
       return [modules.drains.raised().slice(0, 3).map(d => Math.round(d.x) + "," + Math.round(d.y)), (modules.life.near(x, y, 500)?.inTheWay || []).slice(0, 3)];
@@ -695,6 +733,7 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard" && p !=
       if (!/[?&]then=1920\b/.test(await address())) problems.push("the page's address does not say 1920: " + await address());
       await page.evaluate(() => document.querySelector('#then [data-year="0"]').click());
       await turned(0);
+      await lively();
     }
     // Under the round map stands the street the walker is on, in full.
     const bar = await page.evaluate(() => {
