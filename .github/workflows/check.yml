@@ -52,7 +52,8 @@ jobs:
           - {name: "phone, station and Belmont", args: "--size 390x844 amtrak-station belmont west-main vinegar-hill"}
           - {name: "records only", args: "--mode geometry downtown-mall amtrak-station belvedere belmont"}
           - {name: "desktop, the Corner", args: "the-corner"}
-          - {name: "desktop, first screen", args: "screens-1280x800 screens-844x390 keyboard"}
+          - {name: "desktop, first screen", args: "screens-1280x800 screens-844x390"}
+          - {name: "desktop, keyboard", args: "keyboard"}
           - {name: "desktop, Lawn and West Main", args: "the-lawn west-main"}
           - {name: "desktop, Pantops, homes and address", args: "pantops homes address"}
           - {name: "phone, the Corner, homes and address", args: "--size 390x844 the-corner homes address"}

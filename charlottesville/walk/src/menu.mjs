@@ -5,7 +5,10 @@ import {LOOKS} from "./light.mjs";
 const from = name => ctx => ctx.get(name);
 const move = from("movement");
 export const MENU = [
-  {label: "See it from above", id: "above", note: ctx => (move(ctx).view() === "roof" ? "On" : ""), go: ctx => move(ctx).setView(move(ctx).view() === "roof" ? "street" : "roof")},
+  {label: "See it from above", id: "above", note: ctx => (move(ctx).view() === "roof" ? "On" : ""), go: ctx => {
+    move(ctx).setView(move(ctx).view() === "roof" ? "street" : "roof");
+    ctx.renderer.domElement.focus({preventScroll: true}); // the keys that move, tilt and zoom are for the view
+  }},
   {label: "Go back in time", id: "past", go: ctx => ctx.get("time").enter()},
   {label: "Time and weather", panel: "weather", note: ctx => (ctx.state.mode === "geometry" ? "" : LOOKS.find(l => l[0] === ctx.get("light").look())?.[1] || "")},
   {label: "Sound", id: "sfx", stay: true}, // sound.mjs turns it on and off
