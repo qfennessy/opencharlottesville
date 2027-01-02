@@ -74,6 +74,8 @@ export function roadSurface(triangles) {
       if (tiles.delete(key)) (grid = null), version++;
     },
     version: () => version,
+    /** Whether a street of one tile comes within r feet of a point. */
+    reaches: (key, x, y, r) => (tiles.get(key) || []).some(({box: b}) => b[0] < (x + r) * 10 && b[2] > (x - r) * 10 && b[1] < (y + r) * 10 && b[3] > (y - r) * 10),
     within,
     /** The outline round a point in feet, as convex polygons. */
     pieces: (x, y, r) => near(x, y, r).flatMap(p => (p.pieces ??= convexPieces(triangles(p.g[0], p.g.slice(1))).map(q => [q]))),

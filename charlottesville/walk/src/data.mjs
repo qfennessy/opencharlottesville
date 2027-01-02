@@ -14,18 +14,36 @@ import {shapeOf, sizeOf} from "./drains.mjs";
 import {POSTS} from "./scanned.mjs";
 import {heightsTable} from "./meshes.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
-import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
+import {TILE_FT, bucket, nearLayers, numbered, terrain, tileKey, tileOf, tilesNear, treeRecords} from "./geo.mjs";
 import {deckIndex} from "./decks.mjs";
 import {coverGrid} from "./cover.mjs";
+import {createLots} from "./lots.mjs";
 import {streetSection} from "./streets.mjs";
 import {fromSteps, placed} from "./steps.mjs";
 import {trailIndex} from "./trail.mjs";
 import {opened, skywalksTable} from "./skywalks.mjs";
 
+const NEAR = 640; // ft: what the first view waits for (app.mjs)
 const ROOT = "";
 
+// index.html asks the browser for these while the program itself is still on its way.
+const FIRST = ["data/layers/terrain.json", "data/layers/terrain-fine.json", "data/walk/manifest.json", "data/walk/decks.json"];
+// Files asked for before they are needed, so that they come together and not one after the other.
+const asked = new Map();
+function ask(path) {
+  if (asked.has(path)) return;
+  const p = fetch(ROOT + path);
+  p.catch(() => {}); // getJSON meets the error
+  asked.set(path, p);
+}
+/** The answer for a file, asked for now if it was not before. */
+function take(path) {
+  const early = asked.get(path);
+  asked.delete(path);
+  return early || fetch(ROOT + path);
+}
 async function getJSON(path) {
-  const res = await fetch(ROOT + path);
+  const res = await take(path);
   if (!res.ok) throw new Error(path + " " + res.status);
   return fromSteps(await res.json());
 }
@@ -71,11 +89,20 @@ export function createData(ctx) {
     streets: null, nav: null, trail: null, tiles: new Map(),
   };
 
-  data.load = async () => {
+  // where(manifest): the spot that the walk opens on, {x, y} in feet.
+  data.load = async where => {
+    for (const path of FIRST) ask(path);
     const cover = getJSON("data/walk/cover.json").then(coverGrid).catch(err => (console.warn("The land cover could not load: " + err.message), null)); // beside the others, so nothing waits for it
     data.manifest = await getJSON("data/walk/manifest.json");
     const layers = Object.fromEntries(data.manifest.layers.map(r => [r.key, r]));
-    data.terrain = terrain(...await Promise.all([getJSON(layers.terrain.path), getJSON("data/layers/terrain-fine.json")]), POSTS);
+    for (const ref of [...data.manifest.osm.layers, ...data.manifest.city.layers]) if (ref.key !== "walkways") ask(ref.path);
+    // The buildings and trees round the first spot, which would wait for all of the above.
+    const spot = where(data.manifest), near = new Set(tilesNear(spot.x, spot.y, data.block()).map(t => t.key));
+    for (const file of new Set(data.manifest.tiles.filter(t => near.has(tileKey(...t.tile))).map(t => t.file))) {
+      ask("data/walk/" + file);
+      ask("data/walk/" + file.replace("tiles/", "crowns/"));
+    }
+    data.terrain = terrain(...await Promise.all([getJSON(layers.terrain.path), getJSON(FIRST[1])]), POSTS);
     data.viewerTerrain = viewerTerrain(data.terrain, () => new ctx.THREE.Vector3());
     data.cover = await cover;
     return data;
@@ -166,9 +193,36 @@ export function createData(ctx) {
     heights = then ? then.heights(heights) : heights;
     if (then?.on()) for (const f of raw["osm:streets"]) if (f.cut) data.sides?.delete(f.id); // measured along the whole line
     Object.assign(data, {layers: raw, today: then ? {...raw, ...full} : raw, items, boundary, stations, heights, levels, skywalks, decks, trees, drains});
-    data.streets = streetSection(raw, trees, data.manifest.stall_trees);
+    // The sections near the walker (data.section) keep the order of the records, which decides what goes first where two meet.
+    numbered(raw);
+    sections.clear();
+    const all = (data.streets = streetSection(raw, trees, data.manifest.stall_trees));
+    // What is asked at one spot is asked of the section there.
+    all.onMall = (x, y) => data.section(x, y).onMall(x, y);
+    all.onWalk = (x, y) => data.section(x, y).onWalk(x, y);
+    all.lots = createLots(raw["osm:streets"] || [], {inLot: (x, y) => data.section(x, y).lotGrid.within(x * 10, y * 10) >= 0, onWalk: all.onWalk,
+      trunks: [...data.manifest.stall_trees || [], ...trees.map(t => [t.x, t.y])]});
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
     return data;
+  };
+
+  /**
+   * The street section (streets.mjs) round a point in feet, from the records of the tiles up to 2,000 ft away. To fit kerbs, paint and
+   * ramps for the whole city takes seconds on a phone, and a visitor sees one street.
+   */
+  const sections = new Map();
+  data.section = (x, y) => {
+    const key = tileKey(...tileOf(x, y));
+    let s = sections.get(key);
+    if (!s) {
+      const near = nearLayers(data.items, x, y);
+      s = streetSection(near, (near["city:trees"] || []).map(f => f.tree), [], !!data.layers["city:sidewalks"]?.length);
+      s.lots = data.streets.lots;
+      Object.defineProperty(s, "surface", {get: () => data.streets.surface});
+      for (const old of [...sections.keys()].slice(0, Math.max(0, sections.size - 8))) sections.delete(old);
+    } else sections.delete(key);
+    sections.set(key, s); // the last one asked for goes last
+    return s;
   };
 
   data.walkTile = key => {
@@ -180,6 +234,7 @@ export function createData(ctx) {
       // Once: the pack is kept, and read again when the city turns to an old year and back.
       if (t && !t.placed) {
         t.placed = true;
+        if (t.steps) for (const [list, k] of [[t.b, 5], [t.p, 3]]) for (const r of list) placed(r[k]);
         if (t.w) t.w = t.w.map(([id, g]) => ({id, kind: "polygon", p: {Type: "WALKWAY"}, g: placed(g)}));
         if (t.r) t.r = t.r.map(g => ({kind: "polygon", p: {Type: "ROAD"}, g: placed(g)}));
       }
@@ -193,6 +248,9 @@ export function createData(ctx) {
     return p;
   };
 
+  data.take = take;
+  // How far the street section is drawn round the walker (ground.mjs), and what the first view waits for (app.mjs).
+  data.block = () => (ctx.phone() ? 420 : 640);
   data.radius = mode => (ctx.phone() ? 1400 : 2000) * (mode === "illustrated" ? 0.75 : 1);
 
   // Detail of a tile by its distance: 3 is vector ground (geometry mode only; illustrated mode draws a

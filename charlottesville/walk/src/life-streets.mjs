@@ -14,6 +14,7 @@
 //   stops     MBTA bus stop points (record, approximate); the pole and flag drawn there are illustration.
 import {roadWidth} from "./style.mjs";
 import {sideAt} from "./roads.mjs";
+import {finish} from "./slices.mjs";
 
 export const LIFE_ILLUSTRATIONS = {
   signals: "signal mast arms, heads and phases at mapped OpenStreetMap signals",
@@ -331,9 +332,11 @@ function junctionGroups(g, points) {
  * {d: outward unit vector, half: half width, name, cross: the street it meets, group: 0 or 1,
  *  post: [x, y], head: [x, y]}. The approach placement is illustration.
  */
-export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
+export const signalPlan = (...all) => finish(signalSteps(...all));
+export function* signalSteps(g, points, {clear = () => true, walks = null} = {}) {
   const out = [];
   for (const {pts, node} of junctionGroups(g, points)) {
+    yield;
     let C, centre = null;
     const raw = [];
     if (node >= 0) {
@@ -636,7 +639,8 @@ export function lampPlanner(g, {avoid = [], drives = null, lots = null, walks = 
  * blades [{x, y, names: [a, b], angle}]. `avoid` lists [x, y, r] points to keep clear (crossings,
  * signals, stops); `drives` is a drivewayIndex.
  */
-export function furniturePlan(g, {avoid = [], drives = null, lots = null, signals = [], walks = null, clear: walkClear = () => true, lamps: withLamps = true} = {}) {
+export const furniturePlan = (...all) => finish(furnitureSteps(...all));
+export function* furnitureSteps(g, {avoid = [], drives = null, lots = null, signals = [], walks = null, clear: walkClear = () => true, lamps: withLamps = true} = {}) {
   const parked = [], names = [];
   const lamper = withLamps ? lampPlanner(g, {avoid, drives, lots, walks, clear: walkClear}) : null;
   const lamps = [];
@@ -649,6 +653,7 @@ export function furniturePlan(g, {avoid = [], drives = null, lots = null, signal
     return Math.max(14, ...node.edges.map(id => g.edges[id].width / 2)) + 12;
   };
   for (const e of g.edges) {
+    if (e.id % 16 === 15) yield;
     const major = e.rank >= 3;
     // Lamps: davit lamps on both sides of a main street, wooden utility poles on one side of a side street.
     if (lamper) lamps.push(...lamper.edge(e));
@@ -689,10 +694,11 @@ export function furniturePlan(g, {avoid = [], drives = null, lots = null, signal
     }
   }
   // Name blades at junctions where differently named streets meet.
-  g.nodes.forEach((n, i) => {
-    if (n.edges.length < 3) return;
+  for (const [i, n] of g.nodes.entries()) {
+    if (i % 64 === 63) yield;
+    if (n.edges.length < 3) continue;
     const named = [...new Set(n.edges.map(id => g.edges[id]).filter(e => e.name && e.rank >= 0).map(e => e.name))];
-    if (named.length < 2 || signalAt(n.x, n.y)) return;
+    if (named.length < 2 || signalAt(n.x, n.y)) continue;
     const es = n.edges.map(id => g.edges[id]);
     const a = es.find(e => e.name === named[0]), b = es.find(e => e.name === named[1]);
     const [ax, ay] = leaving(g, a, i), [bx, by] = leaving(g, b, i);
@@ -719,13 +725,14 @@ export function furniturePlan(g, {avoid = [], drives = null, lots = null, signal
         break;
       }
     }
-    if (!ok || clear(x, y) || (drives && drives.hit(x, y, 1)) || !walkClear(x, y)) return;
+    if (!ok || clear(x, y) || (drives && drives.hit(x, y, 1)) || !walkClear(x, y)) continue;
     names.push({x, y, names: [named[0], named[1]], dirs: [[ax, ay], [bx, by]]});
-  });
+  }
   // Hydrants: one a block side near its start and one every 330 ft after, at the kerb (illustration).
   // Litter bins at the corners of signalised junctions (illustration).
   const fittings = [];
   for (const e of g.edges) {
+    if (e.id % 64 === 63) yield;
     if (e.rank < 1 || e.rank > 4 || e.len < 60) continue;
     const s0 = junctionClear(e, e.a) + 6, s1 = e.len - junctionClear(e, e.b) - 6;
     const side = hash(e.id, 21) < 0.5 ? 1 : -1;

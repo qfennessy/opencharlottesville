@@ -216,8 +216,13 @@ async function busStop(page, problems, asked) {
   // Stand 22 ft out in the street from the nearest pole, facing it. Records only marks the City's point instead.
   const pole = await page.evaluate(() => {
     const {ctx, modules} = cvilleWalk, me = modules.movement.position();
-    const p = modules.life.stopPoles().sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
-    const [tx, ty] = ctx.state.mode === "geometry" ? p.point : [p.x, p.y], x = tx + p.u * 22 + p.v * 8, y = ty + p.v * 22 - p.u * 8;
+    // Records only plans and draws no poles, so there the street is where the line that Walk follows is nearest.
+    const marks = () => ctx.data.transit.bus.stops.map(s => {
+      const [x, y] = s.point, road = ctx.data.nav.sample(ctx.data.nav.nearest(x, y)), far = Math.hypot(road.x - x, road.y - y) || 1;
+      return {id: s.id, name: s.name, x, y, u: (road.x - x) / far, v: (road.y - y) / far};
+    });
+    const p = (ctx.state.mode === "geometry" ? marks() : modules.life.stopPoles()).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+    const [tx, ty] = [p.x, p.y], x = tx + p.u * 22 + p.v * 8, y = ty + p.v * 22 - p.u * 8;
     modules.movement.goTo(x, y, Math.atan2(tx - x, ty - y) * 180 / Math.PI);
     return {...p, x: tx, y: ty, up: ctx.state.mode === "geometry" ? [0.4] : [8.5, 5, 2]};
   });
@@ -575,6 +580,30 @@ for (const place of places.filter(p => !isScreens(p) && p !== "keyboard")) {
   page.on("request", r => asked.push(new URL(r.url()).pathname));
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
+    // The lamps, signals, cars and people are worked out in slices once the street is on screen. Nothing a visitor does then may ask for
+    // them at once, or a phone stands still for seconds. All of this runs in one go, so a plan that is there afterwards was forced.
+    if (place === "downtown-mall" && options.mode !== "geometry") {
+      const forced = await page.waitForFunction(() => {
+        const W = window.cvilleWalk, life = W?.modules?.life;
+        if (!W?.ready || W.opening) return false;
+        if (!life.waiting()) return ["the street life was there before the cover lifted, so this shows nothing"];
+        const $ = s => document.querySelector(s), got = [], key = (type, name, code) => $("#scene").dispatchEvent(new KeyboardEvent(type, {key: name, code, bubbles: true}));
+        const shut = () => $(".panel:not([hidden]) [data-close]")?.click();
+        const acts = {"a tap": () => [[0.5, 0.45], [0.2, 0.4], [0.8, 0.5], [0.5, 0.75]].forEach(([x, y]) => W.pick(innerWidth * x, innerHeight * y)), "a key": () => (key("keydown", "w", "KeyW"), key("keyup", "w", "KeyW")),
+          Walk: () => ($("#walk").click(), $("#walk").click()), Bike: () => ($("#bike").click(), $("#walk").click(), $("#walk").click()), Menu: () => ($("#menuButton").click(), shut()),
+          "Where to?": () => ($("#whereButton").click(), ($("#search").value = "avon"), $("#search").dispatchEvent(new Event("input", {bubbles: true})), $("#whereButton").click(), shut()),
+          "the round map": () => ($("#map").click(), $("dialog[open]")?.close()), Enter: () => (key("keydown", "Enter", "Enter"), key("keyup", "Enter", "Enter"))};
+        for (const [name, act] of Object.entries(acts)) {
+          act();
+          if (!life.waiting()) return [...got, name + " makes the whole street life at once"];
+        }
+        W.modules.ui.hideInfo();
+        W.modules.movement.setWalking(false);
+        W.modules.movement.goPlace(W.ctx.data.manifest.places.find(p => p.key === "downtown-mall").point[0] / 10, W.ctx.data.manifest.places.find(p => p.key === "downtown-mall").point[1] / 10, W.ctx.data.manifest.start.heading_deg);
+        return ["fine"];
+      }, null, {timeout: 90000 * SLOW, polling: "raf"}).then(h => h.jsonValue());
+      if (forced[0] !== "fine") problems.push("right after the cover lifts: " + forced);
+    }
     await page.waitForFunction(() => window.cvilleWalk?.ready && cvilleWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});

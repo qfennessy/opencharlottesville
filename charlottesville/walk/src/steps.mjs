@@ -6,7 +6,8 @@ const each = (g, flat) => (!Array.isArray(g) || !g.length ? g : typeof g[0] === 
 const shapes = (doc, flat, mark) => ({...doc, ...mark, features: doc.features.map(f => ({...f, g: each(f.g, flat)}))});
 
 /** The same map file with steps for positions. The first point of each line or ring stays a position. */
-export const inSteps = doc => shapes(doc, g => g.map((v, i) => (i < 2 ? v : v - g[i - 2])), {differences: 1});
+const back = g => g.map((v, i) => (i < 2 ? v : v - g[i - 2]));
+export const inSteps = doc => shapes(doc, back, {differences: 1});
 
 /**
  * The long tables of data/walk/, published by columns, which pack much better than rows: [file, key, the columns kept as
@@ -27,6 +28,9 @@ export function fromColumns({columns, steps}) {
     return row;
   });
 }
+
+/** A walk tile with its building outlines and parcels in steps ("steps": 1). walkTile (data.mjs) puts the positions back. */
+export const tileInSteps = t => ({...t, steps: 1, b: t.b.map(r => r.with(5, each(r[5], back))), p: t.p.map(r => r.with(3, each(r[3], back)))});
 
 /** The rings of one shape, from steps to positions. */
 export const placed = rings => each(rings, g => {

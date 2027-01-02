@@ -6,7 +6,7 @@ import {cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} fro
 import {dirname, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {buildLanding} from "../landing/build.mjs";
-import {STEPS_OVER, TABLES, inColumns, inSteps} from "./src/steps.mjs";
+import {STEPS_OVER, TABLES, inColumns, inSteps, tileInSteps} from "./src/steps.mjs";
 import {steepRows} from "./src/geo.mjs";
 import {canopyRows, crownSquares} from "./src/green-plan.mjs";
 import {createLots, inStall} from "./src/lots.mjs";
@@ -18,7 +18,7 @@ const viewer = resolve(root, "viewer");
 const esbuild = createRequire(resolve(viewer, "package.json"))("esbuild");
 const read = f => readFileSync(resolve(root, f), "utf8");
 const result = await esbuild.build({
-  absWorkingDir: root, entryPoints: ["charlottesville/walk/src/app.mjs"], bundle: true, write: false, minify: true, format: "iife",
+  absWorkingDir: root, entryPoints: ["charlottesville/walk/src/app.mjs"], bundle: true, write: false, minify: !process.env.PLAIN, format: "iife",
   platform: "browser", target: "es2022", nodePaths: [resolve(viewer, "node_modules")], legalComments: "none", metafile: true,
   // Open Cambridge and Open Medford modules are MIT; keep the licences of all the code they carry.
   banner: {js: "/*! Charlottesville Walk. " + [["Open Cambridge and Open Medford", "LICENSE"], ["three.js", "viewer/THREE-LICENSE"], ["earcut", "viewer/EARCUT-LICENSE"],
@@ -55,6 +55,7 @@ for (const f of new Set(TABLES.map(t => t[0]))) {
     for (const [key, t] of Object.entries(pack)) if (near.has(key)) {
       t.w = near.get(key).map(({f: {id}}) => (left.delete(id), [id, sent.get(id)]));
     }
+    for (const key of Object.keys(pack)) pack[key] = tileInSteps(pack[key]);
     writeFileSync(resolve(walk, "data/walk/tiles", f), JSON.stringify(pack));
   }
   if (left.size) throw new Error(left.size + " walkways are in no walk tile");

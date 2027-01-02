@@ -46,6 +46,7 @@
 //   ramps     a detectable warning panel where a mapped crossing meets a kerb (illustration).
 //   bands     a 2.5 ft brick band inside the kerb of sidewalks 9 ft wide or more (illustration).
 import {createLots} from "./lots.mjs";
+import {finish} from "./slices.mjs";
 import {AIR_FT, AISLE_FT, isAisle, roadWidth} from "./style.mjs";
 
 export const ILLUSTRATION = {
@@ -606,7 +607,8 @@ const MARKED = /^(marked|zebra|traffic_signals)/;
  * maps crosswalk paint inside the same footprint its thin lines give way to this one (`clears`).
  * Returns {polys, pads, rects, clears}; `rects` are the painted footprints for stop bars.
  */
-export function crossingPaint(crossings, cityCrosswalks, streets, ways = []) {
+export const crossingPaint = (...all) => finish(crossingSteps(...all));
+export function* crossingSteps(crossings, cityCrosswalks, streets, ways = []) {
   const polys = [], pads = [], rects = [];
   const none = {polys, pads, rects, clears: () => false};
   if (!streets) return none;
@@ -617,16 +619,20 @@ export function crossingPaint(crossings, cityCrosswalks, streets, ways = []) {
   // [ground r4] A crossing mapped only as a node on the street: the way across is square to the street
   // there, kerb to kerb (the direction and length are derived, not mapped).
   const segs = new Map(), sc = 300;
-  for (const f of ways)
+  let n2 = 0;
+  for (const f of ways) {
+    if (++n2 % 200 === 0) yield;
     for (const l of lines(f.g))
       for (let k = 2; k < l.length; k += 2) {
         const key = cellKey(Math.floor((l[k - 2] + l[k]) / 2 / sc), Math.floor((l[k - 1] + l[k + 1]) / 2 / sc));
         if (!segs.has(key)) segs.set(key, []);
         segs.get(key).push([l[k - 2], l[k - 1], l[k], l[k + 1]]);
       }
+  }
   const items = crossings.filter(f => f.kind === "line").map(f => ({f, ls: lines(f.g)}));
   for (const f of crossings) {
     if (f.kind !== "point" || !painted(f.tags || {})) continue;
+    yield;
     const [x, y] = f.g;
     // Skip a node already served by a mapped crossing way (within 40 ft of the way).
     if (items.some(({ls}) => ls.some(l => {
@@ -659,6 +665,7 @@ export function crossingPaint(crossings, cityCrosswalks, streets, ways = []) {
   for (const {f, ls} of items) {
     const t = f.tags || {}, marks = t["crossing:markings"] || "";
     if (!painted(t)) continue;
+    yield;
     for (const l of ls) {
       // The run of the way on or just beyond the carriageway (paint under a walk is hidden by it).
       const pts = [];
@@ -874,23 +881,22 @@ export function kerbBands(walks, kerbs, owners, minWidth = 9) {
  * feature arrays; City keys are simply absent when the City set is off. `trees` are City tree records
  * ({x, y, dbh, kind} in feet) or []. `trunks` are the tree crowns whose trunks a parking stall would hit ([x, y] in feet, bundle.mjs).
  */
-export function streetSection(layers, trees = [], trunks = []) {
+export function streetSection(layers, trees = [], trunks = [], city = (layers["city:sidewalks"] || []).length > 0) {
+  const once = make => { let v; return () => (v ??= make()); };
   const get = k => layers[k] || [];
-  const city = get("city:sidewalks").length > 0;
   const shapes = f => f.kind !== "line" && f.kind !== "point";
   const areas = (keys, keep = () => true) => keys.flatMap(k => get(k).filter(f => shapes(f) && keep(f)).flatMap(f => polygonsOf(lines(f.g))));
   const streets = get("osm:streets").filter(DRIVEN);
-  const index = segmentIndex(streets.flatMap(f => lines(f.g).map(line => ({line, half: roadWidth(f.tags) * 5}))));
+  const index = once(() => segmentIndex(streets.flatMap(f => lines(f.g).map(line => ({line, half: roadWidth(f.tags) * 5})))));
   // Outside the city (c, set by build/county.py) no outline of a sidewalk exists, so a mapped line is drawn 5 ft wide.
   const walkLines = get("osm:sidewalks").filter(f => f.kind === "line" && (!city || f.c));
-  const walks = [...(city ? areas(["city:sidewalks"]) : []), ...walkLines.flatMap(f => lines(f.g).flatMap(l => widen(offStreet(l, index.edge), 5)))];
+  const walks = once(() => [...(city ? areas(["city:sidewalks"]) : []), ...walkLines.flatMap(f => lines(f.g).flatMap(l => widen(offStreet(l, index().edge), 5)))]);
   // The finish (kerb fitting, surface kinds, tree pits, paint pairs) costs a few hundred milliseconds,
   // so each piece is worked out the first time a block asks for it.
   let grid;
-  const walkGrid = () => (city ? (grid ??= edgeGrid(walks)) : null);
+  const walkGrid = () => (city ? (grid ??= edgeGrid(walks())) : null);
   // A street on a bridge (`deck`, set by data.mjs) is drawn by decks.mjs, over the ground.
-  const roadLines = streets.filter(f => !f.deck).flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)})));
-  const roads = roadLines.flatMap(r => widen(r.line, r.w));
+  const roadLines = once(() => streets.filter(f => !f.deck).flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)}))));
   // [integration r4] City trees (tenths of a foot) by 30 ft cell, for the fitted carriageway to stand clear of.
   let treeCells;
   const treesNear = (x, y, r) => {
@@ -912,7 +918,7 @@ export function streetSection(layers, trees = [], trunks = []) {
   const fitted = new Map();
   const fitRoads = (x, y, r) => {
     const list = [];
-    for (const rl of roadLines) {
+    for (const rl of roadLines()) {
       if (!rl.box) rl.box = bounds(rl.line);
       const [l, s, e, n] = rl.box, a = x * 10, c = y * 10, d = r * 10;
       if (l > a + d || e < a - d || s > c + d || n < c - d) continue;
@@ -928,15 +934,18 @@ export function streetSection(layers, trees = [], trunks = []) {
   else illustration.walks = ILLUSTRATION.walksFromLines;
   const sidewalkLines = get("osm:sidewalks").filter(f => f.kind === "line");
   // The Downtown Mall: City sidewalk outline inside the City's own Mall outline, drawn as brick.
-  const mall = city ? get("city:sidewalks").filter(shapes).flatMap(f => polygonsOf(lines(f.g)).map(() => f.p.Type === "MALL")) : [];
-  const kindsOfWalks = () => city ? walkKinds(walks, sidewalkLines, walkGrid()).map((k, i) => (mall[i] ? 2 : k))
-    : sidewalkLines.flatMap(f => lines(f.g).flatMap(l => widen(offStreet(l, index.edge), 5).map(() => surfaceKind(f.tags.surface === "asphalt" || BRICK.test(f.tags.surface || "") ? f.tags.surface : null))));
-  const footpaths = [], pathKinds = [];
-  for (const f of get("osm:paths")) {
-    if (f.kind !== "line" || f.tags.highway === "steps" || f.deck) continue;
-    const kind = surfaceKind(f.tags.surface, 3);
-    for (const l of lines(f.g)) for (const q of widen(offStreet(l, index.edge), 5)) footpaths.push(q), pathKinds.push(kind);
-  }
+  const mall = once(() => (city ? get("city:sidewalks").filter(shapes).flatMap(f => polygonsOf(lines(f.g)).map(() => f.p.Type === "MALL")) : []));
+  const kindsOfWalks = () => city ? walkKinds(walks(), sidewalkLines, walkGrid()).map((k, i) => (mall()[i] ? 2 : k))
+    : sidewalkLines.flatMap(f => lines(f.g).flatMap(l => widen(offStreet(l, index().edge), 5).map(() => surfaceKind(f.tags.surface === "asphalt" || BRICK.test(f.tags.surface || "") ? f.tags.surface : null))));
+  const footpaths = once(() => {
+    const polys = [], kinds = [];
+    for (const f of get("osm:paths")) {
+      if (f.kind !== "line" || f.tags.highway === "steps" || f.deck) continue;
+      const kind = surfaceKind(f.tags.surface, 3);
+      for (const l of lines(f.g)) for (const q of widen(offStreet(l, index().edge), 5)) polys.push(q), kinds.push(kind);
+    }
+    return {polys, kinds};
+  });
   const paved = f => (f.tags && f.tags.leisure === "plaza") || PAVED_AREA.test((f.tags && f.tags.surface) || "");
   // Hard courts: a pitch for a court sport is drawn as asphalt even when OpenStreetMap gives no
   // surface (the Tufts Park basketball court), unless its surface says grass, turf, sand or earth.
@@ -948,9 +957,9 @@ export function streetSection(layers, trees = [], trunks = []) {
   const painted = () => {
     if (paint) return paint;
     // [ground r4] Bold crossings first: City crosswalk lines inside one give way to it.
-    const osm = crossingPaint(get("osm:crossings"), cityCrosswalks, index, streets), own = paintMarkings(get("city:asphalt-paint"), index, osm.clears);
+    const osm = crossingPaint(get("osm:crossings"), cityCrosswalks, index(), streets), own = paintMarkings(get("city:asphalt-paint"), index(), osm.clears);
     const controls = get("osm:signals").filter(f => f.kind === "point").map(f => [f.g[0], f.g[1]]);
-    const bars = stopBars(controls, streets, osm.rects, index);
+    const bars = stopBars(controls, streets, osm.rects, index());
     const lane = out.lanes; // [ground r3]
     const extra = [...osm.polys, ...bars];
     return (paint = {polys: [...own.polys, ...extra, ...lane.polys], paint: [...own.paint, ...extra.map(() => 0), ...lane.paint],
@@ -960,13 +969,13 @@ export function streetSection(layers, trees = [], trunks = []) {
   let apr;
   let driveGrid;
   const drivesGrid = () => (driveGrid ??= edgeGrid([...out.drives, ...out.gravel]));
-  const apronsOf = () => (apr ??= city ? aprons(walks, drivesGrid(), index) : {polys: [], kerbs: [], skip: null, slopes: []});
+  const apronsOf = () => (apr ??= city ? aprons(walks(), drivesGrid(), index()) : {polys: [], kerbs: [], skip: null, slopes: []});
   const ramps = () => {
     const ends = [];
     for (const f of cityCrosswalks)
       for (const l of lines(f.g)) if (l.length === 4 && Math.hypot(l[2] - l[0], l[3] - l[1]) > 160) ends.push([l[0], l[1]], [l[2], l[3]]);
     for (const f of crossings) if ((f.tags || {}).crossing !== "no") for (const l of lines(f.g)) ends.push([l[0], l[1]], [l[l.length - 2], l[l.length - 1]]);
-    return rampPanels(out.curbs, ends, index, walkGrid());
+    return rampPanels(out.curbs, ends, index(), walkGrid());
   };
   // Tree pits: a City tree standing in a City sidewalk, squared to the walk's long side.
   const pits = () => {
@@ -976,51 +985,50 @@ export function streetSection(layers, trees = [], trunks = []) {
         if (t.kind !== "tree") continue;
         const x = Math.round(t.x * 10), y = Math.round(t.y * 10), p = g.within(x, y);
         if (p < 0) continue;
-        const [u, v] = longSide(walks[p][0]);
+        const [u, v] = longSide(walks()[p][0]);
         wells.push(square(x, y, 40, u, v));
       }
     return wells;
   };
   const lazy = (o, key, make) => {
     let v;
-    Object.defineProperty(o, key, {enumerable: true, get: () => (v ??= make())});
+    Object.defineProperty(o, key, {enumerable: true, get: () => (v ??= make()), set: given => (v = given)});
   };
-  const out = {
-    roads,
-    fitRoads,
+  const out = {fitRoads, islands: [], lights: [], illustration};
+  // Each list is made when it is first asked for. The one for the whole city (data.mjs) is asked for few of them.
+  const lists = {
+    roads: () => roadLines().flatMap(r => widen(r.line, r.w)),
     walks,
-    drives: areas(["city:driveways"], f => !(f.p && f.p.Type === "UNPAVED")),
-    gravel: areas(["city:driveways"], f => !!(f.p && f.p.Type === "UNPAVED")),
-    parking: [...areas(["city:parking", "osm:parking", "osm:aeroway"]), ...get("osm:aeroway").filter(f => f.kind === "line").flatMap(f => lines(f.g).flatMap(l => widen(l, AIR_FT[f.tags.aeroway]))),
+    drives: () => areas(["city:driveways"], f => !(f.p && f.p.Type === "UNPAVED")),
+    gravel: () => areas(["city:driveways"], f => !!(f.p && f.p.Type === "UNPAVED")),
+    parking: () => [...areas(["city:parking", "osm:parking", "osm:aeroway"]), ...get("osm:aeroway").filter(f => f.kind === "line").flatMap(f => lines(f.g).flatMap(l => widen(l, AIR_FT[f.tags.aeroway]))),
       ...get("osm:streets").filter(isAisle).flatMap(f => lines(f.g).flatMap(l => widen(l, AISLE_FT)))],
-    walkways: areas(["city:walkways"]),
-    footpaths,
-    pathKinds,
-    plazas: areas(["osm:parks"], f => paved(f) && !court(f)),
-    courts: areas(["osm:parks"], court),
-    sand: areas(["osm:sand"]),
-    lawns: [...areas(["osm:parks"], f => !paved(f) && !court(f)), ...areas(["city:parks-rec", "city:open-space", "city:cemeteries", "city:recreation"])],
-    islands: [],
-    paths: streetGraph(get("osm:streets")),
-    lights: [],
-    water: areas(["osm:water", "city:ponds", "city:mystic-river"]),
-    pools: areas(["osm:pools"]),
-    trees: trees.filter(t => t.kind === "tree").map(t => [Math.round(t.x * 10), Math.round(t.y * 10), t.dbh || 0]),
-    illustration,
+    walkways: () => areas(["city:walkways"]),
+    footpaths: () => footpaths().polys,
+    pathKinds: () => footpaths().kinds,
+    plazas: () => areas(["osm:parks"], f => paved(f) && !court(f)),
+    courts: () => areas(["osm:parks"], court),
+    sand: () => areas(["osm:sand"]),
+    lawns: () => [...areas(["osm:parks"], f => !paved(f) && !court(f)), ...areas(["city:parks-rec", "city:open-space", "city:cemeteries", "city:recreation"])],
+    paths: () => streetGraph(get("osm:streets")),
+    water: () => areas(["osm:water", "city:ponds", "city:mystic-river"]),
+    pools: () => areas(["osm:pools"]),
+    trees: () => trees.filter(t => t.kind === "tree").map(t => [Math.round(t.x * 10), Math.round(t.y * 10), t.dbh || 0]),
   };
+  for (const [key, make] of Object.entries(lists)) lazy(out, key, make);
   out.surface = null; // the City's outline of the streets in the loaded tiles (roads.mjs), set by ground.mjs
   out.walkGrid = walkGrid;
   // For the storm drains (drains.mjs), in feet.
   out.onWalk = (x, y) => city && walkGrid().within(x * 10, y * 10) >= 0;
   out.nearestStreet = (x, y) => {
-    const n = index.nearest(x * 10, y * 10);
+    const n = index().nearest(x * 10, y * 10);
     return n && {...n, edge: n.edge / 10};
   };
   lazy(out, "walkKinds", kindsOfWalks);
   lazy(out, "plazaKinds", () => get("osm:parks").filter(f => shapes(f) && paved(f) && !court(f)).flatMap(f => polygonsOf(lines(f.g)).map(() => surfaceKind(f.tags.surface))));
   // Trees stand in the paving of the Mall itself, so crowns over it are kept there.
-  const mallGrid = edgeGrid(walks.filter((w, i) => mall[i]));
-  out.onMall = (x, y) => mallGrid.within(x * 10, y * 10) >= 0;
+  const mallGrid = once(() => edgeGrid(walks().filter((w, i) => mall()[i])));
+  out.onMall = (x, y) => mallGrid().within(x * 10, y * 10) >= 0;
   lazy(out, "lotGrid", () => edgeGrid(out.parking));
   lazy(out, "lots", () => createLots(get("osm:streets"), {inLot: (x, y) => out.lotGrid.within(x * 10, y * 10) >= 0, onWalk: out.onWalk, trunks: [...trunks, ...trees.map(t => [t.x, t.y])]}));
   lazy(out, "markings", () => painted().polys);
@@ -1031,11 +1039,15 @@ export function streetSection(layers, trees = [], trunks = []) {
   // [integration r4] The painted full-width crossings ({x, y, ux, uy, half, wide} in tenths of a foot, `ux, uy`
   // along the crossing), so street furniture can keep its posts out of them.
   lazy(out, "crossings", () => painted().crossings);
+  /** The same for the whole city, in steps (life.mjs). */
+  out.crossingSteps = function* () {
+    return (yield* crossingSteps(get("osm:crossings"), cityCrosswalks, index(), streets)).rects;
+  };
   lazy(out, "laneMarks", () => painted().lanes); // the last laneMarks markings are OpenStreetMap lane paint
   lazy(out, "wells", pits);
   let kerbOwners = [];
-  lazy(out, "curbs", () => (city ? kerbLines(walks, index, 9, apronsOf().skip, (kerbOwners = [])) : []));
-  lazy(out, "bands", () => (city ? kerbBands(walks, out.curbs, kerbOwners) : []));
+  lazy(out, "curbs", () => (city ? kerbLines(walks(), index(), 9, apronsOf().skip, (kerbOwners = [])) : []));
+  lazy(out, "bands", () => (city ? kerbBands(walks(), out.curbs, kerbOwners) : []));
   lazy(out, "aprons", () => apronsOf().polys);
   lazy(out, "apronKerbs", () => apronsOf().kerbs);
   lazy(out, "apronSlopes", () => apronsOf().slopes); // [ground r4] [ring] with .d (ft x10 from the kerb per vertex): flare strips beside dropped kerbs

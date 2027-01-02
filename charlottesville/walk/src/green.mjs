@@ -57,7 +57,17 @@ export function createGreen(ctx) {
     grid = gridOf(table);
     lidar = 0;
     for (const s of squares.values()) if (s.rows) plant(s.rows);
-    const lawns = (data.streets && data.streets.lawns) || [];
+    streetGrid = segmentGrid((data.streets && data.streets.paths) || []);
+    around = null;
+  }
+  // The street section round the trees being chosen (data.section), and the lookups in it.
+  let around = null, lawns = [], walks = [];
+  function look(x, y) {
+    const s = data.streets ? data.section(x, y) : {};
+    if (around === s) return;
+    around = s;
+    lawns = s.lawns || [];
+    walks = s.walks || [];
     boxes = lawns.map(p => {
       const ring = Array.isArray(p[0]) ? p[0] : p;
       let l = Infinity, r = -Infinity, s = Infinity, n = -Infinity;
@@ -67,10 +77,9 @@ export function createGreen(ctx) {
       }
       return [l, r, s, n];
     });
-    streetGrid = segmentGrid((data.streets && data.streets.paths) || []);
-    walkGrid = polygonGrid((data.streets && data.streets.walks) || []);
+    walkGrid = polygonGrid(walks);
     // [round 4] The class-width carriageway (never wider than the fitted one): enough for the far crowns.
-    roadAt = polygonTest((data.streets && data.streets.roads) || []);
+    roadAt = polygonTest(s.roads || []);
     walkAt = null;
     driveAt = null;
     pathAt = null;
@@ -98,7 +107,7 @@ export function createGreen(ctx) {
       if (!squares.has(name)) {
         const s = {rows: null, done: false};
         squares.set(name, s);
-        fetch(CROWNS + name + ".json").then(async res => {
+        data.take(CROWNS + name + ".json").then(async res => {
           if (!res.ok) throw new Error(name + " " + res.status);
           s.rows = canopyRows(await res.json());
           if (!grid) return; // index() plants it
@@ -117,7 +126,7 @@ export function createGreen(ctx) {
   // The carriageway the ground draws around (x, y), fitted to the kerbs (streets.mjs fitRoads), as a lookup.
   let roadAt = () => false;
   function carriageway(x, y, r) {
-    const s = data.streets;
+    const s = around;
     const fitted = s && s.fitRoads ? polygonTest(s.fitRoads(x, y, r)) : roadAt;
     // The ground lays the sidewalks over the road, so a point on a mapped walk is on the walk.
     return (px, py) => fitted(px, py) && !onWalk(px, py);
@@ -126,7 +135,7 @@ export function createGreen(ctx) {
   // Paths, courts, infields and pools: no LiDAR-only tree or shrub stands on them.
   const hardGround = st => (st ? [...(st.footpaths || []), ...(st.courts || []), ...(st.sand || []), ...(st.pools || [])] : []);
   function onWalk(x, y) {
-    walkAt ??= polygonTest((data.streets && data.streets.walks) || []);
+    walkAt ??= polygonTest(walks);
     return walkAt(x, y);
   }
 
@@ -221,6 +230,7 @@ export function createGreen(ctx) {
   };
 
   function* build(x, y) {
+    look(x, y);
     const b = budget(), cast = shadows();
     const chosen = chooseTrees(grid, x, y, b);
     // [round 4] A lidar crown whose top falls on the carriageway the Walk draws (fitted to the kerbs) is
@@ -230,8 +240,8 @@ export function createGreen(ctx) {
     // A City tree is a record of where the trunk stands, so it stays even where the drawn carriageway
     // (an illustration) runs over it; stats count those for the ground.
     let offRoad = 0, cityOnRoad = 0;
-    pathAt ??= polygonTest(hardGround(data.streets));
-    const onFoot = (px, py) => !data.streets.onMall(px, py) && (onWalk(px, py) || pathAt(px, py));
+    pathAt ??= polygonTest(hardGround(around));
+    const onFoot = (px, py) => !around.onMall(px, py) && (onWalk(px, py) || pathAt(px, py));
     const keep = p => {
       const t = table[p[5]], why = dropReason(t, road, onFoot);
       if (why === "city on carriageway") cityOnRoad++;
@@ -241,7 +251,6 @@ export function createGreen(ctx) {
     };
     const near = chosen.near.filter(keep), distant = chosen.distant.filter(keep);
     yield;
-    const lawns = (data.streets && data.streets.lawns) || [];
     // [round 4] Shrubs along the street side of houses, on the planted strip by the foundation, from the
     // footprints of the tiles loaded so far (a tile that arrives later rebuilds the block).
     const tiles = new Set(), rings = [];
@@ -251,7 +260,7 @@ export function createGreen(ctx) {
       tiles.add(w.key);
       for (const bl of t.data.b) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
     }
-    driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || [])]);
+    driveAt ??= polygonTest([...(around.drives || []), ...(around.gravel || [])]);
     const front = (px, py, nx, ny) => {
       const d0 = streetDistance(streetGrid, px, py, 90);
       if (d0 === Infinity || !(streetDistance(streetGrid, px + nx * 12, py + ny * 12, 100) < d0 - 6)) return false;
@@ -355,7 +364,7 @@ export function createGreen(ctx) {
     const city = [...near, ...distant].map(p => table[p[5]]).filter(t => !t.lidarOnly);
     // [round 4] A City tree on the drawn carriageway gets a pit along the street, not bare asphalt.
     const inRoad = city.filter(t => dropReason(t, road) === "city on carriageway");
-    const pitList = [...treePits(city, (data.streets && data.streets.walks) || [], walkGrid, streetGrid), ...roadPits(inRoad, streetGrid)];
+    const pitList = [...treePits(city, walks, walkGrid, streetGrid), ...roadPits(inRoad, streetGrid)];
     const pits = pitMesh(pitList);
     if (pits) g.add(pits);
     // A soft dark foot under every near tree that has no pit: a mulch ring at a City tree in a lawn or
@@ -480,8 +489,8 @@ export function createGreen(ctx) {
     const f = ctx.phone() ? FAR.phone : FAR.desktop;
     // A lidar crown on the carriageway is left undrawn here too (class widths; the fitted roads are wider).
     const list = farTrees(grid, x, y, f.to, f.max, drawn).filter(t => {
-      pathAt ??= polygonTest(hardGround(data.streets));
-      const why = dropReason(t, (px, py) => roadAt(px, py) && !onWalk(px, py), (px, py) => !data.streets.onMall(px, py) && (onWalk(px, py) || pathAt(px, py)));
+      pathAt ??= polygonTest(hardGround(around));
+      const why = dropReason(t, (px, py) => roadAt(px, py) && !onWalk(px, py), (px, py) => !around.onMall(px, py) && (onWalk(px, py) || pathAt(px, py)));
       return why !== "carriageway" && why !== "path";
     });
     yield;

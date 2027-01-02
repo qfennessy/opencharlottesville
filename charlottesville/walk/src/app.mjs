@@ -42,7 +42,7 @@ import {createThen} from "./then.mjs";
 const $ = s => document.querySelector(s);
 const phone = () => Math.min(innerWidth, innerHeight) < 640 || matchMedia("(pointer: coarse)").matches;
 
-const W = {state: null, workTimes: [], buildTimes: [], frameTimes: [], tiles: new Map(), ready: false, loading: -1};
+const W = {state: null, workTimes: [], buildTimes: [], frameTimes: [], tiles: new Map(), ready: false, loading: -1, opening: true};
 window.cvilleWalk = W;
 
 const renderer = new THREE.WebGLRenderer({canvas: $("#scene"), antialias: !phone(), powerPreference: "high-performance"});
@@ -114,18 +114,23 @@ function clearTiles() {
   for (const key of [...W.tiles.keys()]) dropTile(key);
 }
 
+// The records of a tile, with the City's walkways and streets, which come in the tile's own file.
+function itemsIn(key, tileData) {
+  const items = [...data.items.get(key) || []];
+  if (ctx.state.city) for (const [list, layer] of [[tileData.w, "city:walkways"], [tileData.r, "city:roads"]]) for (const f of list || []) items.push({layer, f});
+  return items;
+}
+
 async function buildTile(want) {
   const mode = ctx.state.mode;
   const tileData = await data.walkTile(want.key);
   if (ctx.state.mode !== mode || !W.ready) return;
   const t0 = performance.now();
-  const t = {...want, data: tileData, items: data.items.get(want.key) || []};
-  if (ctx.state.city && tileData.w) t.items = [...t.items, ...tileData.w.map(f => ({layer: "city:walkways", f}))];
-  if (ctx.state.city && tileData.r) t.items = [...t.items, ...tileData.r.map(f => ({layer: "city:roads", f}))];
+  const t = {...want, data: tileData, items: itemsIn(want.key, tileData)};
   const old = W.tiles.get(want.key);
   const group = old ? old.group : new THREE.Group();
   group.name = "tile " + want.key;
-  const parts = old ? old.parts : {};
+  const parts = old ? old.parts : {}, late = old?.late || [];
   // A detail change rebuilds only the ground; everything else is built once per tile.
   for (const [name, m] of Object.entries(modules)) {
     if (!m.tile || (old && name !== "ground")) continue;
@@ -133,13 +138,25 @@ async function buildTile(want) {
       group.remove(parts[name]);
       dispose(parts[name]);
     }
+    if (m.waiting?.()) late.push(name);
     parts[name] = m.tile(t) || null;
     if (parts[name]) group.add(parts[name]);
   }
   if (!old) world.add(group);
-  W.tiles.set(want.key, {group, parts, level: want.level, data: tileData});
+  W.tiles.set(want.key, {group, parts, level: want.level, data: tileData, late});
   W.buildTimes.push({key: want.key, level: want.level, ms: +(performance.now() - t0).toFixed(1)});
   ctx.emit("tile", want.key);
+}
+
+// A module that was not ready when a tile was built (waiting) adds its part afterwards, a tile a frame.
+const behind = t => t.late.some(name => !modules[name].waiting());
+function catchUp() {
+  for (const [key, t] of W.tiles) if (behind(t)) {
+    const [i, j] = key.split("_").map(Number), name = t.late.find(name => !modules[name].waiting());
+    t.late = t.late.filter(n => n !== name);
+    if ((t.parts[name] = modules[name].tile({i, j, key, level: t.level, data: t.data, items: itemsIn(key, t.data)}) || null)) t.group.add(t.parts[name]);
+    return;
+  }
 }
 
 let building = false;
@@ -152,7 +169,8 @@ async function pump() {
   // [gauntlet feel r3] Ask for the next few tiles' data at once, so their fetches overlap the builds.
   for (const w of wanted.slice(0, 8)) if (!W.tiles.has(w.key)) data.walkTile(w.key);
   W.loading = wanted.filter(w => !W.tiles.has(w.key)).length;
-  if (!next) return;
+  W.nearby = wanted.filter(w => w.d <= data.block() && !W.tiles.has(w.key)).length;
+  if (!next) return catchUp();
   building = true;
   try {
     await buildTile(next);
@@ -244,10 +262,10 @@ if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(document.q
 
 // ---------- test hooks and the frame time report ----------
 
+// The first view is there: the tiles under the street block (ground.mjs), the block and the trees. What comes after it is in `settled`.
+W.street = () => W.ready && W.loading >= 0 && !W.nearby && modules.ground.settled() && modules.green.settled();
 W.stats = () => ({mode: ctx.state.mode, city: ctx.state.city, tiles: W.tiles.size, loading: W.loading,
-  structures: modules.buildings.count(), settled: W.ready && W.loading === 0 && modules.ground.settled() &&
-    // --- green.mjs (trees): settled waits for the trees; stats report them ---
-    (!modules.green.settled || modules.green.settled()),
+  structures: modules.buildings.count(), settled: W.street() && !W.loading && modules.distance.settled() && !modules.life.waiting() && ![...W.tiles.values()].some(behind),
   green: modules.green.stats ? modules.green.stats() : null,
   // --- end green.mjs ---
   block: modules.ground.stats().block, light: modules.light.stats(),
@@ -262,7 +280,7 @@ Object.assign(W, {setMode, setCity, camera, scene, ctx, modules,
 
 async function start() {
   resize();
-  await data.load();
+  await data.load(m => readState(location.search, location.hash, m.places, m.start));
   const m = data.manifest;
   W.manifest = m;
   W.ground = data.terrain;

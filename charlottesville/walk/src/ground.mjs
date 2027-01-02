@@ -222,13 +222,22 @@ export function createGround(ctx) {
   }
 
   let waitSince = null, lotsLoaded = false;
-  const blockRadius = () => (ctx.phone() ? 420 : 640);
+  const blockRadius = data.block;
   function missing(x, y) {
     if (!known) known = new Set(data.manifest.tiles.map(t => tileKey(...t.tile)));
     return tilesNear(x, y, blockRadius()).filter(w => known.has(w.key) && !footprints.has(w.key));
   }
   let known = null;
+  // A lot or a street kept in a farther tile can reach into the block. Once every tile is in, the block is built again with them.
+  const reaches = (key, {x, y}) => {
+    const r = (blockRadius() + 160) * 10, by = ring => {
+      const b = boundsOf(ring);
+      return b[0] < x * 10 + r && b[2] > x * 10 - r && b[1] < y * 10 + r && b[3] > y * 10 - r;
+    };
+    return (parcels.get(key) || []).some(p => p[3].some(poly => by(poly[0]))) || (walkways.get(key) || []).some(f => by(f.g.flat(3))) || !!data.streets?.surface?.reaches(key, x, y, r / 10);
+  };
   ctx.on("tile", key => {
+    for (const b of [block, job]) if (b && !b.more && reaches(key, b)) b.more = true;
     if (!block || !block.partial || block.stale) return;
     if (tilesNear(block.x, block.y, blockRadius()).some(w => w.key === key)) block.stale = true;
   });
@@ -240,7 +249,7 @@ export function createGround(ctx) {
   }
 
   function* build(x, y) {
-    const s = data.streets, sf = surfaces(), m = sf.mats, r = blockRadius();
+    const s = data.section(x, y), sf = surfaces(), m = sf.mats, r = blockRadius();
     // The street section works out its finish the first time a block asks; one piece a frame.
     for (const k of ["walkKinds", "curbs", "bands", "lanes", "markings", "ramps"]) {
       void s[k];
@@ -620,6 +629,7 @@ export function createGround(ctx) {
     if (ctx.state.mode !== "illustrated" || !data.streets || !ctx.ready()) return;
     if (mats) mats.tick(performance.now() / 1000);
     const x = ctx.camera.position.x, y = -ctx.camera.position.z;
+    if (block?.more && !ctx.W.loading && !ctx.W.opening) block.stale = true;
     if (!job && (!block || block.stale || Math.hypot(x - block.x, y - block.y) > STRIDE)) {
       // Wait a moment for the tiles under the block (walls for the contact shade, lots and yards),
       // then build with what there is and build again once the rest arrive.
@@ -640,7 +650,7 @@ export function createGround(ctx) {
       }
       // --- end light builder ---
       const old = block;
-      block = {x: job.x, y: job.y, group: r.value, partial: job.partial};
+      block = {x: job.x, y: job.y, group: r.value, partial: job.partial, more: job.more};
       ctx.world.add(r.value);
       if (r.value.userData.publish) r.value.userData.publish();
       if (old) {

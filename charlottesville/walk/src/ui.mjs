@@ -294,7 +294,7 @@ export function createUI(ctx) {
     const wait = () => {
       if (ctx.state.mode !== mode) return;
       const relief = ctx.get("buildings").stats().relief;
-      const ready = ctx.W.stats().settled && (mode !== "illustrated" || relief);
+      const ready = ctx.W.street() && !ctx.W.loading && (mode !== "illustrated" || relief);
       if (ready && !readyAt) readyAt = performance.now();
       if (!(ready && ctx.W.compiledFrom >= readyAt) && performance.now() - t0 < 2500) return requestAnimationFrame(wait);
       requestAnimationFrame(() => {
@@ -457,13 +457,14 @@ export function createUI(ctx) {
     const W = ctx.W;
     if (!coverAt) coverAt = W.covered = now;
     coverText(now);
-    const settled = W.ready && W.stats && W.stats().settled;
+    const settled = W.street();
     // Lift once the view is built and a compile of its materials begun after that has finished (app.mjs),
     // so the first drawn frame does not stall on shaders.
     if (settled && !settledAt) settledAt = now;
     if (!(settled && W.compiledFrom >= settledAt) && now - coverAt < 15000) return;
     coverDone = true;
     W.covered = 0;
+    W.opening = false;
     ctx.emit("shown");
     const c = $("#cover");
     // The address list (for search and the inspector's headings) loads once the walk is showing.
